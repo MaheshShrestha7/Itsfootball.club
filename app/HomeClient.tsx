@@ -23,6 +23,7 @@ import LocalTime from '@/components/LocalTime';
 import type { HomeDemoClub, HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 import type { HomePulseItem } from '@/lib/home-pulse';
 import FootballBand from '@/components/FootballBand';
+import HomeClubsStrip from '@/components/HomeClubsStrip';
 import HomeNewsRail from '@/components/HomeNewsRail';
 import RoleCards from '@/components/RoleCards';
 
@@ -354,6 +355,9 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
 
         </div>
       </section>
+
+      {/* ================= CLUBS ORB STRIP: auto-scrolling circular club crests ================= */}
+      <HomeClubsStrip clubs={clubs} liveClubIds={liveClubIds} />
 
       {/* ================= LIVE: score a game from the touchline (moved down from the hero) ================= */}
       <section
