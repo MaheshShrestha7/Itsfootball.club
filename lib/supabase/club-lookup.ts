@@ -1,4 +1,13 @@
 import type { CalendarEvent, CalendarMatch } from '../calendar';
+import {
+  buildHomePulse,
+  type HomePulseItem,
+  type PulseClubRow,
+  type PulseEventRow,
+  type PulseFinalMatchRow,
+  type PulseNewsRow,
+  type PulseTournamentRow,
+} from '../home-pulse';
 import { fetchPaged } from '../paged';
 import type { SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
@@ -459,6 +468,32 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
     ...(games || []).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
     ...(events || []).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, at: e.start_time, title: e.title, location: e.location })),
   ].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/**
+ * Latest platform-wide highlights for the homepage top rail: new club signups, tournament announcements,
+ * tournament winners, public events and club news — each attributed to its hosting club's crest.
+ */
+export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
+  const now = `${new Date().toISOString().slice(0, 13)}:59:59Z`;
+  const [clubs, tournaments, finals, events, news] = await Promise.all([
+    publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
+    publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24', 120),
+    publicRows<PulseFinalMatchRow>(
+      'matches?select=id,club_id,tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side,match_date,updated_at&tournament_stage=eq.final&status=eq.completed&tournament_id=not.is.null&order=match_date.desc&limit=10',
+      120
+    ),
+    publicRows<PulseEventRow>('events?select=id,club_id,title,start_time,created_at&is_public=eq.true&order=created_at.desc.nullslast&limit=12', 120),
+    publicRows<PulseNewsRow>(`news_articles?select=id,club_id,title,slug,published_at&published_at=lte.${now}&order=published_at.desc&limit=12`, 120),
+  ]);
+  return buildHomePulse({
+    clubs: clubs || [],
+    tournaments: tournaments || [],
+    finals: finals || [],
+    events: events || [],
+    news: news || [],
+    limit,
+  });
 }
 
 export interface NewsArticleRow extends NewsMetadataRow {
