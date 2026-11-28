@@ -7,10 +7,12 @@ import LocalTime from '@/components/LocalTime';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
-import { GOAL_SEQUENCE_MS, Lamps, useGoalSequence, useKickoffParts } from '@/components/StadiumBoard';
+import { GOAL_RIBBON_MS, GOAL_SEQUENCE_MS, GOAL_STINGER_MS, GoalSponsorRibbon, GoalSponsorStinger, Lamps, type StingerPhase, useGoalSequence, useKickoffParts } from '@/components/StadiumBoard';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import SponsorMarquee from '@/components/SponsorMarquee';
 import { isSponsorOnSite, topTierSponsors } from '@/lib/sponsors';
+import { titleSponsor } from '@/lib/tournament-sponsors';
+import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { isSupabaseConfigured, getSupabaseClient } from '@/lib/supabase/client';
 import { isPlayerMember, type PitchPosition } from '@/lib/supabase/types';
 import { extractCrestTextColor } from '@/lib/image-color';
@@ -167,10 +169,27 @@ export default function MatchCenterPage({
   const [liveSyncPulse, setLiveSyncPulse] = useState(false);
   const [titleColors, setTitleColors] = useState<{ home: string; away: string }>({ home: homeColor, away: awayColor });
 
+  // Tournament main sponsor (placement === 'title'): highlighted after live goals on the stadium board
+  const { sponsors: tournamentSponsors } = useTournamentSponsors(match?.tournament_id);
+  const mainSponsor = useMemo(() => titleSponsor(tournamentSponsors), [tournamentSponsors]);
+  const mainSponsorRef = useRef(mainSponsor);
+  mainSponsorRef.current = mainSponsor;
+
+  // Latest goal event per side so the settled sponsor ribbon can credit the scorer when available
+  const latestGoalBySideRef = useRef<Partial<Record<Side, { scorer?: string; minuteLabel: string }>>>({});
+  const lastHomeGoal = [...goalEvents].reverse().find(e => e.team_side === 'home');
+  const lastAwayGoal = [...goalEvents].reverse().find(e => e.team_side === 'away');
+  latestGoalBySideRef.current = {
+    home: lastHomeGoal ? { scorer: lastHomeGoal.player_name || undefined, minuteLabel: eventMinuteLabel(lastHomeGoal) } : undefined,
+    away: lastAwayGoal ? { scorer: lastAwayGoal.player_name || undefined, minuteLabel: eventMinuteLabel(lastAwayGoal) } : undefined,
+  };
+
   // The goal being shown on the board (components/StadiumBoard.tsx plays it), and the side whose
   // number then relights lamp by lamp
   const [goalAlert, setGoalAlert] = useState<{ key: number; teamName: string; teamSide: Side } | null>(null);
   const [settling, setSettling] = useState<Side | null>(null);
+  const [sponsorStinger, setSponsorStinger] = useState<StingerPhase>('idle');
+  const [sponsorRibbon, setSponsorRibbon] = useState<{ caption: string } | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
   useGoalSequence(boardRef, goalAlert);
   const kickoff = useKickoffParts(foundMatch ? kickoffIso(foundMatch, clubTimeZone(club)) : undefined);
@@ -178,6 +197,8 @@ export default function MatchCenterPage({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const goalQueueRef = useRef<{ side: Side; teamName: string }[]>([]);
   const goalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stingerResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ribbonTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevScoresRef = useRef<{ id: string; home: number; away: number } | null>(null);
 
   // One AudioContext for the page, started by the click that turns sound on and suspended when muted
@@ -199,6 +220,8 @@ export default function MatchCenterPage({
   useEffect(() => () => {
     audioCtxRef.current?.close();
     if (goalTimerRef.current) clearTimeout(goalTimerRef.current);
+    if (stingerResetTimerRef.current) clearTimeout(stingerResetTimerRef.current);
+    if (ribbonTimerRef.current) clearTimeout(ribbonTimerRef.current);
   }, []);
 
   // Synthesized stadium goal chime, only while sound is switched on
@@ -223,7 +246,9 @@ export default function MatchCenterPage({
     }
   }, []);
 
-  // Goals play one at a time on the board, each for its full sequence, with the chime when sound is on
+  // Goals play one at a time on the board, each for its full sequence, with the chime when sound is on.
+  // When the tournament has a main sponsor, a 2.2s stadium stinger follows the LED "GOAL!" sequence
+  // and settles into an 8s clickable sponsor ribbon beneath the scorers.
   const showNextGoal = useCallback(function next() {
     const goal = goalQueueRef.current.shift();
     if (!goal) {
@@ -232,12 +257,53 @@ export default function MatchCenterPage({
       setSettling(null);
       return;
     }
+    const openSettledRibbon = () => {
+      const latest = latestGoalBySideRef.current[goal.side];
+      const prefix = latest?.scorer ? `${latest.scorer} ${latest.minuteLabel}'` : goal.teamName;
+      setSponsorRibbon({ caption: `${prefix} · Goal presented by` });
+      if (ribbonTimerRef.current) clearTimeout(ribbonTimerRef.current);
+      ribbonTimerRef.current = setTimeout(() => {
+        setSponsorRibbon(null);
+        ribbonTimerRef.current = null;
+      }, GOAL_RIBBON_MS);
+    };
+
     setGoalAlert({ key: Date.now(), teamName: goal.teamName, teamSide: goal.side });
     setSettling(null);
+    setSponsorStinger('idle');
+    if (stingerResetTimerRef.current) clearTimeout(stingerResetTimerRef.current);
+    if (ribbonTimerRef.current) {
+      clearTimeout(ribbonTimerRef.current);
+      ribbonTimerRef.current = null;
+    }
+    setSponsorRibbon(null);
     playGoalAudio();
-    goalTimerRef.current = setTimeout(() => {
+
+    const hasMainSponsor = !!mainSponsorRef.current;
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (hasMainSponsor && reducedMotion) {
+      // Skip the LED & stinger animations under prefers-reduced-motion; show the settled ribbon straight away
       setSettling(goal.side);
+      openSettledRibbon();
       goalTimerRef.current = setTimeout(next, 700);
+      return;
+    }
+
+    goalTimerRef.current = setTimeout(() => {
+      if (mainSponsorRef.current) {
+        setSponsorStinger('in');
+        goalTimerRef.current = setTimeout(() => {
+          setSponsorStinger('out');
+          setSettling(goal.side);
+          openSettledRibbon();
+          stingerResetTimerRef.current = setTimeout(() => setSponsorStinger('idle'), 360);
+          goalTimerRef.current = setTimeout(next, 700);
+        }, GOAL_STINGER_MS);
+      } else {
+        setSettling(goal.side);
+        goalTimerRef.current = setTimeout(next, 700);
+      }
     }, GOAL_SEQUENCE_MS);
   }, [playGoalAudio]);
 
@@ -602,7 +668,12 @@ export default function MatchCenterPage({
                 ))}
               </div>
             )}
+            {mainSponsor && <GoalSponsorStinger sponsor={mainSponsor} phase={sponsorStinger} />}
           </div>
+
+          {mainSponsor && (
+            <GoalSponsorRibbon sponsor={mainSponsor} visible={!!sponsorRibbon} caption={sponsorRibbon?.caption || 'Goal presented by'} />
+          )}
 
           {(ground || match.venue || validHalfMinutes(match.half_minutes) !== null || (match.match_format && match.match_format !== '11v11')) && (
             <dl className="stb-base">

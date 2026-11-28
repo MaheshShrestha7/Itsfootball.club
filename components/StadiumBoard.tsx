@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import SponsorLogo from '@/components/SponsorLogo';
 import { DATE_LOCALE, SITE_TIME_ZONE } from '@/lib/dates';
 import { lampRows } from '@/lib/lamp-digits';
+import type { TournamentSponsor } from '@/lib/tournament-sponsors';
 
 /** A string ("3", "12", "8:00") drawn in lamps */
 export function Lamps({ text, hot }: { text: string; hot?: boolean }) {
@@ -35,6 +37,73 @@ export function useKickoffParts(value: string | undefined): { clock: string; suf
 }
 
 export const GOAL_SEQUENCE_MS = 4200;
+export const GOAL_STINGER_MS = 2200;
+export const GOAL_RIBBON_MS = 8000;
+
+export type StingerPhase = 'idle' | 'in' | 'out';
+
+function SponsorBadge({ sponsor, size, interactive }: { sponsor: TournamentSponsor; size: 'lg' | 'sm'; interactive: boolean }) {
+  const hasLogo = !!sponsor.logo_url;
+  const cls = `stb-sponsor-badge is-${size}${hasLogo ? '' : ' no-logo'}`;
+  const content = (
+    <>
+      {hasLogo && (
+        <SponsorLogo
+          src={sponsor.logo_url!}
+          name={sponsor.name}
+          height={size === 'lg' ? 32 : 20}
+          loading="eager"
+          style={{ maxWidth: size === 'lg' ? 140 : 84 }}
+        />
+      )}
+      <span className="stb-sponsor-name">{sponsor.name}</span>
+    </>
+  );
+  return sponsor.website_url ? (
+    <a className={cls} href={sponsor.website_url} target="_blank" rel="noopener noreferrer sponsored" tabIndex={interactive ? undefined : -1}>
+      {content}
+    </a>
+  ) : (
+    <span className={cls}>{content}</span>
+  );
+}
+
+/**
+ * Tournament main sponsor stinger: wipes across the board's middle right after the LED "GOAL!"
+ * sequence, then clears so the new score relights underneath.
+ */
+export function GoalSponsorStinger({ sponsor, phase }: { sponsor: TournamentSponsor; phase: StingerPhase }) {
+  const domain = sponsor.website_url ? sponsor.website_url.replace(/^https?:\/\//i, '').replace(/\/$/, '') : '';
+  const visible = phase === 'in';
+  return (
+    <div
+      className={`stb-stinger${phase === 'in' ? ' is-in' : phase === 'out' ? ' is-out' : ''}`}
+      aria-hidden={!visible}
+    >
+      <span className="stb-stinger-kicker">Goal · Presented by</span>
+      <SponsorBadge sponsor={sponsor} size="lg" interactive={visible} />
+      <span className="stb-stinger-sub">
+        Official Main Sponsor{domain ? <> · <b>{domain}</b></> : null}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Settled goal sponsor ribbon: sits beneath the scorers for 8 seconds after the stinger clears
+ * (or immediately under prefers-reduced-motion) so visitors can tap through without blocking the score.
+ */
+export function GoalSponsorRibbon({ sponsor, visible, caption }: { sponsor: TournamentSponsor; visible: boolean; caption: string }) {
+  return (
+    <div className={`stb-sponsor-ribbon${visible ? ' is-on' : ''}`} aria-hidden={!visible}>
+      <span className="stb-sponsor-ribbon-label">
+        <span className="stb-sponsor-ribbon-dot" aria-hidden="true" />
+        <span>{caption}</span>
+      </span>
+      <SponsorBadge sponsor={sponsor} size="sm" interactive={visible} />
+    </div>
+  );
+}
 
 /**
  * The goal sequence: the board's middle becomes one lamp screen. Three floodlight strobes, "GOAL!"
