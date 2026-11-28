@@ -21,7 +21,9 @@ import { HOMEPAGE_FAQS } from '@/lib/schema';
 import { matchPath, newsPath } from '@/lib/slugs';
 import LocalTime from '@/components/LocalTime';
 import type { HomeDemoClub, HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
+import type { HomePulseItem } from '@/lib/home-pulse';
 import FootballBand from '@/components/FootballBand';
+import HomeNewsRail from '@/components/HomeNewsRail';
 import RoleCards from '@/components/RoleCards';
 
 interface DugoutEvent {
@@ -83,7 +85,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 /** Club blocks shown before "See all clubs" takes the last slot */
 const HOME_CLUB_BLOCKS = 12;
 
-export default function PlatformHomePage({ latestNews = [], latestPhotos = [], results = [], upcoming = [], demoClub: pickedDemo = null }: { latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[]; demoClub?: HomeDemoClub | null }) {
+export default function PlatformHomePage({ latestNews = [], latestPhotos = [], results = [], upcoming = [], demoClub: pickedDemo = null, pulse = [] }: { latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[]; demoClub?: HomeDemoClub | null; pulse?: HomePulseItem[] }) {
   const router = useRouter();
   const { clubs: allClubs, matches } = useClub();
   // Tournament-only clubs (public tournament pages) aren't clubs to show off
@@ -235,6 +237,7 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
   return (
     <div className="lp" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
+      <HomeNewsRail items={pulse} />
 
       {/* ================= HERO ================= */}
       <section
