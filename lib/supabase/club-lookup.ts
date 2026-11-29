@@ -481,9 +481,9 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
  */
 export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
   const now = localCutoffIso();
-  const [clubs, tournaments, finals, events, news] = await Promise.all([
+  const [clubs, tournamentsWithPin, finals, events, news] = await Promise.all([
     publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
-    publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24', 120),
+    publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at,pin_to_home_slider&order=pin_to_home_slider.desc,created_at.desc.nullslast&limit=24', 120),
     publicRows<PulseFinalMatchRow>(
       'matches?select=id,club_id,tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side,match_date,updated_at&tournament_stage=eq.final&status=eq.completed&tournament_id=not.is.null&order=match_date.desc&limit=10',
       120
@@ -491,9 +491,10 @@ export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
     publicRows<PulseEventRow>('events?select=id,club_id,title,start_time,created_at&is_public=eq.true&order=created_at.desc.nullslast&limit=12', 120),
     publicRows<PulseNewsRow>(`news_articles?select=id,club_id,title,slug,published_at&published_at=lte.${now}&order=published_at.desc&limit=12`, 120),
   ]);
+  const tournaments = tournamentsWithPin ?? (await publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24', 120)) ?? [];
   return buildHomePulse({
     clubs: clubs || [],
-    tournaments: tournaments || [],
+    tournaments,
     finals: finals || [],
     events: events || [],
     news: news || [],

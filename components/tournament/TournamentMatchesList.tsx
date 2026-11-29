@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Match } from '@/lib/supabase/types';
-import { Calendar, MapPin, Edit3, ArrowRight } from 'lucide-react';
+import { Match, TournamentParticipant } from '@/lib/supabase/types';
+import { Calendar, MapPin, Edit3, ArrowRight, Star } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
 import { compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
@@ -16,6 +16,9 @@ interface TournamentMatchesListProps {
   isAdmin?: boolean;
   /** False on public tournament pages, whose tournament-only club has no match pages */
   linkToMatch?: boolean;
+  /** Optional team list for the public "My Team" filter pill */
+  participants?: TournamentParticipant[];
+  tournamentId?: string;
 }
 
 export default function TournamentMatchesList({
@@ -24,14 +27,50 @@ export default function TournamentMatchesList({
   onSelectMatch,
   isAdmin = false,
   linkToMatch = true,
+  participants = [],
+  tournamentId,
 }: TournamentMatchesListProps) {
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [myTeam, setMyTeam] = useState<string>('all');
+
+  // Persist the visitor's followed team per tournament so it's still pinned when they check back
+  const storageKey = tournamentId && !isAdmin ? `ifc_my_team_${tournamentId}` : null;
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved && participants.some(p => p.name === saved)) setMyTeam(saved);
+    } catch {
+      // Storage unavailable
+    }
+  }, [storageKey, participants]);
+
+  const pickTeam = (name: string) => {
+    setMyTeam(name);
+    if (!storageKey) return;
+    try {
+      if (name === 'all') window.localStorage.removeItem(storageKey);
+      else window.localStorage.setItem(storageKey, name);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Extract available stages (in tournament order)
   const availableStages = Array.from(new Set([...matches].sort(compareTournamentMatches).map(m => m.tournament_stage || 'group')));
 
-  const filteredMatches = matches
+  const teamMatches = myTeam === 'all'
+    ? matches
+    : matches.filter(m => m.home_team_name === myTeam || m.away_team_name === myTeam);
+
+  const nextForMyTeam = myTeam !== 'all'
+    ? [...teamMatches]
+        .sort(compareTournamentMatches)
+        .find(m => m.status === 'live' || m.status === 'halftime' || m.status === 'upcoming')
+    : undefined;
+
+  const filteredMatches = teamMatches
     .filter(m => {
       if (stageFilter !== 'all' && (m.tournament_stage || 'group') !== stageFilter) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
@@ -64,6 +103,68 @@ export default function TournamentMatchesList({
 
   return (
     <div>
+      {/* Follow My Team Strip (public tournament Games tab) */}
+      {!isAdmin && participants.length > 1 && (
+        <div className="tp-myteam-wrap">
+          <div className="tp-myteam-row" role="group" aria-label="Follow a team">
+            <button
+              type="button"
+              className={`tp-myteam-pill${myTeam === 'all' ? ' is-active' : ''}`}
+              onClick={() => pickTeam('all')}
+            >
+              All teams
+            </button>
+            {participants.map(p => (
+              <button
+                key={p.id}
+                type="button"
+                className={`tp-myteam-pill${myTeam === p.name ? ' is-active' : ''}`}
+                onClick={() => pickTeam(p.name)}
+              >
+                {myTeam === p.name && <Star size={11} aria-hidden="true" fill="currentColor" />}
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
+
+          {nextForMyTeam && (
+            <div className="tp-myteam-pin">
+              <div className="tp-myteam-pin-top">
+                <span>
+                  <Star size={11} aria-hidden="true" fill="currentColor" />{' '}
+                  {nextForMyTeam.status === 'live' || nextForMyTeam.status === 'halftime'
+                    ? `On pitch now · ${myTeam}`
+                    : `Next up · ${myTeam}`}
+                </span>
+                {nextForMyTeam.pitch_label && <b>{nextForMyTeam.pitch_label}</b>}
+              </div>
+              <div className="tp-myteam-pin-main">
+                <span>
+                  {nextForMyTeam.home_team_name}{' '}
+                  {nextForMyTeam.status === 'upcoming'
+                    ? 'vs'
+                    : `${nextForMyTeam.home_score ?? 0}–${nextForMyTeam.away_score ?? 0}`}{' '}
+                  {nextForMyTeam.away_team_name}
+                </span>
+                {linkToMatch && (
+                  <Link href={matchPath(clubSlug, nextForMyTeam)} className="tp-myteam-pin-link">
+                    Match <ArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              <div className="tp-myteam-pin-meta">
+                {nextForMyTeam.status === 'live'
+                  ? <>Live <LiveMinute match={nextForMyTeam} />&apos;</>
+                  : nextForMyTeam.status === 'halftime'
+                    ? 'Half-time'
+                    : fixtureWhenLabel(nextForMyTeam) || 'Time TBC'}
+                {nextForMyTeam.venue ? ` · ${nextForMyTeam.venue}` : ''}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Filter Bar */}
       <div
         style={{

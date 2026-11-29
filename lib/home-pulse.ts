@@ -15,6 +15,8 @@ export interface HomePulseItem {
   clubName: string;
   /** Hosting / source club's crest URL (null falls back to DEFAULT_CREST) */
   clubLogo: string | null;
+  /** Pinned tournaments surface first in the homepage top slider */
+  pinned?: boolean;
 }
 
 export interface PulseClubRow {
@@ -35,6 +37,7 @@ export interface PulseTournamentRow {
   start_date?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  pin_to_home_slider?: boolean | null;
 }
 
 export interface PulseFinalMatchRow {
@@ -136,6 +139,7 @@ export function buildHomePulse({
       at: f.updated_at || f.match_date,
       clubName: clubDisplayName(club),
       clubLogo: club.logo_url || null,
+      pinned: !!tourney.pin_to_home_slider,
     });
   }
 
@@ -159,16 +163,17 @@ export function buildHomePulse({
     if (crownedTournamentIds.has(t.id)) continue;
     const club = clubById.get(t.club_id);
     if (!club) continue;
-    const verb = t.status === 'in_progress' || t.status === 'active' ? 'is underway' : 'announced';
+    const verb = t.status === 'in_progress' || t.status === 'active' || t.status === 'ongoing' ? 'is underway' : 'announced';
     raw.push({
       id: `tournament-${t.id}`,
       kind: 'tournament',
-      tag: 'Tournament',
+      tag: t.pin_to_home_slider ? 'Featured' : 'Tournament',
       text: `${t.name} ${verb}`,
       href: tournamentHref(club, t.id),
       at: t.created_at || t.start_date || t.updated_at || '',
       clubName: clubDisplayName(club),
       clubLogo: club.logo_url || null,
+      pinned: !!t.pin_to_home_slider,
     });
   }
 
@@ -204,13 +209,13 @@ export function buildHomePulse({
     });
   }
 
-  // Sort newest-first, then enforce per-kind cap so the rail always has a balanced mix
-  raw.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  // Pinned tournaments first, then newest-first, enforcing per-kind cap for non-pinned items
+  raw.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.at || '').localeCompare(a.at || ''));
   const counts: Record<HomePulseKind, number> = { club: 0, tournament: 0, winner: 0, event: 0, news: 0 };
   const out: HomePulseItem[] = [];
   for (const item of raw) {
     if (!item.text.trim()) continue;
-    if (counts[item.kind] >= maxPerKind) continue;
+    if (!item.pinned && counts[item.kind] >= maxPerKind) continue;
     counts[item.kind]++;
     out.push(item);
     if (out.length >= limit) break;
