@@ -30,9 +30,9 @@ interface Props {
 }
 
 const FORMAT_LABELS: { id: TournamentGraphicFormat; label: string; hint: string }[] = [
-  { id: 'post', label: '4:5 Post', hint: '1080 × 1350 · Instagram / WhatsApp' },
-  { id: 'story', label: '9:16 Story', hint: '1080 × 1920 · Stories / Status' },
-  { id: 'square', label: '1:1 Square', hint: '1080 × 1080 · Facebook / Feed' },
+  { id: 'post', label: '4:5 Post', hint: 'Instagram / WhatsApp' },
+  { id: 'story', label: '9:16 Story', hint: 'Stories / Status' },
+  { id: 'square', label: '1:1 Square', hint: 'Facebook / Feed' },
 ];
 
 export default function TournamentGraphicModal({
