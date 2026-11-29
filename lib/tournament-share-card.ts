@@ -487,25 +487,41 @@ function drawBadgeOrb(
   r: number,
   initials: string,
   fill: string,
+  ringColor?: string,
 ) {
   ctx.save();
+  // Soft elevation shadow behind the circular medallion
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+  ctx.shadowBlur = Math.round(r * 0.45);
+  ctx.shadowOffsetY = Math.round(r * 0.14);
+  ctx.fillStyle = img ? '#FFFFFF' : fill;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
   if (img) {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    drawContain(ctx, img, cx, cy, r * 1.55);
+    drawContain(ctx, img, cx, cy, r * 1.68);
   } else {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `900 ${Math.round(r * 0.85)}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(initials.slice(0, 3).toUpperCase(), cx, cy + 1);
+    ctx.fillText(initials.slice(0, 3).toUpperCase(), cx, cy + 2);
   }
+  ctx.restore();
+
+  // Crisp circular border ring so the circle boundary stays unmistakable on both dark and light surfaces
+  ctx.save();
+  ctx.strokeStyle = ringColor || 'rgba(15, 23, 42, 0.16)';
+  ctx.lineWidth = Math.max(2, Math.round(r * 0.06));
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -843,44 +859,82 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
   if (template === 'promo') {
     const shown = participants.slice(0, format === 'story' ? 16 : 12);
-    const cols = shown.length <= 6 ? 3 : 4;
-    const rows = Math.max(1, Math.ceil(shown.length / cols));
-    const gap = 16;
-    const tileW = (W - PAD * 2 - gap * (cols - 1)) / cols;
-    const tileH = Math.min(180, (bodyH - gap * (rows - 1)) / rows);
-    const startY = bodyTop + Math.max(0, (bodyH - (tileH * rows + gap * (rows - 1))) / 2);
-
-    shown.forEach((p, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const tx = PAD + col * (tileW + gap);
-      const ty = startY + row * (tileH + gap);
-      ctx.fillStyle = T.stripBg;
-      ctx.fillRect(tx, ty, tileW, tileH);
-      ctx.fillStyle = T.accent;
-      ctx.fillRect(tx, ty + tileH - 6, tileW, 6);
-      const orbR = Math.min(36, tileH * 0.24);
-      drawBadgeOrb(
-        ctx,
-        teamCrestMap.get(p.id) ?? null,
-        tx + tileW / 2,
-        ty + tileH * 0.4,
-        orbR,
-        p.short_name || p.name,
-        hex(p.color, clubPrimary),
-      );
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `800 24px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(ellipsize(ctx, p.name.toUpperCase(), tileW - 18), tx + tileW / 2, ty + tileH * 0.78);
-    });
-
     if (shown.length === 0) {
       ctx.fillStyle = T.muted;
       ctx.font = `700 32px ${DISPLAY_FONT}`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText('ADD PARTICIPATING TEAMS TO POPULATE THE CREST GRID', W / 2, bodyTop + bodyH / 2);
+    } else {
+      // Hallmark balanced row splits (e.g. 1->1, 2->2, 3->3, 4->2+2, 5->3+2, 6->3+3, 7->4+3, 8->4+4)
+      const cols = shown.length <= 3 ? shown.length : shown.length === 4 ? 2 : shown.length <= 6 ? 3 : 4;
+      const rowChunks: TournamentParticipant[][] = [];
+      for (let i = 0; i < shown.length; i += cols) {
+        rowChunks.push(shown.slice(i, i + cols));
+      }
+
+      const orbR =
+        shown.length <= 2 ? 92
+        : shown.length <= 4 ? 76
+        : shown.length <= 8 ? 62
+        : shown.length <= 12 ? 52
+        : 46;
+      const labelSpace = shown.length <= 4 ? 68 : 56;
+      const rowGap = shown.length <= 4 ? 38 : 26;
+      const colGap = shown.length <= 2 ? 64 : shown.length <= 4 ? 44 : 26;
+      const cellW = Math.min(260, (W - PAD * 2 - colGap * (cols - 1)) / cols);
+      const rowBlockH = orbR * 2 + labelSpace;
+
+      const headerH = shown.length >= 2 ? 42 : 0;
+      const totalGridH = headerH + rowChunks.length * rowBlockH + Math.max(0, rowChunks.length - 1) * rowGap;
+      let curY = bodyTop + Math.max(8, (bodyH - totalGridH) / 2);
+
+      if (shown.length >= 2) {
+        ctx.fillStyle = T.accent;
+        ctx.font = `900 22px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${shown.length} PARTICIPATING CLUBS`, W / 2, curY);
+        curY += headerH;
+      }
+
+      const ringTone = style === 'editorial' ? 'rgba(10, 16, 32, 0.16)' : T.accent;
+      rowChunks.forEach(chunk => {
+        const rowW = chunk.length * cellW + Math.max(0, chunk.length - 1) * colGap;
+        const rowStartX = (W - rowW) / 2;
+        chunk.forEach((p, ci) => {
+          const cx = rowStartX + ci * (cellW + colGap) + cellW / 2;
+          const cy = curY + orbR;
+          drawBadgeOrb(
+            ctx,
+            teamCrestMap.get(p.id) ?? null,
+            cx,
+            cy,
+            orbR,
+            p.short_name || p.name,
+            hex(p.color, clubPrimary),
+            ringTone,
+          );
+          const nameWrap = wrapTextLines(
+            ctx,
+            p.name.toUpperCase(),
+            cellW + colGap * 0.5,
+            800,
+            shown.length <= 4 ? 32 : 25,
+            18,
+            DISPLAY_FONT,
+            2,
+          );
+          ctx.fillStyle = T.ink;
+          ctx.font = `800 ${nameWrap.fontSize}px ${DISPLAY_FONT}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          nameWrap.lines.forEach((line, li) => {
+            ctx.fillText(line, cx, cy + orbR + 14 + li * nameWrap.lineHeight);
+          });
+        });
+        curY += rowBlockH + rowGap;
+      });
     }
   } else if (template === 'groups') {
     const grouped = new Map<string, TournamentParticipant[]>();
@@ -923,12 +977,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
           ctx.fillStyle = T.divider;
           ctx.fillRect(bx + 14, ry, colW - 28, 1.5);
         }
-        drawBadgeOrb(ctx, teamCrestMap.get(p.id) ?? null, bx + 34, ry + rowH / 2, 16, p.short_name || p.name, hex(p.color, clubPrimary));
+        drawBadgeOrb(ctx, teamCrestMap.get(p.id) ?? null, bx + 40, ry + rowH / 2, 22, p.short_name || p.name, hex(p.color, clubPrimary));
         ctx.fillStyle = T.stripInk;
         ctx.font = `800 28px ${DISPLAY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, p.name.toUpperCase(), colW - 76), bx + 62, ry + rowH / 2 + 1);
+        ctx.fillText(ellipsize(ctx, p.name.toUpperCase(), colW - 88), bx + 74, ry + rowH / 2 + 1);
       });
     });
   } else if (template === 'schedule') {
@@ -976,12 +1030,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       const midLeft = PAD + 160;
       const midRight = bugX - 18;
       const midCenter = (midLeft + midRight) / 2;
-      const sideW = (midRight - midLeft) / 2 - 44;
+      const sideW = (midRight - midLeft) / 2 - 54;
       const hp = teamByName(m.home_team_name);
       const ap = teamByName(m.away_team_name);
 
-      drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, midLeft + 20, ry + rowH / 2, 18, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
-      drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, midRight - 20, ry + rowH / 2, 18, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
+      drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, midLeft + 24, ry + rowH / 2, 23, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
+      drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, midRight - 24, ry + rowH / 2, 23, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
 
       ctx.fillStyle = T.stripInk;
       ctx.font = `800 30px ${DISPLAY_FONT}`;
