@@ -1,20 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { isListedClub } from '@/lib/public-tournaments';
-import { clubInkVars } from '@/lib/theme-utils';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { MapPin, PlusCircle, Search } from 'lucide-react';
 import PlatformNavbar from '@/components/PlatformNavbar';
 import Footer from '@/components/Footer';
 import { useClub } from '@/lib/club-context';
-import { DEFAULT_BANNER, DEFAULT_CREST } from '@/lib/crest';
-import { Shield, Search, Radio, CreditCard, Settings, PlusCircle, MapPin, Users } from 'lucide-react';
-import { matchPath } from '@/lib/slugs';
+import { DEFAULT_CREST } from '@/lib/crest';
+import { isListedClub } from '@/lib/public-tournaments';
+import './clubs.css';
+
+type FilterMode = 'all' | 'live' | 'az';
 
 export default function ClubsDirectoryPage() {
   const { clubs: allClubs, matches } = useClub();
-  const clubs = allClubs.filter(isListedClub);
+  const clubs = useMemo(() => allClubs.filter(isListedClub), [allClubs]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState<FilterMode>('all');
 
   // /clubs?q=... is the search URL advertised to search engines (WebSite SearchAction on the homepage)
   useEffect(() => {
@@ -22,145 +24,178 @@ export default function ClubsDirectoryPage() {
     if (q) setSearchTerm(q);
   }, []);
 
-  const filteredClubs = clubs.filter(c =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.short_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.stadium_name.toLowerCase().includes(searchTerm.toLowerCase())
+  const liveClubIds = useMemo(
+    () => new Set(matches.filter(m => m.status === 'live' || m.status === 'halftime').map(m => m.club_id)),
+    [matches]
   );
+
+  const liveCount = useMemo(
+    () => clubs.filter(c => liveClubIds.has(c.id)).length,
+    [clubs, liveClubIds]
+  );
+
+  const filteredClubs = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    let list = clubs.filter(c =>
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      (c.short_name || '').toLowerCase().includes(q) ||
+      (c.stadium_name || '').toLowerCase().includes(q)
+    );
+    if (filter === 'live') {
+      list = list.filter(c => liveClubIds.has(c.id));
+    } else if (filter === 'az') {
+      list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    } else {
+      // Default: clubs currently playing a live match surface first
+      list = [...list].sort((a, b) => Number(liveClubIds.has(b.id)) - Number(liveClubIds.has(a.id)));
+    }
+    return list;
+  }, [clubs, searchTerm, filter, liveClubIds]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
 
-      {/* minHeight keeps the footer below the fold while the club list loads in the browser; otherwise it
-          rendered mid-screen and jumped down when the list arrived (CLS ~0.13) */}
-      <main className="container" style={{ padding: '3.5rem 1.5rem', flex: 1, minHeight: '100vh' }}>
+      {/* minHeight keeps the footer below the fold while the club list loads in the browser */}
+      <main className="container cd-main">
         {/* Header */}
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-end',
-          justifyContent: 'space-between',
-          gap: '1.5rem',
-          marginBottom: '2.5rem',
-          borderBottom: '1px solid var(--border-subtle)',
-          paddingBottom: '2rem',
-        }}>
+        <header className="cd-head">
           <div>
-            <div className="badge badge-primary" style={{ marginBottom: '0.5rem' }}>DIRECTORY</div>
-            <h1 style={{ fontSize: '2.4rem', fontWeight: 900 }}>Registered Football Clubs</h1>
-            <p style={{ color: 'var(--text-secondary)', maxWidth: '500px' }}>
-              Explore official club websites, live match-day centres, and digital passes across the network.
+            <div className="cd-eyebrow">Club Directory</div>
+            <h1 className="cd-title">Football Clubs</h1>
+            <p className="cd-sub">
+              Explore official club websites, live match centres, and digital member passes across itsfootball.club.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', width: '100%', maxWidth: '520px' }}>
-            <div style={{ position: 'relative', flex: '1 1 200px', minWidth: '180px' }}>
-              <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-              <input aria-label="Search clubs"
-                type="text"
+          <div className="cd-controls">
+            <div className="cd-search-wrap">
+              <Search size={16} aria-hidden="true" className="cd-search-icon" />
+              <input
+                aria-label="Search clubs"
+                type="search"
                 placeholder="Search by club or home ground..."
-                className="form-input touch-target"
-                style={{ paddingLeft: '2.25rem', minHeight: '44px' }}
+                className="form-input touch-target cd-search"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
               />
             </div>
 
             <Link href="/create-club" className="btn btn-primary touch-target" style={{ minHeight: '44px' }}>
-              <PlusCircle size={16} /> <span>Create Club</span>
+              <PlusCircle size={16} aria-hidden="true" />
+              <span>Create Club</span>
             </Link>
           </div>
+        </header>
+
+        {/* Filter Bar */}
+        <div className="cd-bar">
+          <div className="cd-pills" role="tablist" aria-label="Filter clubs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'all'}
+              className={`cd-pill${filter === 'all' ? ' is-active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              All clubs ({clubs.length})
+            </button>
+            {liveCount > 0 && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'live'}
+                className={`cd-pill${filter === 'live' ? ' is-active' : ''}`}
+                onClick={() => setFilter('live')}
+              >
+                <span className="pulse-dot" style={{ width: 6, height: 6, background: filter === 'live' ? 'currentColor' : 'var(--c-red)' }} />
+                Live now ({liveCount})
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'az'}
+              className={`cd-pill${filter === 'az' ? ' is-active' : ''}`}
+              onClick={() => setFilter('az')}
+            >
+              A–Z
+            </button>
+          </div>
+          <span className="cd-count">
+            Showing {filteredClubs.length} {filteredClubs.length === 1 ? 'club' : 'clubs'}
+          </span>
         </div>
 
-        {/* Clubs Grid */}
-        <div className="grid-responsive-3">
-          {filteredClubs.map(club => {
-            const liveMatch = matches.find(m => m.club_id === club.id && m.status === 'live');
-
-            return (
-              <div
-                key={club.id}
-                className="glass-panel glass-panel-interactive"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  borderTop: `4px solid ${club.primary_color}`,
-                }}
-              >
-                {/* Banner & Crest */}
-                <div style={{ height: '130px', position: 'relative' }}>
-                  <img loading="lazy" decoding="async"
-                    src={club.banner_url || DEFAULT_BANNER}
-                    alt={`${club.name} banner`}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(var(--dk-14-20-30),0.9), transparent)' }} />
-                  {liveMatch && (
-                    <div style={{ position: 'absolute', top: '10px', right: '10px' }}>
-                      <span className="badge badge-live">
-                        <span className="pulse-dot" /> LIVE
-                      </span>
-                    </div>
+        {/* UEFA Crest Grid */}
+        {filteredClubs.length > 0 ? (
+          <div className="cd-grid">
+            {filteredClubs.map(club => {
+              const isLive = liveClubIds.has(club.id);
+              const subtitle = club.stadium_name || club.short_name;
+              return (
+                <Link
+                  key={club.id}
+                  href={`/${club.slug}`}
+                  className="cd-tile"
+                  style={{ '--c-brand': club.primary_color || '#10B981' } as React.CSSProperties}
+                >
+                  {isLive && (
+                    <span className="cd-live">
+                      <span className="cd-live-dot" aria-hidden="true" />
+                      LIVE
+                    </span>
                   )}
-                  <div style={{ position: 'absolute', bottom: '12px', left: '16px', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <img loading="lazy" decoding="async" width={44} height={44}
+
+                  <span className="cd-crest">
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      width={60}
+                      height={60}
                       src={club.logo_url || DEFAULT_CREST}
                       alt={`${club.name} crest`}
-                      style={{
-                        width: '44px',
-                        height: '44px',
-                        borderRadius: '10px',
-                        border: `2px solid ${club.primary_color}`,
-                        objectFit: 'cover',
+                      onError={e => {
+                        const img = e.currentTarget;
+                        if (img.src !== DEFAULT_CREST) img.src = DEFAULT_CREST;
                       }}
                     />
-                    <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>{club.name}</h3>
-                      <span className="text-meta">{club.short_name} • Est. {club.founded_year}</span>
-                    </div>
-                  </div>
-                </div>
+                  </span>
 
-                {/* Details */}
-                <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
-                  <div>
-                    <div style={{ fontStyle: 'italic', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                      &ldquo;{club.motto}&rdquo;
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                      <div className="row">
-                        <MapPin size={14} color={club.primary_color} />
-                        <span>{club.stadium_name}</span>
-                      </div>
-                      <div>
-                        Web: <code className="club-theme-root" style={{ ...clubInkVars(club.primary_color), color: 'var(--club-ink)' }}>/{club.slug}</code>
-                      </div>
-                    </div>
+                  <div className="cd-info">
+                    <h2 className="cd-name">{club.name}</h2>
+                    {subtitle && (
+                      <span className="cd-ground">
+                        {club.stadium_name && <MapPin size={12} aria-hidden="true" style={{ flexShrink: 0 }} />}
+                        <span>{subtitle}</span>
+                      </span>
+                    )}
                   </div>
-
-                  {/* Actions */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                    <Link href={`/${club.slug}`} className="btn btn-primary btn-sm">
-                      Public Page
-                    </Link>
-                    <Link href={liveMatch ? matchPath(club.slug, liveMatch) : `/${club.slug}#fixtures`} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <Radio size={14} color="var(--c-red)" /> Match Centre
-                    </Link>
-                    <Link href={`/${club.slug}/member`} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <CreditCard size={14} color={club.primary_color} /> Member Pass
-                    </Link>
-                    <Link href={`/${club.slug}#squad`} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <Users size={14} /> Squad Roster
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="cd-empty">
+            <p style={{ margin: 0, fontSize: '0.92rem' }}>
+              {searchTerm.trim()
+                ? `No clubs found matching "${searchTerm.trim()}".`
+                : filter === 'live'
+                  ? 'No clubs have a live match right now.'
+                  : 'No clubs listed yet.'}
+            </p>
+            {(searchTerm.trim() || filter !== 'all') && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => { setSearchTerm(''); setFilter('all'); }}
+              >
+                Show all clubs
+              </button>
+            )}
+          </div>
+        )}
       </main>
 
       <Footer />
