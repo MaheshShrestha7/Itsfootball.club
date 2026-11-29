@@ -394,11 +394,14 @@ export async function findHomeDemoClub(): Promise<HomeDemoClub | null> {
   return club?.is_active && club.slug ? { slug: club.slug, name: club.name } : null;
 }
 
+/** +14h UTC buffer covers up to UTC+14 (AU/NZ) so same-day local articles/dates are never hidden by UTC lag */
+const localCutoffIso = () => `${new Date(Date.now() + 14 * 3600_000).toISOString().slice(0, 13)}:59:59Z`;
+
 export async function listLatestClubContent(limit = 12): Promise<{ news: LatestNewsRow[]; photos: LatestPhotoRow[] }> {
-  const now = `${new Date().toISOString().slice(0, 13)}:59:59Z`;
+  const now = localCutoffIso();
   const [news, photos] = await Promise.all([
-    publicRows<LatestNewsRow>(`news_articles?select=id,club_id,title,slug,summary,cover_image_url,author_name,tags,published_at&published_at=lte.${now}&order=published_at.desc&limit=${limit}`, 300),
-    publicRows<LatestPhotoRow>(`media_gallery?select=id,club_id,title,media_url,thumbnail_url,album_name,created_at&media_type=eq.image&order=created_at.desc.nullslast&limit=${limit}`, 300),
+    publicRows<LatestNewsRow>(`news_articles?select=id,club_id,title,slug,summary,cover_image_url,author_name,tags,published_at&published_at=lte.${now}&order=published_at.desc&limit=${limit}`, 60),
+    publicRows<LatestPhotoRow>(`media_gallery?select=id,club_id,title,media_url,thumbnail_url,album_name,created_at&media_type=eq.image&order=created_at.desc.nullslast&limit=${limit}`, 60),
   ]);
   return { news: news || [], photos: photos || [] };
 }
@@ -427,7 +430,9 @@ export interface HomeResultRow {
 }
 
 const RESULT_COLUMNS = 'id,club_id,slug,team_id,match_type,tournament_id,status,home_score,away_score,home_team_name,away_team_name,home_team_logo,away_team_logo,match_date,current_minute';
-// Club games only: in-house games and tournament fixtures aren't the club's results
+// Non-internal games (club fixtures + tournament matches); in-house scrimmages stay off the platform board
+const PUBLIC_RESULTS_FILTER = 'or=(match_type.is.null,match_type.neq.internal)';
+// Upcoming fixtures on the homepage still exclude internal scrimmages and unscheduled tournament slots
 const CLUB_GAMES = 'tournament_id=is.null&or=(match_type.is.null,match_type.neq.internal)';
 
 /**
@@ -437,8 +442,8 @@ const CLUB_GAMES = 'tournament_id=is.null&or=(match_type.is.null,match_type.neq.
 export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
   type Row = Omit<HomeResultRow, 'team_name' | 'scores_hidden'>;
   const [live, done] = await Promise.all([
-    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=in.(live,halftime)&${CLUB_GAMES}&order=match_date.desc&limit=20`, 30),
-    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=eq.completed&match_date=lte.${new Date().toISOString().slice(0, 13)}:59:59Z&${CLUB_GAMES}&order=match_date.desc&limit=${limit}`, 120),
+    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=in.(live,halftime)&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=20`, 30),
+    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=${limit}`, 60),
   ]);
   const rows = [...(live || []), ...(done || [])];
   if (!rows.length) return [];
@@ -460,9 +465,9 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
   const [games, events] = await Promise.all([
     publicRows<{ id: string; club_id: string; slug?: string | null; match_date: string; home_team_name: string; away_team_name: string; venue: string | null }>(
-      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 300),
+      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
     publicRows<{ id: string; club_id: string; title: string; start_time: string; location: string | null }>(
-      `events?select=id,club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 300),
+      `events?select=id,club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120),
   ]);
   return [
     ...(games || []).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
@@ -475,7 +480,7 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
  * tournament winners, public events and club news — each attributed to its hosting club's crest.
  */
 export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
-  const now = `${new Date().toISOString().slice(0, 13)}:59:59Z`;
+  const now = localCutoffIso();
   const [clubs, tournaments, finals, events, news] = await Promise.all([
     publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
     publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24', 120),
