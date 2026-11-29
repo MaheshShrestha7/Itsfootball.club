@@ -30,6 +30,7 @@ import { TournamentSponsorsAdmin } from '@/components/tournament/TournamentSpons
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import FairPlayTable from '@/components/tournament/FairPlayTable';
 import { topScorers } from '@/lib/tournament-stats';
+import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
 import '@/components/tournament/hosted.css';
 
 // Inline and on the app's own tokens, not the admin's classes: this screen also shows on
@@ -49,9 +50,12 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const {
     clubs,
     selectClubBySlug,
+    updateClubBranding,
     tournaments,
     tournamentParticipants,
     matches,
+    news,
+    events,
     updateMatch,
     generateTournamentTiesheet,
     updateTournamentMatchScore,
@@ -308,23 +312,58 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                 <span>More</span>
               </summary>
               <div className="ht-redo-menu">
-                {!isEvent && (
-                  <button
-                    type="button"
-                    className="ht-more-item"
-                    onClick={fromMenu(() => {
-                      const next = !tournament.pin_to_home_slider;
-                      updateTournament(tournament.id, { pin_to_home_slider: next });
-                      showFeedback('success', next ? 'Pinned to the itsfootball.club homepage top slider.' : 'Unpinned from the homepage top slider.');
-                    })}
-                  >
-                    <Pin size={14} aria-hidden="true" />
-                    <span>
-                      {tournament.pin_to_home_slider ? 'Unpin from homepage slider' : 'Pin to homepage slider'}
-                      <small>{tournament.pin_to_home_slider ? 'Currently featured at the front of the homepage rail' : 'Feature this tournament first on itsfootball.club'}</small>
-                    </span>
-                  </button>
-                )}
+                {!isEvent && (() => {
+                  const pinnedToClubHero = (club.hero_pinned_items || []).some(
+                    p => p.type === 'tournament' && p.target_id === tournament.id
+                  );
+                  return (
+                    <button
+                      type="button"
+                      className="ht-more-item"
+                      onClick={fromMenu(() => {
+                        const existing = (club.hero_pinned_items && club.hero_pinned_items.length > 0)
+                          ? club.hero_pinned_items
+                          : getDefaultHeroPinnedItems(club, matches, news, events);
+                        const next = pinnedToClubHero
+                          ? existing.filter(p => !(p.type === 'tournament' && p.target_id === tournament.id))
+                          : [
+                              {
+                                id: `pin-tournament-${tournament.id}-${Date.now()}`,
+                                type: 'tournament' as const,
+                                target_id: tournament.id,
+                                title: tournament.name,
+                                subtitle: [tournament.venue || club.stadium_name, tournament.season ? `Season ${tournament.season}` : ''].filter(Boolean).join(' · '),
+                                badge: `TOURNAMENT${tournament.season ? ` • ${tournament.season}` : ''}`,
+                                image_url: tournament.banner_url || '',
+                                cta_label: 'Open tournament hub',
+                                cta_link: `/${club.slug}/tournaments/${tournament.id}`,
+                                is_active: true,
+                                order: 1,
+                              },
+                              ...existing,
+                            ];
+                        const ordered = next.map((item, idx) => ({ ...item, order: idx + 1 }));
+                        updateClubBranding(club.id, { hero_pinned_items: ordered });
+                        showFeedback(
+                          'success',
+                          pinnedToClubHero
+                            ? `Unpinned "${tournament.name}" from ${club.short_name || club.name}'s home page slider.`
+                            : `Pinned "${tournament.name}" to the top of ${club.short_name || club.name}'s home page slider.`
+                        );
+                      })}
+                    >
+                      <Pin size={14} aria-hidden="true" />
+                      <span>
+                        {pinnedToClubHero ? 'Unpin from club home slider' : 'Pin to club home slider'}
+                        <small>
+                          {pinnedToClubHero
+                            ? `Showing in ${club.short_name || club.name}'s hero slider`
+                            : `Add as a slide on ${club.short_name || club.name}'s home page`}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })()}
                 {family.length > 0 && (
                   <button type="button" className="ht-more-item" onClick={fromMenu(() => setAddAgeGroup(true))}>
                     <Plus size={14} aria-hidden="true" />

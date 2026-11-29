@@ -20,7 +20,7 @@ export type SponsorSizeScale = 'auto' | 'xl' | 'lg' | 'md' | 'sm';
 export type SponsorPackageStatus = 'prospect' | 'confirmed' | 'paid' | 'expired' | 'cancelled';
 export type InquiryType = 'General Inquiry' | 'Player Trial' | 'Sponsorship' | 'Media Request' | 'Youth Academy' | 'Friendly Match';
 
-export type HeroPinType = 'event' | 'fixture' | 'news' | 'image';
+export type HeroPinType = 'event' | 'fixture' | 'news' | 'image' | 'tournament';
 export type SeasonStatus = 'active' | 'completed' | 'upcoming';
 export type MembershipPaymentPolicy = 'require_payment' | 'allow_waiver' | 'auto_approve' | 'auto_approve_with_waiver';
 

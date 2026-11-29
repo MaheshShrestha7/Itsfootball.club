@@ -30,9 +30,11 @@ import {
   ExternalLink,
   Newspaper,
   Image as ImageIcon,
-  CalendarPlus
+  CalendarPlus,
+  Trophy,
+  Tv,
 } from 'lucide-react';
-import { Match, ClubEvent, EventCategory, NewsArticle, isPlayerMember } from '@/lib/supabase/types';
+import { Match, ClubEvent, EventCategory, NewsArticle, Tournament, isPlayerMember } from '@/lib/supabase/types';
 import LiveMinute from '@/components/LiveMinute';
 import { defaultSeasonLabel } from '@/lib/season';
 import { clubTeamsOf, defaultTeamOf, juniorMemberIds, publicScoreHidden, teamLabel, teamMemberIds, teamOfMatch, withTeamSide } from '@/lib/teams';
@@ -72,7 +74,7 @@ const competitionName = (m: Pick<Match, 'competition' | 'match_type'>) => {
 
 interface HomeHeroSlide {
   id: string;
-  category: 'club' | 'match' | 'news' | 'event' | 'stadium' | 'image';
+  category: 'club' | 'match' | 'news' | 'event' | 'tournament' | 'stadium' | 'image';
   tabLabel: string;
   // Short category word shown on phones in place of a pinned title, which would be cut off there
   phoneTabLabel?: string;
@@ -88,6 +90,7 @@ interface HomeHeroSlide {
   targetMatch?: Match;
   targetNews?: NewsArticle;
   targetEvent?: ClubEvent;
+  targetTournament?: Tournament;
 }
 
 export default function ClubPublicPage({
@@ -111,6 +114,7 @@ export default function ClubPublicPage({
     getActiveSeason,
     clubTeams,
     clubTeamMembers,
+    tournaments,
     tournamentParticipants,
   } = useClub();
 
@@ -322,6 +326,27 @@ export default function ClubPublicPage({
       ...overrides,
     });
 
+    const tournamentSlide = (t: Tournament, id: string, tabLabel: string, overrides: Partial<HomeHeroSlide> = {}): HomeHeroSlide => {
+      const tMatches = clubMatches.filter(m => m.tournament_id === t.id);
+      const tLive = tMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
+      const tTeams = tournamentParticipants.filter(p => p.tournament_id === t.id).length;
+      const metaParts = [t.venue || club.stadium_name, tTeams > 0 ? `${tTeams} teams` : ''].filter(Boolean);
+      return {
+        id,
+        category: 'tournament',
+        tabLabel,
+        phoneTabLabel: tLive > 0 ? 'Live Cup' : 'Tournament',
+        kicker: tLive > 0 ? `${tLive} live now · Tournament` : t.season ? `Tournament · ${t.season}` : 'Tournament',
+        bgImage: t.banner_url || (club.slider_images && club.slider_images[0]) || club.banner_url || '',
+        title: t.name,
+        subtitle: metaParts.join(' · '),
+        ctaLabel: 'Open tournament hub',
+        ctaLink: `/${club.slug}/tournaments/${t.id}`,
+        targetTournament: t,
+        ...overrides,
+      };
+    };
+
     const shortTab = (title: string | undefined, fallback: string) =>
       title ? (title.length > 18 ? `${title.substring(0, 16)}...` : title) : fallback;
 
@@ -350,6 +375,17 @@ export default function ClubPublicPage({
             title: item.title || e.title,
             subtitle: item.subtitle || e.description || e.location || club.stadium_name || '',
             bgImage: e.flyer_url || item.image_url || club.banner_url || '',
+          })];
+        }
+        if (item.type === 'tournament') {
+          const t = tournaments.find(x => x.id === item.target_id && x.club_id === club.id);
+          if (!t) return [];
+          return [tournamentSlide(t, item.id || `pin-tournament-${idx}`, shortTab(item.title || t.name, 'Tournament'), {
+            title: item.title || t.name,
+            ...(item.subtitle ? { subtitle: item.subtitle } : {}),
+            bgImage: item.image_url || t.banner_url || (club.slider_images && club.slider_images[0]) || club.banner_url || '',
+            ctaLabel: item.cta_label || 'Open tournament hub',
+            ctaLink: item.cta_link || `/${club.slug}/tournaments/${t.id}`,
           })];
         }
         // Custom image / promo banner: the one slide whose wording the admin types in
@@ -403,7 +439,7 @@ export default function ClubPublicPage({
     }
     return slides;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [club, club?.hero_pinned_items, matches, liveMatch, upcomingMatches, news, featuredArticle, events, nextEvent, gallery]);
+  }, [club, club?.hero_pinned_items, matches, liveMatch, upcomingMatches, news, featuredArticle, events, nextEvent, gallery, tournaments, tournamentParticipants]);
 
   // Autoplay ticker with pause-on-hover
   useEffect(() => {
@@ -418,6 +454,10 @@ export default function ClubPublicPage({
   const heroMatch = currentSlide?.targetMatch;
   const heroNews = currentSlide?.targetNews;
   const heroEvent = currentSlide?.targetEvent;
+  const heroTournament = currentSlide?.targetTournament;
+  const heroTournamentMatches = heroTournament ? clubMatches.filter(m => m.tournament_id === heroTournament.id) : [];
+  const heroTournamentLive = heroTournamentMatches.filter(m => m.status === 'live' || m.status === 'halftime');
+  const heroTournamentTeams = heroTournament ? tournamentParticipants.filter(p => p.tournament_id === heroTournament.id).length : 0;
   const heroIsLive = heroMatch?.status === 'live' || heroMatch?.status === 'halftime';
   // The right-hand side only shows what the headline doesn't; with nothing new to add the slide takes the full width
   const heroHasSide = currentSlide?.category === 'match' ? !!heroMatch && (heroIsLive || heroMatch.id !== stripNextMatch?.id)
@@ -589,6 +629,16 @@ export default function ClubPublicPage({
                     <Link href={`/${club.slug}/calendar`} className="btn btn-secondary">Club calendar</Link>
                   </>
                 )}
+                {currentSlide.category === 'tournament' && heroTournament && (
+                  <>
+                    <Link href={currentSlide.ctaLink || `/${club.slug}/tournaments/${heroTournament.id}`} className="btn btn-primary">
+                      <Trophy size={16} aria-hidden="true" /> {currentSlide.ctaLabel || 'Open tournament hub'}
+                    </Link>
+                    <Link href={`/${club.slug}/tournaments/${heroTournament.id}/board`} className="btn btn-secondary">
+                      <Tv size={16} aria-hidden="true" /> TV board
+                    </Link>
+                  </>
+                )}
                 {currentSlide.category === 'image' && (
                   <>
                     <Link href={currentSlide.ctaLink || `/${club.slug}`} className="btn btn-primary">{currentSlide.ctaLabel || 'Find out more'}</Link>
@@ -713,6 +763,73 @@ export default function ClubPublicPage({
                   </p>
                 </div>
               ))}
+
+              {currentSlide.category === 'tournament' && heroTournament && (
+                <Link
+                  href={currentSlide.ctaLink || `/${club.slug}/tournaments/${heroTournament.id}`}
+                  className="glass-panel glass-panel-interactive"
+                  style={{ display: 'block', padding: '1.5rem', color: 'inherit', background: 'rgba(var(--dk-18-26-38), 0.92)' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {heroTournamentLive.length > 0 ? (
+                      <span className="badge badge-live">
+                        <span className="pulse-dot" /> {heroTournamentLive.length} live on pitch
+                      </span>
+                    ) : (
+                      <strong style={{ fontSize: '0.875rem', color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <Trophy size={15} aria-hidden="true" style={{ color: 'var(--c-amber)' }} />
+                        {heroTournament.status === 'completed' ? 'Completed' : heroTournament.status === 'ongoing' ? 'In progress' : 'Upcoming cup'}
+                      </strong>
+                    )}
+                    {heroTournament.season && <span className="text-note">Season {heroTournament.season}</span>}
+                  </div>
+
+                  {heroTournamentLive.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1.15rem' }}>
+                      {heroTournamentLive.slice(0, 2).map(m => (
+                        <div key={m.id} style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+                          padding: '0.55rem 0.7rem', borderRadius: '8px',
+                          background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.08)',
+                          fontSize: '0.84rem', fontWeight: 700,
+                        }}>
+                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {m.home_team_name} vs {m.away_team_name}
+                          </span>
+                          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 900, color: 'var(--c-amber)', flexShrink: 0 }}>
+                            {m.home_score} - {m.away_score}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '1.15rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                      {heroTournament.venue && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <MapPin size={14} aria-hidden="true" />
+                          <span>{heroTournament.venue}</span>
+                        </div>
+                      )}
+                      {heroTournament.start_date && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <Calendar size={14} aria-hidden="true" />
+                          <LocalTime value={heroTournament.start_date} options={SHORT_DATE} />
+                        </div>
+                      )}
+                      {heroTournamentTeams > 0 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <Users size={14} aria-hidden="true" />
+                          <span>{heroTournamentTeams} teams · {heroTournamentMatches.length} {heroTournamentMatches.length === 1 ? 'match' : 'matches'}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <span className="btn btn-primary btn-sm" style={{ width: '100%' }}>
+                    {heroTournamentLive.length > 0 ? 'Follow live scores & tables' : 'Fixtures, standings & bracket'}
+                  </span>
+                </Link>
+              )}
 
               {currentSlide.category === 'stadium' && (
                 <a
