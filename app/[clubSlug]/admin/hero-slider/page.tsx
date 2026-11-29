@@ -3,7 +3,7 @@
 import React, { useState, useEffect, use, useMemo } from 'react';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
-import { HeroSliderPinnedItem, HeroPinType, ClubEvent, Match, NewsArticle } from '@/lib/supabase/types';
+import { HeroSliderPinnedItem, HeroPinType, ClubEvent, Match, NewsArticle, Tournament } from '@/lib/supabase/types';
 import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
 import {
   Calendar,
@@ -46,6 +46,7 @@ export default function AdminHeroSliderPage({
     events,
     matches,
     news,
+    tournaments,
     isHydrated
   } = useClub();
 
@@ -54,6 +55,7 @@ export default function AdminHeroSliderPage({
   const clubEvents = useMemo(() => events.filter(e => e.club_id === club?.id), [events, club?.id]);
   const clubMatches = useMemo(() => matches.filter(m => m.club_id === club?.id), [matches, club?.id]);
   const clubNews = useMemo(() => news.filter(n => n.club_id === club?.id), [news, club?.id]);
+  const clubTournaments = useMemo(() => tournaments.filter(t => t.club_id === club?.id), [tournaments, club?.id]);
 
   // Local state for pinned items
   const [pinnedItems, setPinnedItems] = useState<HeroSliderPinnedItem[]>([]);
@@ -210,6 +212,31 @@ export default function AdminHeroSliderPage({
       order: pinnedItems.length + 1,
     };
     persistPinnedItems([...pinnedItems, newPin], `Pinned "${article.title}" to the home page`);
+  };
+
+  // Pin a tournament
+  const handlePinTournament = (t: Tournament) => {
+    const existing = pinnedItems.find(p => p.type === 'tournament' && p.target_id === t.id);
+    if (existing) {
+      handleRemove(existing.id);
+      return;
+    }
+    const newPin: HeroSliderPinnedItem = {
+      id: `pin-tournament-${t.id}-${Date.now()}`,
+      type: 'tournament',
+      target_id: t.id,
+      title: t.name,
+      subtitle: [t.venue || club.stadium_name, t.season ? `Season ${t.season}` : ''].filter(Boolean).join(' · '),
+      badge: `TOURNAMENT${t.season ? ` • ${t.season}` : ''}`,
+      image_url: t.banner_url || '',
+      cta_label: 'Open tournament hub',
+      cta_link: `/${club.slug}/tournaments/${t.id}`,
+      is_active: true,
+      order: 1,
+    };
+    const next = [newPin, ...pinnedItems];
+    next.forEach((item, idx) => (item.order = idx + 1));
+    persistPinnedItems(next, `Pinned "${t.name}" to the club home slider`);
   };
 
   // Add custom image banner
@@ -663,6 +690,7 @@ export default function AdminHeroSliderPage({
             marginBottom: '1.25rem'
           }}>
             {[
+              { type: 'tournament' as const, label: 'Tournaments', icon: Trophy, count: clubTournaments.length },
               { type: 'event' as const, label: 'Events', icon: Calendar, count: clubEvents.length },
               { type: 'fixture' as const, label: 'Fixtures', icon: Radio, count: clubMatches.length },
               { type: 'news' as const, label: 'News', icon: FileText, count: clubNews.length },
@@ -707,6 +735,71 @@ export default function AdminHeroSliderPage({
               );
             })}
           </div>
+
+          {/* Tab 0: Tournaments Library */}
+          {pickerTab === 'tournament' && (
+            <div className="stack stack-sm">
+              {clubTournaments.length === 0 ? (
+                <p className="text-note">No tournaments found for this club.</p>
+              ) : (
+                clubTournaments.map(t => {
+                  const isPinned = pinnedItems.some(p => p.type === 'tournament' && p.target_id === t.id);
+                  return (
+                    <div
+                      key={t.id}
+                      style={{
+                        background: 'var(--bg-surface)',
+                        border: '1px solid',
+                        borderColor: isPinned ? 'var(--color-accent-line)' : 'var(--border-subtle)',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '1rem'
+                      }}
+                    >
+                      <div style={{ overflow: 'hidden' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
+                          <span className="admin-pill" style={{ textTransform: 'capitalize' }}>
+                            {t.status}
+                          </span>
+                          {t.season && (
+                            <span className="text-meta">
+                              Season {t.season}
+                            </span>
+                          )}
+                        </div>
+                        <h4 style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: '0.2rem', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                          {t.name}
+                        </h4>
+                        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                          {t.venue || club.stadium_name || 'Club hosted tournament'}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => handlePinTournament(t)}
+                        className={`btn btn-sm ${isPinned ? 'btn-secondary' : 'btn-primary'}`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          flexShrink: 0,
+                          fontSize: '0.75rem',
+                          borderColor: isPinned ? 'var(--color-accent)' : undefined,
+                          color: isPinned ? 'var(--c-green)' : undefined
+                        }}
+                      >
+                        {isPinned ? <Check size={14} /> : <Plus size={14} />}
+                        <span>{isPinned ? 'Pinned' : 'Pin to Hero'}</span>
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {/* Tab 1: Events Library */}
           {pickerTab === 'event' && (
