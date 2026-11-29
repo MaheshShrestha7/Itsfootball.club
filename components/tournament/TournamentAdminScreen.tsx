@@ -12,7 +12,7 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, Shuffle, RefreshCw, Plus, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, Shuffle, RefreshCw, Plus, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
@@ -26,11 +26,13 @@ import { useHostedTournamentsReady, useKnockoutStartReady } from '@/lib/use-even
 import { ageGroupFamily, ageGroupLabel } from '@/lib/hosted-tournaments';
 import GuestTeamsPanel from '@/components/tournament/GuestTeamsPanel';
 import PitchScorersModal from '@/components/tournament/PitchScorersModal';
+import TournamentGraphicModal from '@/components/tournament/TournamentGraphicModal';
 import { TournamentSponsorsAdmin } from '@/components/tournament/TournamentSponsors';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import FairPlayTable from '@/components/tournament/FairPlayTable';
 import { topScorers } from '@/lib/tournament-stats';
 import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
+import { SITE_URL } from '@/lib/slugs';
 import '@/components/tournament/hosted.css';
 
 // Inline and on the app's own tokens, not the admin's classes: this screen also shows on
@@ -96,6 +98,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [runSheet, setRunSheet] = useState(() => !tabParam && initialIsOngoing && initialMatches.length > 0);
   const [scorersOpen, setScorersOpen] = useState(false);
+  const [graphicOpen, setGraphicOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackTone, setFeedbackTone] = useState<'success' | 'error'>('success');
   const [addTeamModalOpen, setAddTeamModalOpen] = useState(false);
@@ -282,6 +285,10 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
               <span>Pitch scorers</span>
             </button>
           )}
+          <button type="button" onClick={() => setGraphicOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Create shareable broadcast graphics for Instagram, WhatsApp and Facebook">
+            <ImageIcon size={14} aria-hidden="true" />
+            <span>Share graphic</span>
+          </button>
           {reviewsReady && !isEvent && tourneyMatches.some(m => m.status === 'completed') && (
             <Link href={`/${club.slug}/admin/match-center/cup-review?tournament=${tournament.id}`} className="btn btn-sm btn-secondary" style={actionBtn} title="Every game's match review together (coaches and admins only)">
               <NotebookPen size={14} aria-hidden="true" />
@@ -801,6 +808,20 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           tournamentName={tournament.name}
           pitches={Array.from(new Set(tourneyMatches.map(m => m.pitch_label).filter((p): p is string => !!p)))}
           onClose={() => setScorersOpen(false)}
+        />
+      )}
+      {graphicOpen && (
+        <TournamentGraphicModal
+          open={graphicOpen}
+          onClose={() => setGraphicOpen(false)}
+          club={club}
+          tournament={tournament}
+          participants={participants}
+          matches={tourneyMatches}
+          standings={getTournamentStandings(tournament.id)}
+          scorers={topScorers(tourneyMatches, matchEvents)}
+          sponsors={sponsorApi.sponsors}
+          publicUrl={`${SITE_URL}${publicHref}`}
         />
       )}
     </div>

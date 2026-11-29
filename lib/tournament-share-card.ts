@@ -1,0 +1,1242 @@
+'use client';
+
+// Broadcast-grade shareable tournament graphics drawn on an HTML5 canvas in the browser
+// (1080×1350 4:5 Post, 1080×1920 9:16 Story, 1080×1080 1:1 Square). Zero server cost.
+import {
+  CARD_SIZES,
+  crest,
+  drawContain,
+  drawCover,
+  ellipsize,
+  fit,
+  hex,
+  kickoff,
+  loadImage,
+  paintPattern,
+  paintShade,
+  roundRect,
+  type CardFormat,
+} from '@/lib/share-card';
+import { POSTER_STYLES, type PosterStyle } from '@/lib/event-fixtures-poster';
+import { titleSponsor, sponsorSize, inOrder, type TournamentSponsor } from '@/lib/tournament-sponsors';
+import { DATE_LOCALE } from '@/lib/dates';
+import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
+
+export type TournamentGraphicTemplate =
+  | 'promo'
+  | 'groups'
+  | 'schedule'
+  | 'standings'
+  | 'bracket'
+  | 'scorers'
+  | 'champions'
+  | 'sponsors';
+
+export type TournamentGraphicFormat = CardFormat;
+
+export type TournamentBroadcastStyle =
+  | 'fifa26'
+  | 'fifacwc'
+  | 'ucl'
+  | 'pl'
+  | 'laliga'
+  | 'seriea'
+  | 'bundesliga'
+  | 'europa'
+  | 'worldcup'
+  | PosterStyle
+  | 'heritage'
+  | 'editorial'
+  | 'photo';
+
+export interface StyleMeta {
+  id: TournamentBroadcastStyle;
+  group: 'pro' | 'club';
+  label: string;
+  desc: string;
+  swatch: string;
+}
+
+export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
+  // Pro Broadcast (9)
+  { id: 'fifa26', group: 'pro', label: 'FIFA 26', desc: 'We Are 26 · Prism & Jet', swatch: 'linear-gradient(135deg,#0a0a0c 30%,#e11d48 55%,#10b981 80%,#facc15)' },
+  { id: 'fifacwc', group: 'pro', label: 'FIFA Club WC', desc: 'Obsidian · Champagne Gold Orbit', swatch: 'linear-gradient(135deg,#060608,#e5c158)' },
+  { id: 'ucl', group: 'pro', label: 'UCL Night', desc: 'Royal Indigo · Cyan Starball', swatch: 'linear-gradient(135deg,#0a1d6e,#00e5ff)' },
+  { id: 'pl', group: 'pro', label: 'Premier League', desc: 'Plum · Electric Mint & Magenta', swatch: 'linear-gradient(135deg,#37003c,#00ff85)' },
+  { id: 'laliga', group: 'pro', label: 'LaLiga Coral', desc: 'Pantone 032C Coral · Jet Black', swatch: 'linear-gradient(135deg,#ff4b44,#0e0e12)' },
+  { id: 'seriea', group: 'pro', label: 'Serie A Azzurri', desc: 'Faceted Sapphire · Tricolor', swatch: 'linear-gradient(135deg,#0057b8,#38bdf8)' },
+  { id: 'bundesliga', group: 'pro', label: 'Bundesliga Steel', desc: 'Crimson · Meisterschale Steel', swatch: 'linear-gradient(135deg,#d20515,#272a32)' },
+  { id: 'europa', group: 'pro', label: 'Europa Kinetic', desc: 'Obsidian · Laser Orange', swatch: 'linear-gradient(135deg,#09090b,#ff6900)' },
+  { id: 'worldcup', group: 'pro', label: 'Championship Gold', desc: 'Velvet Emerald · Metallic Gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
+  // Club & Matchday Classics (existing app POSTER_STYLES + Editorial + Photo)
+  { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch · Dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
+  { id: 'club', group: 'club', label: 'Club colour', desc: 'Club primary · Dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
+  { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club gradient · Gloss shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
+  { id: 'stripes', group: 'club', label: 'Kit stripes', desc: 'Vertical club kit stripes', swatch: 'repeating-linear-gradient(90deg,#2563eb 0 6px,#172554 6px 12px)' },
+  { id: 'hoops', group: 'club', label: 'Hoops', desc: 'Horizontal midnight hoops', swatch: 'repeating-linear-gradient(0deg,#1e293b 0 6px,#0b132b 6px 12px)' },
+  { id: 'chevron', group: 'club', label: 'Chevron', desc: 'Geometric V-chevron · Shine', swatch: 'linear-gradient(135deg,#1e293b,#f59e0b)' },
+  { id: 'floodlights', group: 'club', label: 'Floodlights', desc: 'Stadium beams · Halftone', swatch: 'linear-gradient(135deg,#0c1427,#fde047)' },
+  { id: 'heritage', group: 'club', label: 'Club Heritage', desc: 'Club primary · Gold crest', swatch: 'linear-gradient(135deg,#1e3a8a,#f59e0b)' },
+  { id: 'editorial', group: 'club', label: 'Programme Print', desc: 'Crisp white editorial print', swatch: 'linear-gradient(135deg,#ffffff,#cbd5e1)' },
+  { id: 'photo', group: 'club', label: 'Cover Photo', desc: 'Full-bleed cover / upload', swatch: 'linear-gradient(135deg,#14532d,#052e16)' },
+];
+
+export const TOURNAMENT_TEMPLATES: { id: TournamentGraphicTemplate; label: string; desc: string; tag: string }[] = [
+  { id: 'promo', label: 'Announcement', desc: 'Teams crest grid', tag: 'SAVE THE DATE' },
+  { id: 'groups', label: 'Official Draw', desc: 'Group A / B pots', tag: 'OFFICIAL DRAW' },
+  { id: 'schedule', label: 'Matchday', desc: 'Broadcast strips', tag: 'MATCHDAY SCHEDULE' },
+  { id: 'standings', label: 'Table', desc: 'Points & qual. line', tag: 'GROUP TABLE' },
+  { id: 'bracket', label: 'Knockout', desc: 'Semis → Final', tag: 'ROAD TO FINAL' },
+  { id: 'scorers', label: 'Golden Boot', desc: 'Top scorers', tag: 'GOLDEN BOOT' },
+  { id: 'champions', label: 'Champions', desc: 'Winner & awards', tag: 'CHAMPIONS' },
+  { id: 'sponsors', label: 'Thanks Sponsors', desc: 'Tier-sized logos', tag: 'THANK YOU SPONSORS' },
+];
+
+export interface TournamentScorerRow {
+  name: string;
+  team?: string;
+  goals: number;
+}
+
+export interface TournamentGraphicOptions {
+  club: Club;
+  tournament: Tournament;
+  participants: TournamentParticipant[];
+  matches: Match[];
+  standings: TournamentStanding[];
+  scorers: TournamentScorerRow[];
+  sponsors: TournamentSponsor[];
+  template: TournamentGraphicTemplate;
+  format: TournamentGraphicFormat;
+  style: TournamentBroadcastStyle;
+  showPresents?: boolean;
+  showSponsors?: boolean;
+  showQr?: boolean;
+  qrDataUrl?: string;
+  photoSrc?: string;
+  photoDim?: number; // 0.35 - 0.88
+  selectedGroup?: string;
+}
+
+interface ThemeTokens {
+  ink: string;
+  muted: string;
+  accent: string;
+  accent2: string;
+  stripBg: string;
+  stripInk: string;
+  stripMuted: string;
+  scoreBg: string;
+  scoreInk: string;
+  footBg: string;
+  footInk: string;
+  tagBg: string;
+  tagInk: string;
+  divider: string;
+}
+
+const DISPLAY_FONT = '"Barlow Condensed", "Impact", "Arial Narrow", system-ui, sans-serif';
+const BODY_FONT = '"Inter", system-ui, -apple-system, sans-serif';
+
+function tokensFor(style: TournamentBroadcastStyle, clubPrimary: string): ThemeTokens {
+  switch (style) {
+    case 'fifa26':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#FACC15', accent2: '#E11D48',
+        stripBg: '#FFFFFF', stripInk: '#0A0A0C', stripMuted: '#52525B',
+        scoreBg: '#0A0A0C', scoreInk: '#FACC15', footBg: '#050507', footInk: '#FFFFFF',
+        tagBg: '#FACC15', tagInk: '#0A0A0C', divider: 'rgba(15,23,42,0.1)',
+      };
+    case 'fifacwc':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(248,226,150,0.84)', accent: '#E5C158', accent2: '#F8E296',
+        stripBg: '#121218', stripInk: '#FFFFFF', stripMuted: '#A1A1AA',
+        scoreBg: '#E5C158', scoreInk: '#060608', footBg: '#000000', footInk: '#FFFFFF',
+        tagBg: '#E5C158', tagInk: '#060608', divider: 'rgba(229,193,88,0.2)',
+      };
+    case 'ucl':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.8)', accent: '#00E5FF', accent2: '#E11D8F',
+        stripBg: '#FFFFFF', stripInk: '#07123C', stripMuted: '#475569',
+        scoreBg: '#07123C', scoreInk: '#00E5FF', footBg: 'rgba(3,8,34,0.95)', footInk: '#FFFFFF',
+        tagBg: '#00E5FF', tagInk: '#040B2D', divider: 'rgba(7,18,60,0.1)',
+      };
+    case 'pl':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.84)', accent: '#00FF85', accent2: '#FF2882',
+        stripBg: '#FFFFFF', stripInk: '#37003C', stripMuted: '#6B2170',
+        scoreBg: '#37003C', scoreInk: '#00FF85', footBg: '#26002A', footInk: '#FFFFFF',
+        tagBg: '#00FF85', tagInk: '#37003C', divider: 'rgba(55,0,60,0.12)',
+      };
+    case 'laliga':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.88)', accent: '#0E0E12', accent2: '#FF4B44',
+        stripBg: '#FFFFFF', stripInk: '#0E0E12', stripMuted: '#52525B',
+        scoreBg: '#0E0E12', scoreInk: '#FF4B44', footBg: '#0E0E12', footInk: '#FFFFFF',
+        tagBg: '#0E0E12', tagInk: '#FFFFFF', divider: 'rgba(14,14,18,0.1)',
+      };
+    case 'seriea':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#38BDF8', accent2: '#22C55E',
+        stripBg: '#FFFFFF', stripInk: '#002454', stripMuted: '#475569',
+        scoreBg: '#002F6C', scoreInk: '#38BDF8', footBg: '#001C42', footInk: '#FFFFFF',
+        tagBg: '#38BDF8', tagInk: '#001C42', divider: 'rgba(0,36,84,0.1)',
+      };
+    case 'bundesliga':
+      return {
+        ink: '#FFFFFF', muted: '#CBD5E1', accent: '#D20515', accent2: '#E2E8F0',
+        stripBg: '#FFFFFF', stripInk: '#111317', stripMuted: '#52525B',
+        scoreBg: '#D20515', scoreInk: '#FFFFFF', footBg: '#0D0E11', footInk: '#FFFFFF',
+        tagBg: '#D20515', tagInk: '#FFFFFF', divider: 'rgba(17,19,23,0.1)',
+      };
+    case 'europa':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.78)', accent: '#FF6900', accent2: '#FBBF24',
+        stripBg: '#16161B', stripInk: '#FFFFFF', stripMuted: '#A1A1AA',
+        scoreBg: '#FF6900', scoreInk: '#09090B', footBg: '#000000', footInk: '#FFFFFF',
+        tagBg: '#FF6900', tagInk: '#09090B', divider: 'rgba(255,255,255,0.1)',
+      };
+    case 'worldcup':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#EAB308', accent2: '#FDE047',
+        stripBg: '#FEFCE8', stripInk: '#042F2E', stripMuted: '#3F6212',
+        scoreBg: '#042F2E', scoreInk: '#FDE047', footBg: '#021615', footInk: '#FFFFFF',
+        tagBg: '#EAB308', tagInk: '#042F2E', divider: 'rgba(4,47,46,0.12)',
+      };
+    case 'editorial':
+      return {
+        ink: '#0A1020', muted: '#475569', accent: clubPrimary, accent2: '#DC2626',
+        stripBg: '#FFFFFF', stripInk: '#0A1020', stripMuted: '#64748B',
+        scoreBg: '#0A1020', scoreInk: '#FFFFFF', footBg: '#0A1020', footInk: '#FFFFFF',
+        tagBg: '#0A1020', tagInk: '#FFFFFF', divider: 'rgba(10,16,32,0.12)',
+      };
+    case 'photo':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.86)', accent: '#10B981', accent2: '#F59E0B',
+        stripBg: 'rgba(255,255,255,0.96)', stripInk: '#0F172A', stripMuted: '#475569',
+        scoreBg: '#0F172A', scoreInk: '#10B981', footBg: 'rgba(5,8,14,0.92)', footInk: '#FFFFFF',
+        tagBg: '#10B981', tagInk: '#042F2E', divider: 'rgba(15,23,42,0.1)',
+      };
+    case 'heritage':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#F59E0B', accent2: '#60A5FA',
+        stripBg: '#FFFFFF', stripInk: '#0F172A', stripMuted: '#475569',
+        scoreBg: clubPrimary, scoreInk: '#FFFFFF', footBg: 'rgba(8,14,32,0.94)', footInk: '#FFFFFF',
+        tagBg: '#F59E0B', tagInk: '#0F172A', divider: 'rgba(15,23,42,0.1)',
+      };
+    default:
+      // Existing project POSTER_STYLES (classic, club, twotone, stripes, hoops, chevron, floodlights)
+      return {
+        ink: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#F59E0B', accent2: '#38BDF8',
+        stripBg: '#FFFFFF', stripInk: '#0F172A', stripMuted: '#475569',
+        scoreBg: '#0F172A', scoreInk: '#F59E0B', footBg: 'rgba(7,11,20,0.94)', footInk: '#FFFFFF',
+        tagBg: '#F59E0B', tagInk: '#0F172A', divider: 'rgba(15,23,42,0.1)',
+      };
+  }
+}
+
+function paintBroadcastBackdrop(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  style: TournamentBroadcastStyle,
+  clubPrimary: string,
+  clubSecondary: string,
+  photoImg: HTMLImageElement | null,
+  photoDim: number,
+  yearText: string,
+) {
+  if (style === 'photo' && photoImg) {
+    drawCover(ctx, photoImg, 0, 0, W, H, 0.5, 1, 0.5);
+    const scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, `rgba(5, 8, 14, ${Math.max(0.35, Math.min(0.9, photoDim))})`);
+    scrim.addColorStop(1, `rgba(5, 8, 14, ${Math.min(0.96, photoDim + 0.22)})`);
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+
+  // Existing app POSTER_STYLES delegate straight to share-card's battle-tested painters
+  if (style in POSTER_STYLES) {
+    const look = { ...POSTER_STYLES[style as PosterStyle].look, secondary: clubSecondary };
+    paintShade(ctx, W, H, clubPrimary, look);
+    paintPattern(ctx, W, H, clubPrimary, look);
+    return;
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  if (style === 'ucl') {
+    grad.addColorStop(0, '#0A1D6E');
+    grad.addColorStop(0.58, '#040B2D');
+    grad.addColorStop(1, '#02061C');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    // Cyan & magenta stadium light shafts
+    const r1 = ctx.createRadialGradient(W * 0.88, H * 0.12, 0, W * 0.88, H * 0.12, W * 0.55);
+    r1.addColorStop(0, 'rgba(0, 229, 255, 0.34)');
+    r1.addColorStop(1, 'rgba(0, 229, 255, 0)');
+    ctx.fillStyle = r1;
+    ctx.fillRect(0, 0, W, H);
+    const r2 = ctx.createRadialGradient(W * 0.12, H * 0.84, 0, W * 0.12, H * 0.84, W * 0.55);
+    r2.addColorStop(0, 'rgba(225, 29, 143, 0.28)');
+    r2.addColorStop(1, 'rgba(225, 29, 143, 0)');
+    ctx.fillStyle = r2;
+    ctx.fillRect(0, 0, W, H);
+    // Geometric starball constellation
+    ctx.save();
+    ctx.translate(W * 0.72, H * 0.14);
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 220 : 86;
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([10, 14]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 260, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'pl') {
+    grad.addColorStop(0, '#4B0052');
+    grad.addColorStop(0.55, '#37003C');
+    grad.addColorStop(1, '#230027');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    // Field of Play diagonal color blocks
+    ctx.fillStyle = 'rgba(255, 40, 130, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.72, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0, 255, 133, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.78); ctx.lineTo(W * 0.32, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 255, 133, 0.14)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-40, H * 0.22); ctx.lineTo(W + 40, H * 0.06); ctx.stroke();
+    return;
+  }
+
+  if (style === 'fifa26') {
+    grad.addColorStop(0, '#14141A');
+    grad.addColorStop(0.55, '#0A0A0C');
+    grad.addColorStop(1, '#050507');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    // Top 4-colour prism ribbon + side speed blocks + giant year watermark
+    const prism = ['#1E40AF', '#E11D48', '#10B981', '#FACC15'];
+    prism.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect((W / 4) * i, 0, W / 4 + 1, 14);
+    });
+    ctx.fillStyle = 'rgba(30,64,175,0.34)'; ctx.fillRect(W - 140, 0, 44, 420);
+    ctx.fillStyle = 'rgba(225,29,72,0.34)'; ctx.fillRect(W - 96, 0, 44, 340);
+    ctx.fillStyle = 'rgba(16,185,129,0.34)'; ctx.fillRect(W - 52, 0, 52, 260);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.font = `900 360px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(yearText.slice(-2) || '26', W - 40, 340);
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'fifacwc') {
+    grad.addColorStop(0, '#141210');
+    grad.addColorStop(0.6, '#060608');
+    grad.addColorStop(1, '#000000');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(W * 0.8, H * 0.14, 0, W * 0.8, H * 0.14, W * 0.55);
+    rg.addColorStop(0, 'rgba(229, 193, 88, 0.28)');
+    rg.addColorStop(1, 'rgba(229, 193, 88, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#E5C158';
+    ctx.fillRect(0, 0, W, 8);
+    ctx.save();
+    ctx.translate(W * 0.78, H * 0.16);
+    ctx.strokeStyle = 'rgba(229,193,88,0.24)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 230, 0, Math.PI * 2); ctx.stroke();
+    ctx.rotate(-0.42);
+    ctx.beginPath(); ctx.ellipse(0, 0, 290, 100, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.rotate(0.84);
+    ctx.strokeStyle = 'rgba(229,193,88,0.14)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 290, 100, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'laliga') {
+    grad.addColorStop(0, '#FF5B54');
+    grad.addColorStop(0.55, '#FF4B44');
+    grad.addColorStop(1, '#D92D27');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(14,14,18,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.68, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.34); ctx.lineTo(W * 0.82, H * 0.34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, H * 0.8); ctx.lineTo(W, H * 0.65); ctx.stroke();
+    return;
+  }
+
+  if (style === 'seriea') {
+    grad.addColorStop(0, '#0057B8');
+    grad.addColorStop(0.58, '#002F6C');
+    grad.addColorStop(1, '#001838');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#16A34A'; ctx.fillRect(0, 0, W / 3, 10);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(W / 3, 0, W / 3, 10);
+    ctx.fillStyle = '#DC2626'; ctx.fillRect((W / 3) * 2, 0, W / 3 + 1, 10);
+    ctx.fillStyle = 'rgba(56,189,248,0.15)';
+    ctx.beginPath(); ctx.moveTo(W * 0.6, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.36); ctx.lineTo(W * 0.78, H * 0.28); ctx.closePath(); ctx.fill();
+    return;
+  }
+
+  if (style === 'bundesliga') {
+    grad.addColorStop(0, '#272A32');
+    grad.addColorStop(0.55, '#16181D');
+    grad.addColorStop(1, '#0D0E11');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#D20515';
+    ctx.fillRect(0, 0, 18, H);
+    ctx.fillStyle = 'rgba(210,5,21,0.26)';
+    ctx.beginPath(); ctx.moveTo(W * 0.7, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.28); ctx.closePath(); ctx.fill();
+    return;
+  }
+
+  if (style === 'europa') {
+    grad.addColorStop(0, '#16161B');
+    grad.addColorStop(0.65, '#09090B');
+    grad.addColorStop(1, '#000000');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,105,0,0.28)';
+    ctx.lineWidth = 34;
+    ctx.beginPath(); ctx.moveTo(W * 0.45, -40); ctx.lineTo(W + 40, H * 0.34); ctx.stroke();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(255,105,0,0.45)';
+    ctx.beginPath(); ctx.moveTo(W * 0.56, -40); ctx.lineTo(W + 40, H * 0.26); ctx.stroke();
+    return;
+  }
+
+  if (style === 'worldcup') {
+    grad.addColorStop(0, '#064E3B');
+    grad.addColorStop(0.6, '#032221');
+    grad.addColorStop(1, '#011414');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#EAB308';
+    ctx.fillRect(0, 0, W, 10);
+    ctx.save();
+    ctx.translate(W * 0.8, H * 0.16);
+    ctx.strokeStyle = 'rgba(234,179,8,0.22)';
+    ctx.lineWidth = 3;
+    ctx.rotate(Math.PI / 4);
+    ctx.strokeRect(-120, -120, 240, 240);
+    ctx.strokeRect(-80, -80, 160, 160);
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'editorial') {
+    grad.addColorStop(0, '#FFFFFF');
+    grad.addColorStop(1, '#EEF2F8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = clubPrimary;
+    ctx.fillRect(0, 0, W, 14);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,16,32,0.045)';
+    ctx.font = `900 320px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(yearText, W - 36, 310);
+    ctx.restore();
+    return;
+  }
+
+  // heritage (default)
+  grad.addColorStop(0, clubPrimary);
+  grad.addColorStop(0.6, '#0F1D45');
+  grad.addColorStop(1, '#070D1F');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let x = 0; x < W; x += 140) ctx.fillRect(x, 0, 70, H);
+}
+
+function drawBadgeOrb(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  cx: number,
+  cy: number,
+  r: number,
+  initials: string,
+  fill: string,
+) {
+  ctx.save();
+  if (img) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    drawContain(ctx, img, cx, cy, r * 1.55);
+  } else {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 ${Math.round(r * 0.85)}px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials.slice(0, 3).toUpperCase(), cx, cy + 1);
+  }
+  ctx.restore();
+}
+
+function drawLogoTile(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  size: number,
+  name: string,
+  accent: string,
+) {
+  ctx.save();
+  roundRect(ctx, x, y, size, size, Math.max(4, Math.round(size * 0.18)));
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  if (img) {
+    drawContain(ctx, img, x + size / 2, y + size / 2, size * 0.82);
+  } else {
+    const abbr = name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0])
+      .join('')
+      .toUpperCase() || 'SP';
+    ctx.fillStyle = accent;
+    ctx.font = `900 ${Math.round(size * 0.46)}px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(abbr, x + size / 2, y + size / 2 + 1);
+  }
+  ctx.restore();
+}
+
+function classifySponsorTier(s: TournamentSponsor): 'xl' | 'lg' | 'sm' {
+  const sz = sponsorSize(s);
+  if (s.placement === 'title' || sz === 'platinum') return 'xl';
+  if (sz === 'gold') return 'lg';
+  return 'sm';
+}
+
+export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Promise<Blob> {
+  const {
+    club,
+    tournament,
+    participants,
+    matches,
+    standings,
+    scorers,
+    sponsors,
+    template,
+    format,
+    style,
+    showPresents = true,
+    showSponsors = true,
+    showQr = true,
+    qrDataUrl,
+    photoSrc,
+    photoDim = 0.64,
+    selectedGroup,
+  } = opts;
+
+  const { w: W, h: H } = CARD_SIZES[format];
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  const clubPrimary = hex(club.primary_color, '#1D4ED8');
+  const clubSecondary = hex(club.secondary_color, '#0F172A');
+  const T = tokensFor(style, clubPrimary);
+
+  const activeSponsors = inOrder(sponsors).filter(s => s.is_active !== false);
+  const presenter = titleSponsor(activeSponsors);
+  const footerSponsors = activeSponsors.filter(s => s.id !== presenter?.id || template === 'sponsors');
+
+  // Preload images in parallel
+  const teamCrestMap = new Map<string, HTMLImageElement | null>();
+  const sponsorImgMap = new Map<string, HTMLImageElement | null>();
+
+  const [clubImg, photoImg, qrImg] = await Promise.all([
+    crest(club.logo_url),
+    style === 'photo' && (photoSrc || tournament.banner_url)
+      ? loadImage(photoSrc || tournament.banner_url || '')
+      : Promise.resolve(null),
+    showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
+    Promise.all(
+      participants.slice(0, 16).map(async p => {
+        teamCrestMap.set(p.id, p.logo_url ? await crest(p.logo_url) : null);
+      }),
+    ),
+    Promise.all(
+      activeSponsors.slice(0, 12).map(async s => {
+        sponsorImgMap.set(s.id, s.logo_url ? await loadImage(s.logo_url) : null);
+      }),
+    ),
+  ]);
+
+  const yearMatch = (tournament.season || tournament.name || '').match(/\d{4}/);
+  const yearText = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+
+  // 1. Backdrop
+  paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
+
+  const PAD = format === 'story' ? 54 : 60;
+  let y = format === 'story' ? 76 : 56;
+
+  // 2. Top Broadcast Masthead (Club crest + name on left, skewed stage ribbon on right)
+  drawLogoTile(ctx, clubImg, PAD, y, 64, club.short_name || club.name, clubPrimary);
+  ctx.fillStyle = T.ink;
+  ctx.font = `800 32px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ellipsize(ctx, club.name.toUpperCase(), W - PAD * 2 - 360), PAD + 80, y + 32);
+
+  const tplMeta = TOURNAMENT_TEMPLATES.find(t => t.id === template) || TOURNAMENT_TEMPLATES[0];
+  ctx.save();
+  ctx.font = `900 26px ${DISPLAY_FONT}`;
+  const tagW = ctx.measureText(tplMeta.tag).width + 44;
+  const tagH = 44;
+  const tagX = W - PAD - tagW;
+  const tagY = y + 10;
+  ctx.translate(tagX + tagW / 2, tagY + tagH / 2);
+  ctx.transform(1, 0, -0.18, 1, 0, 0);
+  ctx.fillStyle = T.tagBg;
+  ctx.fillRect(-tagW / 2, -tagH / 2, tagW, tagH);
+  ctx.transform(1, 0, 0.18, 1, 0, 0);
+  ctx.fillStyle = T.tagInk;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tplMeta.tag, 0, 2);
+  ctx.restore();
+
+  y += 90;
+
+  // 3. Presents Sponsor Lockup + Giant Display Tournament Name + Meta Bar
+  if (showPresents && presenter) {
+    const pImg = sponsorImgMap.get(presenter.id) ?? null;
+    drawLogoTile(ctx, pImg, PAD, y, 46, presenter.name, clubPrimary);
+    ctx.fillStyle = T.ink;
+    ctx.font = `800 36px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ellipsize(ctx, presenter.name.toUpperCase(), W - PAD * 2 - 64), PAD + 60, y + 23);
+    y += 54;
+    ctx.fillStyle = T.accent;
+    ctx.font = `italic 700 25px ${DISPLAY_FONT}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText('PRESENTS', PAD, y);
+    y += 32;
+  }
+
+  const titleMax = format === 'square' ? 76 : 94;
+  const titleSize = fit(ctx, tournament.name.toUpperCase(), 900, titleMax, W - PAD * 2, DISPLAY_FONT, 48);
+  ctx.fillStyle = T.ink;
+  ctx.font = `900 ${titleSize}px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(ellipsize(ctx, tournament.name.toUpperCase(), W - PAD * 2), PAD, y);
+  y += titleSize + 14;
+
+  // Accent left-bar metadata line
+  const dateLabel = tournament.start_date
+    ? new Date(tournament.start_date).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()
+    : '';
+  const metaParts = [dateLabel, (tournament.venue || club.stadium_name || '').toUpperCase()].filter(Boolean);
+  if (metaParts.length > 0) {
+    ctx.fillStyle = T.accent;
+    ctx.fillRect(PAD, y + 2, 6, 28);
+    ctx.fillStyle = T.muted;
+    ctx.font = `700 24px ${BODY_FONT}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(ellipsize(ctx, metaParts.join('  ·  '), W - PAD * 2 - 22), PAD + 20, y + 2);
+    y += 46;
+  } else {
+    y += 14;
+  }
+
+  // Reserve bottom footer height
+  const includeFooterSponsors = showSponsors && template !== 'sponsors' && footerSponsors.length > 0;
+  const includeFooter = includeFooterSponsors || (showQr && !!qrImg);
+  const footH = includeFooter ? (includeFooterSponsors ? 196 : 132) : 36;
+  const bodyTop = y + 14;
+  const bodyBottom = H - footH - 22;
+  const bodyH = Math.max(240, bodyBottom - bodyTop);
+
+  // 4. Template-specific Broadcast Data Zone
+  const teamByName = (name: string) =>
+    participants.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+  if (template === 'promo') {
+    const shown = participants.slice(0, format === 'story' ? 16 : 12);
+    const cols = shown.length <= 6 ? 3 : 4;
+    const rows = Math.max(1, Math.ceil(shown.length / cols));
+    const gap = 16;
+    const tileW = (W - PAD * 2 - gap * (cols - 1)) / cols;
+    const tileH = Math.min(180, (bodyH - gap * (rows - 1)) / rows);
+    const startY = bodyTop + Math.max(0, (bodyH - (tileH * rows + gap * (rows - 1))) / 2);
+
+    shown.forEach((p, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const tx = PAD + col * (tileW + gap);
+      const ty = startY + row * (tileH + gap);
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(tx, ty, tileW, tileH);
+      ctx.fillStyle = T.accent;
+      ctx.fillRect(tx, ty + tileH - 6, tileW, 6);
+      const orbR = Math.min(36, tileH * 0.24);
+      drawBadgeOrb(
+        ctx,
+        teamCrestMap.get(p.id) ?? null,
+        tx + tileW / 2,
+        ty + tileH * 0.4,
+        orbR,
+        p.short_name || p.name,
+        hex(p.color, clubPrimary),
+      );
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `800 24px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ellipsize(ctx, p.name.toUpperCase(), tileW - 18), tx + tileW / 2, ty + tileH * 0.78);
+    });
+
+    if (shown.length === 0) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 32px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('ADD PARTICIPATING TEAMS TO POPULATE THE CREST GRID', W / 2, bodyTop + bodyH / 2);
+    }
+  } else if (template === 'groups') {
+    const grouped = new Map<string, TournamentParticipant[]>();
+    participants.forEach(p => {
+      const g = (p.group || 'A').replace(/^Group\s+/i, '');
+      const list = grouped.get(g) || [];
+      list.push(p);
+      grouped.set(g, list);
+    });
+    const entries = [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 4);
+    const cols = entries.length <= 1 ? 1 : 2;
+    const rows = Math.max(1, Math.ceil(entries.length / cols));
+    const gap = 22;
+    const colW = (W - PAD * 2 - gap * (cols - 1)) / cols;
+    const boxH = Math.min(360, (bodyH - gap * (rows - 1)) / rows);
+    const startY = bodyTop + Math.max(0, (bodyH - (boxH * rows + gap * (rows - 1))) / 2);
+
+    entries.forEach(([grp, list], idx) => {
+      const c = idx % cols;
+      const r = Math.floor(idx / cols);
+      const bx = PAD + c * (colW + gap);
+      const by = startY + r * (boxH + gap);
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(bx, by, colW, boxH);
+      ctx.fillStyle = T.scoreBg;
+      ctx.fillRect(bx, by, colW, 54);
+      ctx.fillStyle = T.scoreInk;
+      ctx.font = `900 30px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`GROUP ${grp.toUpperCase()}`, bx + 18, by + 28);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${list.length} TEAMS`, bx + colW - 18, by + 28);
+
+      const maxTeams = Math.min(list.length, 6);
+      const rowH = (boxH - 54) / Math.max(4, maxTeams);
+      list.slice(0, maxTeams).forEach((p, ri) => {
+        const ry = by + 54 + ri * rowH;
+        if (ri > 0) {
+          ctx.fillStyle = T.divider;
+          ctx.fillRect(bx + 14, ry, colW - 28, 1.5);
+        }
+        drawBadgeOrb(ctx, teamCrestMap.get(p.id) ?? null, bx + 34, ry + rowH / 2, 16, p.short_name || p.name, hex(p.color, clubPrimary));
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 28px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, p.name.toUpperCase(), colW - 76), bx + 62, ry + rowH / 2 + 1);
+      });
+    });
+  } else if (template === 'schedule') {
+    const ordered = [...matches]
+      .sort((a, b) => `${a.match_date || ''} ${a.match_time || ''}`.localeCompare(`${b.match_date || ''} ${b.match_time || ''}`))
+      .slice(0, format === 'story' ? 8 : 5);
+    const gap = 14;
+    const rowH = Math.min(118, (bodyH - gap * Math.max(0, ordered.length - 1)) / Math.max(1, ordered.length));
+    const startY = bodyTop + Math.max(0, (bodyH - (rowH * ordered.length + gap * Math.max(0, ordered.length - 1))) / 2);
+
+    ordered.forEach((m, i) => {
+      const ry = startY + i * (rowH + gap);
+      const rw = W - PAD * 2;
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(PAD, ry, rw, rowH);
+      ctx.fillStyle = T.accent;
+      ctx.fillRect(PAD, ry, 10, rowH);
+
+      const ko = kickoff(m);
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `900 32px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ko.time || 'TBC', PAD + 26, ry + rowH * 0.38);
+      ctx.fillStyle = T.stripMuted;
+      ctx.font = `800 18px ${BODY_FONT}`;
+      ctx.fillText(ellipsize(ctx, (m.pitch_label || m.tournament_group || 'MATCH').toUpperCase(), 130), PAD + 26, ry + rowH * 0.72);
+
+      // Score bug on right
+      const bugW = 112;
+      const bugH = 54;
+      const bugX = PAD + rw - bugW - 18;
+      const bugY = ry + (rowH - bugH) / 2;
+      ctx.fillStyle = T.scoreBg;
+      ctx.fillRect(bugX, bugY, bugW, bugH);
+      const hasScore = m.status === 'live' || m.status === 'halftime' || m.status === 'completed';
+      const bugText = hasScore ? `${m.home_score}–${m.away_score}` : ko.time || 'VS';
+      ctx.fillStyle = T.scoreInk;
+      ctx.font = `900 32px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bugText, bugX + bugW / 2, bugY + bugH / 2 + 1);
+
+      // Teams center
+      const midLeft = PAD + 160;
+      const midRight = bugX - 18;
+      const midCenter = (midLeft + midRight) / 2;
+      const sideW = (midRight - midLeft) / 2 - 44;
+      const hp = teamByName(m.home_team_name);
+      const ap = teamByName(m.away_team_name);
+
+      drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, midLeft + 20, ry + rowH / 2, 18, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
+      drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, midRight - 20, ry + rowH / 2, 18, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
+
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `800 30px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(ellipsize(ctx, m.home_team_name.toUpperCase(), sideW), midCenter - 22, ry + rowH / 2 + 1);
+      ctx.fillStyle = T.stripMuted;
+      ctx.font = `800 22px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('V', midCenter, ry + rowH / 2 + 1);
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `800 30px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(ellipsize(ctx, m.away_team_name.toUpperCase(), sideW), midCenter + 22, ry + rowH / 2 + 1);
+    });
+  } else if (template === 'standings') {
+    const groups = [...new Set(standings.map(s => s.group || 'League'))];
+    const activeGroup = selectedGroup && groups.includes(selectedGroup) ? selectedGroup : groups[0];
+    const rows = standings.filter(s => (s.group || 'League') === activeGroup).slice(0, 8);
+    const adv = tournament.teams_advancing_per_group ?? 2;
+    const tw = W - PAD * 2;
+    const headH = 60;
+    const subH = 44;
+    const rowH = Math.min(76, (bodyH - headH - subH) / Math.max(4, rows.length));
+    const totalH = headH + subH + rowH * Math.max(1, rows.length);
+    const startY = bodyTop + Math.max(0, (bodyH - totalH) / 2);
+
+    ctx.fillStyle = T.stripBg;
+    ctx.fillRect(PAD, startY, tw, totalH);
+    ctx.fillStyle = T.scoreBg;
+    ctx.fillRect(PAD, startY, tw, headH);
+    ctx.fillStyle = T.scoreInk;
+    ctx.font = `900 32px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(activeGroup ? `${activeGroup.toUpperCase()} STANDINGS` : 'STANDINGS', PAD + 22, startY + headH / 2);
+    if (adv > 0 && groups.length > 1) {
+      ctx.textAlign = 'right';
+      ctx.font = `800 22px ${DISPLAY_FONT}`;
+      ctx.fillText(`TOP ${adv} QUALIFY`, PAD + tw - 22, startY + headH / 2);
+    }
+
+    // Column headers
+    const colY = startY + headH + subH / 2;
+    ctx.fillStyle = T.stripMuted;
+    ctx.font = `800 20px ${BODY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('POS · TEAM', PAD + 24, colY);
+    ctx.textAlign = 'right';
+    ctx.fillText('P', PAD + tw - 250, colY);
+    ctx.fillText('W', PAD + tw - 180, colY);
+    ctx.fillText('GD', PAD + tw - 102, colY);
+    ctx.fillText('PTS', PAD + tw - 24, colY);
+
+    rows.forEach((s, i) => {
+      const ry = startY + headH + subH + i * rowH;
+      ctx.fillStyle = T.divider;
+      ctx.fillRect(PAD, ry, tw, 1.5);
+      if (i < adv) {
+        ctx.fillStyle = '#10B981';
+        ctx.fillRect(PAD, ry, 10, rowH);
+      }
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `800 30px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${i + 1}  ·  ${ellipsize(ctx, s.name.toUpperCase(), tw - 360)}`, PAD + 24, ry + rowH / 2 + 1);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(s.played), PAD + tw - 250, ry + rowH / 2 + 1);
+      ctx.fillText(String(s.won), PAD + tw - 180, ry + rowH / 2 + 1);
+      ctx.fillText(s.goal_difference > 0 ? `+${s.goal_difference}` : String(s.goal_difference), PAD + tw - 102, ry + rowH / 2 + 1);
+      ctx.font = `900 34px ${DISPLAY_FONT}`;
+      ctx.fillText(String(s.points), PAD + tw - 24, ry + rowH / 2 + 1);
+    });
+  } else if (template === 'bracket') {
+    const ko = matches.filter(m => m.tournament_stage && m.tournament_stage !== 'group');
+    const semis = ko.filter(m => m.tournament_stage === 'semi_final').slice(0, 2);
+    const finals = ko.filter(m => m.tournament_stage === 'final').slice(0, 1);
+    const leftList = semis.length > 0 ? semis : ko.slice(0, 2);
+    const rightMatch = finals[0] || ko[2];
+
+    const gap = 36;
+    const colW = (W - PAD * 2 - gap) / 2;
+    const drawKoBox = (x: number, yPos: number, label: string, m?: Match) => {
+      ctx.fillStyle = T.accent;
+      ctx.font = `900 24px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(label, x, yPos - 8);
+      const bh = 136;
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(x, yPos, colW, bh);
+      ctx.fillStyle = T.accent;
+      ctx.fillRect(x, yPos, 8, bh);
+      ctx.fillStyle = T.divider;
+      ctx.fillRect(x + 8, yPos + bh / 2, colW - 8, 1.5);
+
+      const rowsData = m
+        ? [
+            { name: m.home_team_name, sc: m.status === 'upcoming' ? '–' : String(m.home_score) },
+            { name: m.away_team_name, sc: m.status === 'upcoming' ? '–' : String(m.away_score) },
+          ]
+        : [
+            { name: 'TBD', sc: '–' },
+            { name: 'TBD', sc: '–' },
+          ];
+      rowsData.forEach((r, ri) => {
+        const ry = yPos + ri * (bh / 2) + bh / 4;
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 30px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, r.name.toUpperCase(), colW - 94), x + 22, ry + 1);
+        ctx.fillStyle = T.scoreBg;
+        ctx.fillRect(x + colW - 64, yPos + ri * (bh / 2) + 12, 50, bh / 2 - 24);
+        ctx.fillStyle = T.scoreInk;
+        ctx.font = `900 28px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(r.sc, x + colW - 39, ry + 1);
+      });
+    };
+
+    const centerY = bodyTop + bodyH / 2;
+    drawKoBox(PAD, centerY - 170, 'SEMI-FINAL 1', leftList[0]);
+    drawKoBox(PAD, centerY + 34, 'SEMI-FINAL 2', leftList[1]);
+    drawKoBox(PAD + colW + gap, centerY - 68, 'GRAND FINAL', rightMatch);
+  } else if (template === 'scorers') {
+    const top = scorers.slice(0, 5);
+    const gap = 14;
+    const rowH = Math.min(110, (bodyH - gap * Math.max(0, top.length - 1)) / Math.max(1, top.length));
+    const startY = bodyTop + Math.max(0, (bodyH - (rowH * top.length + gap * Math.max(0, top.length - 1))) / 2);
+
+    top.forEach((sc, i) => {
+      const ry = startY + i * (rowH + gap);
+      const rw = W - PAD * 2;
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(PAD, ry, rw, rowH);
+      ctx.fillStyle = T.accent;
+      ctx.fillRect(PAD, ry, 10, rowH);
+
+      ctx.fillStyle = T.accent2;
+      ctx.font = `900 44px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1).padStart(2, '0'), PAD + 28, ry + rowH / 2 + 2);
+
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `900 36px ${DISPLAY_FONT}`;
+      ctx.fillText(ellipsize(ctx, sc.name.toUpperCase(), rw - 240), PAD + 104, ry + rowH * (sc.team ? 0.38 : 0.52));
+      if (sc.team) {
+        ctx.fillStyle = T.stripMuted;
+        ctx.font = `700 20px ${BODY_FONT}`;
+        ctx.fillText(ellipsize(ctx, sc.team.toUpperCase(), rw - 240), PAD + 104, ry + rowH * 0.72);
+      }
+
+      const bugW = 92;
+      const bugH = 62;
+      ctx.fillStyle = T.scoreBg;
+      ctx.fillRect(PAD + rw - bugW - 20, ry + (rowH - bugH) / 2, bugW, bugH);
+      ctx.fillStyle = T.scoreInk;
+      ctx.font = `900 42px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(sc.goals), PAD + rw - bugW / 2 - 20, ry + rowH / 2 + 2);
+    });
+  } else if (template === 'champions') {
+    const finalMatch = matches.find(m => m.tournament_stage === 'final' && m.status === 'completed');
+    const winnerName = finalMatch
+      ? (finalMatch.home_score >= finalMatch.away_score ? finalMatch.home_team_name : finalMatch.away_team_name)
+      : standings[0]?.name || club.name;
+    const wp = teamByName(winnerName);
+    const cy = bodyTop + bodyH * 0.36;
+
+    drawLogoTile(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2 - 72, cy - 115, 144, winnerName, clubPrimary);
+    ctx.fillStyle = T.accent;
+    ctx.font = `900 30px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${yearText} CHAMPIONS`, W / 2, cy + 46);
+
+    const wSize = fit(ctx, winnerName.toUpperCase(), 900, 78, W - PAD * 2, DISPLAY_FONT, 42);
+    ctx.fillStyle = T.ink;
+    ctx.font = `900 ${wSize}px ${DISPLAY_FONT}`;
+    ctx.fillText(ellipsize(ctx, winnerName.toUpperCase(), W - PAD * 2), W / 2, cy + 84);
+
+    if (finalMatch) {
+      const scoreStr = `FINAL  ·  ${finalMatch.home_team_name.toUpperCase()} ${finalMatch.home_score}–${finalMatch.away_score} ${finalMatch.away_team_name.toUpperCase()}`;
+      ctx.font = `900 28px ${DISPLAY_FONT}`;
+      const sw = Math.min(W - PAD * 2, ctx.measureText(scoreStr).width + 44);
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(W / 2 - sw / 2, cy + 178, sw, 48);
+      ctx.fillStyle = T.stripInk;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ellipsize(ctx, scoreStr, sw - 24), W / 2, cy + 203);
+    }
+
+    // Awards row (Golden Boot + Player of Tournament)
+    const awardY = bodyBottom - 122;
+    const awW = (W - PAD * 2 - 20) / 2;
+    const topScorer = scorers[0];
+    const awards = [
+      { label: 'GOLDEN BOOT', val: topScorer ? `${topScorer.name} · ${topScorer.goals} GOALS` : 'TOP SCORER TBC' },
+      { label: 'PLAYER OF TOURNAMENT', val: tournament.player_of_tournament_name || 'AWARD TBC' },
+    ];
+    awards.forEach((aw, i) => {
+      const ax = PAD + i * (awW + 20);
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(ax, awardY, awW, 108);
+      ctx.fillStyle = T.accent;
+      ctx.fillRect(ax, awardY, awW, 6);
+      ctx.fillStyle = T.stripMuted;
+      ctx.font = `800 18px ${BODY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(aw.label, ax + 18, awardY + 20);
+      ctx.fillStyle = T.stripInk;
+      ctx.font = `900 32px ${DISPLAY_FONT}`;
+      ctx.fillText(ellipsize(ctx, aw.val.toUpperCase(), awW - 36), ax + 18, awardY + 50);
+    });
+  } else if (template === 'sponsors') {
+    // Dedicated tier-sized Thanks to Sponsors layout
+    const xlList = activeSponsors.filter(s => classifySponsorTier(s) === 'xl');
+    const lgList = activeSponsors.filter(s => classifySponsorTier(s) === 'lg');
+    const smList = activeSponsors.filter(s => classifySponsorTier(s) === 'sm');
+
+    let sy = bodyTop + 8;
+    const drawTierLabel = (text: string) => {
+      ctx.fillStyle = T.accent;
+      ctx.font = `900 22px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(text, W / 2, sy);
+      sy += 32;
+    };
+
+    if (xlList.length > 0) {
+      drawTierLabel('PRESENTING & PLATINUM PARTNERS');
+      const cols = Math.min(2, xlList.length);
+      const gap = 18;
+      const bw = (W - PAD * 2 - gap * (cols - 1)) / cols;
+      const bh = 136;
+      xlList.slice(0, 2).forEach((s, i) => {
+        const bx = PAD + i * (bw + gap);
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(bx, sy, bw, bh);
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(bx, sy + bh - 7, bw, 7);
+        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + 22, sy + 20, 92, s.name, clubPrimary);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `900 44px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, s.name.toUpperCase(), bw - 146), bx + 132, sy + bh / 2 - 12);
+        ctx.fillStyle = T.stripMuted;
+        ctx.font = `700 18px ${BODY_FONT}`;
+        ctx.fillText(s.placement === 'title' ? 'TITLE PARTNER' : 'PLATINUM PARTNER', bx + 132, sy + bh / 2 + 24);
+      });
+      sy += bh + 28;
+    }
+
+    if (lgList.length > 0) {
+      drawTierLabel('GOLD PARTNERS');
+      const cols = Math.min(2, lgList.length);
+      const gap = 16;
+      const bw = (W - PAD * 2 - gap * (cols - 1)) / cols;
+      const bh = 96;
+      lgList.slice(0, 4).forEach((s, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const bx = PAD + col * (bw + gap);
+        const by = sy + row * (bh + 14);
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(bx, by, 8, bh);
+        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + 20, by + 16, 64, s.name, clubPrimary);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 32px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, s.name.toUpperCase(), bw - 110), bx + 98, by + bh / 2 + 1);
+      });
+      sy += Math.ceil(Math.min(4, lgList.length) / cols) * (bh + 14) + 16;
+    }
+
+    if (smList.length > 0 && sy < bodyBottom - 80) {
+      drawTierLabel('SILVER & COMMUNITY PARTNERS');
+      const cols = Math.min(3, smList.length);
+      const gap = 14;
+      const bw = (W - PAD * 2 - gap * (cols - 1)) / cols;
+      const bh = 86;
+      smList.slice(0, 6).forEach((s, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const bx = PAD + col * (bw + gap);
+        const by = sy + row * (bh + 12);
+        if (by + bh > bodyBottom + 10) return;
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(bx, by, bw, bh);
+        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + bw / 2 - 22, by + 10, 44, s.name, clubPrimary);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 22px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, s.name.toUpperCase(), bw - 16), bx + bw / 2, by + 68);
+      });
+    }
+  }
+
+  // 5. Broadcast Lower-Third Tiered Partner Bar & QR Code
+  if (includeFooter) {
+    const fy = H - footH;
+    ctx.fillStyle = T.footBg;
+    ctx.fillRect(0, fy, W, footH);
+    ctx.fillStyle = T.accent;
+    ctx.fillRect(0, fy, W, 5);
+
+    const qrReserve = showQr && qrImg ? 210 : 0;
+    const spMaxW = W - PAD * 2 - qrReserve;
+
+    if (includeFooterSponsors) {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = `800 20px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('OFFICIAL TOURNAMENT PARTNERS', PAD, fy + 18);
+
+      const topRow = footerSponsors.filter(s => classifySponsorTier(s) !== 'sm');
+      const subRow = footerSponsors.filter(s => classifySponsorTier(s) === 'sm');
+
+      // Row 1: Platinum (XL) + Gold (LG)
+      let cx = PAD;
+      const row1Y = fy + 48;
+      for (const s of topRow.slice(0, 4)) {
+        const isXl = classifySponsorTier(s) === 'xl';
+        const logoSz = isXl ? 48 : 36;
+        const fontSz = isXl ? 26 : 21;
+        const boxH = isXl ? 58 : 46;
+        ctx.font = `900 ${fontSz}px ${DISPLAY_FONT}`;
+        const label = s.name.toUpperCase();
+        const textW = Math.min(200, ctx.measureText(label).width);
+        const pillW = logoSz + textW + 28;
+        if (cx + pillW > PAD + spMaxW) break;
+        const py = row1Y + (58 - boxH) / 2;
+        ctx.fillStyle = isXl ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.1)';
+        ctx.fillRect(cx, py, pillW, boxH);
+        ctx.fillStyle = isXl ? T.accent : '#F59E0B';
+        ctx.fillRect(cx, py, isXl ? 6 : 4, boxH);
+        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, cx + 10, py + (boxH - logoSz) / 2, logoSz, s.name, clubPrimary);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, label, textW), cx + 16 + logoSz, py + boxH / 2 + 1);
+        cx += pillW + 12;
+      }
+
+      // Row 2: Silver / Bronze (SM)
+      let sx = PAD;
+      const row2Y = topRow.length > 0 ? fy + 120 : fy + 56;
+      for (const s of subRow.slice(0, 5)) {
+        const logoSz = 28;
+        const boxH = 38;
+        ctx.font = `700 18px ${BODY_FONT}`;
+        const textW = Math.min(150, ctx.measureText(s.name).width);
+        const pillW = logoSz + textW + 22;
+        if (sx + pillW > PAD + spMaxW) break;
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(sx, row2Y, pillW, boxH);
+        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, sx + 6, row2Y + 5, logoSz, s.name, clubPrimary);
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, s.name, textW), sx + 12 + logoSz, row2Y + boxH / 2 + 1);
+        sx += pillW + 10;
+      }
+    } else if (showQr && qrImg) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = `800 24px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${club.name.toUpperCase()}  ·  ITSFOOTBALL.CLUB`, PAD, fy + footH / 2);
+    }
+
+    if (showQr && qrImg) {
+      const qrSize = 86;
+      const qrX = W - PAD - qrSize;
+      const qrY = fy + (footH - qrSize) / 2;
+      ctx.fillStyle = '#FFFFFF';
+      roundRect(ctx, qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 8);
+      ctx.fill();
+      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+      ctx.fillStyle = 'rgba(255,255,255,0.76)';
+      ctx.font = `800 20px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LIVE SCORES', qrX - 18, qrY + qrSize * 0.36);
+      ctx.fillText('& TABLES', qrX - 18, qrY + qrSize * 0.66);
+    }
+  }
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Failed to export PNG'))), 'image/png');
+  });
+}
