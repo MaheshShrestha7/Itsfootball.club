@@ -1077,124 +1077,76 @@ export default function ClubPublicPage({
         onOpenContactModal={() => setContactModalOpen(true)}
       />}
 
-      {/* 4.3 FIXTURES & RESULTS: plain rows; each whole row opens the match */}
+      {/* 4.3 FIXTURES & RESULTS: Hallmark date-grouped broadcast match rows */}
       <section id="fixtures" className="club-reveal club-section" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
         <div className="container">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div>
-              <h2 style={{ fontSize: '2rem', fontWeight: 900 }}>Fixtures &amp; results</h2>
-              {/* webcal:// opens the device's calendar app with a subscription that keeps itself up to date */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '1rem' }}>
-                <a
-                  href={`${SITE_URL.replace(/^https?:/, 'webcal:')}/${club.slug}/calendar.ics`}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minHeight: '44px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--club-ink)' }}
+          <div className="fx-head">
+            <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 900, letterSpacing: '-0.025em', margin: 0 }}>
+              Fixtures &amp; results
+            </h2>
+            {/* webcal:// opens the device's calendar app with a subscription that keeps itself up to date */}
+            <a
+              href={`${SITE_URL.replace(/^https?:/, 'webcal:')}/${club.slug}/calendar.ics`}
+              className="fx-cal-pill"
+            >
+              <CalendarPlus size={14} aria-hidden="true" />
+              <span>Subscribe</span>
+            </a>
+          </div>
+
+          {/* Compact controls: Upcoming/Results switcher + inline Team & Season filters */}
+          <div className="fx-controls">
+            <div className="fx-seg">
+              <span
+                aria-hidden="true"
+                className="tab-slider"
+                style={{
+                  position: 'absolute', top: 3, bottom: 3, left: 3, width: 'calc(50% - 3px)',
+                  borderRadius: '8px', background: 'var(--club-primary)',
+                  translate: fixturesTab === 'results' ? '100% 0' : '0 0',
+                }}
+              />
+              {(['upcoming', 'results'] as const).map(tab => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFixturesTab(tab)}
+                  aria-pressed={fixturesTab === tab}
+                  className={`fx-seg-btn${fixturesTab === tab ? ' active' : ''}`}
                 >
-                  <CalendarPlus size={15} aria-hidden="true" /> Subscribe to fixtures &amp; events
-                </a>
-                {/* Android and desktop browsers often have no webcal:// handler; the file imports anywhere */}
-                <a href={`/${club.slug}/calendar.ics`} download style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  or download .ics
-                </a>
-                <Link href={`/${club.slug}/fixtures`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--club-ink)' }}>
-                  All fixtures &amp; results
-                </Link>
-              </div>
+                  {tab === 'upcoming' ? 'Upcoming' : 'Results'}
+                </button>
+              ))}
             </div>
 
-            {/* Filter controls: Team & Season dropdowns & Tab switcher */}
-            <div className="row row-loose row-wrap">
+            <div className={`fx-filters${multiTeam ? ' two-col' : ''}`}>
               {multiTeam && (
-                <div className="row">
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Team</span>
-                  <select aria-label="Team"
-                    value={fixturesTeamId}
-                    onChange={(e) => setFixturesTeamId(e.target.value)}
-                    style={{
-                      minHeight: '44px',
-                      padding: '0.45rem 0.85rem',
-                      background: 'rgba(var(--tint-rgb), 0.07)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {teams.map(t => (
-                      <option key={t.id} value={t.id} style={{ background: 'rgb(var(--dk-17-24-39))', color: 'var(--text-primary)' }}>{t.name}</option>
-                    ))}
-                    <option value="ALL" style={{ background: 'rgb(var(--dk-17-24-39))', color: 'var(--text-primary)' }}>All teams</option>
-                  </select>
-                </div>
-              )}
-              <div className="row">
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Season</span>
-                <select aria-label="Season"
-                  value={fixturesSeasonFilter}
-                  onChange={(e) => setFixturesSeasonFilter(e.target.value)}
-                  style={{
-                    minHeight: '44px',
-                    padding: '0.45rem 0.85rem',
-                    background: 'rgba(var(--tint-rgb), 0.07)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-sm)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                <select
+                  aria-label="Team"
+                  value={fixturesTeamId}
+                  onChange={(e) => setFixturesTeamId(e.target.value)}
+                  className="fx-select"
                 >
-                  <option value="CURRENT" style={{ background: 'rgb(var(--dk-17-24-39))', color: 'var(--text-primary)' }}>
-                    Current season ({activeSeason?.name || defaultSeasonLabel()})
-                  </option>
-                  <option value="ALL" style={{ background: 'rgb(var(--dk-17-24-39))', color: 'var(--text-primary)' }}>All seasons</option>
-                  {clubSeasons.map(s => (
-                    <option key={s.id} value={s.name} style={{ background: 'rgb(var(--dk-17-24-39))', color: 'var(--text-primary)' }}>
-                      {s.name} {s.is_current ? '(Active)' : `(${s.status})`}
-                    </option>
+                  <option value="ALL">All teams</option>
+                  {teams.map(t => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
-              </div>
-
-              {/* Tab switchers */}
-              <div style={{ display: 'flex', position: 'relative', background: 'rgba(var(--tint-rgb), 0.05)', padding: '4px', borderRadius: 'var(--radius-md)', flex: 1, minWidth: '220px' }}>
-                {/* One club-colour pill that slides between the two tabs */}
-                <span
-                  aria-hidden="true"
-                  className="tab-slider"
-                  style={{
-                    position: 'absolute', top: 4, bottom: 4, left: 4, width: 'calc(50% - 4px)',
-                    borderRadius: 'var(--radius-sm)', background: 'var(--club-primary)',
-                    translate: fixturesTab === 'results' ? '100% 0' : '0 0',
-                  }}
-                />
-                {(['upcoming', 'results'] as const).map(tab => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setFixturesTab(tab)}
-                    aria-pressed={fixturesTab === tab}
-                    style={{
-                      flex: 1,
-                      padding: '0.5rem 0.85rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: 'none',
-                      position: 'relative',
-                      background: 'transparent',
-                      color: fixturesTab === tab ? 'var(--club-primary-contrast, #090D16)' : 'var(--text-muted)',
-                      transition: 'color 0.25s ease',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                      minHeight: '44px',
-                    }}
-                  >
-                    {tab === 'upcoming' ? 'Upcoming' : 'Results'}
-                  </button>
+              )}
+              <select
+                aria-label="Season"
+                value={fixturesSeasonFilter}
+                onChange={(e) => setFixturesSeasonFilter(e.target.value)}
+                className="fx-select"
+              >
+                <option value="CURRENT">{activeSeason?.name || defaultSeasonLabel()} season</option>
+                <option value="ALL">All seasons</option>
+                {clubSeasons.map(s => (
+                  <option key={s.id} value={s.name}>
+                    {s.name} {s.is_current ? '(Active)' : `(${s.status})`}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
           </div>
 
@@ -1217,59 +1169,144 @@ export default function ClubPublicPage({
               {fixturesTabPicked === null ? 'No matches listed yet.'
                 : fixturesTab === 'results' ? 'No results yet this season.' : 'No matches scheduled yet.'}
             </p>
-          ) : (
-            <div className="fx-list">
-              {fixtureCards.map(match => {
-                const matchTeam = multiTeam ? teamOfMatch(match, clubTeams) : undefined;
-                const hideScore = publicScoreHidden(match, clubTeams);
-                const outcome = match.status === 'completed' && !hideScore ? clubResult(match).outcome : null;
-                const details = [...new Set([
-                  // A title that only repeats the two teams isn't worth a second line of the same names
-                  match.title && !/\bvs?\b/i.test(match.title) ? match.title : '',
-                  competitionName(match),
-                  match.venue,
-                  matchTeam ? teamLabel(matchTeam) : '',
-                  fixturesSeasonFilter === 'ALL' ? match.season : '',
-                ].filter(Boolean))].join(', ');
-                return (
-                  // data-glide-card: opening the match glides this row into the match page's scoreboard (MatchGlideLink)
-                  <div key={match.id} data-glide-card className="fx-row">
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                        <LocalTime value={match.match_date} options={SHORT_DATE} />
-                        {(hasKickoffTime(match) || match.match_time) && <>, <KickoffTime m={match} /></>}
+          ) : (() => {
+            // Group fixtures by match_date while preserving sort order so repeated date/competition/venue headers show once
+            const dayGroups: { date: string; matches: typeof fixtureCards }[] = [];
+            for (const m of fixtureCards) {
+              const key = m.match_date || 'tbc';
+              const last = dayGroups[dayGroups.length - 1];
+              if (last && last.date === key) last.matches.push(m);
+              else dayGroups.push({ date: key, matches: [m] });
+            }
+
+            const clubNames = new Set([club.name, club.short_name].filter(Boolean).map(s => s.toLowerCase()));
+            const isOurSide = (name: string, m: typeof fixtureCards[number], side: 'home' | 'away') => {
+              if (side === 'home' && m.is_club_home) return true;
+              if (side === 'away' && !m.is_club_home) return true;
+              return clubNames.has(name.toLowerCase());
+            };
+
+            return (
+              <div className="fx-days">
+                {dayGroups.map(group => {
+                  const comps = [...new Set(group.matches.map(m => competitionName(m)).filter(Boolean))];
+                  const sharedComp = comps.length === 1 ? comps[0] : '';
+                  const venues = [...new Set(group.matches.map(m => (m.venue || '').trim()).filter(Boolean))];
+                  const sharedVenue = venues.length === 1 ? venues[0] : '';
+
+                  return (
+                    <div key={group.date} className="fx-day">
+                      <div className="fx-day-head">
+                        <span className="fx-day-date">
+                          {group.date !== 'tbc' ? <LocalTime value={group.date} options={SHORT_DATE} /> : 'Date TBC'}
+                        </span>
+                        {sharedComp && <span className="fx-day-comp">{sharedComp}</span>}
                       </div>
-                      <div className="text-meta">{details}</div>
-                      {match.status === 'postponed' && (
-                        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-amber)' }}>Postponed</div>
+                      {sharedVenue && (
+                        <div className="fx-day-venue">
+                          <MapPin size={12} aria-hidden="true" />
+                          <span>{sharedVenue}</span>
+                        </div>
                       )}
-                    </div>
 
-                    <div className="fx-teams">
-                      <span className="fx-chip">{outcome && <ResultChip outcome={outcome} />}</span>
-                      <span className="fx-home">{match.home_team_name}</span>
-                      <span data-glide-score className="fx-score" style={match.status === 'live' ? { color: 'var(--c-red)' } : undefined}>
-                        {match.status === 'live' ? (hideScore ? 'LIVE' : `${match.home_score} – ${match.away_score}`)
-                          : match.status === 'completed' ? (hideScore ? 'FT' : `${match.home_score} – ${match.away_score}`)
-                          : 'vs'}
-                      </span>
-                      <span className="fx-away">{match.away_team_name}</span>
-                    </div>
+                      <div className="fx-card-list">
+                        {group.matches.map(match => {
+                          const matchTeam = multiTeam ? teamOfMatch(match, clubTeams) : undefined;
+                          const hideScore = publicScoreHidden(match, clubTeams);
+                          const outcome = match.status === 'completed' && !hideScore ? clubResult(match).outcome : null;
+                          const isLive = match.status === 'live' || match.status === 'halftime';
+                          const hasScore = (match.status === 'completed' || isLive) && !hideScore;
+                          const homeUs = isOurSide(match.home_team_name, match, 'home');
+                          const awayUs = isOurSide(match.away_team_name, match, 'away');
+                          const homeLost = hasScore && match.home_score < match.away_score;
+                          const awayLost = hasScore && match.away_score < match.home_score;
 
-                    <div className="fx-actions">
-                      {match.status === 'upcoming' && isClubAdmin && (
-                        <Link href={`/${club.slug}/availability`} className="fx-admin">Availability</Link>
-                      )}
-                      <MatchGlideLink matchId={match.id} href={matchPath(club.slug, match)} className="fx-go">
-                        {match.status === 'completed' ? 'Match report' : match.status === 'live' ? 'Follow live' : 'Match preview'}
-                        <ChevronRight size={14} aria-hidden="true" />
-                      </MatchGlideLink>
+                          // Only show row-level details that differ from the day header (zero repetition!)
+                          const teamTag = matchTeam ? teamLabel(matchTeam) : '';
+                          const redundantTeamTag = teamTag && clubNames.has(teamTag.toLowerCase());
+                          const rowExtra = [
+                            !sharedComp ? competitionName(match) : '',
+                            !sharedVenue && match.venue ? match.venue : '',
+                            teamTag && !redundantTeamTag ? teamTag : '',
+                            fixturesSeasonFilter === 'ALL' && match.season ? match.season : '',
+                          ].filter(Boolean).join(' · ');
+
+                          const stateTag = isLive
+                            ? 'LIVE'
+                            : match.status === 'postponed'
+                            ? 'POSTPONED'
+                            : match.pitch_label
+                            ? match.pitch_label
+                            : match.status === 'completed'
+                            ? 'FT'
+                            : '';
+
+                          const barTone = isLive ? 'live' : outcome === 'W' ? 'w' : outcome === 'L' ? 'l' : outcome === 'D' ? 'd' : 'up';
+
+                          return (
+                            // data-glide-card: opening the match glides this row into the match page's scoreboard (MatchGlideLink)
+                            <div key={match.id} data-glide-card className={`fx-b-row fx-bar-${barTone}`}>
+                              <div className="fx-b-time">
+                                <span>
+                                  {(hasKickoffTime(match) || match.match_time) ? <KickoffTime m={match} /> : 'TBC'}
+                                </span>
+                                {stateTag && (
+                                  <small className={isLive ? 'is-live' : match.status === 'postponed' ? 'is-warn' : undefined}>
+                                    {stateTag}
+                                  </small>
+                                )}
+                              </div>
+
+                              <div className="fx-b-teams">
+                                <div className={`fx-b-line${homeUs ? ' is-us' : ''}${homeLost ? ' is-loser' : ''}`}>
+                                  <span className="fx-b-name">{match.home_team_name}</span>
+                                  <span data-glide-score className={`fx-b-score${isLive ? ' is-live' : ''}`}>
+                                    {hasScore ? match.home_score : (match.status === 'completed' && hideScore ? '–' : '')}
+                                  </span>
+                                </div>
+                                <div className={`fx-b-line${awayUs ? ' is-us' : ''}${awayLost ? ' is-loser' : ''}`}>
+                                  <span className="fx-b-name">{match.away_team_name}</span>
+                                  <span className={`fx-b-score${isLive ? ' is-live' : ''}`}>
+                                    {hasScore ? match.away_score : (match.status === 'completed' && hideScore ? '–' : '')}
+                                  </span>
+                                </div>
+                                {rowExtra && <div className="fx-b-extra">{rowExtra}</div>}
+                              </div>
+
+                              <div className="fx-b-right">
+                                {match.status === 'upcoming' && isClubAdmin && (
+                                  <Link href={`/${club.slug}/availability`} className="fx-admin">Availability</Link>
+                                )}
+                                {outcome && <ResultChip outcome={outcome} />}
+                                <MatchGlideLink
+                                  matchId={match.id}
+                                  href={matchPath(club.slug, match)}
+                                  className="fx-b-link"
+                                  aria-label={`${match.home_team_name} vs ${match.away_team_name} — ${match.status === 'completed' ? 'Match report' : isLive ? 'Follow live' : 'Match preview'}`}
+                                >
+                                  <ChevronRight size={16} aria-hidden="true" />
+                                </MatchGlideLink>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          <div className="fx-foot">
+            <Link href={`/${club.slug}/fixtures`} className="fx-foot-link">
+              All fixtures &amp; results <ChevronRight size={15} aria-hidden="true" />
+            </Link>
+            {/* Android and desktop browsers often have no webcal:// handler; the file imports anywhere */}
+            <a href={`/${club.slug}/calendar.ics`} download className="fx-foot-ics">
+              Download .ics
+            </a>
+          </div>
         </div>
       </section>
 
