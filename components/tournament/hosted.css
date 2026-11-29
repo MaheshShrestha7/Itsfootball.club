@@ -1261,3 +1261,237 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tvb-qr span { color: #34D399; font-family: var(--font-mono); font-size: 0.74rem; }
 .tvb-card-muted { color: #94A3B8; font-size: 0.9rem; }
 .tvb-empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+
+/* Shareable Tournament Broadcast Graphic Studio Modal */
+.tg-modal {
+  width: min(1080px, 96vw);
+  max-height: 92vh;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.tg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tg-head h3 { margin: 0 0 0.2rem; font-size: 1.05rem; font-weight: 800; color: var(--text-primary); }
+.tg-head p { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
+.tg-body {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 1.15rem;
+  padding: 1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  align-items: start;
+}
+@media (max-width: 840px) {
+  .tg-body { grid-template-columns: 1fr; }
+}
+.tg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.tg-sec-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.45rem;
+}
+.tg-style-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.tg-group-lbl {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
+  padding: 0.35rem 0.15rem 0.15rem;
+}
+.tg-style-row {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  text-align: left;
+  padding: 0.45rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.tg-style-row.active {
+  border-color: var(--club-primary);
+  background: color-mix(in oklab, var(--club-primary) 14%, var(--bg-surface));
+}
+.tg-style-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.tg-style-left strong { display: block; font-size: 0.82rem; font-weight: 700; line-height: 1.15; }
+.tg-style-left small { display: block; font-size: 0.7rem; color: var(--text-secondary); }
+.tg-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.tg-tpl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tg-tpl-btn {
+  appearance: none;
+  text-align: left;
+  padding: 0.48rem 0.6rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.tg-tpl-btn.active {
+  border-color: var(--club-primary);
+  background: color-mix(in oklab, var(--club-primary) 14%, var(--bg-surface));
+}
+.tg-tpl-btn strong { display: block; font-size: 0.78rem; font-weight: 700; }
+.tg-tpl-btn span { display: block; font-size: 0.68rem; color: var(--text-secondary); margin-top: 1px; }
+.tg-pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tg-pill.active {
+  background: var(--club-primary);
+  border-color: var(--club-primary);
+  color: var(--color-on-accent, #ffffff);
+}
+.tg-photo-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.tg-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.tg-slider-row input { flex: 1; accent-color: var(--club-primary); }
+.tg-toggles { display: flex; flex-direction: column; gap: 0.45rem; }
+.tg-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.tg-toggle input { width: 16px; height: 16px; accent-color: var(--club-primary); }
+.tg-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-subtle);
+}
+.tg-actions .btn-primary { grid-column: 1 / -1; justify-content: center; }
+.tg-actions .btn { justify-content: center; display: inline-flex; align-items: center; gap: 0.4rem; }
+
+.tg-stage {
+  background: #060910;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+.tg-stage-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+.tg-toast { color: #10b981; font-weight: 700; }
+.tg-preview-frame {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 420px;
+}
+.tg-preview-img {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65);
+  display: block;
+}
+.tg-preview-img.fmt-story { max-width: 320px; }
+.tg-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+.tg-rendering-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
