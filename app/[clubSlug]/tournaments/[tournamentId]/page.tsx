@@ -17,11 +17,16 @@ import {
   MapPin,
   Clock,
   Sparkles,
+  QrCode,
+  Tv,
 } from 'lucide-react';
 import { TournamentTabRow, TournamentStatsTab, TournamentNewsTab, type TournamentTab } from '@/components/tournament/TournamentStatsNews';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
 import SupportedBy from '@/components/SupportedBy';
 import { TournamentPresenter, TournamentSponsorStrip, TournamentSponsorList } from '@/components/tournament/TournamentSponsors';
+import TournamentShareQrModal from '@/components/tournament/TournamentShareQrModal';
+import { titleSponsor } from '@/lib/tournament-sponsors';
+import { SITE_URL } from '@/lib/seo';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { AgeGroupTabs, TeamDetail } from '@/components/tournament/HostedPublic';
@@ -55,6 +60,7 @@ export default function PublicTournamentDetailPage({
   const [tableView, setTableView] = useState<'groups' | 'knockout' | null>(null);
   // ?team=<id> opens one team's page (the link in its entry email and the share card)
   const [teamId, setTeamId] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const id = q.get('team');
@@ -127,135 +133,105 @@ export default function PublicTournamentDetailPage({
       {/* Tournament Header */}
       <section
         data-theme={tournament.banner_url ? 'dark' : undefined}
+        className="tp-hero-compact"
         style={{
           background: tournament.banner_url
             ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.75) 0%, rgba(var(--dk-9-13-22), 0.96) 100%), url(${tournament.banner_url}) center/cover no-repeat`
             : 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
           borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)',
-          padding: '2.5rem 1.5rem 1.5rem 1.5rem',
           position: 'relative',
         }}
       >
-        <div style={{ maxWidth: '1300px', margin: '0 auto' }}>
-          <Link
-            href={`/${club.slug}/tournaments`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              color: 'var(--text-secondary)',
-              fontSize: '0.82rem',
-              textDecoration: 'none',
-              marginBottom: '1rem',
-            }}
-          >
-            <ArrowLeft size={14} />
-            <span>All Tournaments</span>
-          </Link>
+        <div className="tp-hero-inner">
+          <div className="tp-hero-toprow">
+            <Link
+              href={`/${club.slug}/tournaments`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                color: 'var(--text-secondary)',
+                fontSize: '0.82rem',
+                textDecoration: 'none',
+              }}
+            >
+              <ArrowLeft size={14} />
+              <span>All Tournaments</span>
+            </Link>
+
+            <div className="tp-hero-actions">
+              <Link
+                href={`/${club.slug}/tournaments/${tournament.id}/board`}
+                className="btn btn-sm btn-secondary tp-hero-action"
+                title="Open Clubhouse TV Display Board"
+              >
+                <Tv size={14} aria-hidden="true" />
+                <span>TV Board</span>
+              </Link>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary tp-hero-action"
+                onClick={() => setQrOpen(true)}
+              >
+                <QrCode size={14} aria-hidden="true" />
+                <span>Share / QR</span>
+              </button>
+            </div>
+          </div>
 
           {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
           <TournamentPresenter sponsors={tournamentSponsors} />
 
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '1.25rem',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '16px',
-                  background: 'rgba(var(--club-primary-rgb), 0.12)',
-                  border: '1px solid rgba(var(--club-primary-rgb), 0.45)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--club-ink)',
-                }}
-              >
-                <Trophy size={32} />
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                  <h1 style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.25rem)', fontWeight: 900, margin: 0 }}>
-                    {tournament.name}
-                  </h1>
-                  {liveCount > 0 && (
-                    <button type="button" onClick={() => showTab('overview')} aria-label={`${liveCount} live, see what's on now`}
-                      style={{
-                        cursor: 'pointer',
-                        font: 'inherit',
-                        whiteSpace: 'nowrap',
-                        flex: 'none',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        background: 'rgba(239, 68, 68, 0.2)',
-                        color: 'var(--c-red)',
-                        border: '1px solid var(--c-red)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '6px',
-                          height: '6px',
-                          borderRadius: '50%',
-                          background: 'var(--c-red)',
-                          animation: 'pulse 1.5s infinite',
-                        }}
-                      />
-                      {liveCount} LIVE
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', columnGap: '1.25rem', rowGap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem', flexWrap: 'wrap' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--club-ink)', fontWeight: 700 }}>
-                    <Layers size={14} />
-                    <span>{formatLabel}</span>
-                  </span>
-                  <span className="row row-tight">
-                    <Calendar size={14} />
-                    <span>Season {tournament.season}</span>
-                  </span>
-                  <span className="row row-tight">
-                    <Clock size={14} />
-                    <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
-                  </span>
-                  {tournament.venue && (
-                    <span className="row row-tight">
-                      <MapPin size={14} />
-                      <span>{tournament.venue}</span>
-                    </span>
-                  )}
-                  {linkedEvent && (
-                    <Link href={`/${club.slug}/events/${linkedEvent.id}`} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
-                      <Sparkles size={14} />
-                      <span>Part of {linkedEvent.title}</span>
-                    </Link>
-                  )}
-                </div>
-                <TournamentSponsorStrip sponsors={tournamentSponsors} />
-              </div>
+          <div className="tp-hero-row">
+            <div className="tp-hero-badge" aria-hidden="true">
+              <Trophy size={26} />
             </div>
 
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="tp-hero-title-row">
+                <h1>{tournament.name}</h1>
+                {liveCount > 0 && (
+                  <button type="button" onClick={() => showTab('overview')} aria-label={`${liveCount} live, see what's on now`} className="tp-hero-live">
+                    <span className="tp-hero-live-dot" aria-hidden="true" />
+                    {liveCount} LIVE
+                  </button>
+                )}
+              </div>
+
+              <div className="tp-hero-meta">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--club-ink)', fontWeight: 700 }}>
+                  <Layers size={13} />
+                  <span>{formatLabel}</span>
+                </span>
+                <span className="row row-tight">
+                  <Calendar size={13} />
+                  <span>Season {tournament.season}</span>
+                </span>
+                <span className="row row-tight">
+                  <Clock size={13} />
+                  <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
+                </span>
+                {tournament.venue && (
+                  <span className="row row-tight">
+                    <MapPin size={13} />
+                    <span>{tournament.venue}</span>
+                  </span>
+                )}
+                {linkedEvent && (
+                  <Link href={`/${club.slug}/events/${linkedEvent.id}`} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
+                    <Sparkles size={13} />
+                    <span>Part of {linkedEvent.title}</span>
+                  </Link>
+                )}
+              </div>
+              <TournamentSponsorStrip sponsors={tournamentSponsors} />
+            </div>
           </div>
         </div>
       </section>
 
       {/* Main Tabs and Content */}
-      <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem 1.5rem 4rem 1.5rem' }}>
+      <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '1.35rem 1.25rem 4rem 1.25rem' }}>
         <AgeGroupTabs tournaments={tournaments} tournament={tournament} href={t => `/${club.slug}/tournaments/${t.id}`} />
 
         {/* Stats and News only once they have something in them */}
@@ -324,6 +300,8 @@ export default function PublicTournamentDetailPage({
             matches={tourneyMatches}
             clubSlug={club.slug}
             isAdmin={false}
+            participants={participants}
+            tournamentId={tournament.id}
           />
         )}
 
@@ -352,6 +330,17 @@ export default function PublicTournamentDetailPage({
             : <SupportedBy clubId={club.id} eventId={tournament.event_id || undefined} />}
         </div>
       </main>
+
+      {qrOpen && (
+        <TournamentShareQrModal
+          tournamentName={tournament.name}
+          clubName={club.name}
+          venue={tournament.venue}
+          url={`${typeof window !== 'undefined' ? window.location.origin : SITE_URL}/${club.slug}/tournaments/${tournament.id}`}
+          mainSponsor={titleSponsor(tournamentSponsors)}
+          onClose={() => setQrOpen(false)}
+        />
+      )}
     </div>
   );
 }

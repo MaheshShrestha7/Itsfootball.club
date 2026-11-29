@@ -869,6 +869,8 @@ export interface Tournament {
   player_of_tournament_member_id?: string | null;
   player_of_tournament_name?: string | null;
   player_of_tournament_note?: string | null;
+  /** Pin this tournament to the front of the itsfootball.club homepage top news slider */
+  pin_to_home_slider?: boolean;
   /** Hosted tournaments (migration 20261180). An age group is its own tournament whose parent_id
    *  points at the event's first one. */
   parent_id?: string | null;
