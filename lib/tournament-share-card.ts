@@ -541,6 +541,47 @@ function drawLogoTile(
   ctx.restore();
 }
 
+function drawCalendarIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, size * 0.1);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const top = y + size * 0.18;
+  const h = size * 0.76;
+  roundRect(ctx, x, top, size, h, size * 0.16);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, top + h * 0.34);
+  ctx.lineTo(x + size, top + h * 0.34);
+  ctx.moveTo(x + size * 0.28, y + size * 0.04);
+  ctx.lineTo(x + size * 0.28, top + size * 0.08);
+  ctx.moveTo(x + size * 0.72, y + size * 0.04);
+  ctx.lineTo(x + size * 0.72, top + size * 0.08);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPinIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, size * 0.1);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const cx = x + size * 0.5;
+  const r = size * 0.34;
+  const cy = y + size * 0.38;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI * 0.85, Math.PI * 0.15, false);
+  ctx.lineTo(cx, y + size * 0.96);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.36, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function classifySponsorTier(s: TournamentSponsor): 'xl' | 'lg' | 'sm' {
   const sz = sponsorSize(s);
   if (s.placement === 'title' || sz === 'platinum') return 'xl';
@@ -663,13 +704,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const PAD = format === 'story' ? 54 : 60;
   let y = format === 'story' ? 76 : 56;
 
-  // 2. Top Broadcast Masthead (Club crest + name on left, skewed stage ribbon on right)
-  drawLogoTile(ctx, clubImg, PAD, y, 64, club.short_name || club.name, clubPrimary);
+  // 2. Top Broadcast Masthead (Circular club crest + name on left, skewed stage ribbon on right)
+  drawBadgeOrb(ctx, clubImg, PAD + 34, y + 34, 34, club.short_name || club.name, clubPrimary);
   ctx.fillStyle = T.ink;
   ctx.font = `800 32px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(ellipsize(ctx, club.name.toUpperCase(), W - PAD * 2 - 360), PAD + 80, y + 32);
+  ctx.fillText(ellipsize(ctx, club.name.toUpperCase(), W - PAD * 2 - 370), PAD + 84, y + 34);
 
   const tplMeta = TOURNAMENT_TEMPLATES.find(t => t.id === template) || TOURNAMENT_TEMPLATES[0];
   ctx.save();
@@ -677,7 +718,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const tagW = ctx.measureText(tplMeta.tag).width + 44;
   const tagH = 44;
   const tagX = W - PAD - tagW;
-  const tagY = y + 10;
+  const tagY = y + 12;
   ctx.translate(tagX + tagW / 2, tagY + tagH / 2);
   ctx.transform(1, 0, -0.18, 1, 0, 0);
   ctx.fillStyle = T.tagBg;
@@ -689,9 +730,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   ctx.fillText(tplMeta.tag, 0, 2);
   ctx.restore();
 
-  y += 90;
+  // Editorial hairline & generous breathing room separating the organising club masthead from the title lockup
+  y += 88;
+  ctx.fillStyle = style === 'editorial' ? 'rgba(10, 16, 32, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(PAD, y, W - PAD * 2, 1.5);
+  y += format === 'story' ? 40 : 32;
 
-  // 3. Presents Sponsor Lockup + Giant Display Tournament Name + Meta Bar
+  // 3. Presents Sponsor Lockup + Giant Display Tournament Name + Icon-Anchored Meta Row
   if (showPresents && presenter) {
     const pImg = sponsorImgMap.get(presenter.id) ?? null;
     const presWrap = wrapTextLines(ctx, presenter.name.toUpperCase(), W - PAD * 2 - 66, 800, 34, 22, DISPLAY_FONT, 2);
@@ -722,25 +767,64 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   titleWrap.lines.forEach((line, li) => {
     ctx.fillText(line, PAD, y + li * Math.round(titleWrap.fontSize * 1.02));
   });
-  y += titleWrap.lines.length * Math.round(titleWrap.fontSize * 1.02) + 12;
+  y += titleWrap.lines.length * Math.round(titleWrap.fontSize * 1.02) + 16;
 
-  // Accent left-bar metadata line
-  const dateLabel = tournament.start_date
-    ? new Date(tournament.start_date).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()
+  // Icon-anchored date/time and location metadata (single row when compact, stacked cleanly when venue is long)
+  const parsedDate = tournament.start_date ? new Date(tournament.start_date) : null;
+  const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+  const datePart = validDate
+    ? validDate.toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()
     : '';
-  const metaParts = [dateLabel, (tournament.venue || club.stadium_name || '').toUpperCase()].filter(Boolean);
-  if (metaParts.length > 0) {
-    const metaWrap = wrapTextLines(ctx, metaParts.join('  ·  '), W - PAD * 2 - 22, 700, 23, 18, BODY_FONT, 2);
-    const metaH = metaWrap.lines.length * metaWrap.lineHeight;
-    ctx.fillStyle = T.accent;
-    ctx.fillRect(PAD, y + 2, 6, Math.max(26, metaH - 2));
-    ctx.fillStyle = T.muted;
-    ctx.font = `700 ${metaWrap.fontSize}px ${BODY_FONT}`;
-    ctx.textBaseline = 'top';
-    metaWrap.lines.forEach((line, li) => {
-      ctx.fillText(line, PAD + 20, y + 2 + li * metaWrap.lineHeight);
-    });
-    y += metaH + 18;
+  const hasExplicitTime = Boolean(tournament.start_date && /T\d{2}:\d{2}/.test(tournament.start_date));
+  const timePart = validDate && hasExplicitTime
+    ? validDate.toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' }).toUpperCase()
+    : '';
+  const dateTimeStr = [datePart, timePart].filter(Boolean).join(' · ');
+  const venueStr = (tournament.venue || club.stadium_name || '').trim().toUpperCase();
+
+  if (dateTimeStr || venueStr) {
+    const iconSz = 22;
+    const metaFont = 22;
+    ctx.font = `700 ${metaFont}px ${BODY_FONT}`;
+    const maxMetaW = W - PAD * 2;
+    const dtW = dateTimeStr ? iconSz + 10 + ctx.measureText(dateTimeStr).width : 0;
+    const vnW = venueStr ? iconSz + 10 + ctx.measureText(venueStr).width : 0;
+    const inlineGap = 32;
+
+    if (dateTimeStr && venueStr && dtW + inlineGap + vnW <= maxMetaW) {
+      drawCalendarIcon(ctx, PAD, y + 1, iconSz, T.accent);
+      ctx.fillStyle = T.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(dateTimeStr, PAD + iconSz + 10, y + 1);
+
+      const vx = PAD + dtW + inlineGap;
+      drawPinIcon(ctx, vx, y + 1, iconSz, T.accent);
+      ctx.fillText(venueStr, vx + iconSz + 10, y + 1);
+      y += 40;
+    } else {
+      if (dateTimeStr) {
+        drawCalendarIcon(ctx, PAD, y + 1, iconSz, T.accent);
+        ctx.fillStyle = T.muted;
+        ctx.font = `700 ${metaFont}px ${BODY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(ellipsize(ctx, dateTimeStr, maxMetaW - iconSz - 12), PAD + iconSz + 10, y + 1);
+        y += 34;
+      }
+      if (venueStr) {
+        const venueWrap = wrapTextLines(ctx, venueStr, maxMetaW - iconSz - 12, 700, metaFont, 17, BODY_FONT, 2);
+        drawPinIcon(ctx, PAD, y + 1, iconSz, T.accent);
+        ctx.fillStyle = T.muted;
+        ctx.font = `700 ${venueWrap.fontSize}px ${BODY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        venueWrap.lines.forEach((line, li) => {
+          ctx.fillText(line, PAD + iconSz + 10, y + 1 + li * venueWrap.lineHeight);
+        });
+        y += venueWrap.lines.length * venueWrap.lineHeight + 14;
+      }
+    }
   } else {
     y += 14;
   }
@@ -1069,7 +1153,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     const wp = teamByName(winnerName);
     const cy = bodyTop + bodyH * 0.36;
 
-    drawLogoTile(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2 - 72, cy - 115, 144, winnerName, clubPrimary);
+    drawBadgeOrb(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2, cy - 43, 72, winnerName, clubPrimary);
     ctx.fillStyle = T.accent;
     ctx.font = `900 30px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
