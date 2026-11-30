@@ -7,9 +7,10 @@ import { hasKickoffTime, kickoff } from '@/lib/fixtures';
 import { SITE_URL, matchPath } from '@/lib/slugs';
 import { juniorPublicName } from '@/lib/teams';
 import { tagLink } from '@/lib/visit-source';
+import { resolveWelcomeRole, type WelcomeMemberCategory } from '@/lib/welcome-card-meta';
 import type { ClubEvent, Match } from '@/lib/supabase/types';
 
-export type SocialTrigger = 'fixture' | 'team' | 'kickoff' | 'halftime' | 'fulltime' | 'motm' | 'event' | 'birthday';
+export type SocialTrigger = 'fixture' | 'team' | 'kickoff' | 'halftime' | 'fulltime' | 'motm' | 'event' | 'birthday' | 'welcome';
 /** When a fixture or event post becomes ready: as soon as it's on the site, or a set time before it starts */
 export type SocialTiming = 'now' | 'day' | 'two_days' | 'week';
 
@@ -26,6 +27,7 @@ export const SOCIAL_TRIGGERS: { key: SocialTrigger; label: string; what: string;
   { key: 'motm', label: 'Player of the Match', what: 'Player of the Match card once it is in the stats' },
   { key: 'event', label: 'Events', what: 'Public events, with the flyer if there is one', timings: ['now', 'week', 'two_days', 'day'] },
   { key: 'birthday', label: 'Player birthdays', what: 'Birthday card from squad dates of birth (junior privacy rules apply)' },
+  { key: 'welcome', label: 'Welcome new members', what: 'Welcome to the club card when a member joins or is approved (junior privacy rules apply)' },
 ];
 
 /** Posts that can go out by themselves: the moment matters, and the words and graphic come from the score */
@@ -49,6 +51,7 @@ export const DEFAULT_SOCIAL: SocialSettings = {
   rules: {
     fixture: { on: true, when: 'day' }, team: { on: true }, kickoff: { on: true }, halftime: { on: false },
     fulltime: { on: true }, motm: { on: false }, event: { on: true, when: 'now' }, birthday: { on: true },
+    welcome: { on: true },
   },
   hashtags: '',
 };
@@ -73,12 +76,19 @@ export interface BirthdayMember {
   id: string;
   full_name: string;
   date_of_birth?: string | null;
+  role?: string | null;
+  roles?: string[] | null;
+  is_executive?: boolean | null;
+  executive_title?: string | null;
+  membership_tier?: string | null;
   jersey_number?: number | null;
   player_position?: string | null;
   photo_url?: string | null;
   photo_consent?: boolean | null;
   status?: string | null;
   membership_status?: string | null;
+  reviewed_at?: string | null;
+  created_at?: string | null;
   is_junior?: boolean;
   team_name?: string | null;
 }
@@ -102,8 +112,24 @@ export interface BirthdayPostData {
   year: number;
 }
 
+export interface WelcomePostData {
+  memberId: string;
+  /** Public-safe display name (shortened for juniors) */
+  displayName: string;
+  /** Photo URL (stripped for juniors without photo consent) */
+  photoUrl?: string;
+  category: WelcomeMemberCategory;
+  roleLabel: string;
+  unitLabel: string;
+  jerseyNumber?: number;
+  position?: string;
+  teamName?: string;
+  seasonLabel?: string;
+  isJunior: boolean;
+}
+
 export interface SocialPost {
-  /** Stable id for marks: "fixture:<match id>", "event:<event id>", "birthday:<member id>:<year>" */
+  /** Stable id for marks: "fixture:<match id>", "event:<event id>", "birthday:<member id>:<year>", "welcome:<member id>" */
   key: string;
   trigger: SocialTrigger;
   title: string;
@@ -114,6 +140,7 @@ export interface SocialPost {
   match?: Match;
   event?: ClubEvent;
   birthday?: BirthdayPostData;
+  welcome?: WelcomePostData;
   caption: string;
 }
 
@@ -124,6 +151,7 @@ export interface QueueInput {
   matches: Match[];
   events: ClubEvent[];
   members?: BirthdayMember[];
+  seasonLabel?: string;
   settings: SocialSettings;
   club: { slug: string; name: string; custom_domain?: string | null };
   timeZone: string;
@@ -144,6 +172,8 @@ const AFTER_MATCH = 3 * DAY;
 const LIVE_FOR = 5 * HOUR;
 /** Upcoming birthdays shown in "Coming up" */
 const BIRTHDAY_LOOKAHEAD_DAYS = 14;
+/** Recently approved / joined members queued for a Welcome to the Club post */
+const WELCOME_LOOKBACK_DAYS = 14;
 
 /** The club's public address for a path on its site ("/slug/match/x"), its own domain when it has one */
 export function clubUrl(club: { slug: string; custom_domain?: string | null }, path: string): string {
@@ -221,11 +251,33 @@ export function buildBirthdayPostData(m: BirthdayMember, year: number): Birthday
   };
 }
 
+/** Build a WelcomePostData for any club member (players, coaches, committee, supporters, juniors) */
+export function buildWelcomePostData(m: BirthdayMember, seasonLabel?: string): WelcomePostData | null {
+  const isJunior = !!m.is_junior;
+  const displayName = isJunior ? juniorPublicName(m.full_name) : m.full_name.trim();
+  if (!displayName) return null;
+  const photoUrl = isJunior ? (m.photo_consent === true && m.photo_url ? m.photo_url : undefined) : (m.photo_url || undefined);
+  const { category, roleLabel, unitLabel } = resolveWelcomeRole(m);
+  return {
+    memberId: m.id,
+    displayName,
+    photoUrl,
+    category,
+    roleLabel,
+    unitLabel,
+    jerseyNumber: typeof m.jersey_number === 'number' && Number.isFinite(m.jersey_number) ? m.jersey_number : undefined,
+    position: m.player_position || undefined,
+    teamName: m.team_name || undefined,
+    seasonLabel: seasonLabel?.trim() || undefined,
+    isJunior,
+  };
+}
+
 /** The caption for one post, from the data only. Hashtags go on their own last line. */
 export function socialCaption(
   trigger: SocialTrigger,
   input: Pick<QueueInput, 'club' | 'settings' | 'timeZone'>,
-  x: { match?: Match; event?: ClubEvent; birthday?: BirthdayPostData; hideScore?: boolean; motm?: string },
+  x: { match?: Match; event?: ClubEvent; birthday?: BirthdayPostData; welcome?: WelcomePostData; hideScore?: boolean; motm?: string },
 ): string {
   const { club, timeZone } = input;
   const lines: string[] = [];
@@ -259,6 +311,17 @@ export function socialCaption(
     const detail = roleBits ? ` Wishing our ${roleBits}${teamBit}` : ` Wishing ${b.displayName.split(/\s+/)[0]}`;
     lines.push(`Happy Birthday ${b.displayName}!${detail} a brilliant day from everyone at ${club.name}. Drop your birthday wishes below!`);
   }
+  const w = x.welcome;
+  if (w && trigger === 'welcome') {
+    const roleBit = w.category === 'player'
+      ? [w.jerseyNumber != null ? `#${w.jerseyNumber}` : '', w.position || w.roleLabel].filter(Boolean).join(' ')
+      : w.roleLabel;
+    const teamBit = w.teamName ? ` (${w.teamName})` : w.unitLabel && w.unitLabel !== w.roleLabel ? ` (${w.unitLabel})` : '';
+    const detail = roleBit
+      ? ` Delighted to have you join us as ${roleBit}${teamBit}.`
+      : ' Great to have you part of the club family.';
+    lines.push(`Welcome to ${club.name}, ${w.displayName}!${detail} Drop a warm welcome below!`);
+  }
   const tags = input.settings.hashtags.trim();
   if (tags) lines.push('', tags);
   return lines.join('\n');
@@ -273,11 +336,11 @@ export function socialQueue(input: QueueInput): SocialPost[] {
     trigger: SocialTrigger,
     readyAt: number,
     title: string,
-    x: { match?: Match; event?: ClubEvent; birthday?: BirthdayPostData; motm?: string },
+    x: { match?: Match; event?: ClubEvent; birthday?: BirthdayPostData; welcome?: WelcomePostData; motm?: string },
     customKey?: string,
   ) => {
     if (!rules[trigger].on) return;
-    const id = x.match?.id || x.event?.id || x.birthday?.memberId;
+    const id = x.match?.id || x.event?.id || x.birthday?.memberId || x.welcome?.memberId;
     out.push({
       key: customKey || `${trigger}:${id}`, trigger, title, readyAt, ready: readyAt <= now, ...x,
       caption: socialCaption(trigger, input, { ...x, hideScore: x.match ? input.hideScore(x.match) : false }),
@@ -351,6 +414,26 @@ export function socialQueue(input: QueueInput): SocialPost[] {
         `Happy Birthday: ${data.displayName}`,
         { birthday: data },
         `birthday:${member.id}:${matchedYear}`,
+      );
+    }
+  }
+
+  if (rules.welcome.on && input.members?.length) {
+    for (const member of input.members) {
+      if (member.status === 'alumni') continue;
+      if (member.membership_status && member.membership_status !== 'approved') continue;
+      const joinedMs = Date.parse(member.reviewed_at || member.created_at || '');
+      if (!joinedMs || Number.isNaN(joinedMs)) continue;
+      const ageMs = now - joinedMs;
+      if (ageMs < -HOUR || ageMs > WELCOME_LOOKBACK_DAYS * DAY) continue;
+      const data = buildWelcomePostData(member, input.seasonLabel);
+      if (!data) continue;
+      add(
+        'welcome',
+        Math.min(now, joinedMs),
+        `Welcome to the Club: ${data.displayName}`,
+        { welcome: data },
+        `welcome:${member.id}`,
       );
     }
   }

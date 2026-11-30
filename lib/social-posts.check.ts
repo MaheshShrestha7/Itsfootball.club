@@ -163,4 +163,44 @@ const noBdays = socialQueue({
 });
 assert.equal(noBdays.length, 0);
 
+// Welcome to the club: newly approved members (any role) queued within 14 days, junior privacy enforced
+const welcomeQueue = socialQueue({
+  ...input,
+  matches: [],
+  events: [],
+  seasonLabel: '2026/27',
+  members: [
+    { id: 'w1', full_name: 'Rohan Gurung', roles: ['Player'], jersey_number: 10, player_position: 'ST', team_name: 'First Team', photo_url: 'https://img/r.jpg', status: 'active', membership_status: 'approved', reviewed_at: at(now - 2 * 24 * H) },
+    { id: 'w2', full_name: 'Sarah Mitchell', roles: ['Manager'], team_name: "Women's First Team", photo_url: 'https://img/s.jpg', status: 'active', membership_status: 'approved', created_at: at(now - 5 * 24 * H) },
+    { id: 'w3', full_name: 'Maya Patel', roles: ['Player'], jersey_number: 7, player_position: 'CM', photo_url: 'https://img/m.jpg', photo_consent: false, is_junior: true, status: 'active', membership_status: 'approved', reviewed_at: at(now - H) },
+    { id: 'w4', full_name: 'Old Member', roles: ['Player'], status: 'active', membership_status: 'approved', reviewed_at: at(now - 30 * 24 * H) },
+    { id: 'w5', full_name: 'Pending Member', roles: ['Player'], status: 'active', membership_status: 'pending', created_at: at(now - H) },
+    { id: 'w6', full_name: 'Alumni Member', roles: ['Player'], status: 'alumni', membership_status: 'approved', created_at: at(now - H) },
+  ],
+});
+assert.deepEqual(welcomeQueue.map(p => p.key).sort(), ['welcome:w1', 'welcome:w2', 'welcome:w3']);
+const wRohan = welcomeQueue.find(p => p.key === 'welcome:w1')!;
+assert.equal(wRohan.ready, true);
+assert.equal(wRohan.welcome?.category, 'player');
+assert.equal(wRohan.welcome?.seasonLabel, '2026/27');
+assert.match(wRohan.caption, /^Welcome to Craik Park FC, Rohan Gurung! Delighted to have you join us as #10 ST \(First Team\)\./);
+
+const wSarah = welcomeQueue.find(p => p.key === 'welcome:w2')!;
+assert.equal(wSarah.welcome?.category, 'staff');
+assert.match(wSarah.caption, /^Welcome to Craik Park FC, Sarah Mitchell! Delighted to have you join us as Manager \(Women's First Team\)\./);
+
+const wMaya = welcomeQueue.find(p => p.key === 'welcome:w3')!;
+assert.equal(wMaya.welcome?.displayName, 'Maya P.', 'junior name shortened on welcome card');
+assert.equal(wMaya.welcome?.photoUrl, undefined, 'junior photo hidden without consent on welcome card');
+
+// Turning off the welcome rule hides all welcome posts
+const noWelcomes = socialQueue({
+  ...input,
+  matches: [],
+  events: [],
+  settings: readSocialSettings({ rules: { welcome: { on: false } } }),
+  members: [{ id: 'w1', full_name: 'Rohan Gurung', status: 'active', membership_status: 'approved', reviewed_at: at(now - H) }],
+});
+assert.equal(noWelcomes.length, 0);
+
 console.log('social-posts checks passed');
