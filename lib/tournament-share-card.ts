@@ -116,6 +116,26 @@ export interface TournamentGraphicOptions {
   photoSrc?: string;
   photoDim?: number; // 0.35 - 0.88
   selectedGroup?: string;
+  /** Filter for Matchday Schedule: 'all' | 'group' | 'knockout' | 'pitch:<label>' */
+  scheduleFilter?: string;
+  /** 0-indexed page for Matchday Schedule when matches exceed one card */
+  schedulePage?: number;
+}
+
+export const schedulePageSize = (format: TournamentGraphicFormat) => (format === 'story' ? 8 : 5);
+
+export function filterScheduleMatches(matches: Match[], filter = 'all'): Match[] {
+  const sorted = [...matches].sort((a, b) =>
+    `${a.match_date || ''} ${a.match_time || ''}`.localeCompare(`${b.match_date || ''} ${b.match_time || ''}`),
+  );
+  if (!filter || filter === 'all') return sorted;
+  if (filter === 'group') return sorted.filter(m => !m.tournament_stage || m.tournament_stage === 'group');
+  if (filter === 'knockout') return sorted.filter(m => !!m.tournament_stage && m.tournament_stage !== 'group');
+  if (filter.startsWith('pitch:')) {
+    const label = filter.slice(6).toLowerCase();
+    return sorted.filter(m => (m.pitch_label || '').toLowerCase() === label);
+  }
+  return sorted;
 }
 
 interface ThemeTokens {
@@ -525,34 +545,54 @@ function drawBadgeOrb(
   ctx.restore();
 }
 
+/** Returns a wider tile width for horizontal sponsor wordmarks so wide logos stay crisp and legible. */
+function logoTileWidth(img: HTMLImageElement | null, h: number, maxRatio = 1.75): number {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return h;
+  const ratio = img.naturalWidth / img.naturalHeight;
+  if (ratio <= 1.35) return h;
+  return Math.round(h * Math.min(maxRatio, Math.max(1.38, ratio * 0.85)));
+}
+
 function drawLogoTile(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   x: number,
   y: number,
-  size: number,
+  w: number,
+  h: number,
   name: string,
   accent: string,
 ) {
   ctx.save();
-  roundRect(ctx, x, y, size, size, Math.max(4, Math.round(size * 0.18)));
+  roundRect(ctx, x, y, w, h, Math.max(4, Math.round(h * 0.18)));
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   if (img) {
-    drawContain(ctx, img, x + size / 2, y + size / 2, size * 0.82);
+    const padX = Math.max(4, Math.round(w * 0.1));
+    const padY = Math.max(4, Math.round(h * 0.1));
+    const availW = Math.max(8, w - padX * 2);
+    const availH = Math.max(8, h - padY * 2);
+    const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+    let dw = availW;
+    let dh = dw / ratio;
+    if (dh > availH) {
+      dh = availH;
+      dw = dh * ratio;
+    }
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   } else {
     const abbr = name
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
-      .map(w => w[0])
+      .map(word => word[0])
       .join('')
       .toUpperCase() || 'SP';
     ctx.fillStyle = accent;
-    ctx.font = `900 ${Math.round(size * 0.46)}px ${DISPLAY_FONT}`;
+    ctx.font = `900 ${Math.round(h * 0.46)}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(abbr, x + size / 2, y + size / 2 + 1);
+    ctx.fillText(abbr, x + w / 2, y + h / 2 + 1);
   }
   ctx.restore();
 }
@@ -673,6 +713,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     photoSrc,
     photoDim = 0.64,
     selectedGroup,
+    scheduleFilter = 'all',
+    schedulePage = 0,
   } = opts;
 
   const { w: W, h: H } = CARD_SIZES[format];
@@ -729,9 +771,26 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   ctx.fillText(ellipsize(ctx, club.name.toUpperCase(), W - PAD * 2 - 370), PAD + 84, y + 34);
 
   const tplMeta = TOURNAMENT_TEMPLATES.find(t => t.id === template) || TOURNAMENT_TEMPLATES[0];
+  let stageTagText = tplMeta.tag;
+  if (template === 'schedule') {
+    const filteredAll = filterScheduleMatches(matches, scheduleFilter);
+    const pageSz = schedulePageSize(format);
+    const totalPages = Math.max(1, Math.ceil(filteredAll.length / pageSz));
+    const safePage = Math.min(Math.max(0, schedulePage), totalPages - 1);
+    const filterSuffix = scheduleFilter === 'group'
+      ? 'GROUPS'
+      : scheduleFilter === 'knockout'
+      ? 'KNOCKOUT'
+      : scheduleFilter.startsWith('pitch:')
+      ? scheduleFilter.slice(6).toUpperCase()
+      : '';
+    if (filterSuffix && totalPages > 1) stageTagText = `${filterSuffix} · ${safePage + 1}/${totalPages}`;
+    else if (filterSuffix) stageTagText = `SCHEDULE · ${filterSuffix}`;
+    else if (totalPages > 1) stageTagText = `MATCHDAY · ${safePage + 1}/${totalPages}`;
+  }
   ctx.save();
   ctx.font = `900 26px ${DISPLAY_FONT}`;
-  const tagW = ctx.measureText(tplMeta.tag).width + 44;
+  const tagW = ctx.measureText(stageTagText).width + 44;
   const tagH = 44;
   const tagX = W - PAD - tagW;
   const tagY = y + 12;
@@ -743,7 +802,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   ctx.fillStyle = T.tagInk;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tplMeta.tag, 0, 2);
+  ctx.fillText(stageTagText, 0, 2);
   ctx.restore();
 
   // Editorial hairline & generous breathing room separating the organising club masthead from the title lockup
@@ -755,16 +814,18 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   // 3. Presents Sponsor Lockup + Giant Display Tournament Name + Icon-Anchored Meta Row
   if (showPresents && presenter) {
     const pImg = sponsorImgMap.get(presenter.id) ?? null;
-    const presWrap = wrapTextLines(ctx, presenter.name.toUpperCase(), W - PAD * 2 - 66, 800, 34, 22, DISPLAY_FONT, 2);
-    const blockH = Math.max(48, presWrap.lines.length * presWrap.lineHeight);
-    drawLogoTile(ctx, pImg, PAD, y + Math.max(0, (blockH - 48) / 2), 48, presenter.name, clubPrimary);
+    const pLogoH = 48;
+    const pLogoW = logoTileWidth(pImg, pLogoH, 1.85);
+    const presWrap = wrapTextLines(ctx, presenter.name.toUpperCase(), W - PAD * 2 - pLogoW - 18, 800, 34, 22, DISPLAY_FONT, 2);
+    const blockH = Math.max(pLogoH, presWrap.lines.length * presWrap.lineHeight);
+    drawLogoTile(ctx, pImg, PAD, y + Math.max(0, (blockH - pLogoH) / 2), pLogoW, pLogoH, presenter.name, clubPrimary);
     ctx.fillStyle = T.ink;
     ctx.font = `800 ${presWrap.fontSize}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const textStartY = y + Math.max(0, (blockH - presWrap.lines.length * presWrap.lineHeight) / 2);
     presWrap.lines.forEach((line, li) => {
-      ctx.fillText(line, PAD + 62, textStartY + li * presWrap.lineHeight);
+      ctx.fillText(line, PAD + pLogoW + 14, textStartY + li * presWrap.lineHeight);
     });
     y += blockH + 8;
     ctx.fillStyle = T.accent;
@@ -845,10 +906,119 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     y += 14;
   }
 
-  // Reserve bottom footer height
+  // Pre-compute tier-based footer sponsor rows (Platinum XL -> Gold LG -> Silver/Bronze SM) so NO sponsor name is ever cropped
   const includeFooterSponsors = showSponsors && template !== 'sponsors' && footerSponsors.length > 0;
   const includeFooter = includeFooterSponsors || (showQr && !!qrImg);
-  const footH = includeFooter ? (includeFooterSponsors ? 196 : 132) : 36;
+  const qrReserve = showQr && qrImg ? 210 : 0;
+  const spMaxW = W - PAD * 2 - qrReserve;
+
+  interface FooterPill {
+    sponsor: TournamentSponsor;
+    tier: 'xl' | 'lg' | 'sm';
+    logoW: number;
+    logoH: number;
+    boxH: number;
+    pillW: number;
+    lines: string[];
+    fontSize: number;
+    lineHeight: number;
+    fontFamily: string;
+    fontWeight: number;
+  }
+  interface FooterRow {
+    pills: FooterPill[];
+    rowH: number;
+  }
+  const footerRows: FooterRow[] = [];
+
+  if (includeFooterSponsors) {
+    const tierBuckets: { tier: 'xl' | 'lg' | 'sm'; items: TournamentSponsor[] }[] = [
+      { tier: 'xl', items: footerSponsors.filter(s => classifySponsorTier(s) === 'xl') },
+      { tier: 'lg', items: footerSponsors.filter(s => classifySponsorTier(s) === 'lg') },
+      { tier: 'sm', items: footerSponsors.filter(s => classifySponsorTier(s) === 'sm') },
+    ];
+
+    for (const bucket of tierBuckets) {
+      if (bucket.items.length === 0) continue;
+      const isXl = bucket.tier === 'xl';
+      const isLg = bucket.tier === 'lg';
+      const logoH = isXl ? 48 : isLg ? 36 : 26;
+      const fontFamily = isXl || isLg ? DISPLAY_FONT : BODY_FONT;
+      const fontWeight = isXl ? 900 : isLg ? 800 : 700;
+      const maxFont = isXl ? 26 : isLg ? 21 : 17;
+      const minFont = isXl ? 20 : isLg ? 17 : 14;
+      const padLeft = isXl ? 14 : isLg ? 12 : 8;
+      const padGap = isXl ? 12 : isLg ? 10 : 8;
+      const padRight = isXl ? 16 : isLg ? 12 : 10;
+      const pillGap = isXl ? 12 : 10;
+
+      let currentPills: FooterPill[] = [];
+      let currentX = 0;
+
+      for (const s of bucket.items) {
+        const sImg = sponsorImgMap.get(s.id) ?? null;
+        const logoW = logoTileWidth(sImg, logoH, isXl ? 1.85 : 1.65);
+        const label = isXl || isLg ? s.name.toUpperCase() : s.name;
+        ctx.font = `${fontWeight} ${maxFont}px ${fontFamily}`;
+        const naturalTextW = ctx.measureText(label).width;
+        const maxAllowedTextW = spMaxW - (padLeft + logoW + padGap + padRight);
+
+        let lines: string[];
+        let fontSize = maxFont;
+        let lineHeight = Math.round(maxFont * 1.12);
+        let usedTextW: number;
+
+        if (naturalTextW <= maxAllowedTextW) {
+          lines = [label];
+          usedTextW = naturalTextW;
+        } else {
+          const wrapped = wrapTextLines(ctx, label, maxAllowedTextW, fontWeight, maxFont, minFont, fontFamily, 2);
+          lines = wrapped.lines;
+          fontSize = wrapped.fontSize;
+          lineHeight = wrapped.lineHeight;
+          ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+          usedTextW = Math.max(...lines.map(l => ctx.measureText(l).width));
+        }
+
+        const pillW = Math.min(spMaxW, padLeft + logoW + padGap + usedTextW + padRight);
+        const minBoxH = isXl ? 60 : isLg ? 48 : 38;
+        const boxH = Math.max(minBoxH, lines.length * lineHeight + 16);
+
+        const pill: FooterPill = {
+          sponsor: s,
+          tier: bucket.tier,
+          logoW,
+          logoH,
+          boxH,
+          pillW,
+          lines,
+          fontSize,
+          lineHeight,
+          fontFamily,
+          fontWeight,
+        };
+
+        if (currentPills.length > 0 && currentX + pillGap + pillW > spMaxW) {
+          footerRows.push({ pills: currentPills, rowH: Math.max(...currentPills.map(p => p.boxH)) });
+          currentPills = [pill];
+          currentX = pillW;
+        } else {
+          currentX = currentPills.length > 0 ? currentX + pillGap + pillW : pillW;
+          currentPills.push(pill);
+        }
+      }
+      if (currentPills.length > 0) {
+        footerRows.push({ pills: currentPills, rowH: Math.max(...currentPills.map(p => p.boxH)) });
+      }
+    }
+  }
+
+  const footerContentH = footerRows.reduce((acc, r) => acc + r.rowH, 0) + Math.max(0, footerRows.length - 1) * 10;
+  const footH = includeFooter
+    ? includeFooterSponsors
+      ? Math.max(150, 52 + footerContentH + 22)
+      : 132
+    : 36;
   const bodyTop = y + 14;
   const bodyBottom = H - footH - 22;
   const bodyH = Math.max(240, bodyBottom - bodyTop);
@@ -986,273 +1156,360 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       });
     });
   } else if (template === 'schedule') {
-    const ordered = [...matches]
-      .sort((a, b) => `${a.match_date || ''} ${a.match_time || ''}`.localeCompare(`${b.match_date || ''} ${b.match_time || ''}`))
-      .slice(0, format === 'story' ? 8 : 5);
-    const gap = 14;
-    const rowH = Math.min(118, (bodyH - gap * Math.max(0, ordered.length - 1)) / Math.max(1, ordered.length));
-    const startY = bodyTop + Math.max(0, (bodyH - (rowH * ordered.length + gap * Math.max(0, ordered.length - 1))) / 2);
+    const filtered = filterScheduleMatches(matches, scheduleFilter);
+    const pageSz = schedulePageSize(format);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSz));
+    const safePage = Math.min(Math.max(0, schedulePage), totalPages - 1);
+    const ordered = filtered.slice(safePage * pageSz, (safePage + 1) * pageSz);
 
-    ordered.forEach((m, i) => {
-      const ry = startY + i * (rowH + gap);
-      const rw = W - PAD * 2;
-      ctx.fillStyle = T.stripBg;
-      ctx.fillRect(PAD, ry, rw, rowH);
-      ctx.fillStyle = T.accent;
-      ctx.fillRect(PAD, ry, 10, rowH);
-
-      const ko = kickoff(m);
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `900 32px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(ko.time || 'TBC', PAD + 26, ry + rowH * 0.38);
-      ctx.fillStyle = T.stripMuted;
-      ctx.font = `800 18px ${BODY_FONT}`;
-      ctx.fillText(ellipsize(ctx, (m.pitch_label || m.tournament_group || 'MATCH').toUpperCase(), 130), PAD + 26, ry + rowH * 0.72);
-
-      // Score bug on right
-      const bugW = 112;
-      const bugH = 54;
-      const bugX = PAD + rw - bugW - 18;
-      const bugY = ry + (rowH - bugH) / 2;
-      ctx.fillStyle = T.scoreBg;
-      ctx.fillRect(bugX, bugY, bugW, bugH);
-      const hasScore = m.status === 'live' || m.status === 'halftime' || m.status === 'completed';
-      const bugText = hasScore ? `${m.home_score}–${m.away_score}` : ko.time || 'VS';
-      ctx.fillStyle = T.scoreInk;
-      ctx.font = `900 32px ${DISPLAY_FONT}`;
+    if (ordered.length === 0) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 32px ${DISPLAY_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(bugText, bugX + bugW / 2, bugY + bugH / 2 + 1);
+      ctx.fillText('NO FIXTURES MATCH THIS FILTER YET', W / 2, bodyTop + bodyH / 2);
+    } else {
+      const gap = 14;
+      const rowH = Math.min(118, (bodyH - gap * Math.max(0, ordered.length - 1)) / Math.max(1, ordered.length));
+      const startY = bodyTop + Math.max(0, (bodyH - (rowH * ordered.length + gap * Math.max(0, ordered.length - 1))) / 2);
 
-      // Teams center
-      const midLeft = PAD + 160;
-      const midRight = bugX - 18;
-      const midCenter = (midLeft + midRight) / 2;
-      const sideW = (midRight - midLeft) / 2 - 54;
-      const hp = teamByName(m.home_team_name);
-      const ap = teamByName(m.away_team_name);
+      ordered.forEach((m, i) => {
+        const ry = startY + i * (rowH + gap);
+        const rw = W - PAD * 2;
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(PAD, ry, rw, rowH);
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(PAD, ry, 10, rowH);
 
-      drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, midLeft + 24, ry + rowH / 2, 23, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
-      drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, midRight - 24, ry + rowH / 2, 23, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
+        const ko = kickoff(m);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `900 32px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ko.time || 'TBC', PAD + 26, ry + rowH * 0.38);
+        ctx.fillStyle = T.stripMuted;
+        ctx.font = `800 18px ${BODY_FONT}`;
+        ctx.fillText(ellipsize(ctx, (m.pitch_label || m.tournament_group || 'MATCH').toUpperCase(), 124), PAD + 26, ry + rowH * 0.72);
 
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `800 30px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'right';
-      ctx.fillText(ellipsize(ctx, m.home_team_name.toUpperCase(), sideW), midCenter - 22, ry + rowH / 2 + 1);
-      ctx.fillStyle = T.stripMuted;
-      ctx.font = `800 22px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText('V', midCenter, ry + rowH / 2 + 1);
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `800 30px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.fillText(ellipsize(ctx, m.away_team_name.toUpperCase(), sideW), midCenter + 22, ry + rowH / 2 + 1);
-    });
+        // Centered broadcast matchup: [Home Name] [Home Crest] [ SCORE / VS ] [Away Crest] [Away Name]
+        const matchLeft = PAD + 158;
+        const matchRight = PAD + rw - 24;
+        const midCenter = (matchLeft + matchRight) / 2;
+        const bugW = 104;
+        const bugH = 52;
+        const bugX = midCenter - bugW / 2;
+        const bugY = ry + (rowH - bugH) / 2;
+
+        ctx.fillStyle = T.scoreBg;
+        ctx.fillRect(bugX, bugY, bugW, bugH);
+        const hasScore = m.status === 'live' || m.status === 'halftime' || m.status === 'completed';
+        const bugText = hasScore ? `${m.home_score} – ${m.away_score}` : 'VS';
+        ctx.fillStyle = T.scoreInk;
+        ctx.font = `900 ${hasScore ? 32 : 26}px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bugText, midCenter, bugY + bugH / 2 + 1);
+
+        const orbR = 22;
+        const homeOrbX = bugX - 14 - orbR;
+        const awayOrbX = bugX + bugW + 14 + orbR;
+        const sideW = Math.max(90, homeOrbX - orbR - 14 - matchLeft);
+        const hp = teamByName(m.home_team_name);
+        const ap = teamByName(m.away_team_name);
+
+        drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, homeOrbX, ry + rowH / 2, orbR, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
+        drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, awayOrbX, ry + rowH / 2, orbR, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
+
+        const homeFont = fit(ctx, m.home_team_name.toUpperCase(), 800, 30, sideW, DISPLAY_FONT, 20);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 ${homeFont}px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, m.home_team_name.toUpperCase(), sideW), homeOrbX - orbR - 14, ry + rowH / 2 + 1);
+
+        const awayFont = fit(ctx, m.away_team_name.toUpperCase(), 800, 30, sideW, DISPLAY_FONT, 20);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 ${awayFont}px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ellipsize(ctx, m.away_team_name.toUpperCase(), sideW), awayOrbX + orbR + 14, ry + rowH / 2 + 1);
+      });
+    }
   } else if (template === 'standings') {
     const groups = [...new Set(standings.map(s => s.group || 'League'))];
     const activeGroup = selectedGroup && groups.includes(selectedGroup) ? selectedGroup : groups[0];
     const rows = standings.filter(s => (s.group || 'League') === activeGroup).slice(0, 8);
-    const adv = tournament.teams_advancing_per_group ?? 2;
-    const tw = W - PAD * 2;
-    const headH = 60;
-    const subH = 44;
-    const rowH = Math.min(76, (bodyH - headH - subH) / Math.max(4, rows.length));
-    const totalH = headH + subH + rowH * Math.max(1, rows.length);
-    const startY = bodyTop + Math.max(0, (bodyH - totalH) / 2);
+    if (rows.length === 0) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 32px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('STANDINGS WILL APPEAR ONCE TEAMS ARE ADDED', W / 2, bodyTop + bodyH / 2);
+    } else {
+      const adv = tournament.teams_advancing_per_group ?? 2;
+      const tw = W - PAD * 2;
+      const headH = 60;
+      const subH = 44;
+      const rowH = Math.min(76, (bodyH - headH - subH) / Math.max(4, rows.length));
+      const totalH = headH + subH + rowH * Math.max(1, rows.length);
+      const startY = bodyTop + Math.max(0, (bodyH - totalH) / 2);
 
-    ctx.fillStyle = T.stripBg;
-    ctx.fillRect(PAD, startY, tw, totalH);
-    ctx.fillStyle = T.scoreBg;
-    ctx.fillRect(PAD, startY, tw, headH);
-    ctx.fillStyle = T.scoreInk;
-    ctx.font = `900 32px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(activeGroup ? `${activeGroup.toUpperCase()} STANDINGS` : 'STANDINGS', PAD + 22, startY + headH / 2);
-    if (adv > 0 && groups.length > 1) {
-      ctx.textAlign = 'right';
-      ctx.font = `800 22px ${DISPLAY_FONT}`;
-      ctx.fillText(`TOP ${adv} QUALIFY`, PAD + tw - 22, startY + headH / 2);
-    }
-
-    // Column headers
-    const colY = startY + headH + subH / 2;
-    ctx.fillStyle = T.stripMuted;
-    ctx.font = `800 20px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.fillText('POS · TEAM', PAD + 24, colY);
-    ctx.textAlign = 'right';
-    ctx.fillText('P', PAD + tw - 250, colY);
-    ctx.fillText('W', PAD + tw - 180, colY);
-    ctx.fillText('GD', PAD + tw - 102, colY);
-    ctx.fillText('PTS', PAD + tw - 24, colY);
-
-    rows.forEach((s, i) => {
-      const ry = startY + headH + subH + i * rowH;
-      ctx.fillStyle = T.divider;
-      ctx.fillRect(PAD, ry, tw, 1.5);
-      if (i < adv) {
-        ctx.fillStyle = '#10B981';
-        ctx.fillRect(PAD, ry, 10, rowH);
-      }
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `800 30px ${DISPLAY_FONT}`;
+      ctx.fillStyle = T.stripBg;
+      ctx.fillRect(PAD, startY, tw, totalH);
+      ctx.fillStyle = T.scoreBg;
+      ctx.fillRect(PAD, startY, tw, headH);
+      ctx.fillStyle = T.scoreInk;
+      ctx.font = `900 32px ${DISPLAY_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${i + 1}  ·  ${ellipsize(ctx, s.name.toUpperCase(), tw - 360)}`, PAD + 24, ry + rowH / 2 + 1);
-      ctx.textAlign = 'right';
-      ctx.fillText(String(s.played), PAD + tw - 250, ry + rowH / 2 + 1);
-      ctx.fillText(String(s.won), PAD + tw - 180, ry + rowH / 2 + 1);
-      ctx.fillText(s.goal_difference > 0 ? `+${s.goal_difference}` : String(s.goal_difference), PAD + tw - 102, ry + rowH / 2 + 1);
-      ctx.font = `900 34px ${DISPLAY_FONT}`;
-      ctx.fillText(String(s.points), PAD + tw - 24, ry + rowH / 2 + 1);
-    });
-  } else if (template === 'bracket') {
-    const ko = matches.filter(m => m.tournament_stage && m.tournament_stage !== 'group');
-    const semis = ko.filter(m => m.tournament_stage === 'semi_final').slice(0, 2);
-    const finals = ko.filter(m => m.tournament_stage === 'final').slice(0, 1);
-    const leftList = semis.length > 0 ? semis : ko.slice(0, 2);
-    const rightMatch = finals[0] || ko[2];
+      ctx.fillText(activeGroup ? `${activeGroup.toUpperCase()} STANDINGS` : 'STANDINGS', PAD + 22, startY + headH / 2);
+      if (adv > 0 && groups.length > 1) {
+        ctx.textAlign = 'right';
+        ctx.font = `800 22px ${DISPLAY_FONT}`;
+        ctx.fillText(`TOP ${adv} QUALIFY`, PAD + tw - 22, startY + headH / 2);
+      }
 
-    const gap = 36;
-    const colW = (W - PAD * 2 - gap) / 2;
-    const drawKoBox = (x: number, yPos: number, label: string, m?: Match) => {
-      ctx.fillStyle = T.accent;
-      ctx.font = `900 24px ${DISPLAY_FONT}`;
+      // Column headers
+      const colY = startY + headH + subH / 2;
+      ctx.fillStyle = T.stripMuted;
+      ctx.font = `800 20px ${BODY_FONT}`;
       ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(label, x, yPos - 8);
-      const bh = 136;
-      ctx.fillStyle = T.stripBg;
-      ctx.fillRect(x, yPos, colW, bh);
-      ctx.fillStyle = T.accent;
-      ctx.fillRect(x, yPos, 8, bh);
-      ctx.fillStyle = T.divider;
-      ctx.fillRect(x + 8, yPos + bh / 2, colW - 8, 1.5);
+      ctx.fillText('POS · TEAM', PAD + 24, colY);
+      ctx.textAlign = 'right';
+      ctx.fillText('P', PAD + tw - 250, colY);
+      ctx.fillText('W', PAD + tw - 180, colY);
+      ctx.fillText('GD', PAD + tw - 102, colY);
+      ctx.fillText('PTS', PAD + tw - 24, colY);
 
-      const rowsData = m
-        ? [
-            { name: m.home_team_name, sc: m.status === 'upcoming' ? '–' : String(m.home_score) },
-            { name: m.away_team_name, sc: m.status === 'upcoming' ? '–' : String(m.away_score) },
-          ]
-        : [
-            { name: 'TBD', sc: '–' },
-            { name: 'TBD', sc: '–' },
-          ];
-      rowsData.forEach((r, ri) => {
-        const ry = yPos + ri * (bh / 2) + bh / 4;
-        ctx.fillStyle = T.stripInk;
-        ctx.font = `800 30px ${DISPLAY_FONT}`;
+      rows.forEach((s, i) => {
+        const ry = startY + headH + subH + i * rowH;
+        ctx.fillStyle = T.divider;
+        ctx.fillRect(PAD, ry, tw, 1.5);
+        if (i < adv) {
+          ctx.fillStyle = '#10B981';
+          ctx.fillRect(PAD, ry, 10, rowH);
+        }
+        const p = participants.find(x => x.id === s.team_id) || teamByName(s.name);
+        ctx.fillStyle = T.stripMuted;
+        ctx.font = `900 28px ${DISPLAY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, r.name.toUpperCase(), colW - 94), x + 22, ry + 1);
-        ctx.fillStyle = T.scoreBg;
-        ctx.fillRect(x + colW - 64, yPos + ri * (bh / 2) + 12, 50, bh / 2 - 24);
-        ctx.fillStyle = T.scoreInk;
-        ctx.font = `900 28px ${DISPLAY_FONT}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(r.sc, x + colW - 39, ry + 1);
-      });
-    };
+        ctx.fillText(String(i + 1), PAD + 24, ry + rowH / 2 + 1);
 
-    const centerY = bodyTop + bodyH / 2;
-    drawKoBox(PAD, centerY - 170, 'SEMI-FINAL 1', leftList[0]);
-    drawKoBox(PAD, centerY + 34, 'SEMI-FINAL 2', leftList[1]);
-    drawKoBox(PAD + colW + gap, centerY - 68, 'GRAND FINAL', rightMatch);
+        const crestR = Math.min(18, Math.round(rowH * 0.28));
+        drawBadgeOrb(
+          ctx,
+          p ? (teamCrestMap.get(p.id) ?? null) : null,
+          PAD + 68,
+          ry + rowH / 2,
+          crestR,
+          p?.short_name || s.short_name || s.name,
+          hex(p?.color, clubPrimary),
+        );
+
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 30px ${DISPLAY_FONT}`;
+        ctx.fillText(ellipsize(ctx, s.name.toUpperCase(), tw - 406), PAD + 98, ry + rowH / 2 + 1);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(s.played), PAD + tw - 250, ry + rowH / 2 + 1);
+        ctx.fillText(String(s.won), PAD + tw - 180, ry + rowH / 2 + 1);
+        ctx.fillText(s.goal_difference > 0 ? `+${s.goal_difference}` : String(s.goal_difference), PAD + tw - 102, ry + rowH / 2 + 1);
+        ctx.font = `900 34px ${DISPLAY_FONT}`;
+        ctx.fillText(String(s.points), PAD + tw - 24, ry + rowH / 2 + 1);
+      });
+    }
+  } else if (template === 'bracket') {
+    const ko = matches.filter(m => m.tournament_stage && m.tournament_stage !== 'group');
+    if (ko.length === 0) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 32px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KNOCKOUT FIXTURES WILL APPEAR ONCE THE DRAW IS SET', W / 2, bodyTop + bodyH / 2);
+    } else {
+      const semis = ko.filter(m => m.tournament_stage === 'semi_final').slice(0, 2);
+      const finals = ko.filter(m => m.tournament_stage === 'final').slice(0, 1);
+      const leftList = semis.length > 0 ? semis : ko.slice(0, 2);
+      const rightMatch = finals[0] || (semis.length === 0 ? ko[2] : undefined);
+
+      const gap = 36;
+      const singleCol = !rightMatch && leftList.length === 1;
+      const colW = singleCol ? Math.min(640, W - PAD * 2) : (W - PAD * 2 - gap) / 2;
+      const drawKoBox = (x: number, yPos: number, label: string, m: Match) => {
+        ctx.fillStyle = T.accent;
+        ctx.font = `900 24px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(label, x, yPos - 8);
+        const bh = 144;
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(x, yPos, colW, bh);
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(x, yPos, 8, bh);
+        ctx.fillStyle = T.divider;
+        ctx.fillRect(x + 8, yPos + bh / 2, colW - 8, 1.5);
+
+        const rowsData = [
+          { name: m.home_team_name, sc: m.status === 'upcoming' ? '–' : String(m.home_score) },
+          { name: m.away_team_name, sc: m.status === 'upcoming' ? '–' : String(m.away_score) },
+        ];
+        rowsData.forEach((r, ri) => {
+          const ry = yPos + ri * (bh / 2) + bh / 4;
+          const tp = teamByName(r.name);
+          drawBadgeOrb(
+            ctx,
+            tp ? (teamCrestMap.get(tp.id) ?? null) : null,
+            x + 38,
+            ry,
+            17,
+            tp?.short_name || r.name,
+            hex(tp?.color, clubPrimary),
+          );
+          ctx.fillStyle = T.stripInk;
+          ctx.font = `800 28px ${DISPLAY_FONT}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ellipsize(ctx, r.name.toUpperCase(), colW - 134), x + 66, ry + 1);
+          ctx.fillStyle = T.scoreBg;
+          ctx.fillRect(x + colW - 64, yPos + ri * (bh / 2) + 14, 50, bh / 2 - 28);
+          ctx.fillStyle = T.scoreInk;
+          ctx.font = `900 28px ${DISPLAY_FONT}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(r.sc, x + colW - 39, ry + 1);
+        });
+      };
+
+      const centerY = bodyTop + bodyH / 2;
+      if (singleCol && leftList[0]) {
+        drawKoBox((W - colW) / 2, centerY - 72, leftList[0].tournament_stage === 'final' ? 'GRAND FINAL' : 'KNOCKOUT MATCH', leftList[0]);
+      } else {
+        if (leftList[0]) drawKoBox(PAD, leftList[1] ? centerY - 178 : centerY - 72, 'SEMI-FINAL 1', leftList[0]);
+        if (leftList[1]) drawKoBox(PAD, centerY + 34, 'SEMI-FINAL 2', leftList[1]);
+        if (rightMatch) drawKoBox(PAD + colW + gap, centerY - 72, 'GRAND FINAL', rightMatch);
+      }
+    }
   } else if (template === 'scorers') {
     const top = scorers.slice(0, 5);
-    const gap = 14;
-    const rowH = Math.min(110, (bodyH - gap * Math.max(0, top.length - 1)) / Math.max(1, top.length));
-    const startY = bodyTop + Math.max(0, (bodyH - (rowH * top.length + gap * Math.max(0, top.length - 1))) / 2);
-
-    top.forEach((sc, i) => {
-      const ry = startY + i * (rowH + gap);
-      const rw = W - PAD * 2;
-      ctx.fillStyle = T.stripBg;
-      ctx.fillRect(PAD, ry, rw, rowH);
-      ctx.fillStyle = T.accent;
-      ctx.fillRect(PAD, ry, 10, rowH);
-
-      ctx.fillStyle = T.accent2;
-      ctx.font = `900 44px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(i + 1).padStart(2, '0'), PAD + 28, ry + rowH / 2 + 2);
-
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `900 36px ${DISPLAY_FONT}`;
-      ctx.fillText(ellipsize(ctx, sc.name.toUpperCase(), rw - 240), PAD + 104, ry + rowH * (sc.team ? 0.38 : 0.52));
-      if (sc.team) {
-        ctx.fillStyle = T.stripMuted;
-        ctx.font = `700 20px ${BODY_FONT}`;
-        ctx.fillText(ellipsize(ctx, sc.team.toUpperCase(), rw - 240), PAD + 104, ry + rowH * 0.72);
-      }
-
-      const bugW = 92;
-      const bugH = 62;
-      ctx.fillStyle = T.scoreBg;
-      ctx.fillRect(PAD + rw - bugW - 20, ry + (rowH - bugH) / 2, bugW, bugH);
-      ctx.fillStyle = T.scoreInk;
-      ctx.font = `900 42px ${DISPLAY_FONT}`;
+    if (top.length === 0) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 32px ${DISPLAY_FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(sc.goals), PAD + rw - bugW / 2 - 20, ry + rowH / 2 + 2);
-    });
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GOALSCORERS WILL APPEAR ONCE GOALS ARE LOGGED', W / 2, bodyTop + bodyH / 2);
+    } else {
+      const gap = 14;
+      const rowH = Math.min(110, (bodyH - gap * Math.max(0, top.length - 1)) / Math.max(1, top.length));
+      const startY = bodyTop + Math.max(0, (bodyH - (rowH * top.length + gap * Math.max(0, top.length - 1))) / 2);
+
+      top.forEach((sc, i) => {
+        const ry = startY + i * (rowH + gap);
+        const rw = W - PAD * 2;
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(PAD, ry, rw, rowH);
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(PAD, ry, 10, rowH);
+
+        ctx.fillStyle = T.accent2;
+        ctx.font = `900 44px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(i + 1).padStart(2, '0'), PAD + 26, ry + rowH / 2 + 2);
+
+        const tp = sc.team ? teamByName(sc.team) : undefined;
+        let textX = PAD + 100;
+        if (sc.team) {
+          drawBadgeOrb(
+            ctx,
+            tp ? (teamCrestMap.get(tp.id) ?? null) : null,
+            PAD + 116,
+            ry + rowH / 2,
+            22,
+            tp?.short_name || sc.team,
+            hex(tp?.color, clubPrimary),
+          );
+          textX = PAD + 152;
+        }
+
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `900 36px ${DISPLAY_FONT}`;
+        ctx.fillText(ellipsize(ctx, sc.name.toUpperCase(), rw - (textX - PAD) - 130), textX, ry + rowH * (sc.team ? 0.38 : 0.52));
+        if (sc.team) {
+          ctx.fillStyle = T.stripMuted;
+          ctx.font = `700 20px ${BODY_FONT}`;
+          ctx.fillText(ellipsize(ctx, sc.team.toUpperCase(), rw - (textX - PAD) - 130), textX, ry + rowH * 0.72);
+        }
+
+        const bugW = 92;
+        const bugH = 62;
+        ctx.fillStyle = T.scoreBg;
+        ctx.fillRect(PAD + rw - bugW - 20, ry + (rowH - bugH) / 2, bugW, bugH);
+        ctx.fillStyle = T.scoreInk;
+        ctx.font = `900 42px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(sc.goals), PAD + rw - bugW / 2 - 20, ry + rowH / 2 + 2);
+      });
+    }
   } else if (template === 'champions') {
     const finalMatch = matches.find(m => m.tournament_stage === 'final' && m.status === 'completed');
     const winnerName = finalMatch
       ? (finalMatch.home_score >= finalMatch.away_score ? finalMatch.home_team_name : finalMatch.away_team_name)
       : standings[0]?.name || club.name;
     const wp = teamByName(winnerName);
-    const cy = bodyTop + bodyH * 0.36;
 
-    drawBadgeOrb(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2, cy - 43, 72, winnerName, clubPrimary);
+    // Hallmark § 8: Only show awards that actually exist — never print empty "TBC" boxes
+    const awards: { label: string; val: string }[] = [];
+    if (scorers[0]) {
+      awards.push({ label: 'GOLDEN BOOT', val: `${scorers[0].name} · ${scorers[0].goals} ${scorers[0].goals === 1 ? 'GOAL' : 'GOALS'}` });
+    }
+    if (tournament.player_of_tournament_name) {
+      awards.push({ label: 'PLAYER OF TOURNAMENT', val: tournament.player_of_tournament_name });
+    }
+
+    const cy = bodyTop + bodyH * (awards.length > 0 ? 0.35 : 0.48);
+
+    drawBadgeOrb(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2, cy - 43, 76, winnerName, clubPrimary, T.accent);
     ctx.fillStyle = T.accent;
     ctx.font = `900 30px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(`${yearText} CHAMPIONS`, W / 2, cy + 46);
+    ctx.fillText(`${yearText} CHAMPIONS`, W / 2, cy + 50);
 
     const wSize = fit(ctx, winnerName.toUpperCase(), 900, 78, W - PAD * 2, DISPLAY_FONT, 42);
     ctx.fillStyle = T.ink;
     ctx.font = `900 ${wSize}px ${DISPLAY_FONT}`;
-    ctx.fillText(ellipsize(ctx, winnerName.toUpperCase(), W - PAD * 2), W / 2, cy + 84);
+    ctx.fillText(ellipsize(ctx, winnerName.toUpperCase(), W - PAD * 2), W / 2, cy + 88);
 
     if (finalMatch) {
       const scoreStr = `FINAL  ·  ${finalMatch.home_team_name.toUpperCase()} ${finalMatch.home_score}–${finalMatch.away_score} ${finalMatch.away_team_name.toUpperCase()}`;
       ctx.font = `900 28px ${DISPLAY_FONT}`;
       const sw = Math.min(W - PAD * 2, ctx.measureText(scoreStr).width + 44);
       ctx.fillStyle = T.stripBg;
-      ctx.fillRect(W / 2 - sw / 2, cy + 178, sw, 48);
+      ctx.fillRect(W / 2 - sw / 2, cy + 182, sw, 48);
       ctx.fillStyle = T.stripInk;
       ctx.textBaseline = 'middle';
-      ctx.fillText(ellipsize(ctx, scoreStr, sw - 24), W / 2, cy + 203);
+      ctx.fillText(ellipsize(ctx, scoreStr, sw - 24), W / 2, cy + 207);
     }
 
-    // Awards row (Golden Boot + Player of Tournament)
-    const awardY = bodyBottom - 122;
-    const awW = (W - PAD * 2 - 20) / 2;
-    const topScorer = scorers[0];
-    const awards = [
-      { label: 'GOLDEN BOOT', val: topScorer ? `${topScorer.name} · ${topScorer.goals} GOALS` : 'TOP SCORER TBC' },
-      { label: 'PLAYER OF TOURNAMENT', val: tournament.player_of_tournament_name || 'AWARD TBC' },
-    ];
-    awards.forEach((aw, i) => {
-      const ax = PAD + i * (awW + 20);
-      ctx.fillStyle = T.stripBg;
-      ctx.fillRect(ax, awardY, awW, 108);
-      ctx.fillStyle = T.accent;
-      ctx.fillRect(ax, awardY, awW, 6);
-      ctx.fillStyle = T.stripMuted;
-      ctx.font = `800 18px ${BODY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(aw.label, ax + 18, awardY + 20);
-      ctx.fillStyle = T.stripInk;
-      ctx.font = `900 32px ${DISPLAY_FONT}`;
-      ctx.fillText(ellipsize(ctx, aw.val.toUpperCase(), awW - 36), ax + 18, awardY + 50);
-    });
+    if (awards.length > 0) {
+      const awardY = bodyBottom - 122;
+      const awW = awards.length === 1 ? Math.min(560, W - PAD * 2) : (W - PAD * 2 - 20) / 2;
+      const startX = awards.length === 1 ? (W - awW) / 2 : PAD;
+      awards.forEach((aw, i) => {
+        const ax = startX + i * (awW + 20);
+        ctx.fillStyle = T.stripBg;
+        ctx.fillRect(ax, awardY, awW, 108);
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(ax, awardY, awW, 6);
+        ctx.fillStyle = T.stripMuted;
+        ctx.font = `800 18px ${BODY_FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(aw.label, ax + 18, awardY + 20);
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `900 32px ${DISPLAY_FONT}`;
+        ctx.fillText(ellipsize(ctx, aw.val.toUpperCase(), awW - 36), ax + 18, awardY + 50);
+      });
+    }
   } else if (template === 'sponsors') {
     // Dedicated tier-sized Thanks to Sponsors layout with 2-line text wrapping & vertical centering
     const xlList = activeSponsors.filter(s => classifySponsorTier(s) === 'xl').slice(0, 2);
@@ -1287,17 +1544,19 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       const cols = Math.min(2, xlList.length);
       const gap = 18;
       const bw = (W - PAD * 2 - gap * (cols - 1)) / cols;
-      const logoSz = xlList.length === 1 ? 108 : 84;
+      const logoH = xlList.length === 1 ? 108 : 84;
       xlList.forEach((s, i) => {
         const bx = PAD + i * (bw + gap);
         ctx.fillStyle = T.stripBg;
         ctx.fillRect(bx, sy, bw, xlBh);
         ctx.fillStyle = T.accent;
         ctx.fillRect(bx, sy + xlBh - 7, bw, 7);
-        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + 22, sy + (xlBh - 7 - logoSz) / 2, logoSz, s.name, clubPrimary);
+        const sImg = sponsorImgMap.get(s.id) ?? null;
+        const logoW = logoTileWidth(sImg, logoH, 1.85);
+        drawLogoTile(ctx, sImg, bx + 22, sy + (xlBh - 7 - logoH) / 2, logoW, logoH, s.name, clubPrimary);
 
-        const textX = bx + 22 + logoSz + 22;
-        const maxTextW = bw - (22 + logoSz + 22 + 22);
+        const textX = bx + 22 + logoW + 22;
+        const maxTextW = bw - (22 + logoW + 22 + 22);
         const nameWrap = wrapTextLines(ctx, s.name.toUpperCase(), maxTextW, 900, xlList.length === 1 ? 42 : 32, 22, DISPLAY_FONT, 2);
         const textBlockH = nameWrap.lines.length * nameWrap.lineHeight + 26;
         let ty = sy + (xlBh - 7 - textBlockH) / 2;
@@ -1329,10 +1588,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         ctx.fillRect(bx, by, bw, lgBh);
         ctx.fillStyle = '#F59E0B';
         ctx.fillRect(bx, by, 8, lgBh);
-        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + 20, by + (lgBh - 68) / 2, 68, s.name, clubPrimary);
+        const sImg = sponsorImgMap.get(s.id) ?? null;
+        const logoW = logoTileWidth(sImg, 68, 1.7);
+        drawLogoTile(ctx, sImg, bx + 20, by + (lgBh - 68) / 2, logoW, 68, s.name, clubPrimary);
 
-        const textX = bx + 104;
-        const maxTextW = bw - 122;
+        const textX = bx + 20 + logoW + 16;
+        const maxTextW = bw - (20 + logoW + 16 + 18);
         const nameWrap = wrapTextLines(ctx, s.name.toUpperCase(), maxTextW, 800, 30, 20, DISPLAY_FONT, 2);
         const textBlockH = nameWrap.lines.length * nameWrap.lineHeight;
         let ty = by + (lgBh - textBlockH) / 2;
@@ -1360,7 +1621,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         if (by + smBh > bodyBottom + 10) return;
         ctx.fillStyle = T.stripBg;
         ctx.fillRect(bx, by, bw, smBh);
-        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, bx + bw / 2 - 22, by + 10, 44, s.name, clubPrimary);
+        const sImg = sponsorImgMap.get(s.id) ?? null;
+        const logoW = logoTileWidth(sImg, 44, 1.8);
+        drawLogoTile(ctx, sImg, bx + (bw - logoW) / 2, by + 10, logoW, 44, s.name, clubPrimary);
         const nameWrap = wrapTextLines(ctx, s.name.toUpperCase(), bw - 18, 800, 21, 15, DISPLAY_FONT, 2);
         ctx.fillStyle = T.stripInk;
         ctx.font = `800 ${nameWrap.fontSize}px ${DISPLAY_FONT}`;
@@ -1382,65 +1645,55 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     ctx.fillStyle = T.accent;
     ctx.fillRect(0, fy, W, 5);
 
-    const qrReserve = showQr && qrImg ? 210 : 0;
-    const spMaxW = W - PAD * 2 - qrReserve;
-
     if (includeFooterSponsors) {
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
       ctx.font = `800 20px ${DISPLAY_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText('OFFICIAL TOURNAMENT PARTNERS', PAD, fy + 18);
 
-      const topRow = footerSponsors.filter(s => classifySponsorTier(s) !== 'sm');
-      const subRow = footerSponsors.filter(s => classifySponsorTier(s) === 'sm');
+      let rowY = fy + 48;
+      for (const row of footerRows) {
+        let cx = PAD;
+        for (const p of row.pills) {
+          const isXl = p.tier === 'xl';
+          const isLg = p.tier === 'lg';
+          const padLeft = isXl ? 14 : isLg ? 12 : 8;
+          const padGap = isXl ? 12 : isLg ? 10 : 8;
+          const pillGap = isXl ? 12 : 10;
+          const py = rowY + (row.rowH - p.boxH) / 2;
 
-      // Row 1: Platinum (XL) + Gold (LG)
-      let cx = PAD;
-      const row1Y = fy + 48;
-      for (const s of topRow.slice(0, 4)) {
-        const isXl = classifySponsorTier(s) === 'xl';
-        const logoSz = isXl ? 48 : 36;
-        const fontSz = isXl ? 25 : 21;
-        const boxH = isXl ? 58 : 46;
-        ctx.font = `900 ${fontSz}px ${DISPLAY_FONT}`;
-        const label = s.name.toUpperCase();
-        const maxLabelW = topRow.length === 1 ? spMaxW - logoSz - 36 : (isXl ? 320 : 230);
-        const textW = Math.min(maxLabelW, ctx.measureText(label).width);
-        const pillW = logoSz + textW + 28;
-        if (cx + pillW > PAD + spMaxW) break;
-        const py = row1Y + (58 - boxH) / 2;
-        ctx.fillStyle = isXl ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.1)';
-        ctx.fillRect(cx, py, pillW, boxH);
-        ctx.fillStyle = isXl ? T.accent : '#F59E0B';
-        ctx.fillRect(cx, py, isXl ? 6 : 4, boxH);
-        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, cx + 10, py + (boxH - logoSz) / 2, logoSz, s.name, clubPrimary);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, label, textW), cx + 16 + logoSz, py + boxH / 2 + 1);
-        cx += pillW + 12;
-      }
+          ctx.fillStyle = isXl ? 'rgba(255,255,255,0.16)' : isLg ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.07)';
+          ctx.fillRect(cx, py, p.pillW, p.boxH);
+          if (isXl || isLg) {
+            ctx.fillStyle = isXl ? T.accent : '#F59E0B';
+            ctx.fillRect(cx, py, isXl ? 6 : 4, p.boxH);
+          }
 
-      // Row 2: Silver / Bronze (SM)
-      let sx = PAD;
-      const row2Y = topRow.length > 0 ? fy + 120 : fy + 56;
-      for (const s of subRow.slice(0, 5)) {
-        const logoSz = 28;
-        const boxH = 38;
-        ctx.font = `700 18px ${BODY_FONT}`;
-        const maxLabelW = subRow.length === 1 ? spMaxW - logoSz - 28 : 190;
-        const textW = Math.min(maxLabelW, ctx.measureText(s.name).width);
-        const pillW = logoSz + textW + 22;
-        if (sx + pillW > PAD + spMaxW) break;
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.fillRect(sx, row2Y, pillW, boxH);
-        drawLogoTile(ctx, sponsorImgMap.get(s.id) ?? null, sx + 6, row2Y + 5, logoSz, s.name, clubPrimary);
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, s.name, textW), sx + 12 + logoSz, row2Y + boxH / 2 + 1);
-        sx += pillW + 10;
+          drawLogoTile(
+            ctx,
+            sponsorImgMap.get(p.sponsor.id) ?? null,
+            cx + padLeft,
+            py + (p.boxH - p.logoH) / 2,
+            p.logoW,
+            p.logoH,
+            p.sponsor.name,
+            clubPrimary,
+          );
+
+          ctx.fillStyle = isXl || isLg ? '#FFFFFF' : 'rgba(255,255,255,0.9)';
+          ctx.font = `${p.fontWeight} ${p.fontSize}px ${p.fontFamily}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          const textBlockH = p.lines.length * p.lineHeight;
+          const textStartY = py + (p.boxH - textBlockH) / 2 + 1;
+          p.lines.forEach((line, li) => {
+            ctx.fillText(line, cx + padLeft + p.logoW + padGap, textStartY + li * p.lineHeight);
+          });
+
+          cx += p.pillW + pillGap;
+        }
+        rowY += row.rowH + 10;
       }
     } else if (showQr && qrImg) {
       ctx.fillStyle = 'rgba(255,255,255,0.75)';

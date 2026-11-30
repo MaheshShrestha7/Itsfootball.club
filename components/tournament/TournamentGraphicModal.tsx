@@ -2,9 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Download, Image as ImageIcon, Loader2, Share2, Upload, X } from 'lucide-react';
+import { Copy, Download, FileText, Image as ImageIcon, Loader2, Share2, Upload, X } from 'lucide-react';
 import {
   drawTournamentGraphic,
+  filterScheduleMatches,
+  schedulePageSize,
   TOURNAMENT_BROADCAST_STYLES,
   TOURNAMENT_TEMPLATES,
   type TournamentBroadcastStyle,
@@ -13,7 +15,7 @@ import {
   type TournamentScorerRow,
 } from '@/lib/tournament-share-card';
 import { CARD_SIZES } from '@/lib/share-card';
-import type { TournamentSponsor } from '@/lib/tournament-sponsors';
+import { titleSponsor, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 interface Props {
@@ -63,6 +65,8 @@ export default function TournamentGraphicModal({
   const [photoSrc, setPhotoSrc] = useState<string | undefined>(tournament.banner_url);
   const [photoDim, setPhotoDim] = useState(64);
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>(undefined);
+  const [scheduleFilter, setScheduleFilter] = useState<string>('all');
+  const [schedulePage, setSchedulePage] = useState<number>(0);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -75,6 +79,25 @@ export default function TournamentGraphicModal({
     () => [...new Set(standings.map(s => s.group || 'League'))],
     [standings],
   );
+
+  const schedulePitches = useMemo(
+    () => [...new Set(matches.map(m => m.pitch_label?.trim()).filter((p): p is string => Boolean(p)))],
+    [matches],
+  );
+  const hasGroupMatches = useMemo(
+    () => matches.some(m => !m.tournament_stage || m.tournament_stage === 'group'),
+    [matches],
+  );
+  const hasKnockoutMatches = useMemo(
+    () => matches.some(m => Boolean(m.tournament_stage) && m.tournament_stage !== 'group'),
+    [matches],
+  );
+  const filteredScheduleCount = useMemo(
+    () => filterScheduleMatches(matches, scheduleFilter).length,
+    [matches, scheduleFilter],
+  );
+  const totalSchedulePages = Math.max(1, Math.ceil(filteredScheduleCount / schedulePageSize(format)));
+  const safeSchedulePage = Math.min(schedulePage, totalSchedulePages - 1);
 
   // Serialize hidden QRCodeSVG to a data URL for the canvas renderer
   const getQrDataUrl = () => {
@@ -108,6 +131,8 @@ export default function TournamentGraphicModal({
           photoSrc,
           photoDim: photoDim / 100,
           selectedGroup,
+          scheduleFilter,
+          schedulePage: safeSchedulePage,
         });
         if (cancelled) return;
         const url = URL.createObjectURL(nextBlob);
@@ -143,6 +168,8 @@ export default function TournamentGraphicModal({
     photoSrc,
     photoDim,
     selectedGroup,
+    scheduleFilter,
+    safeSchedulePage,
   ]);
 
   if (!open) return null;
@@ -170,6 +197,33 @@ export default function TournamentGraphicModal({
       flash('Image copied to clipboard');
     } catch {
       handleDownload();
+    }
+  };
+
+  const handleCopyCaption = async () => {
+    const presents = titleSponsor(sponsors);
+    const tplLabel = TOURNAMENT_TEMPLATES.find(t => t.id === template)?.label || 'Tournament Update';
+    const headline = presents ? `${presents.name} presents ${tournament.name}` : tournament.name;
+    const datePart = tournament.start_date
+      ? new Date(tournament.start_date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+      : '';
+    const metaLines = [
+      datePart ? `📅 ${datePart}` : '',
+      tournament.venue ? `📍 ${tournament.venue}` : '',
+    ].filter(Boolean);
+    const caption = [
+      `⚽ ${headline}`,
+      `${tplLabel} — hosted by ${club.name}`,
+      ...metaLines,
+      '',
+      `Follow live scores, tables & fixtures:`,
+      publicUrl,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(caption);
+      flash('Caption copied — ready for WhatsApp & Instagram');
+    } catch {
+      flash('Could not copy caption');
     }
   };
 
@@ -202,6 +256,7 @@ export default function TournamentGraphicModal({
 
   const proStyles = TOURNAMENT_BROADCAST_STYLES.filter(s => s.group === 'pro');
   const clubStyles = TOURNAMENT_BROADCAST_STYLES.filter(s => s.group === 'club');
+  const activeStyleMeta = TOURNAMENT_BROADCAST_STYLES.find(s => s.id === style);
   const dim = CARD_SIZES[format];
 
   return (
@@ -226,79 +281,117 @@ export default function TournamentGraphicModal({
           {/* Left: Controls */}
           <div className="tg-controls">
             <div>
-              <div className="tg-sec-lbl">1. Broadcast &amp; Club Style ({TOURNAMENT_BROADCAST_STYLES.length})</div>
-              <div className="tg-style-list">
-                <div className="tg-group-lbl">Pro Broadcast</div>
-                {proStyles.map(s => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`tg-style-row${style === s.id ? ' active' : ''}`}
-                    onClick={() => setStyle(s.id)}
-                  >
-                    <span className="tg-style-left">
-                      <span className="tg-swatch" style={{ background: s.swatch }} />
-                      <span>
-                        <strong>{s.label}</strong>
-                        <small>{s.desc}</small>
-                      </span>
-                    </span>
-                    {style === s.id && <Check size={14} aria-hidden="true" />}
-                  </button>
-                ))}
-                <div className="tg-group-lbl">Club &amp; Matchday Classics</div>
-                {clubStyles.map(s => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`tg-style-row${style === s.id ? ' active' : ''}`}
-                    onClick={() => setStyle(s.id)}
-                  >
-                    <span className="tg-style-left">
-                      <span className="tg-swatch" style={{ background: s.swatch }} />
-                      <span>
-                        <strong>{s.label}</strong>
-                        <small>{s.desc}</small>
-                      </span>
-                    </span>
-                    {style === s.id && <Check size={14} aria-hidden="true" />}
-                  </button>
-                ))}
+              <label className="tg-sec-lbl" htmlFor="tg-style-select">
+                1. Broadcast &amp; Club Style ({TOURNAMENT_BROADCAST_STYLES.length})
+              </label>
+              <div className="tg-select-wrap">
+                {activeStyleMeta && (
+                  <span className="tg-swatch" style={{ background: activeStyleMeta.swatch }} aria-hidden="true" />
+                )}
+                <select
+                  id="tg-style-select"
+                  className="tg-select"
+                  value={style}
+                  onChange={e => setStyle(e.target.value as TournamentBroadcastStyle)}
+                >
+                  <optgroup label="Pro Broadcast">
+                    {proStyles.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} — {s.desc}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Club & Matchday Classics">
+                    {clubStyles.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} — {s.desc}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
               </div>
             </div>
 
             <div>
-              <div className="tg-sec-lbl">2. Graphic Type ({TOURNAMENT_TEMPLATES.length})</div>
-              <div className="tg-tpl-grid">
+              <label className="tg-sec-lbl" htmlFor="tg-template-select">
+                2. Graphic Type ({TOURNAMENT_TEMPLATES.length})
+              </label>
+              <select
+                id="tg-template-select"
+                className="tg-select"
+                value={template}
+                onChange={e => setTemplate(e.target.value as TournamentGraphicTemplate)}
+              >
                 {TOURNAMENT_TEMPLATES.map(t => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`tg-tpl-btn${template === t.id ? ' active' : ''}`}
-                    onClick={() => setTemplate(t.id)}
-                  >
-                    <strong>{t.label}</strong>
-                    <span>{t.desc}</span>
-                  </button>
+                  <option key={t.id} value={t.id}>
+                    {t.label} — {t.desc}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
 
             {template === 'standings' && groups.length > 1 && (
               <div>
-                <div className="tg-sec-lbl">Group Table</div>
-                <div className="tg-pill-row">
+                <label className="tg-sec-lbl" htmlFor="tg-group-select">Group Table</label>
+                <select
+                  id="tg-group-select"
+                  className="tg-select"
+                  value={selectedGroup || groups[0]}
+                  onChange={e => setSelectedGroup(e.target.value)}
+                >
                   {groups.map(g => (
-                    <button
-                      key={g}
-                      type="button"
-                      className={`tg-pill${(selectedGroup || groups[0]) === g ? ' active' : ''}`}
-                      onClick={() => setSelectedGroup(g)}
-                    >
-                      {g}
-                    </button>
+                    <option key={g} value={g}>{g}</option>
                   ))}
-                </div>
+                </select>
+              </div>
+            )}
+
+            {template === 'schedule' && (hasKnockoutMatches || schedulePitches.length > 0 || totalSchedulePages > 1) && (
+              <div className="tg-select-row">
+                {(hasKnockoutMatches || schedulePitches.length > 0) && (
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-schedule-filter">Schedule Filter</label>
+                    <select
+                      id="tg-schedule-filter"
+                      className="tg-select"
+                      value={scheduleFilter}
+                      onChange={e => {
+                        setScheduleFilter(e.target.value);
+                        setSchedulePage(0);
+                      }}
+                    >
+                      <option value="all">All matches ({matches.length})</option>
+                      {hasGroupMatches && hasKnockoutMatches && (
+                        <option value="group">Group stage</option>
+                      )}
+                      {hasKnockoutMatches && (
+                        <option value="knockout">Knockout stage</option>
+                      )}
+                      {schedulePitches.map(pitch => (
+                        <option key={pitch} value={`pitch:${pitch}`}>{pitch}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {totalSchedulePages > 1 && (
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-schedule-page">
+                      Page ({filteredScheduleCount} matches)
+                    </label>
+                    <select
+                      id="tg-schedule-page"
+                      className="tg-select"
+                      value={safeSchedulePage}
+                      onChange={e => setSchedulePage(Number(e.target.value))}
+                    >
+                      {Array.from({ length: totalSchedulePages }, (_, i) => (
+                        <option key={i} value={i}>
+                          Page {i + 1} of {totalSchedulePages}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 
@@ -310,7 +403,10 @@ export default function TournamentGraphicModal({
                     key={f.id}
                     type="button"
                     className={`tg-pill${format === f.id ? ' active' : ''}`}
-                    onClick={() => setFormat(f.id)}
+                    onClick={() => {
+                      setFormat(f.id);
+                      setSchedulePage(0);
+                    }}
                   >
                     {f.label}
                   </button>
@@ -377,6 +473,9 @@ export default function TournamentGraphicModal({
               </button>
               <button type="button" className="btn btn-secondary" onClick={handleCopy} disabled={!blob}>
                 <Copy size={15} aria-hidden="true" /> Copy
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleCopyCaption}>
+                <FileText size={15} aria-hidden="true" /> Caption
               </button>
               <button type="button" className="btn btn-secondary" onClick={handleShare} disabled={!blob}>
                 <Share2 size={15} aria-hidden="true" /> Share
