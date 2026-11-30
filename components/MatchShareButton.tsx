@@ -183,19 +183,25 @@ export default function MatchShareButton({ match, club, hideScore = false, event
       <dialog
         ref={ref}
         className="confirm-dialog glass-panel"
-        style={{ width: 'min(480px, calc(100vw - 32px))', overscrollBehavior: 'contain' }}
+        style={{
+          width: 'min(480px, calc(100vw - 24px))',
+          maxWidth: 'calc(100vw - 24px)',
+          maxHeight: 'calc(100dvh - 24px)',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+        }}
         aria-labelledby="share-card-title"
         onClose={() => setOpen(false)}
         onClick={e => { if (e.target === e.currentTarget) hide(); }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '0.85rem' }}>
           <h2 id="share-card-title" className="confirm-dialog-title" style={{ margin: 0 }}>Share this match</h2>
-          <button type="button" onClick={hide} className="btn btn-secondary btn-sm" aria-label="Close" style={{ minWidth: '44px', minHeight: '44px' }}>
+          <button type="button" onClick={hide} className="btn btn-secondary btn-sm" aria-label="Close" style={{ minWidth: '44px', minHeight: '44px', flexShrink: 0 }}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
           {hasLineup || hasMotm ? <div role="group" aria-label="Graphic" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>{tab('score', match.status === 'completed' && !hideScore ? 'Result' : 'Fixture')}{hasMotm && tab('motm', 'Player of the Match')}{hasLineup && onPitch && tab('lineup', 'Starting XI')}{hasLineup && tab('lineup-list', 'Team list')}</div> : <span />}
           <div role="group" aria-label="Size" style={{ display: 'flex', gap: '0.5rem' }}>
             {sizeTab('story', 'Story', 'Instagram or Facebook story, WhatsApp status')}
@@ -203,9 +209,20 @@ export default function MatchShareButton({ match, club, hideScore = false, event
           </div>
         </div>
 
-        <div style={{ aspectRatio: `${size.w} / ${size.h}`, height: format === 'story' ? 'min(56vh, 600px)' : undefined, maxWidth: '100%', margin: '0 auto', borderRadius: 'var(--radius-md)', overflow: 'hidden', background: 'rgba(var(--shade-rgb), 0.4)', display: 'grid', placeItems: 'center' }}>
+        <div style={{
+          aspectRatio: `${size.w} / ${size.h}`,
+          maxHeight: 'min(48dvh, 460px)',
+          width: 'auto',
+          maxWidth: '100%',
+          margin: '0 auto',
+          borderRadius: 'var(--radius-md)',
+          overflow: 'hidden',
+          background: 'rgba(var(--shade-rgb), 0.4)',
+          display: 'grid',
+          placeItems: 'center',
+        }}>
           {error ? <p role="alert" style={{ padding: '1rem', textAlign: 'center' }}>{error}</p>
-            : image ? <img src={image.url} alt={`Matchday graphic: ${match.home_team_name} vs ${match.away_team_name}`} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            : image ? <img src={image.url} alt={`Matchday graphic: ${match.home_team_name} vs ${match.away_team_name}`} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
             : <p className="text-note" role="status">Drawing your graphic…</p>}
         </div>
 

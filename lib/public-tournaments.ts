@@ -124,9 +124,9 @@ export function tournamentProgress(matches: SummaryMatch[]): TournamentProgress 
   if (final && isPlayed(final)) {
     const [h, a] = [final.home_score ?? 0, final.away_score ?? 0];
     const [hp, ap] = [final.home_penalty_score, final.away_penalty_score];
-    const side = final.winner_side === 'home' || final.winner_side === 'away' ? final.winner_side
-      : h !== a ? (h > a ? 'home' : 'away')
-      : hp != null && ap != null && hp !== ap ? (hp > ap ? 'home' : 'away') : null;
+    const side = h !== a ? (h > a ? 'home' : 'away')
+      : hp != null && ap != null && hp !== ap ? (hp > ap ? 'home' : 'away')
+      : final.winner_side === 'home' || final.winner_side === 'away' ? final.winner_side : null;
     if (side) {
       const home = side === 'home';
       progress.champion = home ? final.home_team_name : final.away_team_name;

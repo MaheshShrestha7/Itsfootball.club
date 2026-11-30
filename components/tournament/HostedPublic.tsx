@@ -394,9 +394,11 @@ export function ChampionBanner({ tournament, matches, events, standingsLeader, s
   let champion = tournament.format === 'league' ? standingsLeader : undefined;
   let finalLine: string | null = null;
   if (final) {
-    const homeWon = final.winner_side ? final.winner_side === 'home'
-      : final.home_score !== final.away_score ? final.home_score > final.away_score
-      : (final.home_penalty_score ?? 0) > (final.away_penalty_score ?? 0);
+    const homeWon = final.home_score !== final.away_score
+      ? final.home_score > final.away_score
+      : final.home_penalty_score != null && final.away_penalty_score != null && final.home_penalty_score !== final.away_penalty_score
+        ? final.home_penalty_score > final.away_penalty_score
+        : final.winner_side === 'home';
     champion = homeWon ? final.home_team_name : final.away_team_name;
     const [w, l] = homeWon ? [final.home_score, final.away_score] : [final.away_score, final.home_score];
     const pens = final.home_score === final.away_score && (final.home_penalty_score || final.away_penalty_score)

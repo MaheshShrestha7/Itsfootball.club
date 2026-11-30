@@ -106,9 +106,11 @@ export default function AdminTournamentsPage({
     if (ids.length === 1 && tournamentOver(tourn, own)) {
       const final = own.find(m => m.tournament_stage === 'final' && m.status === 'completed');
       if (final) {
-        const homeWon = final.winner_side ? final.winner_side === 'home'
-          : final.home_score !== final.away_score ? final.home_score > final.away_score
-          : (final.home_penalty_score ?? 0) > (final.away_penalty_score ?? 0);
+        const homeWon = final.home_score !== final.away_score
+          ? final.home_score > final.away_score
+          : final.home_penalty_score != null && final.away_penalty_score != null && final.home_penalty_score !== final.away_penalty_score
+            ? final.home_penalty_score > final.away_penalty_score
+            : final.winner_side === 'home';
         return { label: `Winners: ${homeWon ? final.home_team_name : final.away_team_name}`, sub: 'See the knockout bracket', tab: 'bracket', Icon: Trophy };
       }
       return { label: 'All games played', sub: 'See the final table', tab: tourn.format === 'knockout' ? 'bracket' : 'standings', Icon: ListOrdered };

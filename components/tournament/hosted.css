@@ -1264,8 +1264,8 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* Shareable Tournament Broadcast Graphic Studio Modal */
 .tg-modal {
-  width: min(1080px, 96vw);
-  max-height: 92vh;
+  width: min(1080px, calc(100vw - 16px));
+  max-height: 92dvh;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;

@@ -2946,10 +2946,14 @@ textarea {
    Confirmation dialog (components/ConfirmDialog.tsx): replaces window.confirm/alert
    ============================================================================== */
 dialog.confirm-dialog {
-  width: min(440px, calc(100vw - 32px));
-  max-width: none;
+  width: min(440px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   margin: auto;
-  padding: 1.5rem;
+  padding: 1.25rem;
   background: var(--bg-surface-elevated);
   color: var(--text-primary);
   border: 1px solid var(--border-medium);
