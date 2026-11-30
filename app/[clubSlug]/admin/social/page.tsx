@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useEffect, useMemo, useState } from 'react';
-import { Cake, CalendarDays, CheckCircle2, Clock, Link2, Megaphone, Radio, Settings2, Share2, Shield, Star, Trophy, Users } from 'lucide-react';
+import { Cake, CalendarDays, CheckCircle2, Clock, Link2, Megaphone, Radio, Settings2, Share2, Shield, Star, Trophy, UserPlus, Users } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import { useUrlTab } from '@/lib/use-url-tab';
@@ -13,6 +13,7 @@ import {
   SOCIAL_TRIGGERS,
   TIMING_LABEL,
   buildBirthdayPostData,
+  buildWelcomePostData,
   socialCaption,
   socialQueue,
   splitQueue,
@@ -26,12 +27,13 @@ import { juniorMemberIds, publicScoreHidden } from '@/lib/teams';
 import MatchShareButton from '@/components/MatchShareButton';
 import EventShareButton from '@/components/admin/EventShareButton';
 import BirthdayShareButton from '@/components/admin/BirthdayShareButton';
+import WelcomeShareButton from '@/components/admin/WelcomeShareButton';
 import ReviewSaveNote from '@/components/admin/ReviewSaveNote';
 import SocialAccounts from '@/components/admin/SocialAccounts';
 import type { CardKind } from '@/lib/share-card';
 
 const ICON: Record<SocialTrigger, typeof Clock> = {
-  fixture: CalendarDays, team: Users, kickoff: Radio, halftime: Clock, fulltime: Trophy, motm: Star, event: Megaphone, birthday: Cake,
+  fixture: CalendarDays, team: Users, kickoff: Radio, halftime: Clock, fulltime: Trophy, motm: Star, event: Megaphone, birthday: Cake, welcome: UserPlus,
 };
 const KIND: Partial<Record<SocialTrigger, CardKind>> = { team: 'lineup-list', motm: 'motm' };
 const KICK_OFF: [string, string] = ['KICK', 'OFF'];
@@ -66,7 +68,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
 
-  // Active club members with team name and junior privacy flag resolved
+  // Active club members with team name, role fields, and junior privacy flag resolved
   const birthdayMembers: BirthdayMember[] = useMemo(() => {
     const clubMems = members.filter(m => m.club_id === club.id);
     const teams = clubTeams.filter(t => t.club_id === club.id);
@@ -82,18 +84,30 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
       id: m.id,
       full_name: m.full_name,
       date_of_birth: m.date_of_birth,
+      role: m.role,
+      roles: m.roles,
+      is_executive: m.is_executive,
+      executive_title: m.executive_title,
+      membership_tier: m.membership_tier,
       jersey_number: m.jersey_number,
       player_position: m.player_position,
       photo_url: m.photo_url,
       photo_consent: m.photo_consent,
       status: m.status,
       membership_status: m.membership_status,
+      reviewed_at: m.reviewed_at,
+      created_at: m.created_at,
       is_junior: juniorIds.has(m.id),
       team_name: teamNameFor.get(m.id) || null,
     }));
   }, [members, club.id, clubTeams, clubTeamMembers]);
 
-  // On-demand birthday card picker so admins can generate a card for any active player anytime
+  const currentSeasonLabel = useMemo(() => {
+    const current = club.seasons?.find(s => s.is_current);
+    return current?.name || String(new Date(now).getFullYear());
+  }, [club.seasons, now]);
+
+  // On-demand member card picker so admins can generate a Welcome or Birthday card for any active member anytime
   const activeMembers = useMemo(
     () => birthdayMembers
       .filter(m => m.status !== 'alumni' && (!m.membership_status || m.membership_status === 'approved'))
@@ -109,21 +123,31 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
     () => (pickedMember ? buildBirthdayPostData(pickedMember, new Date(now).getFullYear()) : null),
     [pickedMember, now],
   );
+  const pickedWelcome = useMemo(
+    () => (pickedMember ? buildWelcomePostData(pickedMember, currentSeasonLabel) : null),
+    [pickedMember, currentSeasonLabel],
+  );
   const [pickedCaption, setPickedCaption] = useState<string | null>(null);
+  const [pickedWelcomeCaption, setPickedWelcomeCaption] = useState<string | null>(null);
   const defaultPickedCaption = useMemo(
     () => (pickedBirthday ? socialCaption('birthday', { club, settings, timeZone: tz }, { birthday: pickedBirthday }) : ''),
     [pickedBirthday, club, settings, tz],
+  );
+  const defaultPickedWelcomeCaption = useMemo(
+    () => (pickedWelcome ? socialCaption('welcome', { club, settings, timeZone: tz }, { welcome: pickedWelcome }) : ''),
+    [pickedWelcome, club, settings, tz],
   );
 
   const posts = useMemo(() => socialQueue({
     matches: matches.filter(m => m.club_id === club.id),
     events: events.filter(e => e.club_id === club.id),
     members: birthdayMembers,
+    seasonLabel: currentSeasonLabel,
     settings, club, timeZone: tz, now,
     hideScore: m => publicScoreHidden(m, clubTeams),
     motm: m => shareProps(m).motm?.name,
     hasLineup: m => !!((m.is_club_home ?? true) ? m.home_lineup_coords : m.away_lineup_coords)?.length,
-  }), [matches, events, birthdayMembers, club, settings, tz, now, clubTeams, shareProps]);
+  }), [matches, events, birthdayMembers, currentSeasonLabel, club, settings, tz, now, clubTeams, shareProps]);
   const { todo, later, done } = splitQueue(posts, marks || {});
 
   // Captions as edited here, before the post is marked (then the mark keeps them)
@@ -148,6 +172,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
       caption: captionOf(p), onCaption: (c: string) => setEdits(e => ({ ...e, [p.key]: c })), onShared: () => void setMark(p, 'shared'), trigger,
       post: connected ? { to: postTo, onPost: (image: Blob) => postNow(p.key, captionOf(p), image), onDone: () => void setMark(p, 'shared') } : undefined,
     };
+    if (p.welcome) return <WelcomeShareButton member={p.welcome} club={club} {...common} />;
     if (p.birthday) return <BirthdayShareButton player={p.birthday} club={club} {...common} />;
     if (p.event) return <EventShareButton event={p.event} club={club} {...common} />;
     if (!p.match) return null;
@@ -200,15 +225,15 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
       <div className="admin-head">
         <div>
           <h1>Social media</h1>
-          <p>Posts for your club&apos;s Facebook, Instagram, TikTok and WhatsApp, made from your fixtures, results, events and player birthdays. Share each one from your phone with the graphic and caption ready, or connect your Facebook Page under Accounts to post straight there.</p>
+          <p>Posts for your club&apos;s Facebook, Instagram, TikTok and WhatsApp, made from your fixtures, results, events, new members and player birthdays. Share each one from your phone with the graphic and caption ready, or connect your Facebook Page under Accounts to post straight there.</p>
         </div>
-        {canEdit && pickedBirthday && (
+        {canEdit && (pickedBirthday || pickedWelcome) && (
           <div className="bday-quick-bar">
             <select
-              aria-label="Pick a player for a birthday card"
+              aria-label="Pick a club member for a welcome or birthday card"
               className="form-input"
               value={pickedMember?.id || ''}
-              onChange={e => { setPickedMemberId(e.target.value); setPickedCaption(null); }}
+              onChange={e => { setPickedMemberId(e.target.value); setPickedCaption(null); setPickedWelcomeCaption(null); }}
             >
               {activeMembers.map(m => (
                 <option key={m.id} value={m.id}>
@@ -216,23 +241,44 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
                 </option>
               ))}
             </select>
-            <BirthdayShareButton
-              key={pickedBirthday.memberId}
-              player={pickedBirthday}
-              club={club}
-              caption={pickedCaption ?? defaultPickedCaption}
-              onCaption={setPickedCaption}
-              post={connected ? {
-                to: postTo,
-                onPost: image => postNow(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, pickedCaption ?? defaultPickedCaption, image),
-                onDone: () => void mark(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, 'shared', pickedCaption ?? defaultPickedCaption),
-              } : undefined}
-              trigger={open => (
-                <button type="button" className="btn btn-primary btn-sm" onClick={open}>
-                  <Cake size={14} aria-hidden="true" /> Make birthday card
-                </button>
-              )}
-            />
+            {pickedWelcome && (
+              <WelcomeShareButton
+                key={`welcome:${pickedWelcome.memberId}`}
+                member={pickedWelcome}
+                club={club}
+                caption={pickedWelcomeCaption ?? defaultPickedWelcomeCaption}
+                onCaption={setPickedWelcomeCaption}
+                post={connected ? {
+                  to: postTo,
+                  onPost: image => postNow(`welcome:${pickedWelcome.memberId}`, pickedWelcomeCaption ?? defaultPickedWelcomeCaption, image),
+                  onDone: () => void mark(`welcome:${pickedWelcome.memberId}`, 'shared', pickedWelcomeCaption ?? defaultPickedWelcomeCaption),
+                } : undefined}
+                trigger={open => (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={open}>
+                    <UserPlus size={14} aria-hidden="true" /> Make welcome card
+                  </button>
+                )}
+              />
+            )}
+            {pickedBirthday && (
+              <BirthdayShareButton
+                key={`bday:${pickedBirthday.memberId}`}
+                player={pickedBirthday}
+                club={club}
+                caption={pickedCaption ?? defaultPickedCaption}
+                onCaption={setPickedCaption}
+                post={connected ? {
+                  to: postTo,
+                  onPost: image => postNow(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, pickedCaption ?? defaultPickedCaption, image),
+                  onDone: () => void mark(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, 'shared', pickedCaption ?? defaultPickedCaption),
+                } : undefined}
+                trigger={open => (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={open}>
+                    <Cake size={14} aria-hidden="true" /> Make birthday card
+                  </button>
+                )}
+              />
+            )}
           </div>
         )}
       </div>
