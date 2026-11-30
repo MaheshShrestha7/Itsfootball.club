@@ -463,7 +463,7 @@ export default function TournamentGraphicModal({
             </div>
 
             <div>
-              <div className="tg-sec-lbl">4. Section Controls (Top · Content · Bottom)</div>
+              <div className="tg-sec-lbl">4. Customise Sections</div>
               <GraphicSectionControls
                 config={sectionConfig}
                 onChange={setSectionConfig}

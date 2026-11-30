@@ -897,7 +897,10 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ? loadImage(photoSrc || tournament.banner_url || '')
       : Promise.resolve(null),
     resolvedConfig.footer.showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
-    loadGraphicSponsors([...layout.mainSponsors, ...layout.footerSponsors], 20),
+    loadGraphicSponsors(
+      template === 'sponsors' ? graphicSponsors : [...layout.mainSponsors, ...layout.footerSponsors],
+      24,
+    ),
     Promise.all(
       participants.slice(0, 16).map(async p => {
         teamCrestMap.set(p.id, p.logo_url ? await crest(p.logo_url) : null);
@@ -1440,130 +1443,201 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       });
     }
   } else if (template === 'sponsors') {
-    // Dedicated 6-tier broadcast sponsor pyramid (Presenting -> Platinum -> Gold -> Silver -> Bronze -> Community)
+    // Dedicated 6-tier logo-first broadcast sponsor pyramid (90% logo stage / 10% sponsor name underneath)
+    const isLight = style === 'editorial';
     const pyramid: {
       title: string;
       rail: string;
       cardH: number;
-      logoH: number;
+      cardW: number;
       maxCols: number;
       maxFont: number;
-      minFont: number;
       items: TournamentSponsor[];
     }[] = [
       {
         title: 'PRESENTING PARTNER',
         rail: T.accent,
-        cardH: 132,
-        logoH: 84,
+        cardH: format === 'story' ? 236 : 198,
+        cardW: 580,
         maxCols: 1,
-        maxFont: 34,
-        minFont: 22,
+        maxFont: 21,
         items: activeSponsors.filter(s => s.placement === 'title').slice(0, 1),
       },
       {
         title: 'PLATINUM PARTNERS',
         rail: '#38BDF8',
-        cardH: 112,
-        logoH: 68,
+        cardH: format === 'story' ? 194 : 168,
+        cardW: 430,
         maxCols: 2,
-        maxFont: 26,
-        minFont: 18,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'platinum').slice(0, 2),
+        maxFont: 18,
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'platinum').slice(0, 4),
       },
       {
         title: 'GOLD PARTNERS',
         rail: '#F59E0B',
-        cardH: 96,
-        logoH: 54,
+        cardH: format === 'story' ? 168 : 146,
+        cardW: 380,
         maxCols: 2,
-        maxFont: 22,
-        minFont: 16,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'gold').slice(0, 4),
+        maxFont: 16,
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'gold').slice(0, 6),
       },
       {
         title: 'SILVER PARTNERS',
-        rail: '#CBD5E1',
-        cardH: 84,
-        logoH: 44,
+        rail: isLight ? '#64748B' : '#CBD5E1',
+        cardH: format === 'story' ? 142 : 124,
+        cardW: 295,
         maxCols: 3,
-        maxFont: 18,
-        minFont: 14,
+        maxFont: 14,
         items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'silver').slice(0, 6),
       },
       {
         title: 'BRONZE PARTNERS',
         rail: '#D97706',
-        cardH: 74,
-        logoH: 36,
+        cardH: format === 'story' ? 124 : 110,
+        cardW: 255,
         maxCols: 3,
-        maxFont: 16,
-        minFont: 13,
+        maxFont: 13,
         items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'bronze').slice(0, 6),
       },
       {
         title: 'COMMUNITY PARTNERS',
-        rail: 'rgba(255,255,255,0.34)',
-        cardH: 68,
-        logoH: 32,
-        maxCols: 3,
-        maxFont: 15,
-        minFont: 12,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'small').slice(0, 6),
+        rail: isLight ? '#64748B' : 'rgba(255,255,255,0.48)',
+        cardH: format === 'story' ? 112 : 100,
+        cardW: 235,
+        maxCols: 4,
+        maxFont: 12,
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'small').slice(0, 8),
       },
     ].filter(tier => tier.items.length > 0);
 
-    const totalEstH = pyramid.reduce((acc, t) => {
+    const tierHeadingH = 26;
+    const rowGapBase = 14;
+    const tierGapBase = 24;
+
+    const rawEstH = pyramid.reduce((acc, t, idx) => {
       const cols = Math.min(t.maxCols, t.items.length);
       const rows = Math.ceil(t.items.length / cols);
-      return acc + 26 + rows * (t.cardH + 12) + 14;
+      return acc + tierHeadingH + rows * t.cardH + Math.max(0, rows - 1) * rowGapBase + (idx < pyramid.length - 1 ? tierGapBase : 0);
     }, 0);
 
-    let sy = bodyTop + Math.max(8, (bodyH - totalEstH) / 2);
+    const k = rawEstH > bodyH && rawEstH > 0 ? Math.max(0.55, (bodyH - 8) / rawEstH) : 1;
+    const scaledTotalH = rawEstH * k;
+    const showNameWithLogo = resolvedConfig.footer.showSponsorName !== false;
+
+    let sy = bodyTop + Math.max(6, (bodyH - scaledTotalH) / 2);
     for (const tier of pyramid) {
-      if (sy > bodyBottom - 60) break;
+      if (sy > bodyBottom - 40) break;
+      const headingPx = Math.max(12, Math.round(15 * k));
+      const headingStep = Math.round(tierHeadingH * k);
+      const cardH = Math.max(62, Math.round(tier.cardH * k));
+      const rowGap = Math.max(8, Math.round(rowGapBase * k));
+      const colGap = Math.max(10, Math.round(16 * k));
+      const maxCardW = Math.round(tier.cardW * Math.min(1, k + 0.12));
+
+      ctx.save();
       ctx.fillStyle = tier.rail;
-      ctx.font = `800 16px ${BODY_FONT}`;
+      ctx.font = `800 ${headingPx}px ${BODY_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(tier.title, W / 2, sy);
-      sy += 26;
+      ctx.restore();
+      sy += headingStep;
 
       const cols = Math.min(tier.maxCols, tier.items.length);
       const rows = Math.ceil(tier.items.length / cols);
-      const gap = 14;
-      const bw = (W - PAD * 2 - gap * (cols - 1)) / cols;
 
-      tier.items.forEach((s, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const bx = PAD + col * (bw + gap);
-        const by = sy + row * (tier.cardH + 12);
-        if (by + tier.cardH > bodyBottom + 10) return;
+      for (let r = 0; r < rows; r++) {
+        const rowItems = tier.items.slice(r * cols, (r + 1) * cols);
+        const maxAvailW = (W - PAD * 2 - colGap * (rowItems.length - 1)) / rowItems.length;
+        const bw = Math.min(maxCardW, maxAvailW);
+        const rowTotalW = rowItems.length * bw + Math.max(0, rowItems.length - 1) * colGap;
+        const rowStartX = (W - rowTotalW) / 2;
+        const by = sy + r * (cardH + rowGap);
+        if (by + cardH > bodyBottom + 12) break;
 
-        drawGlassCard(ctx, bx, by, bw, tier.cardH, T, 10);
-        ctx.fillStyle = tier.rail;
-        ctx.fillRect(bx, by + 10, 5, tier.cardH - 20);
+        rowItems.forEach((s, ci) => {
+          const bx = rowStartX + ci * (bw + colGap);
+          const radius = Math.min(14, Math.round(cardH * 0.12));
 
-        const sImg = sponsorImgMap.get(s.id) ?? null;
-        const logoW = logoTileWidth(sImg, tier.logoH, 1.7);
-        drawLogoTile(ctx, sImg, bx + 18, by + (tier.cardH - tier.logoH) / 2, logoW, tier.logoH, s.name, clubPrimary);
+          drawGlassCard(ctx, bx, by, bw, cardH, T, radius);
 
-        const textX = bx + 18 + logoW + 14;
-        const maxTextW = Math.max(60, bw - (18 + logoW + 14 + 14));
-        const nameWrap = wrapTextLines(ctx, s.name, maxTextW, 700, tier.maxFont, tier.minFont, BODY_FONT, 2);
-        const textBlockH = nameWrap.lines.length * nameWrap.lineHeight;
-        const startTy = by + (tier.cardH - textBlockH) / 2;
-        ctx.fillStyle = T.stripInk;
-        ctx.font = `700 ${nameWrap.fontSize}px ${BODY_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        nameWrap.lines.forEach((line, li) => {
-          ctx.fillText(line, textX, startTy + li * nameWrap.lineHeight);
+          // Crisp top tier accent bar
+          const railH = Math.max(3, Math.round(4 * k));
+          ctx.fillStyle = tier.rail;
+          roundRect(ctx, bx + radius * 0.5, by, bw - radius, railH, railH / 2);
+          ctx.fill();
+
+          const trimmedImg = loadedGraphicSponsors.get(s.id)?.img ?? sponsorImgMap.get(s.id) ?? null;
+          const pad = Math.max(6, Math.round(cardH * 0.06));
+          const contentTop = by + railH + Math.round(pad * 0.65);
+          const availH = Math.max(32, by + cardH - contentTop - Math.round(pad * 0.7));
+
+          if (trimmedImg) {
+            const showCaption = showNameWithLogo && Boolean(s.name);
+            const captionGap = showCaption ? Math.max(3, Math.round(cardH * 0.025)) : 0;
+            // ~90% space to logo stage, ~10% to subtle sponsor name underneath (100% logo if disabled)
+            const textAreaH = showCaption ? Math.max(15, Math.round(availH * 0.13)) : 0;
+            const stageH = Math.max(24, availH - textAreaH - captionGap);
+            const stageW = bw - pad * 2;
+            const stageX = bx + pad;
+            const stageY = contentTop;
+
+            // High-contrast white logo stage
+            ctx.fillStyle = '#FFFFFF';
+            roundRect(ctx, stageX, stageY, stageW, stageH, Math.min(9, Math.round(stageH * 0.14)));
+            ctx.fill();
+
+            const iw = 'naturalWidth' in trimmedImg ? trimmedImg.naturalWidth : trimmedImg.width;
+            const ih = 'naturalHeight' in trimmedImg ? trimmedImg.naturalHeight : trimmedImg.height;
+            const innerPad = Math.max(3, Math.round(stageH * 0.045));
+            const scaleFit = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
+            const dw = iw * scaleFit;
+            const dh = ih * scaleFit;
+            ctx.drawImage(trimmedImg, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
+
+            if (showCaption) {
+              const captionPx = Math.max(10, Math.min(Math.round(tier.maxFont * k), Math.round(textAreaH * 0.76)));
+              const textY = stageY + stageH + captionGap + textAreaH / 2;
+              ctx.save();
+              ctx.fillStyle = T.stripInk;
+              ctx.globalAlpha = 0.9;
+              ctx.font = `700 ${captionPx}px ${BODY_FONT}`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              let label = s.name;
+              const maxLabelW = bw - pad * 2;
+              while (label.length > 3 && ctx.measureText(label).width > maxLabelW) {
+                label = label.slice(0, -2) + '…';
+              }
+              ctx.fillText(label, bx + bw / 2, textY);
+              ctx.restore();
+            }
+          } else {
+            // Text-only sponsor: bold centered typography
+            const nameWrap = wrapTextLines(
+              ctx,
+              s.name,
+              bw - pad * 2.4,
+              800,
+              Math.max(14, Math.round(tier.maxFont * 1.25 * k)),
+              12,
+              BODY_FONT,
+              2,
+            );
+            const blockH = nameWrap.lines.length * nameWrap.lineHeight;
+            const startTy = contentTop + (availH - blockH) / 2;
+            ctx.fillStyle = T.stripInk;
+            ctx.font = `800 ${nameWrap.fontSize}px ${BODY_FONT}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            nameWrap.lines.forEach((line, li) => {
+              ctx.fillText(line, bx + bw / 2, startTy + li * nameWrap.lineHeight);
+            });
+          }
         });
-      });
+      }
 
-      sy += rows * (tier.cardH + 12) + 14;
+      sy += rows * cardH + Math.max(0, rows - 1) * rowGap + Math.round(tierGapBase * k);
     }
   }
 
