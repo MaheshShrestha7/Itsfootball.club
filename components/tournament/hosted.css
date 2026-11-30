@@ -1399,6 +1399,33 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   border-color: var(--club-primary);
   color: var(--color-on-accent, #ffffff);
 }
+.tg-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tg-select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.48rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tg-select:focus {
+  outline: none;
+  border-color: var(--club-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--club-primary) 22%, transparent);
+}
+.tg-select-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.6rem;
+}
 .tg-photo-box {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -1428,13 +1455,13 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tg-toggle input { width: 16px; height: 16px; accent-color: var(--club-primary); }
 .tg-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
   padding-top: 0.65rem;
   border-top: 1px solid var(--border-subtle);
 }
 .tg-actions .btn-primary { grid-column: 1 / -1; justify-content: center; }
-.tg-actions .btn { justify-content: center; display: inline-flex; align-items: center; gap: 0.4rem; }
+.tg-actions .btn { justify-content: center; display: inline-flex; align-items: center; gap: 0.35rem; }
 
 .tg-stage {
   background: #060910;
