@@ -14,8 +14,10 @@ import {
   type TournamentGraphicTemplate,
   type TournamentScorerRow,
 } from '@/lib/tournament-share-card';
-import { CARD_SIZES } from '@/lib/share-card';
+import { CARD_SIZES, shareLink } from '@/lib/share-card';
 import { titleSponsor, type TournamentSponsor } from '@/lib/tournament-sponsors';
+import { tournamentSponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 interface Props {
@@ -59,9 +61,20 @@ export default function TournamentGraphicModal({
   const [template, setTemplate] = useState<TournamentGraphicTemplate>(defaultTemplate);
   const [style, setStyle] = useState<TournamentBroadcastStyle>('fifa26');
   const [format, setFormat] = useState<TournamentGraphicFormat>('post');
-  const [showPresents, setShowPresents] = useState(true);
-  const [showSponsors, setShowSponsors] = useState(true);
-  const [showQr, setShowQr] = useState(true);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:tournament`,
+    {
+      header: { mainSponsorMode: 'title-only', mainSponsorStyle: 'presents' },
+      footer: {
+        sponsorsHeading: 'OFFICIAL TOURNAMENT PARTNERS',
+        sponsorStyle: 'logo-and-name',
+        showQr: true,
+        qrCtaLine1: 'Live scores',
+        qrCtaLine2: '& tables',
+      },
+    },
+  );
+  const graphicSponsors = useMemo(() => tournamentSponsorsToGraphic(sponsors), [sponsors]);
   const [photoSrc, setPhotoSrc] = useState<string | undefined>(tournament.banner_url);
   const [photoDim, setPhotoDim] = useState(64);
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>(undefined);
@@ -124,15 +137,17 @@ export default function TournamentGraphicModal({
           template,
           format,
           style,
-          showPresents,
-          showSponsors,
-          showQr,
-          qrDataUrl: showQr ? getQrDataUrl() : undefined,
+          showPresents: sectionConfig.header.showMainSponsor,
+          showSponsors: sectionConfig.footer.showSponsors,
+          showQr: sectionConfig.footer.showQr,
+          qrDataUrl: sectionConfig.footer.showQr ? getQrDataUrl() : undefined,
           photoSrc,
           photoDim: photoDim / 100,
           selectedGroup,
           scheduleFilter,
           schedulePage: safeSchedulePage,
+          sectionConfig,
+          clubLink: shareLink(club),
         });
         if (cancelled) return;
         const url = URL.createObjectURL(nextBlob);
@@ -162,9 +177,7 @@ export default function TournamentGraphicModal({
     template,
     format,
     style,
-    showPresents,
-    showSponsors,
-    showQr,
+    sectionConfig,
     photoSrc,
     photoDim,
     selectedGroup,
@@ -450,21 +463,15 @@ export default function TournamentGraphicModal({
             </div>
 
             <div>
-              <div className="tg-sec-lbl">4. Broadcast Elements</div>
-              <div className="tg-toggles">
-                <label className="tg-toggle">
-                  <span>&ldquo;Presents&rdquo; sponsor (logo + name)</span>
-                  <input type="checkbox" checked={showPresents} onChange={e => setShowPresents(e.target.checked)} />
-                </label>
-                <label className="tg-toggle">
-                  <span>Tiered sponsors bar</span>
-                  <input type="checkbox" checked={showSponsors} onChange={e => setShowSponsors(e.target.checked)} />
-                </label>
-                <label className="tg-toggle">
-                  <span>Scan-to-follow QR code</span>
-                  <input type="checkbox" checked={showQr} onChange={e => setShowQr(e.target.checked)} />
-                </label>
-              </div>
+              <div className="tg-sec-lbl">4. Section Controls (Top · Content · Bottom)</div>
+              <GraphicSectionControls
+                config={sectionConfig}
+                onChange={setSectionConfig}
+                onReset={resetSectionConfig}
+                sponsors={graphicSponsors}
+                supportsQr
+                defaultTab="top"
+              />
             </div>
 
             <div className="tg-actions">

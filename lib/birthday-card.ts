@@ -16,6 +16,21 @@ import {
   type ResolvedBirthdayPalette,
 } from '@/lib/birthday-card-meta';
 
+import {
+  computeGraphicLayout,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  drawFooter,
+  drawHeader,
+  legacySponsorsToGraphic,
+  loadGraphicFonts,
+  loadGraphicSponsors,
+  mergeGraphicConfig,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type GraphicSponsor,
+} from '@/lib/graphics';
+
 export type { BirthdayPaletteMode, BirthdayStyle };
 
 export interface BirthdayCardInput {
@@ -43,6 +58,9 @@ export interface BirthdayCardOptions {
   /** True when photoUrl is a background-removed transparent PNG cutout */
   cutout?: boolean;
   sponsors?: CardSponsor[];
+  graphicSponsors?: GraphicSponsor[];
+  clubLink?: string;
+  sectionConfig?: DeepPartial<GraphicSectionConfig>;
 }
 
 const DISPLAY_FONT = 'Impact, "Arial Narrow", "Helvetica Neue", system-ui, sans-serif';
@@ -218,14 +236,17 @@ function drawCrest(ctx: CanvasRenderingContext2D, crest: HTMLImageElement | null
 }
 
 function drawSponsorFooter(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  y: number,
-  padX: number,
-  sponsors: CardSponsor[] | undefined,
-  clubName: string,
-  light = false,
+  _ctx: CanvasRenderingContext2D,
+  _w: number,
+  _y: number,
+  _padX: number,
+  _sponsors: CardSponsor[] | undefined,
+  _clubName: string,
+  _light = false,
 ) {
+  // Handled by modular Bottom Section (drawFooter from lib/graphics)
+  return;
+  const ctx = _ctx; const w = _w; const y = _y; const padX = _padX; const sponsors = _sponsors; const clubName = _clubName; const light = _light;
   const rule = light ? 'rgba(10,10,14,0.18)' : 'rgba(255,255,255,0.16)';
   const muted = light ? 'rgba(10,10,14,0.58)' : 'rgba(255,255,255,0.55)';
   const ink = light ? 'rgba(10,10,14,0.88)' : 'rgba(255,255,255,0.88)';
@@ -376,7 +397,44 @@ export async function drawBirthdayCard(
   const { first, rest } = splitDisplayName(player.displayName);
   const fullUpper = player.displayName.toUpperCase();
   const roleLine = [player.position?.toUpperCase(), player.teamName?.toUpperCase()].filter(Boolean).join('  //  ') || club.name.toUpperCase();
-  const footerY = h - 102;
+  const graphicSponsors = options.graphicSponsors ?? legacySponsorsToGraphic(options.sponsors);
+  const resolvedConfig = mergeGraphicConfig(
+    defaultGraphicConfig({
+      header: {
+        enabled: false, // Each of the 7 birthday styles has its own editorial top lockup unless modular Header override is enabled
+        showTitle: false,
+        showDivider: false,
+        surface: 'glass',
+      },
+      footer: {
+        sponsorsHeading: 'CLUB SPONSORS',
+        sponsorStyle: 'logo-tile',
+        showSponsors: graphicSponsors.length > 0,
+        showQr: false,
+        surface: 'glass-bar',
+      },
+    }),
+    options.sectionConfig,
+  );
+  const headerData = {
+    clubName: club.name,
+    clubLogoUrl: club.logo_url,
+    title: player.displayName,
+    tag: topDateLabel,
+    sponsors: graphicSponsors,
+  };
+  const footerData = {
+    sponsors: graphicSponsors,
+    clubLink: options.clubLink || `itsfootball.club/${club.slug}`,
+    clubName: club.name,
+  };
+  const modularLayout = computeGraphicLayout({ format, config: resolvedConfig, header: headerData, footer: footerData });
+  const [modularFonts, modularLoadedSponsors] = await Promise.all([
+    loadGraphicFonts(),
+    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+  ]);
+
+  const footerY = h - (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);
   const photoOpts = { zoom: options.zoom, focusX: options.focusX, focusY: options.focusY, cutout: options.cutout };
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -948,10 +1006,13 @@ export async function drawBirthdayCard(
     ctx.lineTo(w - 76, 166);
     ctx.stroke();
 
-    // Architectural jersey centerpiece
-    const jScale = isSq ? 1.12 : isSt ? 1.56 : 1.36;
-    const jY = isSq ? h * 0.44 : isSt ? h * 0.47 : h * 0.46;
-    drawArchitecturalJersey(ctx, w / 2, jY, jScale, numStr || '★', rest || fullUpper, palette);
+    // Architectural jersey centerpiece (dynamically sized to stay clear of the bottom typography & footer)
+    const availMidTop = 186;
+    const availMidBot = footerY - 186;
+    const centerY = (availMidTop + availMidBot) / 2;
+    const availMidH = Math.max(260, availMidBot - availMidTop);
+    const jScale = Math.min(isSq ? 1.04 : isSt ? 1.52 : 1.32, availMidH / 410);
+    drawArchitecturalJersey(ctx, w / 2, centerY, jScale, numStr || '★', rest || fullUpper, palette);
 
     // Bottom typography
     ctx.textAlign = 'center';
@@ -969,9 +1030,47 @@ export async function drawBirthdayCard(
     ctx.fillStyle = 'rgba(255,255,255,0.58)';
     ctx.fillText(roleLine, w / 2, footerY - 24, w - 160);
 
-    drawSponsorFooter(ctx, w, footerY, 76, options.sponsors, club.name, false);
     drawFilmGrain(ctx, w, h, 0.05);
   }
+
+  const modularTheme = createGraphicTheme({
+    mode: style === 'swiss' && palette.inkOnPrimary === '#0A0A0C' ? 'light' : 'dark',
+    primary: palette.primary,
+    secondary: club.secondary_color || palette.primary,
+    accent: palette.accent,
+  });
+
+  if (resolvedConfig.header.enabled) {
+    drawHeader(
+      ctx,
+      headerData,
+      modularLayout.mainSponsors,
+      resolvedConfig.header,
+      modularLayout.headerMetrics,
+      modularLayout.W,
+      modularLayout.pad,
+      modularLayout.scale,
+      modularTheme,
+      modularFonts,
+      crest,
+      modularLoadedSponsors,
+    );
+  }
+
+  drawFooter(
+    ctx,
+    footerData,
+    resolvedConfig.footer,
+    modularLayout.footerMetrics,
+    modularLayout.W,
+    modularLayout.H,
+    modularLayout.pad,
+    modularLayout.scale,
+    modularTheme,
+    modularFonts,
+    modularLoadedSponsors,
+    null,
+  );
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Could not build birthday graphic.'))), 'image/png');

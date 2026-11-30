@@ -11,6 +11,23 @@ import { readableClubInk } from '@/lib/theme-utils';
 import { juniorPublicName } from '@/lib/teams';
 import type { Club, Match, MatchEvent } from '@/lib/supabase/types';
 import { DATE_LOCALE, formatClock } from '@/lib/dates';
+import {
+  computeGraphicLayout,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  drawBrandWordmark,
+  drawFooter,
+  drawHeader,
+  legacySponsorsToGraphic,
+  loadGraphicFonts,
+  loadGraphicSponsors,
+  mergeGraphicConfig,
+  wordmarkWidth,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type GraphicSponsor,
+  type QrData,
+} from '@/lib/graphics';
 
 /** score: fixture or result; lineup: the XI on the pitch; lineup-list: the XI as a numbered list;
  *  motm: Player of the Match (the free result graphic maker) */
@@ -60,10 +77,16 @@ export interface CardOptions {
   scorerBalls?: boolean;
   /** Icons beside the date, the ground and the Player of the Match's stats (the free result graphic maker) */
   icons?: boolean;
+  /** Detailed 3-section configuration (Top Header, Content, Bottom Footer) */
+  sectionConfig?: DeepPartial<GraphicSectionConfig>;
+  /** Full 5-tier GraphicSponsor[] list (preferred over legacy CardSponsor[]) */
+  graphicSponsors?: GraphicSponsor[];
+  /** Optional QR code rendered in the Bottom Section */
+  qr?: QrData | null;
 }
 
 /** top: a top-tier (Platinum or Gold) sponsor, given a bigger tile */
-export type CardSponsor = string | { src?: string; name: string; top?: boolean };
+export type CardSponsor = string | { src?: string; name: string; top?: boolean; tier?: string; id?: string };
 
 export interface CardLook {
   /** dark: near-black (the default); midnight: deep navy; club: the team colour, deepened; duo: the team colour into `second` */
@@ -761,46 +784,149 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
   ctx.textBaseline = 'middle';
   const M = 72; // side margin
 
-  // Header: crest and club name on the left, the competition on the right, or on a row of its own
-  // underneath when a long club name leaves no room for it
-  // Stories keep clear of the app's own bars (profile at the top, reply box at the bottom)
-  const headY = by(270, 100, 84);
-  const textX = M + 124;
-  drawContain(ctx, clubCrest, M + 50, headY, 100);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = INK;
-  fit(ctx, club.name, 800, 40, W - M - textX, heading, 26);
-  const clubName = ellipsize(ctx, club.name, W - M - textX);
-  ctx.fillText(clubName, textX, headY - 20);
-  const nameW = ctx.measureText(clubName).width;
-  ctx.fillStyle = FAINT;
-  spaced(ctx, 4);
-  ctx.font = `700 24px ${body}`;
+  // Modular 3-section setup (used whenever sectionConfig or graphicSponsors/qr is provided)
+  const useModular = Boolean(opts.sectionConfig || opts.graphicSponsors || opts.qr);
+  const allGraphicSponsors: GraphicSponsor[] = opts.graphicSponsors
+    ?? [
+      ...(opts.motmSponsor ? [{ id: 'motm-sponsor', name: opts.motmSponsor.name, logoUrl: opts.motmSponsor.src, tier: 'platinum' as const, placement: 'main' as const }] : []),
+      ...legacySponsorsToGraphic(opts.sponsors),
+    ];
   const eyebrow = kind === 'motm' ? 'AWARD' : kind !== 'score' ? 'TEAM NEWS' : match.status === 'completed' ? 'RESULT' : match.status === 'live' || match.status === 'halftime' ? 'LIVE' : 'FIXTURE';
-  ctx.fillText(eyebrow, textX, headY + 26);
-  spaced(ctx, 0);
-  // The competition only: a custom title ("X vs Y") repeats what the card already shows
   const competition = (match.competition || '').trim().toUpperCase();
-  if (competition) {
-    spaced(ctx, 2);
-    ctx.font = `700 22px ${body}`;
-    const room = W - M - (textX + Math.max(nameW, ctx.measureText(eyebrow).width + 60)) - 32;
-    const sameRow = ctx.measureText(competition).width + 44 <= room;
-    const label = sameRow ? competition : ellipsize(ctx, competition, W - M * 2 - 44);
-    const pillW = ctx.measureText(label).width + 44;
-    const pillX = sameRow ? W - M - pillW : M;
-    const pillY = sameRow ? headY : headY + by(96, 72, 72);
-    roundRect(ctx, pillX, pillY - 25, pillW, 50, 25);
-    ctx.fillStyle = rgba(primary, overPhoto ? 0.32 : 0.18);
-    ctx.fill();
-    ctx.strokeStyle = rgba(ink, 0.55);
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = ink;
-    ctx.fillText(label, pillX + 22, pillY + 1);
+
+  const modularConfig = useModular
+    ? mergeGraphicConfig(
+        defaultGraphicConfig({
+          header: {
+            showTitle: false, // Match card draws its own dramatic two-tone hero headline in Content
+            showMainSponsor: kind === 'motm' ? Boolean(opts.motmSponsor) : allGraphicSponsors.some(s => s.placement === 'main'),
+            mainSponsorMode: kind === 'motm' ? 'title-only' : 'auto',
+            mainSponsorStyle: 'logo-and-name',
+            surface: 'transparent',
+            showDivider: false,
+          },
+          footer: {
+            sponsorsHeading: opts.sponsorsLabel || 'CLUB SPONSORS',
+            sponsorStyle: 'logo-tile',
+            showSponsors: allGraphicSponsors.length > 0 && (kind !== 'motm' || !opts.motmSponsor),
+            showQr: Boolean(opts.qr?.canvas || opts.qr?.dataUrl),
+            qrCtaLine1: opts.qr?.ctaLine1 || 'Match centre',
+            qrCtaLine2: opts.qr?.ctaLine2 || '& live stats',
+            surface: 'glass-bar',
+          },
+        }),
+        opts.sectionConfig,
+      )
+    : null;
+
+  const modularHeaderData = {
+    clubName: club.name,
+    clubShortName: club.short_name || undefined,
+    clubLogoUrl: club.logo_url,
+    title: competition || undefined,
+    tag: competition || eyebrow,
+    sponsors: allGraphicSponsors,
+  };
+  const modularFooterData = {
+    sponsors: allGraphicSponsors,
+    qr: opts.qr ?? null,
+    clubLink: link && link !== 'Made at itsfootball.club' ? link : undefined,
+    clubName: club.name,
+  };
+  const modularLayout = modularConfig
+    ? computeGraphicLayout({ format, config: modularConfig, header: modularHeaderData, footer: modularFooterData })
+    : null;
+  const modularTheme = createGraphicTheme({
+    mode: 'dark',
+    primary,
+    secondary,
+    accent: ink,
+  });
+
+  const [modularFonts, modularLoadedSponsors, modularQrImg] = modularLayout
+    ? await Promise.all([
+        loadGraphicFonts(),
+        loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+        opts.qr?.canvas ? Promise.resolve(null) : opts.qr?.dataUrl ? loadImage(opts.qr.dataUrl) : Promise.resolve(null),
+      ])
+    : [null, null, null];
+
+  if (modularLayout && modularConfig && modularFonts && modularLoadedSponsors) {
+    drawHeader(
+      ctx,
+      modularHeaderData,
+      modularLayout.mainSponsors,
+      modularConfig.header,
+      modularLayout.headerMetrics,
+      modularLayout.W,
+      modularLayout.pad,
+      modularLayout.scale,
+      modularTheme,
+      modularFonts,
+      clubCrest,
+      modularLoadedSponsors,
+    );
+  } else {
+    // Legacy header fallback when sectionConfig is not supplied
+    const headY = by(270, 100, 84);
+    const textX = M + 124;
+    drawContain(ctx, clubCrest, M + 50, headY, 100);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    fit(ctx, club.name, 800, 40, W - M - textX, heading, 26);
+    const clubName = ellipsize(ctx, club.name, W - M - textX);
+    ctx.fillText(clubName, textX, headY - 20);
+    const nameW = ctx.measureText(clubName).width;
+    ctx.fillStyle = FAINT;
+    spaced(ctx, 4);
+    ctx.font = `700 24px ${body}`;
+    ctx.fillText(eyebrow, textX, headY + 26);
     spaced(ctx, 0);
+    if (competition) {
+      spaced(ctx, 2);
+      ctx.font = `700 22px ${body}`;
+      const room = W - M - (textX + Math.max(nameW, ctx.measureText(eyebrow).width + 60)) - 32;
+      const sameRow = ctx.measureText(competition).width + 44 <= room;
+      const label = sameRow ? competition : ellipsize(ctx, competition, W - M * 2 - 44);
+      const pillW = ctx.measureText(label).width + 44;
+      const pillX = sameRow ? W - M - pillW : M;
+      const pillY = sameRow ? headY : headY + by(96, 72, 72);
+      roundRect(ctx, pillX, pillY - 25, pillW, 50, 25);
+      ctx.fillStyle = rgba(primary, overPhoto ? 0.32 : 0.18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(ink, 0.55);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.fillText(label, pillX + 22, pillY + 1);
+      spaced(ctx, 0);
+    }
   }
   ctx.textAlign = 'center';
+
+  // When modular 3-section layout is active, map the matchday Content span strictly into contentRect
+  // so headline, scoreboard, lineup pitch, or MOTM card NEVER overlap the Top Header or Bottom Footer.
+  if (modularLayout && modularConfig) {
+    const srcTop = by(370, 175, 135);
+    const srcBot = H - by(275, 105, 72);
+    const srcH = Math.max(200, srcBot - srcTop);
+    const dst = modularLayout.contentRect;
+    const fitK = Math.min(1, dst.h / srcH);
+    const scaledH = srcH * fitK;
+    const offsetY =
+      modularConfig.content.verticalAlign === 'top'
+        ? dst.y
+        : modularConfig.content.verticalAlign === 'stretch'
+          ? dst.y
+          : dst.y + (dst.h - scaledH) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, dst.y - 6, W, dst.h + 12);
+    ctx.clip();
+    ctx.translate(W / 2, offsetY);
+    ctx.scale(fitK, fitK);
+    ctx.translate(-W / 2, -srcTop);
+  }
 
   const scored = kind === 'score' && !opts.hideScore && ['completed', 'live', 'halftime'].includes(match.status);
   const [first, second] = opts.headline
@@ -1391,7 +1517,7 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
       ctx.fillText(line, W / 2, H - by(310, 150, 100));
     }
 
-    if (stripH) {
+    if (stripH && !modularLayout) {
       // Under the date card on a fixture; on a result, just above the quiet date line
       const stripY = scored ? H - by(310, 150, 100) - by(46, 36, 0) - stripH : dateTop + by(270, 210, 200) + by(24, 24, 0);
       glass(ctx, M, stripY, W - M * 2, stripH, 32, backdrop);
@@ -1400,23 +1526,40 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     }
   }
 
-  // Watermark: a quiet link to the club's page, so the graphic leads people back to the site
-  const markY = H - by(240, 64, 46);
-  ctx.globalAlpha = 0.62;
-  ctx.font = `600 26px ${body}`;
-  spaced(ctx, 1);
-  const linkW = ctx.measureText(link).width;
-  const dot = 16;
-  const totalW = dot + 14 + linkW;
-  ctx.beginPath();
-  ctx.arc(W / 2 - totalW / 2 + dot / 2, markY, dot / 2, 0, Math.PI * 2);
-  ctx.fillStyle = ink;
-  ctx.fill();
-  ctx.fillStyle = INK;
-  ctx.textAlign = 'left';
-  ctx.fillText(link, W / 2 - totalW / 2 + dot + 14, markY + 1);
-  spaced(ctx, 0);
-  ctx.globalAlpha = 1;
+  // 3. Bottom Section: Modular Footer (Tiered Sponsors + QR + vector itsfootball.club branding)
+  if (modularLayout && modularConfig && modularFonts && modularLoadedSponsors) {
+    ctx.restore();
+    drawFooter(
+      ctx,
+      modularFooterData,
+      modularConfig.footer,
+      modularLayout.footerMetrics,
+      modularLayout.W,
+      modularLayout.H,
+      modularLayout.pad,
+      modularLayout.scale,
+      modularTheme,
+      modularFonts,
+      modularLoadedSponsors,
+      opts.qr?.canvas ?? modularQrImg,
+    );
+  } else {
+    // Crisp vector itsfootball.club branding bar for legacy calls
+    const markY = H - by(240, 64, 46);
+    const wmH = 22;
+    const wmW = wordmarkWidth(wmH);
+    if (link && link !== 'Made at itsfootball.club') {
+      ctx.globalAlpha = 0.72;
+      ctx.font = `600 22px ${body}`;
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'left';
+      ctx.fillText(ellipsize(ctx, link, W - M * 2 - wmW - 24), M, markY + 1);
+      ctx.globalAlpha = 1;
+      drawBrandWordmark(ctx, W - M - wmW, markY - wmH / 2, wmH, 'dark', { alpha: 0.85 });
+    } else {
+      drawBrandWordmark(ctx, (W - wmW) / 2, markY - wmH / 2, wmH, 'dark', { alpha: 0.85 });
+    }
+  }
 
   return new Promise((resolve, reject) =>
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Could not create the image.'))), 'image/png'));

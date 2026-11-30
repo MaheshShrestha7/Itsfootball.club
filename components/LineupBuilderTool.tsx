@@ -9,6 +9,8 @@ import Link from 'next/link';
 import { ArrowRight, Download, GripVertical, ImagePlus, Lock, RotateCcw, Share2, X } from 'lucide-react';
 import { FORMAT_PRESETS } from '@/components/TacticalPitch';
 import { MARKER_POINTS, MARKER_TEXT_DROP, MARKER_TEXT_SCALE, drawMatchCard, type CardFormat, type CardLook, type MarkerShape } from '@/lib/share-card';
+import { legacySponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import type { Club, Match, PitchPosition } from '@/lib/supabase/types';
 import { juniorPublicName } from '@/lib/teams';
 import { trackToolUse } from '@/lib/platform-tracking';
@@ -198,6 +200,13 @@ export default function LineupBuilderTool({ defaultFormat = '11v11', defaultShap
   const [error, setError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    'tool:lineup-builder',
+    {
+      header: { showTitle: false, surface: 'transparent', showDivider: false, showMainSponsor: false },
+      footer: { sponsorsHeading: 'OUR SPONSORS', sponsorStyle: 'logo-tile', showQr: false, surface: 'glass-bar' },
+    },
+  );
   const [dragging, setDragging] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   /** A sub being dragged off the bench: where the pointer is, and the pitch slot it's over */
@@ -370,6 +379,8 @@ export default function LineupBuilderTool({ defaultFormat = '11v11', defaultShap
       look: state.look,
       subs: subs.map(p => ({ name: p.name.trim(), number: parseInt(p.number, 10) || 0 })).filter(p => p.name),
       sponsors,
+      graphicSponsors: legacySponsorsToGraphic(sponsors),
+      sectionConfig,
     });
   };
 
@@ -754,6 +765,18 @@ export default function LineupBuilderTool({ defaultFormat = '11v11', defaultShap
         <p className="lineup-tool-hint" style={{ textAlign: 'left', marginTop: '0.5rem' }}>{state.layout === 'list' ? 'Named subs are listed after the starters on the image.' : 'Named subs are listed under the lineup on the image.'} Drag a sub onto a player on the pitch to swap them in.</p>
 
         {/* Stays in reach at the bottom of the screen while scrolling through the players on a phone */}
+        <div style={{ marginTop: '0.75rem', marginBottom: '0.75rem' }}>
+          <GraphicSectionControls
+            config={sectionConfig}
+            onChange={setSectionConfig}
+            onReset={resetSectionConfig}
+            sponsors={legacySponsorsToGraphic(sponsors)}
+            collapsible
+            defaultOpen={false}
+            defaultTab="bottom"
+          />
+        </div>
+
         <div className="lineup-tool-actions">
           <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={() => run(false)}>
             <Download size={18} /> {busy ? 'Drawing…' : 'Download image'}

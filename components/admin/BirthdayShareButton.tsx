@@ -13,8 +13,9 @@ import {
 } from '@/lib/birthday-card-meta';
 import { removeBackground } from '@/lib/remove-background';
 import { useClub } from '@/lib/club-context';
-import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
-import type { CardFormat } from '@/lib/share-card';
+import { clubSponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { shareLink, type CardFormat } from '@/lib/share-card';
 import type { Club } from '@/lib/supabase/types';
 import SocialPostButton, { type SocialPostProps } from './SocialPostButton';
 
@@ -64,14 +65,13 @@ export default function BirthdayShareButton({
   const [copied, setCopied] = useState(false);
 
   const { sponsors } = useClub();
-  const sponsorKey = JSON.stringify(
-    sortSponsorsByTier(sponsors.filter(s => s.club_id === club.id && !s.event_id && isSponsorOnSite(s)))
-      .slice(0, 6)
-      .map(s => [s.logo_url || '', s.name, s.tier === 'platinum' || s.tier === 'gold']),
-  );
-  const cardSponsors = useMemo(
-    () => (JSON.parse(sponsorKey) as [string, string, boolean][]).map(([src, name, top]) => ({ src: src || undefined, name, top })),
-    [sponsorKey],
+  const graphicSponsors = useMemo(() => clubSponsorsToGraphic(sponsors, { clubId: club.id, max: 12 }), [sponsors, club.id]);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:birthday-card`,
+    {
+      header: { enabled: false, showTitle: false, showDivider: false, surface: 'glass' },
+      footer: { sponsorsHeading: 'CLUB SPONSORS', sponsorStyle: 'logo-tile', showQr: false, surface: 'glass-bar' },
+    },
   );
 
   // Sync native <dialog> open state without accessing ref inside render/callbacks
@@ -111,7 +111,9 @@ export default function BirthdayShareButton({
         focusX,
         focusY,
         cutout: !!cutoutUrl,
-        sponsors: showSponsors ? cardSponsors : [],
+        graphicSponsors,
+        clubLink: shareLink(club),
+        sectionConfig,
       },
     )
       .then(blob => {
@@ -135,8 +137,8 @@ export default function BirthdayShareButton({
     paletteMode,
     customColor,
     showAge,
-    showSponsors,
-    cardSponsors,
+    graphicSponsors,
+    sectionConfig,
     zoom,
     focusX,
     focusY,
@@ -384,13 +386,17 @@ export default function BirthdayShareButton({
                   <span>Show age ({player.turningAge})</span>
                 </label>
               )}
-              {cardSponsors.length > 0 && (
-                <label className="bday-check">
-                  <input type="checkbox" checked={showSponsors} onChange={e => setShowSponsors(e.target.checked)} />
-                  <span>Show club sponsors</span>
-                </label>
-              )}
             </div>
+
+            <GraphicSectionControls
+              config={sectionConfig}
+              onChange={setSectionConfig}
+              onReset={resetSectionConfig}
+              sponsors={graphicSponsors}
+              collapsible
+              defaultOpen={false}
+              defaultTab="bottom"
+            />
 
             {/* Caption */}
             <div className="bday-section">

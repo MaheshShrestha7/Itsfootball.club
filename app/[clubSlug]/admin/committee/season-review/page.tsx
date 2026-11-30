@@ -21,6 +21,8 @@ import {
 } from '@/lib/season-review';
 import { loadSeasonRecords, useSeasonExtras, useSeasonReviewReady, useSeasonShare, type SeasonRecords } from '@/lib/use-season-review';
 import { drawSeasonCard, type SeasonCardFormat } from '@/lib/season-card';
+import { legacySponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 
 const MAX_ROWS = 100000;
 
@@ -136,13 +138,30 @@ export default function SeasonReviewPage({ params }: { params: Promise<{ clubSlu
   const shown = review && !committee ? sharedCopy(review, { hideMoney: extras.hide_money, hideReplies: extras.hide_replies }) : review;
   const view = shown && (shown.views[team] ? team : CLUB);
 
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:season-review`,
+    {
+      header: { mainSponsorStyle: 'logo-and-name', showDivider: true },
+      footer: { sponsorsHeading: 'THANK YOU TO OUR SPONSORS', sponsorStyle: 'logo-tile', showQr: false, surface: 'glass-bar' },
+    },
+  );
+  const seasonGraphicSponsors = legacySponsorsToGraphic(
+    (shown?.sponsors?.wall || []).map(w => ({ src: w.logo || undefined, name: w.name, top: w.top })),
+  );
+
   // The story card follows the team picked below
   const cardInput = (v: string) => ({
-    club, season, subtitle: v === CLUB ? 'The whole club, in numbers' : shown!.teams.find(t => t.id === v)?.name || '',
-    card: shown!.views[v].card, sponsors: (shown!.sponsors?.wall || []).map(w => ({ src: w.logo || undefined, name: w.name, top: w.top })), site: (club.custom_domain || `itsfootball.club/${club.slug}`).replace(/^https?:\/\//, ''),
+    club,
+    season,
+    subtitle: v === CLUB ? 'The whole club, in numbers' : shown!.teams.find(t => t.id === v)?.name || '',
+    card: shown!.views[v].card,
+    sponsors: (shown!.sponsors?.wall || []).map(w => ({ src: w.logo || undefined, name: w.name, top: w.top })),
+    graphicSponsors: seasonGraphicSponsors,
+    site: (club.custom_domain || `itsfootball.club/${club.slug}`).replace(/^https?:\/\//, ''),
+    sectionConfig,
   });
   const [cardUrl, setCardUrl] = useState<string | null>(null);
-  const cardKey = shown && view !== null ? JSON.stringify([shown.views[view].card, view, club.primary_color, club.logo_url, shown.sponsors?.wall.map(w => w.logo + w.name)]) : '';
+  const cardKey = shown && view !== null ? JSON.stringify([shown.views[view].card, view, club.primary_color, club.logo_url, shown.sponsors?.wall.map(w => w.logo + w.name), sectionConfig]) : '';
   useEffect(() => {
     if (!shown || view === null) return;
     let live = true;
@@ -215,6 +234,17 @@ export default function SeasonReviewPage({ params }: { params: Promise<{ clubSlu
               <div className="mc-next-actions">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => void download('story')}><Download size={14} aria-hidden="true" /> Story (9:16)</button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void download('post')}><Download size={14} aria-hidden="true" /> Post (4:5)</button>
+              </div>
+              <div style={{ marginTop: '0.75rem' }}>
+                <GraphicSectionControls
+                  config={sectionConfig}
+                  onChange={setSectionConfig}
+                  onReset={resetSectionConfig}
+                  sponsors={seasonGraphicSponsors}
+                  collapsible
+                  defaultOpen={false}
+                  defaultTab="bottom"
+                />
               </div>
               {ready && sharing.ready && (
                 <div className="sr-link">

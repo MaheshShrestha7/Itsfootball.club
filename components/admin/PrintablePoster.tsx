@@ -3,6 +3,15 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
+import { BrandWordmarkSmall } from '@/components/BrandLogo';
+import {
+  SPONSOR_TIER_ORDER,
+  TIER_SPECS,
+  effectiveTierOf,
+  type FooterSectionConfig,
+  type GraphicSponsor,
+  type HeaderSectionConfig,
+} from '@/lib/graphics';
 import { useDialog } from '@/lib/use-escape-to-close';
 
 export type PosterPaper = 'A5' | 'A4' | 'A3';
@@ -53,11 +62,11 @@ export default function PrintablePoster({ accent, zoom, onClose, onPrint, contro
       <div
         className="printable-poster"
         style={{
-          margin: 'auto', background: '#FFFFFF', color: '#0F172A', padding: '3rem', borderRadius: '16px', maxWidth: '540px',
+          margin: 'auto', background: '#FFFFFF', color: '#0F172A', padding: '2.5rem', borderRadius: '16px', maxWidth: '560px',
           width: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }} className="no-print">
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }} className="no-print">
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer' }}>
             <X size={24} />
           </button>
@@ -93,14 +102,282 @@ export default function PrintablePoster({ accent, zoom, onClose, onPrint, contro
   );
 }
 
-/** A sponsor's logo on a white print tile, or their name when there is no logo */
-export function PrintSponsorTile({ name, logoUrl, height = 56, width }: { name: string; logoUrl?: string | null; height?: number; width?: number }) {
+/** Modular Section 1 (Top / Header) for printable posters: club logo, club name, tag, title, main sponsor(s). */
+export function PosterHeader({
+  clubName,
+  clubLogoUrl,
+  accent,
+  tag,
+  title,
+  subtitle,
+  mainSponsors = [],
+  config,
+}: {
+  clubName: string;
+  clubLogoUrl?: string | null;
+  accent: string;
+  tag?: string;
+  title: string;
+  subtitle?: string;
+  mainSponsors?: GraphicSponsor[];
+  config: HeaderSectionConfig;
+}) {
+  if (!config.enabled) return null;
+  const logoH = config.logoSize === 'sm' ? 44 : config.logoSize === 'lg' ? 76 : 60;
+  const shownClub = config.clubNameOverride.trim() || clubName;
+  const shownTitle = config.titleOverride.trim() || title;
+  const shownTag = config.tagOverride.trim() || tag;
+  const isLeft = config.align === 'left';
+
   return (
-    <div style={{ height, minWidth: width ?? 96, maxWidth: width ? width * 1.6 : 150, padding: '0.4rem 0.75rem', border: '1px solid #E2E8F0', borderRadius: 8,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
-      {logoUrl
-        ? <img src={logoUrl} alt={name} style={{ maxHeight: height - 16, maxWidth: '100%', objectFit: 'contain' }} />
-        : <span style={{ fontWeight: 900, fontSize: Math.max(12, Math.round(height / 4.5)), color: '#0F172A' }}>{name}</span>}
+    <header
+      style={{
+        textAlign: isLeft ? 'left' : 'center',
+        padding: config.surface === 'tinted-band' ? '1.25rem' : config.surface === 'glass' ? '1rem' : '0 0 1.1rem',
+        borderRadius: config.surface !== 'transparent' ? 12 : 0,
+        background: config.surface === 'tinted-band' ? accent : config.surface === 'glass' ? '#F8FAFC' : 'transparent',
+        color: config.surface === 'tinted-band' ? '#FFFFFF' : '#0F172A',
+        borderBottom: config.showDivider && config.surface === 'transparent' ? '1.5px solid #E2E8F0' : 'none',
+        marginBottom: '1.35rem',
+      }}
+    >
+      {config.showLogo && clubLogoUrl && (
+        <div style={{ marginBottom: '0.55rem', display: 'flex', justifyContent: isLeft ? 'flex-start' : 'center' }}>
+          <img
+            src={clubLogoUrl}
+            alt=""
+            style={{
+              height: logoH,
+              maxWidth: logoH * 2.2,
+              objectFit: 'contain',
+              padding: config.logoFrame !== 'clean' ? 6 : 0,
+              borderRadius: config.logoFrame === 'orb' ? '50%' : config.logoFrame === 'tile' ? 10 : 0,
+              background: config.logoFrame !== 'clean' ? '#FFFFFF' : 'transparent',
+              border: config.logoFrame !== 'clean' ? '1px solid #E2E8F0' : 'none',
+            }}
+          />
+        </div>
+      )}
+
+      {(config.showClubName || (config.showTag && shownTag)) && (
+        <div
+          style={{
+            textTransform: 'uppercase',
+            fontWeight: 900,
+            color: config.surface === 'tinted-band' ? 'rgba(255,255,255,0.9)' : accent,
+            letterSpacing: '0.1em',
+            fontSize: '0.82rem',
+            marginBottom: '0.25rem',
+          }}
+        >
+          {[config.showClubName ? shownClub : '', config.showTag && shownTag ? shownTag : ''].filter(Boolean).join(' • ')}
+        </div>
+      )}
+
+      {config.showMainSponsor && mainSponsors.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: isLeft ? 'flex-start' : 'center',
+            gap: '0.5rem',
+            margin: '0.5rem 0',
+          }}
+        >
+          {mainSponsors.map(sp => (
+            <PrintSponsorTile
+              key={sp.id}
+              name={sp.name}
+              logoUrl={sp.logoUrl}
+              height={config.mainSponsorScale === 'lg' ? 54 : config.mainSponsorScale === 'sm' ? 36 : 44}
+              showName={config.mainSponsorStyle !== 'logo-only'}
+            />
+          ))}
+          {config.mainSponsorStyle === 'presents' && (
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.16em', opacity: 0.8, width: '100%' }}>
+              {mainSponsors.length > 1 ? 'PRESENT' : 'PRESENTS'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {config.showTitle && (
+        <h1 style={{ fontSize: '1.8rem', fontWeight: 900, lineHeight: 1.16, margin: '0.25rem 0 0.4rem' }}>{shownTitle}</h1>
+      )}
+      {config.showSubtitle && subtitle && (
+        <p style={{ color: config.surface === 'tinted-band' ? 'rgba(255,255,255,0.86)' : '#475569', fontSize: '0.95rem', fontWeight: 600, margin: 0 }}>
+          {subtitle}
+        </p>
+      )}
+    </header>
+  );
+}
+
+/** Modular Section 3 (Bottom / Footer) for printable posters: tiered sponsors + optional QR + itsfootball.club mark. */
+export function PosterFooter({
+  sponsors = [],
+  accent,
+  clubLink,
+  qrSlot,
+  config,
+}: {
+  sponsors?: GraphicSponsor[];
+  accent: string;
+  clubLink?: string;
+  qrSlot?: React.ReactNode;
+  config: FooterSectionConfig;
+}) {
+  if (!config.enabled) return null;
+
+  const grouped = SPONSOR_TIER_ORDER.map(tier => ({
+    tier,
+    items: sponsors.filter(s => effectiveTierOf(s) === tier),
+  })).filter(g => g.items.length > 0);
+
+  const density = config.sponsorDensity === 'compact' ? 0.82 : config.sponsorDensity === 'prominent' ? 1.18 : 1;
+
+  return (
+    <footer
+      style={{
+        marginTop: '1.25rem',
+        padding: config.surface !== 'transparent' ? '1rem' : '0.9rem 0 0',
+        borderRadius: config.surface !== 'transparent' ? 12 : 0,
+        background: config.surface === 'solid-bar' ? '#F8FAFC' : config.surface === 'glass-bar' ? '#F1F5F9' : 'transparent',
+        borderTop: config.showTopAccent ? `3px solid ${accent}` : '1px solid #E2E8F0',
+      }}
+    >
+      {config.showSponsors && grouped.length > 0 && (
+        <div style={{ marginBottom: qrSlot ? '0.9rem' : '0.8rem' }}>
+          {config.sponsorsHeading.trim() && (
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.16em', color: '#64748B', marginBottom: '0.55rem' }}>
+              {config.sponsorsHeading.trim().toUpperCase()}
+            </div>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
+            {grouped.flatMap(({ tier, items }) => {
+              const spec = TIER_SPECS[tier];
+              const scale = spec.scale[config.tierCurve] * density;
+              const h = Math.max(40, Math.round(78 * scale));
+              return items.map(sp => (
+                <PrintSponsorTile
+                  key={sp.id}
+                  name={sp.name}
+                  logoUrl={sp.logoUrl}
+                  height={h}
+                  width={Math.round(h * 1.75)}
+                  railColor={config.showTierRails ? (tier === 'silver' ? '#64748B' : spec.rail) : undefined}
+                  tierLabel={config.showTierLabels ? spec.titleLabel : undefined}
+                  showName={config.showSponsorName && config.sponsorStyle !== 'logo-tile'}
+                  minimal={config.sponsorStyle === 'minimal'}
+                />
+              ));
+            })}
+          </div>
+        </div>
+      )}
+
+      {config.showQr && qrSlot && <div style={{ marginBottom: '0.85rem' }}>{qrSlot}</div>}
+
+      {/* Signature itsfootball.club branding bar */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: config.showClubLink && clubLink ? 'space-between' : 'center',
+          gap: '0.75rem',
+          paddingTop: '0.65rem',
+          borderTop: '1px solid #E2E8F0',
+          color: '#0F172A',
+        }}
+      >
+        {config.showClubLink && clubLink && (
+          <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748B' }}>{clubLink}</span>
+        )}
+        <div style={{ ['--text-primary' as string]: '#0F172A', ['--text-secondary' as string]: '#64748B', ['--c-green' as string]: '#047857' }}>
+          <BrandWordmarkSmall height={config.brandStyle === 'compact' ? 14 : 18} />
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/** A sponsor's logo on a white print tile (subtle tier label above, logo on top, optional name centered underneath) */
+export function PrintSponsorTile({
+  name,
+  logoUrl,
+  height = 56,
+  width,
+  railColor,
+  tierLabel,
+  showName = false,
+  minimal = false,
+}: {
+  name: string;
+  logoUrl?: string | null;
+  height?: number;
+  width?: number;
+  railColor?: string;
+  tierLabel?: string;
+  showName?: boolean;
+  minimal?: boolean;
+}) {
+  const fontSize = Math.max(10, Math.round(height / 4.8));
+  return (
+    <div
+      style={{
+        height,
+        minWidth: width ?? 96,
+        maxWidth: width ? width * 1.4 : 165,
+        padding: minimal ? '0.15rem 0.4rem' : '0.22rem 0.45rem',
+        background: minimal ? 'transparent' : '#FFFFFF',
+        border: minimal ? 'none' : '1px solid #E2E8F0',
+        borderTop: !minimal && railColor ? `3px solid ${railColor}` : minimal ? 'none' : '1px solid #E2E8F0',
+        borderRadius: 8,
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '0.12rem',
+        boxSizing: 'border-box',
+      }}
+    >
+      {tierLabel && (
+        <span style={{ fontSize: Math.max(8, Math.round(fontSize * 0.7)), fontWeight: 700, letterSpacing: '0.03em', color: '#64748B', lineHeight: 1.05, flexShrink: 0 }}>
+          {tierLabel}
+        </span>
+      )}
+      {logoUrl ? (
+        <>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <img
+              src={logoUrl}
+              alt={name}
+              style={{
+                maxHeight: '100%',
+                maxWidth: '100%',
+                objectFit: 'contain',
+              }}
+            />
+          </div>
+          {showName && (
+            <span style={{ fontWeight: 700, fontSize: Math.max(8, Math.round(fontSize * 0.65)), color: '#334155', lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', flexShrink: 0 }}>
+              {name}
+            </span>
+          )}
+        </>
+      ) : (
+        <span style={{ fontWeight: 900, fontSize, color: '#0F172A' }}>{name}</span>
+      )}
     </div>
   );
 }

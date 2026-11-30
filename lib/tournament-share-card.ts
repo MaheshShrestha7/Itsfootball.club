@@ -20,6 +20,20 @@ import {
 import { POSTER_STYLES, type PosterStyle } from '@/lib/event-fixtures-poster';
 import { titleSponsor, sponsorSize, inOrder, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import { DATE_LOCALE } from '@/lib/dates';
+import {
+  computeGraphicLayout,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  drawFooter,
+  drawHeader,
+  loadGraphicFonts,
+  loadGraphicSponsors,
+  mergeGraphicConfig,
+  tournamentSponsorsToGraphic,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type HeaderMetaItem,
+} from '@/lib/graphics';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 export type TournamentGraphicTemplate =
@@ -120,6 +134,10 @@ export interface TournamentGraphicOptions {
   scheduleFilter?: string;
   /** 0-indexed page for Matchday Schedule when matches exceed one card */
   schedulePage?: number;
+  /** Detailed per-section configuration for Top (Header), Content, and Bottom (Footer) */
+  sectionConfig?: DeepPartial<GraphicSectionConfig>;
+  /** Club domain/link shown in Bottom Section signature bar */
+  clubLink?: string;
 }
 
 export const schedulePageSize = (format: TournamentGraphicFormat) => (format === 'story' ? 8 : 5);
@@ -751,6 +769,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     selectedGroup,
     scheduleFilter = 'all',
     schedulePage = 0,
+    sectionConfig,
+    clubLink,
   } = opts;
 
   const { w: W, h: H } = CARD_SIZES[format];
@@ -764,48 +784,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const T = tokensFor(style, clubPrimary);
 
   const activeSponsors = inOrder(sponsors).filter(s => s.is_active !== false);
-  const presenter = titleSponsor(activeSponsors);
-  const footerSponsors = activeSponsors.filter(s => !(showPresents && presenter && s.id === presenter.id));
+  const graphicSponsors = tournamentSponsorsToGraphic(activeSponsors);
 
-  // Preload images in parallel
-  const teamCrestMap = new Map<string, HTMLImageElement | null>();
-  const sponsorImgMap = new Map<string, HTMLImageElement | null>();
-
-  const [clubImg, photoImg, qrImg] = await Promise.all([
-    crest(club.logo_url),
-    style === 'photo' && (photoSrc || tournament.banner_url)
-      ? loadImage(photoSrc || tournament.banner_url || '')
-      : Promise.resolve(null),
-    showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
-    Promise.all(
-      participants.slice(0, 16).map(async p => {
-        teamCrestMap.set(p.id, p.logo_url ? await crest(p.logo_url) : null);
-      }),
-    ),
-    Promise.all(
-      activeSponsors.slice(0, 16).map(async s => {
-        sponsorImgMap.set(s.id, s.logo_url ? await loadImage(s.logo_url) : null);
-      }),
-    ),
-  ]);
-
-  const yearMatch = (tournament.season || tournament.name || '').match(/\d{4}/);
-  const yearText = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
-
-  // 1. Backdrop
-  paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
-
-  const PAD = format === 'story' ? 54 : 60;
-  let y = format === 'story' ? 76 : 56;
-
-  // 2. Top Broadcast Masthead (Circular club crest + Title Case name on left, skewed stage ribbon on right)
-  drawBadgeOrb(ctx, clubImg, PAD + 34, y + 34, 34, club.short_name || club.name, clubPrimary);
-  ctx.fillStyle = T.ink;
-  ctx.font = `700 30px ${BODY_FONT}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(ellipsize(ctx, club.name, W - PAD * 2 - 370), PAD + 84, y + 34);
-
+  // Build stage tag text
   const tplMeta = TOURNAMENT_TEMPLATES.find(t => t.id === template) || TOURNAMENT_TEMPLATES[0];
   let stageTagText = tplMeta.tag;
   if (template === 'schedule') {
@@ -824,65 +805,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     else if (filterSuffix) stageTagText = `SCHEDULE · ${filterSuffix}`;
     else if (totalPages > 1) stageTagText = `MATCHDAY · ${safePage + 1}/${totalPages}`;
   }
-  ctx.save();
-  ctx.font = `900 24px ${DISPLAY_FONT}`;
-  const tagW = ctx.measureText(stageTagText).width + 44;
-  const tagH = 42;
-  const tagX = W - PAD - tagW;
-  const tagY = y + 13;
-  ctx.translate(tagX + tagW / 2, tagY + tagH / 2);
-  ctx.transform(1, 0, -0.18, 1, 0, 0);
-  ctx.fillStyle = T.tagBg;
-  ctx.fillRect(-tagW / 2, -tagH / 2, tagW, tagH);
-  ctx.transform(1, 0, 0.18, 1, 0, 0);
-  ctx.fillStyle = T.tagInk;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(stageTagText, 0, 2);
-  ctx.restore();
 
-  // Editorial hairline & generous breathing room separating the organising club masthead from the title lockup
-  y += 88;
-  ctx.fillStyle = style === 'editorial' ? 'rgba(10, 16, 32, 0.12)' : 'rgba(255, 255, 255, 0.14)';
-  ctx.fillRect(PAD, y, W - PAD * 2, 1.5);
-  y += format === 'story' ? 40 : 32;
-
-  // 3. Presents Sponsor Lockup + Display Tournament Name (Title Case) + Icon-Anchored Meta Row
-  if (showPresents && presenter) {
-    const pImg = sponsorImgMap.get(presenter.id) ?? null;
-    const pLogoH = 48;
-    const pLogoW = logoTileWidth(pImg, pLogoH, 1.85);
-    const presWrap = wrapTextLines(ctx, presenter.name, W - PAD * 2 - pLogoW - 18, 700, 30, 20, BODY_FONT, 2);
-    const blockH = Math.max(pLogoH, presWrap.lines.length * presWrap.lineHeight);
-    drawLogoTile(ctx, pImg, PAD, y + Math.max(0, (blockH - pLogoH) / 2), pLogoW, pLogoH, presenter.name, clubPrimary);
-    ctx.fillStyle = T.ink;
-    ctx.font = `700 ${presWrap.fontSize}px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const textStartY = y + Math.max(0, (blockH - presWrap.lines.length * presWrap.lineHeight) / 2);
-    presWrap.lines.forEach((line, li) => {
-      ctx.fillText(line, PAD + pLogoW + 14, textStartY + li * presWrap.lineHeight);
-    });
-    y += blockH + 8;
-    ctx.fillStyle = T.accent;
-    ctx.font = `800 18px ${BODY_FONT}`;
-    ctx.textBaseline = 'top';
-    ctx.fillText('PRESENTS', PAD, y);
-    y += 28;
-  }
-
-  const titleMax = format === 'square' ? 68 : 80;
-  const titleWrap = wrapTextLines(ctx, tournament.name, W - PAD * 2, 800, titleMax, 42, BODY_FONT, 2);
-  ctx.fillStyle = T.ink;
-  ctx.font = `800 ${titleWrap.fontSize}px ${BODY_FONT}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  titleWrap.lines.forEach((line, li) => {
-    ctx.fillText(line, PAD, y + li * Math.round(titleWrap.fontSize * 1.08));
-  });
-  y += titleWrap.lines.length * Math.round(titleWrap.fontSize * 1.08) + 14;
-
-  // Icon-anchored date/time and location metadata in natural Title Case
+  // Date/time and location metadata
   const parsedDate = tournament.start_date ? new Date(tournament.start_date) : null;
   const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
   const datePart = validDate
@@ -894,132 +818,125 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     : '';
   const dateTimeStr = [datePart, timePart].filter(Boolean).join(' · ');
   const venueStr = (tournament.venue || club.stadium_name || '').trim();
+  const metaItems: HeaderMetaItem[] = [
+    ...(dateTimeStr ? [{ icon: 'calendar' as const, text: dateTimeStr }] : []),
+    ...(venueStr ? [{ icon: 'pin' as const, text: venueStr }] : []),
+  ];
 
-  if (dateTimeStr || venueStr) {
-    const iconSz = 22;
-    const metaFont = 22;
-    ctx.font = `600 ${metaFont}px ${BODY_FONT}`;
-    const maxMetaW = W - PAD * 2;
-    const dtW = dateTimeStr ? iconSz + 10 + ctx.measureText(dateTimeStr).width : 0;
-    const vnW = venueStr ? iconSz + 10 + ctx.measureText(venueStr).width : 0;
-    const inlineGap = 32;
-
-    if (dateTimeStr && venueStr && dtW + inlineGap + vnW <= maxMetaW) {
-      drawCalendarIcon(ctx, PAD, y + 1, iconSz, T.accent);
-      ctx.fillStyle = T.muted;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(dateTimeStr, PAD + iconSz + 10, y + 1);
-
-      const vx = PAD + dtW + inlineGap;
-      drawPinIcon(ctx, vx, y + 1, iconSz, T.accent);
-      ctx.fillText(venueStr, vx + iconSz + 10, y + 1);
-      y += 40;
-    } else {
-      if (dateTimeStr) {
-        drawCalendarIcon(ctx, PAD, y + 1, iconSz, T.accent);
-        ctx.fillStyle = T.muted;
-        ctx.font = `700 ${metaFont}px ${BODY_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(ellipsize(ctx, dateTimeStr, maxMetaW - iconSz - 12), PAD + iconSz + 10, y + 1);
-        y += 34;
-      }
-      if (venueStr) {
-        const venueWrap = wrapTextLines(ctx, venueStr, maxMetaW - iconSz - 12, 700, metaFont, 17, BODY_FONT, 2);
-        drawPinIcon(ctx, PAD, y + 1, iconSz, T.accent);
-        ctx.fillStyle = T.muted;
-        ctx.font = `700 ${venueWrap.fontSize}px ${BODY_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        venueWrap.lines.forEach((line, li) => {
-          ctx.fillText(line, PAD + iconSz + 10, y + 1 + li * venueWrap.lineHeight);
-        });
-        y += venueWrap.lines.length * venueWrap.lineHeight + 14;
-      }
-    }
-  } else {
-    y += 14;
+  // Merge section config with legacy boolean flags for backwards compatibility
+  const resolvedConfig = mergeGraphicConfig(
+    defaultGraphicConfig({
+      header: {
+        showMainSponsor: showPresents,
+        mainSponsorMode: 'title-only',
+        mainSponsorStyle: 'presents',
+      },
+      footer: {
+        showSponsors: showSponsors && template !== 'sponsors',
+        sponsorsHeading: 'OFFICIAL TOURNAMENT PARTNERS',
+        sponsorStyle: 'logo-and-name',
+        showQr,
+        qrCtaLine1: 'Live scores',
+        qrCtaLine2: '& tables',
+      },
+    }),
+    sectionConfig,
+  );
+  // On the dedicated Sponsors template, avoid duplicating the sponsor grid in the footer unless explicitly forced
+  if (template === 'sponsors') {
+    resolvedConfig.footer.showSponsors = false;
   }
 
-  // Pre-compute strictly tier-aligned footer sponsor grid (Platinum -> Gold -> Silver -> Bronze -> Partners)
-  const includeFooterSponsors = showSponsors && template !== 'sponsors' && footerSponsors.length > 0;
-  const includeFooter = includeFooterSponsors || (showQr && !!qrImg);
-  const qrReserve = showQr && qrImg ? 156 : 0;
-  const labelColW = 104;
-  const spGridW = W - PAD * 2 - labelColW - qrReserve;
+  const headerData = {
+    clubName: club.name,
+    clubShortName: club.short_name || undefined,
+    clubLogoUrl: club.logo_url,
+    title: tournament.name,
+    tag: stageTagText,
+    meta: metaItems,
+    sponsors: graphicSponsors,
+  };
+  const footerData = {
+    sponsors: graphicSponsors,
+    qr: qrDataUrl ? { dataUrl: qrDataUrl, ctaLine1: 'Live scores', ctaLine2: '& tables' } : null,
+    clubLink: clubLink || (club.custom_domain ? club.custom_domain : `itsfootball.club/${club.slug}`),
+    clubName: club.name,
+  };
 
-  interface FooterCard {
-    sponsor: TournamentSponsor;
-    tier: SponsorTierKey;
-    logoW: number;
-    logoH: number;
-    boxH: number;
-    cardW: number;
-    lines: string[];
-    fontSize: number;
-    lineHeight: number;
-    fontWeight: number;
-  }
-  interface FooterTierRow {
-    tier: SponsorTierKey;
-    showLabel: boolean;
-    cards: FooterCard[];
-    rowH: number;
-  }
-  const footerRows: FooterTierRow[] = [];
+  const layout = computeGraphicLayout({
+    format,
+    config: resolvedConfig,
+    header: headerData,
+    footer: footerData,
+  });
 
-  if (includeFooterSponsors) {
-    for (const tier of TIER_ORDER) {
-      const items = footerSponsors.filter(s => classifySponsorTier(s) === tier);
-      if (items.length === 0) continue;
-      const spec = TIER_VISUAL[tier];
-      const padLeft = 12;
-      const padGap = 10;
-      const padRight = 10;
-      const cardGap = 10;
+  const graphicTheme = {
+    ...createGraphicTheme({
+      mode: style === 'editorial' ? 'light' : 'dark',
+      primary: clubPrimary,
+      secondary: clubSecondary,
+      accent: T.accent,
+      footerBg: T.footBg,
+    }),
+    ink: T.ink,
+    muted: T.muted,
+    tagBg: T.tagBg,
+    tagInk: T.tagInk,
+    divider: T.divider,
+    footerInk: T.footInk,
+  };
 
-      for (let offset = 0; offset < items.length; offset += spec.maxPerRow) {
-        const chunk = items.slice(offset, offset + spec.maxPerRow);
-        const cols = chunk.length;
-        const cardW = Math.floor((spGridW - cardGap * (cols - 1)) / cols);
-        const fontWeight = tier === 'platinum' || tier === 'gold' ? 700 : 600;
+  // Preload images in parallel
+  const teamCrestMap = new Map<string, HTMLImageElement | null>();
+  const sponsorImgMap = new Map<string, HTMLImageElement | null>();
 
-        const cards: FooterCard[] = chunk.map(s => {
-          const sImg = sponsorImgMap.get(s.id) ?? null;
-          const logoW = logoTileWidth(sImg, spec.logoH, tier === 'platinum' ? 1.7 : 1.55);
-          const maxTextW = Math.max(60, cardW - (padLeft + logoW + padGap + padRight));
-          const wrapped = wrapTextLines(ctx, s.name, maxTextW, fontWeight, spec.maxFont, spec.minFont, BODY_FONT, 2);
-          const boxH = Math.max(spec.minBoxH, wrapped.lines.length * wrapped.lineHeight + 14);
-          return {
-            sponsor: s,
-            tier,
-            logoW,
-            logoH: spec.logoH,
-            boxH,
-            cardW,
-            lines: wrapped.lines,
-            fontSize: wrapped.fontSize,
-            lineHeight: wrapped.lineHeight,
-            fontWeight,
-          };
-        });
+  const [fonts, clubImg, photoImg, qrImg, loadedGraphicSponsors] = await Promise.all([
+    loadGraphicFonts(),
+    crest(club.logo_url),
+    style === 'photo' && (photoSrc || tournament.banner_url)
+      ? loadImage(photoSrc || tournament.banner_url || '')
+      : Promise.resolve(null),
+    resolvedConfig.footer.showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
+    loadGraphicSponsors([...layout.mainSponsors, ...layout.footerSponsors], 20),
+    Promise.all(
+      participants.slice(0, 16).map(async p => {
+        teamCrestMap.set(p.id, p.logo_url ? await crest(p.logo_url) : null);
+      }),
+    ),
+    Promise.all(
+      activeSponsors.slice(0, 16).map(async s => {
+        sponsorImgMap.set(s.id, s.logo_url ? await loadImage(s.logo_url) : null);
+      }),
+    ),
+  ]);
 
-        const rowH = Math.max(...cards.map(c => c.boxH));
-        footerRows.push({ tier, showLabel: offset === 0, cards, rowH });
-      }
-    }
-  }
+  const yearMatch = (tournament.season || tournament.name || '').match(/\d{4}/);
+  const yearText = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
 
-  const footerContentH = footerRows.reduce((acc, r) => acc + r.rowH, 0) + Math.max(0, footerRows.length - 1) * 10;
-  const footH = includeFooter
-    ? includeFooterSponsors
-      ? Math.max(150, 50 + footerContentH + 22)
-      : 132
-    : 36;
-  const bodyTop = y + 14;
-  const bodyBottom = H - footH - 22;
-  const bodyH = Math.max(240, bodyBottom - bodyTop);
+  // 0. Full-Bleed Backdrop
+  paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
+
+  // 1. Top Section (Modular Header)
+  drawHeader(
+    ctx,
+    headerData,
+    layout.mainSponsors,
+    resolvedConfig.header,
+    layout.headerMetrics,
+    layout.W,
+    layout.pad,
+    layout.scale,
+    graphicTheme,
+    fonts,
+    clubImg,
+    loadedGraphicSponsors,
+  );
+
+  // 2. Content Section Bounds (Guaranteed non-overlapping ContentRect)
+  const PAD = layout.pad;
+  const bodyTop = layout.contentRect.y;
+  const bodyBottom = layout.contentRect.y + layout.contentRect.h;
+  const bodyH = layout.contentRect.h;
 
   // 4. Template-specific Broadcast Data Zone
   const teamByName = (name: string) =>
@@ -1650,101 +1567,21 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     }
   }
 
-  // 5. Broadcast Lower-Third Tier-Aligned Partner Grid & QR Code
-  if (includeFooter) {
-    const fy = H - footH;
-    ctx.fillStyle = T.footBg;
-    ctx.fillRect(0, fy, W, footH);
-    ctx.fillStyle = T.accent;
-    ctx.fillRect(0, fy, W, 4);
-
-    if (includeFooterSponsors) {
-      ctx.fillStyle = 'rgba(255,255,255,0.58)';
-      ctx.font = `800 15px ${BODY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText('OFFICIAL TOURNAMENT PARTNERS', PAD, fy + 16);
-
-      let rowY = fy + 44;
-      for (const row of footerRows) {
-        const spec = TIER_VISUAL[row.tier];
-        if (row.showLabel) {
-          ctx.fillStyle = spec.rail;
-          ctx.font = `800 13px ${BODY_FONT}`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(spec.label, PAD, rowY + row.rowH / 2);
-        }
-
-        let cx = PAD + labelColW;
-        const cardGap = 10;
-        for (const c of row.cards) {
-          const py = rowY + (row.rowH - c.boxH) / 2;
-          const cardAlpha =
-            c.tier === 'platinum' ? 'rgba(255,255,255,0.11)'
-            : c.tier === 'gold' ? 'rgba(255,255,255,0.08)'
-            : 'rgba(255,255,255,0.05)';
-          ctx.save();
-          roundRect(ctx, cx, py, c.cardW, c.boxH, 8);
-          ctx.fillStyle = cardAlpha;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.restore();
-
-          ctx.fillStyle = spec.rail;
-          ctx.fillRect(cx, py + 6, 4, c.boxH - 12);
-
-          drawLogoTile(
-            ctx,
-            sponsorImgMap.get(c.sponsor.id) ?? null,
-            cx + 12,
-            py + (c.boxH - c.logoH) / 2,
-            c.logoW,
-            c.logoH,
-            c.sponsor.name,
-            clubPrimary,
-          );
-
-          ctx.fillStyle = '#F8FAFC';
-          ctx.font = `${c.fontWeight} ${c.fontSize}px ${BODY_FONT}`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          const textBlockH = c.lines.length * c.lineHeight;
-          const textStartY = py + (c.boxH - textBlockH) / 2 + 1;
-          c.lines.forEach((line, li) => {
-            ctx.fillText(line, cx + 12 + c.logoW + 10, textStartY + li * c.lineHeight);
-          });
-
-          cx += c.cardW + cardGap;
-        }
-        rowY += row.rowH + 10;
-      }
-    } else if (showQr && qrImg) {
-      ctx.fillStyle = 'rgba(255,255,255,0.78)';
-      ctx.font = `700 22px ${BODY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${club.name}  ·  itsfootball.club`, PAD, fy + footH / 2);
-    }
-
-    if (showQr && qrImg) {
-      const qrSize = 86;
-      const qrX = W - PAD - qrSize;
-      const qrY = fy + (footH - qrSize) / 2;
-      ctx.fillStyle = '#FFFFFF';
-      roundRect(ctx, qrX - 6, qrY - 6, qrSize + 12, qrSize + 12, 8);
-      ctx.fill();
-      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      ctx.font = `700 14px ${BODY_FONT}`;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('Live scores', qrX - 16, qrY + qrSize * 0.36);
-      ctx.fillText('& tables', qrX - 16, qrY + qrSize * 0.64);
-    }
-  }
+  // 3. Bottom Section (Modular Footer: Tiered Sponsors + QR + itsfootball.club vector branding)
+  drawFooter(
+    ctx,
+    footerData,
+    resolvedConfig.footer,
+    layout.footerMetrics,
+    layout.W,
+    layout.H,
+    layout.pad,
+    layout.scale,
+    graphicTheme,
+    fonts,
+    loadedGraphicSponsors,
+    qrImg,
+  );
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Failed to export PNG'))), 'image/png');

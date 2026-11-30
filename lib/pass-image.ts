@@ -1,126 +1,137 @@
 import { Club, ClubMember } from '@/lib/supabase/types';
 import { evaluateColorContrast } from '@/lib/theme-utils';
 import { DATE_LOCALE } from '@/lib/dates';
-import { corsCopy } from '@/lib/image-color';
+import {
+  composeGraphic,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  drawRoundRect,
+  ellipsizeCanvasText,
+  fitCanvasText,
+  mergeGraphicConfig,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type GraphicSponsor,
+} from '@/lib/graphics';
 
 /**
- * Draws the member pass as a phone-sized PNG (1080x1350, taller with a sponsor row) so it can be kept in the photo
- * library and shown at the gate without signing in. The QR is copied from a canvas the
- * card already rendered, so the image carries exactly the token the gate scanner reads.
- * The crest and member photo are left out: a cross-origin image would block exporting the canvas.
- * A sponsor logo is drawn only when it loads with CORS, like the share graphics' logos.
+ * Draws the member pass as a phone-sized PNG composed via the 3-section engine:
+ * 1. Top Section: Club logo (CORS-safe) + Club name + OFFICIAL MEMBER PASS
+ * 2. Content Section: Member name, role/jersey, high-contrast gate QR, status & validity
+ * 3. Bottom Section: Pass sponsor (when set) + itsfootball.club vector branding
  */
 export async function renderPassImage(
   club: Club,
   member: ClubMember,
   qrCanvas: HTMLCanvasElement,
   statusLabel: string,
-  /** The pass's one sponsor (Admin, Sponsors): a "Supported by" row under the QR, on a taller image */
-  sponsor?: { name: string; logoUrl?: string | null } | null
+  /** The pass's one sponsor (Admin, Sponsors): shown in the Bottom Section */
+  sponsor?: { name: string; logoUrl?: string | null } | null,
+  sectionConfig?: DeepPartial<GraphicSectionConfig>,
 ): Promise<Blob> {
-  const W = 1080;
-  const logo = sponsor?.logoUrl ? await loadLogo(sponsor.logoUrl) : null;
-  const H = sponsor ? 1470 : 1350;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas is not supported');
-
   const primary = /^#[0-9a-f]{6}$/i.test(club.primary_color || '') ? club.primary_color : '#10B981';
-  const bandInk = evaluateColorContrast(primary).bestTextColor; // light club colours get dark header text
-  const font = (weight: number, size: number) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-  // Shrinks the text until it fits the width, so long club or member names never run off the edge
-  const fitText = (text: string, weight: number, size: number, maxWidth: number, y: number, color: string) => {
-    let s = size;
-    ctx.font = font(weight, s);
-    while (s > 20 && ctx.measureText(text).width > maxWidth) {
-      s -= 2;
-      ctx.font = font(weight, s);
-    }
-    ctx.fillStyle = color;
-    ctx.fillText(text, W / 2, y);
+  const bandInk = evaluateColorContrast(primary).bestTextColor;
+
+  const graphicSponsors: GraphicSponsor[] = sponsor
+    ? [{ id: 'pass-sponsor', name: sponsor.name, logoUrl: sponsor.logoUrl, tier: 'platinum', placement: 'footer' }]
+    : [];
+
+  const config = mergeGraphicConfig(
+    defaultGraphicConfig({
+      header: {
+        logoFrame: 'orb',
+        surface: 'tinted-band',
+        showDivider: false,
+        showMainSponsor: false,
+        showTitle: true,
+        showTag: false,
+        align: 'center',
+      },
+      footer: {
+        sponsorsHeading: 'SUPPORTED BY',
+        sponsorStyle: 'logo-and-name',
+        showSponsors: graphicSponsors.length > 0,
+        excludeMainSponsors: false,
+        showTierLabels: false,
+        showTierRails: false,
+        showQr: false, // QR is the Content Section on a Member Pass
+        surface: 'solid-bar',
+        showTopAccent: true,
+      },
+    }),
+    sectionConfig,
+  );
+
+  const baseTheme = createGraphicTheme({ mode: 'dark', primary, accent: primary });
+  const theme = {
+    ...baseTheme,
+    headerBg: primary,
+    ink: config.header.surface === 'tinted-band' ? bandInk : baseTheme.ink,
+    muted: config.header.surface === 'tinted-band' ? bandInk : baseTheme.muted,
   };
 
-  ctx.fillStyle = '#0E1420';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = primary;
-  ctx.fillRect(0, 0, W, 220);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  fitText(club.name, 800, 64, W - 120, 95, bandInk);
-  fitText('OFFICIAL MEMBER PASS', 700, 30, W - 120, 165, bandInk);
-
-  fitText(member.full_name, 900, 72, W - 120, 315, '#FFFFFF');
-  const role = member.is_executive && member.executive_title ? member.executive_title : member.membership_tier;
-  const jersey = member.jersey_number ? ` • Jersey No. ${member.jersey_number}` : '';
-  fitText(`${role || 'Member'}${jersey}`, 600, 38, W - 120, 395, '#CBD5E1');
-
-  // White quiet zone around the QR so phone and gate cameras lock on quickly
-  const qrSize = 640;
-  const pad = 40;
-  const qrX = (W - qrSize) / 2;
-  const qrY = 490;
-  ctx.fillStyle = '#FFFFFF';
-  if (typeof ctx.roundRect === 'function') {
-    ctx.beginPath();
-    ctx.roundRect(qrX - pad, qrY - pad, qrSize + pad * 2, qrSize + pad * 2, 32);
-    ctx.fill();
-  } else {
-    ctx.fillRect(qrX - pad, qrY - pad, qrSize + pad * 2, qrSize + pad * 2);
-  }
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-  const expires = member.membership_expires_at
-    ? new Date(`${member.membership_expires_at.slice(0, 10)}T00:00:00`).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
-    : '';
-  fitText(`${statusLabel}${expires ? ` • Valid until ${expires}` : ''}`, 700, 36, W - 120, 1222, statusLabel === 'ACTIVE' ? '#34D399' : '#FBBF24');
-  fitText('Show this QR code at the gate', 500, 30, W - 120, 1285, '#94A3B8');
-
-  if (sponsor) {
-    // "SUPPORTED BY" and the sponsor's logo on a white tile (or their name without one)
-    const tileW = 260;
-    const tileH = 84;
-    ctx.font = font(800, 24);
-    const label = 'SUPPORTED BY';
-    const labelW = ctx.measureText(label).width + 11 * 2;
-    const x0 = (W - (labelW + 28 + tileW)) / 2;
-    const cy = 1385;
-    ctx.fillStyle = '#94A3B8';
-    ctx.textAlign = 'left';
-    ctx.letterSpacing = '2px';
-    ctx.fillText(label, x0, cy);
-    ctx.letterSpacing = '0px';
-    const tx = x0 + labelW + 28;
-    ctx.fillStyle = '#FFFFFF';
-    if (typeof ctx.roundRect === 'function') {
-      ctx.beginPath();
-      ctx.roundRect(tx, cy - tileH / 2, tileW, tileH, 14);
-      ctx.fill();
-    } else {
-      ctx.fillRect(tx, cy - tileH / 2, tileW, tileH);
-    }
-    ctx.imageSmoothingEnabled = true;
-    if (logo) {
-      const scale = Math.min((tileW - 28) / logo.naturalWidth, (tileH - 20) / logo.naturalHeight);
-      const w = logo.naturalWidth * scale;
-      const h = logo.naturalHeight * scale;
-      ctx.drawImage(logo, tx + (tileW - w) / 2, cy - h / 2, w, h);
-    } else {
-      ctx.textAlign = 'center';
+  return composeGraphic({
+    format: { w: 1080, h: sponsor ? 1520 : 1380 },
+    theme,
+    config,
+    header: {
+      clubName: club.name,
+      clubLogoUrl: club.logo_url,
+      title: 'OFFICIAL MEMBER PASS',
+    },
+    footer: {
+      sponsors: graphicSponsors,
+      clubLink: club.custom_domain || `itsfootball.club/${club.slug}`,
+      clubName: club.name,
+    },
+    backdrop: (ctx, W, H) => {
       ctx.fillStyle = '#0E1420';
-      let size = 30;
-      ctx.font = font(800, size);
-      while (size > 16 && ctx.measureText(sponsor.name).width > tileW - 24) ctx.font = font(800, (size -= 2));
-      ctx.fillText(sponsor.name, tx + tileW / 2, cy + 1);
-    }
-    ctx.textAlign = 'center';
-  }
+      ctx.fillRect(0, 0, W, H);
+    },
+    renderContent: (ctx, rect, { W, fonts }) => {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Could not create the image'))), 'image/png');
+      let y = rect.y + 38;
+      ctx.fillStyle = '#FFFFFF';
+      const nameSz = fitCanvasText(ctx, member.full_name, 900, 68, rect.w, fonts.heading, 30);
+      ctx.fillText(ellipsizeCanvasText(ctx, member.full_name, rect.w), W / 2, y);
+      y += nameSz * 0.75 + 24;
+
+      const role = member.is_executive && member.executive_title ? member.executive_title : member.membership_tier;
+      const jersey = member.jersey_number ? ` • Jersey No. ${member.jersey_number}` : '';
+      ctx.fillStyle = '#CBD5E1';
+      fitCanvasText(ctx, `${role || 'Member'}${jersey}`, 600, 34, rect.w, fonts.body, 20);
+      ctx.fillText(ellipsizeCanvasText(ctx, `${role || 'Member'}${jersey}`, rect.w), W / 2, y);
+      y += 56;
+
+      // White quiet zone around the gate QR so scanners lock on immediately
+      const statusReserve = 128;
+      const maxQrCard = Math.min(rect.w - 80, rect.y + rect.h - y - statusReserve);
+      const cardSize = Math.max(320, Math.min(680, maxQrCard));
+      const pad = Math.round(cardSize * 0.06);
+      const qrSize = cardSize - pad * 2;
+      const cardX = (W - cardSize) / 2;
+
+      drawRoundRect(ctx, cardX, y, cardSize, cardSize, 30);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrCanvas, cardX + pad, y + pad, qrSize, qrSize);
+      ctx.imageSmoothingEnabled = true;
+      y += cardSize + 44;
+
+      const expires = member.membership_expires_at
+        ? new Date(`${member.membership_expires_at.slice(0, 10)}T00:00:00`).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
+        : '';
+      ctx.fillStyle = statusLabel === 'ACTIVE' ? '#34D399' : '#FBBF24';
+      fitCanvasText(ctx, `${statusLabel}${expires ? ` • Valid until ${expires}` : ''}`, 700, 32, rect.w, fonts.body, 20);
+      ctx.fillText(ellipsizeCanvasText(ctx, `${statusLabel}${expires ? ` • Valid until ${expires}` : ''}`, rect.w), W / 2, y);
+
+      ctx.fillStyle = '#94A3B8';
+      fitCanvasText(ctx, 'Show this QR code at the gate', 500, 26, rect.w, fonts.body, 18);
+      ctx.fillText('Show this QR code at the gate', W / 2, y + 48);
+    },
   });
 }
 
@@ -137,7 +148,6 @@ export async function savePassImage(blob: Blob, fileName: string): Promise<boole
       return true;
     } catch (err) {
       if ((err as DOMException)?.name === 'AbortError') return false;
-      // Sharing refused (e.g. no user gesture left): fall back to a plain download
     }
   }
   const url = URL.createObjectURL(blob);
@@ -149,16 +159,4 @@ export async function savePassImage(blob: Blob, fileName: string): Promise<boole
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
-}
-
-/** A sponsor logo that can be drawn and still exported: fetched with CORS (as the share graphics do),
- *  so a logo the browser can't load that way is left out rather than blocking the save */
-function loadLogo(src: string): Promise<HTMLImageElement | null> {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = corsCopy(src);
-  });
 }

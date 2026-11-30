@@ -3,6 +3,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Scissors, Share2, X } from 'lucide-react';
 import { drawWelcomeCard, type WelcomeCardInput } from '@/lib/welcome-card';
+import { clubSponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { shareLink } from '@/lib/share-card';
 import {
   WELCOME_HEADLINES,
   WELCOME_PALETTES,
@@ -74,9 +77,13 @@ export default function WelcomeShareButton({
       .slice(0, MAX_SPONSORS)
       .map(s => [s.logo_url || '', s.name, s.tier === 'platinum' || s.tier === 'gold']),
   );
-  const cardSponsors = useMemo(
-    () => (JSON.parse(sponsorKey) as [string, string, boolean][]).map(([src, name, top]) => ({ src: src || undefined, name, top })),
-    [sponsorKey],
+  const graphicSponsors = useMemo(() => clubSponsorsToGraphic(sponsors, { clubId: club.id, max: 12 }), [sponsors, club.id]);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:welcome-card`,
+    {
+      header: { enabled: false, showTitle: false, showDivider: false, surface: 'glass' },
+      footer: { sponsorsHeading: 'CLUB SPONSORS', sponsorStyle: 'logo-tile', showQr: false, surface: 'glass-bar' },
+    },
   );
 
   // Sync native <dialog> open state without accessing ref inside render/callbacks
@@ -117,7 +124,9 @@ export default function WelcomeShareButton({
         focusX,
         focusY,
         cutout: !!cutoutUrl,
-        sponsors: showSponsors ? cardSponsors : [],
+        graphicSponsors,
+        clubLink: shareLink(club),
+        sectionConfig,
       },
     )
       .then(blob => {
@@ -142,8 +151,8 @@ export default function WelcomeShareButton({
     customColor,
     headlineId,
     showSeason,
-    showSponsors,
-    cardSponsors,
+    graphicSponsors,
+    sectionConfig,
     zoom,
     focusX,
     focusY,
@@ -404,13 +413,17 @@ export default function WelcomeShareButton({
                   <span>Show season ({member.seasonLabel})</span>
                 </label>
               )}
-              {cardSponsors.length > 0 && (
-                <label className="bday-check">
-                  <input type="checkbox" checked={showSponsors} onChange={e => setShowSponsors(e.target.checked)} />
-                  <span>Show club sponsors</span>
-                </label>
-              )}
             </div>
+
+            <GraphicSectionControls
+              config={sectionConfig}
+              onChange={setSectionConfig}
+              onReset={resetSectionConfig}
+              sponsors={graphicSponsors}
+              collapsible
+              defaultOpen={false}
+              defaultTab="bottom"
+            />
 
             {/* Caption */}
             <div className="bday-section">

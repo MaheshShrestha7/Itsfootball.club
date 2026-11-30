@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { computeGraphicLayout } from './composer';
+import { defaultGraphicConfig, mergeGraphicConfig } from './config';
+import { layoutTieredSponsors, resolveMainAndFooterSponsors } from './sponsors';
+import { GRAPHIC_SIZES, type GraphicFormat, type GraphicSponsor } from './types';
+
+const SAMPLE_SPONSORS: GraphicSponsor[] = [
+  { id: 'p1', name: 'Apex Motors', tier: 'platinum', placement: 'main' },
+  { id: 'p2', name: 'Summit Bank', tier: 'platinum', placement: 'footer' },
+  { id: 'g1', name: 'Golden Brew', tier: 'gold', placement: 'footer' },
+  { id: 'g2', name: 'Harbour Realty', tier: 'gold', placement: 'footer' },
+  { id: 's1', name: 'Silver Physio', tier: 'silver', placement: 'footer' },
+  { id: 's2', name: 'Metro Dental', tier: 'silver', placement: 'footer' },
+  { id: 'b1', name: 'Bronze Bakery', tier: 'bronze', placement: 'footer' },
+  { id: 'pt1', name: 'Local Gym', tier: 'partner', placement: 'footer' },
+  { id: 'pt2', name: 'Corner Cafe', tier: 'partner', placement: 'footer' },
+];
+
+// 1. Tiered sponsor sizing strictly decreases Platinum > Gold > Silver > Bronze > Partner for BOTH tiles and text,
+//    AND flow-packs efficiently (9 mixed-tier sponsors fit in <= 3 compact rows instead of 5 sparse rows)
+{
+  const cfg = defaultGraphicConfig();
+  const plan = layoutTieredSponsors(SAMPLE_SPONSORS, {
+    availWidth: 960,
+    maxHeight: 500,
+    scale: 1,
+    config: cfg.footer,
+  });
+  assert.ok(plan.rows.length <= 3, `Expected flow-packed <= 3 rows, got ${plan.rows.length}`);
+  const allItems = plan.rows.flatMap(r => r.items);
+  const byTier = new Map(allItems.map(it => [it.tier, it]));
+  assert.ok(byTier.get('platinum')!.tileH > byTier.get('gold')!.tileH, 'Platinum tile > Gold tile');
+  assert.ok(byTier.get('gold')!.tileH > byTier.get('silver')!.tileH, 'Gold tile > Silver tile');
+  assert.ok(byTier.get('silver')!.tileH > byTier.get('bronze')!.tileH, 'Silver tile > Bronze tile');
+  assert.ok(byTier.get('bronze')!.tileH > byTier.get('partner')!.tileH, 'Bronze tile > Partner tile');
+
+  assert.ok(byTier.get('platinum')!.fontSize > byTier.get('gold')!.fontSize, 'Platinum font > Gold font');
+  assert.ok(byTier.get('gold')!.fontSize > byTier.get('silver')!.fontSize, 'Gold font > Silver font');
+  assert.ok(byTier.get('silver')!.fontSize > byTier.get('bronze')!.fontSize, 'Silver font > Bronze font');
+  assert.ok(byTier.get('bronze')!.fontSize > byTier.get('partner')!.fontSize, 'Bronze font > Partner font');
+}
+
+// 2. Uniform curve gives equal heights across tiers
+{
+  const cfg = defaultGraphicConfig({ footer: { tierCurve: 'uniform' } });
+  const plan = layoutTieredSponsors(SAMPLE_SPONSORS, {
+    availWidth: 960,
+    maxHeight: 500,
+    scale: 1,
+    config: cfg.footer,
+  });
+  const heights = new Set(plan.rows.flatMap(r => r.items.map(it => it.tileH)));
+  assert.equal(heights.size, 1, 'Uniform curve produces equal tile heights');
+}
+
+// 3. Main vs Footer sponsor partitioning respects config toggles & tier filters
+{
+  const cfg = defaultGraphicConfig({
+    header: { showMainSponsor: true, mainSponsorMode: 'title-only' },
+    footer: { excludeMainSponsors: true, visibleTiers: { partner: false } },
+  });
+  const { main, footer } = resolveMainAndFooterSponsors(SAMPLE_SPONSORS, cfg);
+  assert.deepEqual(main.map(s => s.id), ['p1']);
+  assert.ok(!footer.some(s => s.id === 'p1'), 'Main sponsor excluded from footer');
+  assert.ok(!footer.some(s => s.tier === 'partner'), 'Partner tier hidden when toggled off');
+  assert.ok(footer.some(s => s.id === 'p2'), 'Non-main platinum sponsor remains in footer');
+}
+
+// 4. Custom main sponsor selection & individual footer exclusions
+{
+  const cfg = defaultGraphicConfig({
+    header: { mainSponsorMode: 'custom', mainSponsorIds: ['g1'] },
+    footer: { excludeMainSponsors: true, excludedSponsorIds: ['b1'] },
+  });
+  const { main, footer } = resolveMainAndFooterSponsors(SAMPLE_SPONSORS, cfg);
+  assert.deepEqual(main.map(s => s.id), ['g1']);
+  assert.ok(!footer.some(s => s.id === 'g1'));
+  assert.ok(!footer.some(s => s.id === 'b1'));
+}
+
+// 5. All 4 formats compute non-overlapping Top / Content / Bottom rectangles with QR & 9 sponsors
+for (const format of ['story', 'post', 'square', 'paper'] as GraphicFormat[]) {
+  const cfg = defaultGraphicConfig();
+  const layout = computeGraphicLayout({
+    format,
+    config: cfg,
+    header: {
+      clubName: 'Riverside Rovers FC',
+      title: 'Autumn Cup 2026',
+      subtitle: 'Grand Final Day',
+      tag: 'MATCHDAY',
+      sponsors: SAMPLE_SPONSORS,
+    },
+    footer: {
+      sponsors: SAMPLE_SPONSORS,
+      qr: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
+      clubLink: 'riversiderovers.com.au',
+    },
+  });
+
+  const dims = GRAPHIC_SIZES[format];
+  assert.equal(layout.W, dims.w);
+  assert.equal(layout.H, dims.h);
+  assert.ok(layout.headerMetrics.totalH > 0, `${format}: header has positive height`);
+  assert.ok(layout.footerMetrics.totalH > 0, `${format}: footer has positive height`);
+  assert.ok(layout.contentRect.y >= layout.headerMetrics.totalH, `${format}: content starts below header`);
+  assert.ok(
+    layout.contentRect.y + layout.contentRect.h <= layout.H - layout.footerMetrics.totalH,
+    `${format}: content ends above footer`,
+  );
+  assert.ok(layout.contentRect.h >= 300, `${format}: content rect has generous height (${layout.contentRect.h})`);
+  assert.ok(layout.footerMetrics.qrMetrics.enabled, `${format}: QR enabled`);
+}
+
+// 6. Disabling header & footer expands contentRect cleanly
+{
+  const cfg = mergeGraphicConfig(defaultGraphicConfig(), {
+    header: { enabled: false },
+    footer: { enabled: false },
+  });
+  const layout = computeGraphicLayout({
+    format: 'post',
+    config: cfg,
+    header: { clubName: 'Test FC', title: 'Test' },
+    footer: {},
+  });
+  assert.equal(layout.headerMetrics.totalH, 0);
+  assert.equal(layout.footerMetrics.totalH, 0);
+  assert.ok(layout.contentRect.h > 1200, 'Content fills canvas when header & footer are disabled');
+}
+
+// 7. Disabling showSponsorName gives logo full sponsor area
+{
+  const withName = layoutTieredSponsors(SAMPLE_SPONSORS, {
+    availWidth: 960,
+    maxHeight: 280,
+    scale: 1,
+    config: defaultGraphicConfig({ footer: { showSponsorName: true } }).footer,
+  });
+  const logoOnly = layoutTieredSponsors(SAMPLE_SPONSORS, {
+    availWidth: 960,
+    maxHeight: 280,
+    scale: 1,
+    config: defaultGraphicConfig({ footer: { showSponsorName: false } }).footer,
+  });
+  const withNameRatio = withName.rows[0].items[0].logoH / withName.rows[0].items[0].tileH;
+  const logoOnlyRatio = logoOnly.rows[0].items[0].logoH / logoOnly.rows[0].items[0].tileH;
+  assert.ok(logoOnlyRatio > withNameRatio && logoOnlyRatio >= 0.94, 'showSponsorName: false expands logo ratio to full sponsor area');
+}
+
+console.log('lib/graphics/layout.check.ts: ALL PASSED');
+

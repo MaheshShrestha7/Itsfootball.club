@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
 import { useGroundSponsors } from '@/components/GroundSponsors';
 import { drawFixturesPoster, posterColors, POSTER_MAX_GAMES, POSTER_STYLES, type PosterColors, type PosterFormat, type PosterStyle } from '@/lib/event-fixtures-poster';
 import { CARD_SIZES, shareLink } from '@/lib/share-card';
 import { publicScoreHidden } from '@/lib/teams';
+import { normalizeTier, type GraphicSponsor } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import type { Club, ClubEvent, ClubTeam, Match } from '@/lib/supabase/types';
 
 /**
@@ -23,7 +25,21 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
   const ref = useRef<HTMLDialogElement>(null);
   const sponsors = useGroundSponsors(club.id, 'event_flyers', event.id);
   const [format, setFormat] = useState<PosterFormat>('story');
-  const [showSponsors, setShowSponsors] = useState(true);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:event-fixtures`,
+    {
+      header: { mainSponsorStyle: 'logo-and-name' },
+      footer: { sponsorsHeading: 'SUPPORTED BY', sponsorStyle: 'logo-tile', showQr: false, surface: 'glass-bar' },
+    },
+  );
+  const graphicSponsors: GraphicSponsor[] = useMemo(
+    () =>
+      (sponsors || []).map(s => {
+        const tier = normalizeTier(s.tier);
+        return { id: s.id, name: s.name, logoUrl: s.logo_url, tier, placement: tier === 'platinum' ? 'main' : 'footer' };
+      }),
+    [sponsors],
+  );
   // The last style picked on this device, so a club's posters keep one look
   const [style, setStyle] = useState<PosterStyle>(() => {
     try {
@@ -43,14 +59,17 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
 
   useEffect(() => { ref.current?.showModal(); }, []);
 
-  const sponsorKey = JSON.stringify(showSponsors ? (sponsors || []).slice(0, 9)
-    .map(s => [s.logo_url || '', s.name, s.tier === 'platinum' || s.tier === 'gold']) : []);
   useEffect(() => {
     if (sponsors === null) return;
     let stale = false;
     let url: string | null = null;
-    const list = (JSON.parse(sponsorKey) as [string, string, boolean][]).map(([src, name, top]) => ({ src: src || undefined, name, top }));
-    drawFixturesPoster(games.map(match => ({ match, hideScore: publicScoreHidden(match, clubTeams) })), event, club, shareLink(club), { format, sponsors: list, style, colors })
+    drawFixturesPoster(
+      games.map(match => ({ match, hideScore: publicScoreHidden(match, clubTeams) })),
+      event,
+      club,
+      shareLink(club),
+      { format, graphicSponsors, style, colors, sectionConfig },
+    )
       .then(blob => {
         if (stale) return;
         url = URL.createObjectURL(blob);
@@ -59,7 +78,7 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
       })
       .catch(e => !stale && setError((e as Error).message));
     return () => { stale = true; if (url) URL.revokeObjectURL(url); };
-  }, [games, clubTeams, event, club, format, style, colors, sponsorKey, sponsors]);
+  }, [games, clubTeams, event, club, format, style, colors, graphicSponsors, sponsors, sectionConfig]);
 
   const slug = event.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';
   const fileName = `${club.slug}-${slug}-fixtures-${format}.png`;
@@ -135,12 +154,17 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
       {games.length > POSTER_MAX_GAMES && (
         <p className="text-note" style={{ margin: '0.5rem 0 0', fontSize: '0.82rem' }}>The poster fits the first {POSTER_MAX_GAMES} games.</p>
       )}
-      {!!sponsors?.length && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', fontSize: '0.88rem', color: 'var(--text-secondary)', cursor: 'pointer', minHeight: 36 }}>
-          <input type="checkbox" checked={showSponsors} onChange={e => setShowSponsors(e.target.checked)} style={{ width: 18, height: 18 }} />
-          Show sponsors
-        </label>
-      )}
+      <div style={{ marginTop: '0.75rem' }}>
+        <GraphicSectionControls
+          config={sectionConfig}
+          onChange={setSectionConfig}
+          onReset={resetSectionConfig}
+          sponsors={graphicSponsors}
+          collapsible
+          defaultOpen={false}
+          defaultTab="bottom"
+        />
+      </div>
 
       <div className="confirm-dialog-actions">
         <button type="button" className="btn btn-secondary" onClick={download} disabled={!image}>
