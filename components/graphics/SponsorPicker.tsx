@@ -63,15 +63,15 @@ export function SponsorPicker({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.3rem',
-                    padding: '0.25rem 0.55rem',
+                    padding: '0.28rem 0.58rem',
                     borderRadius: 999,
-                    fontSize: '0.72rem',
+                    fontSize: '0.73rem',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: `1px solid ${active ? spec.rail : 'var(--border-subtle, rgba(148,163,184,0.28))'}`,
-                    background: active ? 'rgba(16, 185, 129, 0.12)' : 'transparent',
+                    border: `1px solid ${active ? spec.rail : 'var(--border-subtle, rgba(15, 23, 42, 0.14))'}`,
+                    background: active ? 'var(--bg-surface, transparent)' : 'transparent',
                     color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    opacity: active ? 1 : 0.6,
+                    opacity: active ? 1 : 0.55,
                   }}
                 >
                   <span style={{ width: 7, height: 7, borderRadius: '50%', background: spec.rail, flexShrink: 0 }} />
@@ -84,7 +84,7 @@ export function SponsorPicker({
       )}
 
       <div>
-        <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+        <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
           {mode === 'include-only' ? 'Pick main sponsors (up to 3)' : 'Individual sponsors'}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
@@ -105,13 +105,13 @@ export function SponsorPicker({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.3rem',
-                  padding: '0.25rem 0.55rem',
+                  padding: '0.28rem 0.58rem',
                   borderRadius: 8,
                   fontSize: '0.74rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: `1px solid ${isActive ? 'var(--c-green, #10B981)' : 'var(--border-subtle, rgba(148,163,184,0.28))'}`,
-                  background: isActive ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+                  border: `1px solid ${isActive ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--border-subtle, rgba(15, 23, 42, 0.14))'}`,
+                  background: isActive ? 'color-mix(in srgb, var(--club-primary, var(--c-green, #10B981)) 12%, var(--bg-surface, transparent))' : 'transparent',
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                   textDecoration: !isActive && mode === 'filter-tiers-and-exclude' ? 'line-through' : 'none',
                   opacity: isActive ? 1 : 0.55,
