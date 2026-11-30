@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
 
   const { data: match } = await db
     .from('matches')
-    .select('id, tournament_id, club_id, pitch_label, home_team_name, away_team_name, home_score, away_score, status, period, current_minute')
+    .select('id, tournament_id, club_id, pitch_label, home_team_name, away_team_name, home_score, away_score, home_penalty_score, away_penalty_score, status, period, current_minute')
     .eq('id', matchId)
     .eq('tournament_id', link.tournament_id)
     .maybeSingle();
@@ -118,7 +118,15 @@ export async function POST(req: NextRequest) {
   } else if (action === 'fulltime') {
     patch.status = 'completed';
     patch.period = 'full_time';
-    if (home !== away) patch.winner_side = home > away ? 'home' : 'away';
+    if (home !== away) {
+      patch.winner_side = home > away ? 'home' : 'away';
+    } else if (
+      match.home_penalty_score != null &&
+      match.away_penalty_score != null &&
+      match.home_penalty_score !== match.away_penalty_score
+    ) {
+      patch.winner_side = match.home_penalty_score > match.away_penalty_score ? 'home' : 'away';
+    }
   } else if (action === 'goal' && side) {
     if (side === 'home') home = Math.min(99, home + 1);
     else away = Math.min(99, away + 1);

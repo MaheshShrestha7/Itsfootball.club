@@ -1451,8 +1451,16 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     }
   } else if (template === 'champions') {
     const finalMatch = matches.find(m => m.tournament_stage === 'final' && m.status === 'completed');
+    const resolveFinalHomeWon = (m: Match): boolean => {
+      if (m.home_score !== m.away_score) return m.home_score > m.away_score;
+      const hp = m.home_penalty_score;
+      const ap = m.away_penalty_score;
+      if (hp != null && ap != null && hp !== ap) return hp > ap;
+      if (m.winner_side === 'home' || m.winner_side === 'away') return m.winner_side === 'home';
+      return true;
+    };
     const winnerName = finalMatch
-      ? (finalMatch.home_score >= finalMatch.away_score ? finalMatch.home_team_name : finalMatch.away_team_name)
+      ? (resolveFinalHomeWon(finalMatch) ? finalMatch.home_team_name : finalMatch.away_team_name)
       : standings[0]?.name || club.name;
     const wp = teamByName(winnerName);
 
@@ -1480,7 +1488,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     ctx.fillText(ellipsize(ctx, winnerName.toUpperCase(), W - PAD * 2), W / 2, cy + 88);
 
     if (finalMatch) {
-      const scoreStr = `FINAL  ·  ${finalMatch.home_team_name.toUpperCase()} ${finalMatch.home_score}–${finalMatch.away_score} ${finalMatch.away_team_name.toUpperCase()}`;
+      const hasPens =
+        finalMatch.home_score === finalMatch.away_score &&
+        finalMatch.home_penalty_score != null &&
+        finalMatch.away_penalty_score != null &&
+        (finalMatch.home_penalty_score > 0 || finalMatch.away_penalty_score > 0);
+      const pensPart = hasPens ? `  (${finalMatch.home_penalty_score}–${finalMatch.away_penalty_score} PENS)` : '';
+      const scoreStr = `FINAL  ·  ${finalMatch.home_team_name.toUpperCase()} ${finalMatch.home_score}–${finalMatch.away_score} ${finalMatch.away_team_name.toUpperCase()}${pensPart}`;
       ctx.font = `900 28px ${DISPLAY_FONT}`;
       const sw = Math.min(W - PAD * 2, ctx.measureText(scoreStr).width + 44);
       ctx.fillStyle = T.stripBg;

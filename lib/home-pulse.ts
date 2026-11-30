@@ -83,14 +83,14 @@ export interface BuildHomePulseInput {
   maxPerKind?: number;
 }
 
-/** Resolves the winning team name of a completed final (winner_side, then goals, then penalties). */
+/** Resolves the winning team name of a completed final (goals, then penalties, then winner_side). */
 export function finalWinnerName(m: PulseFinalMatchRow): string | null {
+  if (m.home_score !== m.away_score) return m.home_score > m.away_score ? m.home_team_name : m.away_team_name;
+  const hp = m.home_penalty_score;
+  const ap = m.away_penalty_score;
+  if (hp != null && ap != null && hp !== ap) return hp > ap ? m.home_team_name : m.away_team_name;
   if (m.winner_side === 'home') return m.home_team_name;
   if (m.winner_side === 'away') return m.away_team_name;
-  if (m.home_score !== m.away_score) return m.home_score > m.away_score ? m.home_team_name : m.away_team_name;
-  const hp = m.home_penalty_score ?? 0;
-  const ap = m.away_penalty_score ?? 0;
-  if (hp !== ap) return hp > ap ? m.home_team_name : m.away_team_name;
   return null;
 }
 
