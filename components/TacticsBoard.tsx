@@ -337,18 +337,38 @@ function BoardImage({ board, discs, names, title, primaryColor }: { board: Board
 
 async function downloadBoardImage(props: React.ComponentProps<typeof BoardImage>): Promise<void> {
   // Only loaded when a coach downloads an image
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const [{ renderToStaticMarkup }, { composeGraphic, createGraphicTheme, drawImageContain }] = await Promise.all([
+    import('react-dom/server'),
+    import('@/lib/graphics'),
+  ]);
   const svg = renderToStaticMarkup(<BoardImage {...props} />).replace(/var\(--font-heading\), /g, '');
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
-  const canvas = document.createElement('canvas');
-  const scale = 3;
-  canvas.width = img.width * scale;
-  canvas.height = img.height * scale;
-  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/png'));
-  if (!blob) throw new Error('no image');
+
+  const theme = createGraphicTheme({ mode: 'dark', primary: props.primaryColor || '#10B981' });
+  const blob = await composeGraphic({
+    format: { w: 1200, h: 1500 },
+    theme,
+    config: {
+      header: { showLogo: false, showMainSponsor: false, showDivider: true, surface: 'transparent' },
+      footer: { showSponsors: false, showQr: false, surface: 'solid-bar', showTopAccent: true },
+    },
+    header: {
+      clubName: props.title || 'Tactics Board',
+      title: props.board.name,
+      tag: 'TACTICS BOARD',
+    },
+    footer: {},
+    backdrop: (ctx, W, H) => {
+      ctx.fillStyle = '#070B12';
+      ctx.fillRect(0, 0, W, H);
+    },
+    renderContent: (ctx, rect) => {
+      drawImageContain(ctx, img, rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w, rect.h);
+    },
+  });
+
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${props.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-board.png`;

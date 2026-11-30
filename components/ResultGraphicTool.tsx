@@ -10,6 +10,7 @@ import { Kaushan_Script } from 'next/font/google';
 import { ArrowRight, Download, ImagePlus, Minus, Plus, Scissors, Share2, Star, Trash2, Undo2, X } from 'lucide-react';
 import { CARD_SIZES, drawMatchCard, type CardFormat, type CardOptions } from '@/lib/share-card';
 import { COVER_PRESETS } from '@/lib/cover-presets';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import type { Club, Match } from '@/lib/supabase/types';
 import { trackToolUse } from '@/lib/platform-tracking';
 
@@ -150,6 +151,13 @@ export default function ResultGraphicTool({ defaultGraphic = 'result' }: Props =
   const [error, setError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    'tool:result-graphic',
+    {
+      header: { showTitle: false, surface: 'transparent', showDivider: false, showMainSponsor: false },
+      footer: { showSponsors: false, showQr: false, surface: 'transparent', showTopAccent: false },
+    },
+  );
   const loaded = useRef(false);
   const drag = useRef<{ x: number; y: number; start: number; startX: number; key: 'bg' | 'motm' } | null>(null);
   const previewRef = useRef<HTMLImageElement>(null);
@@ -252,6 +260,7 @@ export default function ResultGraphicTool({ defaultGraphic = 'result' }: Props =
       scorerBalls: true,
       icons: true,
       background: background ? { src: background, dim: state.dim, focusY: focus.bg } : undefined,
+      sectionConfig,
     });
   };
 
@@ -267,9 +276,9 @@ export default function ResultGraphicTool({ defaultGraphic = 'result' }: Props =
       }).catch(() => { /* the download shows any error */ });
     }, 200);
     return () => { cancelled = true; clearTimeout(t); };
-    // render reads only state, the photos and the focus
+    // render reads only state, the photos, sectionConfig and the focus
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, bgPhoto, motmPhoto, focus, motmFrame]);
+  }, [state, bgPhoto, motmPhoto, focus, motmFrame, sectionConfig]);
 
   // Drag the preview to choose which part of a photo shows: the background up and down, the player's
   // photo any way (a cut-out moves with the finger; a photo that fills the top pans inside its frame)
@@ -591,6 +600,17 @@ export default function ResultGraphicTool({ defaultGraphic = 'result' }: Props =
           <label className="form-label" htmlFor="rg-venue">Ground</label>
           <input id="rg-venue" className="form-input" value={state.venue} maxLength={48} placeholder="Craik Park, Austral" autoComplete="off"
             onChange={e => update({ venue: e.target.value })} />
+        </div>
+
+        <div style={{ marginTop: '0.75rem', marginBottom: '0.75rem' }}>
+          <GraphicSectionControls
+            config={sectionConfig}
+            onChange={setSectionConfig}
+            onReset={resetSectionConfig}
+            collapsible
+            defaultOpen={false}
+            defaultTab="top"
+          />
         </div>
 
         {/* Stays in reach at the bottom of the screen on a phone, with a thumbnail of the graphic */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Download, ImagePlus, Printer, X } from 'lucide-react';
@@ -11,6 +11,8 @@ import { uploadImage } from '@/components/ImageUploadZone';
 import { drawEventFlyer, type FlyerSize } from '@/lib/event-flyer';
 import { savePassImage } from '@/lib/pass-image';
 import { SITE_URL } from '@/lib/seo';
+import { normalizeTier, type GraphicSponsor } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import type { Club, ClubEvent } from '@/lib/supabase/types';
 
 type Choice = 'A5' | 'A4' | 'A3' | 'story' | 'post';
@@ -40,8 +42,34 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
   const sponsors = useGroundSponsors(club.id, 'event_flyers', isFixture ? null : event.id);
   const [choice, setChoice] = useState<Choice>('A4');
   const [showPrice, setShowPrice] = useState(!!price);
-  const [showQr, setShowQr] = useState(true);
-  const [showSponsors, setShowSponsors] = useState(true);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:event-flyer`,
+    {
+      header: { logoFrame: 'tile', surface: 'tinted-band', showDivider: false, mainSponsorStyle: 'logo-and-name' },
+      footer: {
+        sponsorsHeading: 'THIS EVENT IS SUPPORTED BY',
+        sponsorStyle: 'logo-tile',
+        showQr: true,
+        qrCtaLine1: 'Scan for',
+        qrCtaLine2: price ? 'tickets' : 'event info',
+        surface: 'solid-bar',
+      },
+    },
+  );
+  const graphicSponsors: GraphicSponsor[] = useMemo(
+    () =>
+      (sponsors || []).map(s => {
+        const tier = normalizeTier(s.tier);
+        return {
+          id: s.id,
+          name: s.name,
+          logoUrl: s.logo_url,
+          tier,
+          placement: tier === 'platinum' ? 'main' : 'footer',
+        };
+      }),
+    [sponsors],
+  );
   const [photo, setPhoto] = useState<string | null>(null);
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,9 +79,7 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
   const eventUrl = fixtureUrl || (club.custom_domain ? `https://${club.custom_domain}/events/${event.id}` : `${SITE_URL}/${club.slug}/events/${event.id}`);
   const shortLink = eventUrl.replace(/^https?:\/\//, '').replace(/\/(events|match)\/.*$/, isFixture ? '/fixtures' : '/events');
   const size = sizeOf(choice);
-  const sponsorKey = JSON.stringify(showSponsors ? (sponsors || []).map(s => [s.logo_url || '', s.name]) : []);
-  // With sponsors on it, the QR goes through a tracked link that counts the scan for them, then on to the event
-  const withSponsors = showSponsors && !!sponsors?.length;
+  const withSponsors = sectionConfig.footer.showSponsors && !!sponsors?.length;
   const qrValue = withSponsors && !isFixture ? posterQrLink(window.location.origin, club.id, 'event_flyers', { eventId: event.id })
     : tagLink(eventUrl, 'qr', 'flyer', isFixture ? 'match-flyer' : 'event-flyer');
 
@@ -61,13 +87,13 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
     if (sponsors === null) return;
     let stale = false;
     let url: string | null = null;
-    const list = (JSON.parse(sponsorKey) as [string, string][]).map(([src, name]) => ({ src: src || undefined, name }));
     drawEventFlyer(event, club, {
       size,
       price: showPrice && price ? price : undefined,
-      qr: showQr && qrRef.current ? { canvas: qrRef.current, link: shortLink, ticketed: !!price } : undefined,
-      sponsors: list,
+      qr: sectionConfig.footer.showQr && qrRef.current ? { canvas: qrRef.current, link: shortLink, ticketed: !!price } : undefined,
+      graphicSponsors,
       photo: photo || undefined,
+      sectionConfig,
     })
       .then(blob => {
         if (stale) return;
@@ -77,7 +103,7 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
       })
       .catch(e => !stale && setError((e as Error).message));
     return () => { stale = true; if (url) URL.revokeObjectURL(url); };
-  }, [event, club, size, showPrice, price, showQr, shortLink, sponsorKey, sponsors, photo, qrValue]);
+  }, [event, club, size, showPrice, price, shortLink, graphicSponsors, sponsors, photo, qrValue, sectionConfig]);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
 
@@ -158,23 +184,32 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
           </div>
           <p className="text-note" style={{ margin: '0.5rem 0 0' }}>Paper sizes print, or save as a PDF from the print window. Story and Post download as images for socials.</p>
 
-          <div className="form-label" style={{ marginTop: '1.25rem' }}>On the {isFixture ? 'poster' : 'flyer'}</div>
-          {!isFixture && tick(showPrice, setShowPrice, price ? `Ticket price (${price})` : 'Ticket price (this event is free)', !price)}
-          {tick(showQr, setShowQr, isFixture ? 'QR to the match page' : price ? 'QR to buy tickets' : 'QR to the event page')}
-          {tick(showSponsors, setShowSponsors, sponsors === null ? 'Sponsors (loading…)' : `Sponsors (${sponsors.length} with "Event flyers" ticked)`, !sponsors?.length)}
-          {sponsors !== null && !sponsors.length && (
-            <p className="text-note" style={{ margin: '0 0 0.25rem' }}>Tick &quot;Event flyers&quot; on a package in Sponsors, Packages to put sponsors here.</p>
-          )}
-
-          <div className="form-label" style={{ marginTop: '1rem' }}>Photo behind the title (optional)</div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <label className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', minHeight: 40 }}>
-              <ImagePlus size={14} />
-              <span>{photo ? 'Change photo' : 'Choose a photo'}</span>
-              <input type="file" accept="image/*" style={{ display: 'none' }}
-                onChange={e => { const f = e.target.files?.[0]; if (f) setPhoto(URL.createObjectURL(f)); e.target.value = ''; }} />
-            </label>
-            {photo && <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} onClick={() => setPhoto(null)}>Remove</button>}
+          <div style={{ marginTop: '1rem' }}>
+            <GraphicSectionControls
+              config={sectionConfig}
+              onChange={setSectionConfig}
+              onReset={resetSectionConfig}
+              sponsors={graphicSponsors}
+              supportsQr
+              defaultTab="content"
+              contentControls={
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {!isFixture && tick(showPrice, setShowPrice, price ? `Ticket price (${price})` : 'Ticket price (this event is free)', !price)}
+                  <div>
+                    <div className="form-label" style={{ marginBottom: '0.35rem' }}>Photo behind the title (optional)</div>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <label className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', minHeight: 36 }}>
+                        <ImagePlus size={14} />
+                        <span>{photo ? 'Change photo' : 'Choose a photo'}</span>
+                        <input type="file" accept="image/*" style={{ display: 'none' }}
+                          onChange={e => { const f = e.target.files?.[0]; if (f) setPhoto(URL.createObjectURL(f)); e.target.value = ''; }} />
+                      </label>
+                      {photo && <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 36 }} onClick={() => setPhoto(null)}>Remove</button>}
+                    </div>
+                  </div>
+                </div>
+              }
+            />
           </div>
 
           <div style={{ display: 'grid', gap: '0.6rem', marginTop: '1.5rem' }}>

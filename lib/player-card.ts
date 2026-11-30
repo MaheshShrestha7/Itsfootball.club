@@ -3,6 +3,17 @@
 // finishes. Drawn on a canvas in the browser, so the photo never leaves the device. The card is laid out
 // on a 440 x 530 design box (the outline and side rails fill it) and scaled up for each image size.
 
+import {
+  composeGraphic,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  mergeGraphicConfig,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type GraphicSponsor,
+  type QrData,
+} from '@/lib/graphics';
+
 export type PlayerCardFinish = 'blackgold' | 'club' | 'gold' | 'silver' | 'bronze' | 'inform';
 export type PlayerCardSize = 'card' | 'story' | 'post' | 'square';
 export type PlayerCardType = 'standard' | 'totw' | 'potm' | 'moment' | 'future' | 'signing' | 'legend' | 'tots' | 'upgrade' | 'cup';
@@ -692,78 +703,118 @@ async function drawCard(ctx: CanvasRenderingContext2D, d: PlayerCardData, x: num
   spacing(ctx, 0);
 }
 
-/** The finished image as a PNG: the card alone (see-through around it), or on a story, post or square */
-export async function drawPlayerCard(d: PlayerCardData, size: PlayerCardSize): Promise<Blob> {
+/** The finished image as a PNG: the card alone (see-through around it), or composed in 3 modular sections on a story, post or square */
+export async function drawPlayerCard(
+  d: PlayerCardData,
+  size: PlayerCardSize,
+  opts: {
+    sponsors?: GraphicSponsor[];
+    qr?: QrData | null;
+    clubLink?: string;
+    sectionConfig?: DeepPartial<GraphicSectionConfig>;
+  } = {},
+): Promise<Blob> {
   const { w: W, h: H, k, top } = PLAYER_CARD_SIZES[size];
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas is not available in this browser.');
   const f = await siteFonts();
   const st = cardStyle(d);
-  const left = (W - CARD_BOX.w * k) / 2;
 
-  if (size !== 'card') {
-    // A dark backdrop lit in the card's edge colour, with fine diagonal lines
-    ctx.fillStyle = '#070A0F';
-    ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(W / 2, top + CARD_BOX.h * k * 0.42, 0, W / 2, top + CARD_BOX.h * k * 0.42, Math.max(W, H) * 0.6);
-    glow.addColorStop(0, `${st.edge}66`);
-    glow.addColorStop(1, `${st.edge}00`);
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.globalAlpha = 0.1;
-    ctx.strokeStyle = st.edge;
-    ctx.lineWidth = 2;
-    ctx.translate(W / 2, H / 2);
-    ctx.rotate((32 * Math.PI) / 180);
-    for (let i = -80; i <= 80; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * 36, -H * 1.2);
-      ctx.lineTo(i * 36, H * 1.2);
-      ctx.stroke();
-    }
-    ctx.restore();
+  // Standalone 'card' mode stays a pure transparent cutout PNG
+  if (size === 'card') {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas is not available in this browser.');
+    const left = (W - CARD_BOX.w * k) / 2;
+    await drawCard(ctx, d, left, top, k, f, true);
+    return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Could not create the image.'))), 'image/png'));
+  }
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = 60;
-    ctx.shadowOffsetY = 30;
-    // The shadow comes from a plain copy of the outline under the card
-    ctx.translate(left, top);
-    ctx.scale(k, k);
-    ctx.fillStyle = '#000000';
-    ctx.fill(new Path2D(OUTLINE));
-    ctx.restore();
+  const sponsors = opts.sponsors || [];
+  const config = mergeGraphicConfig(
+    defaultGraphicConfig({
+      header: {
+        showLogo: Boolean(d.crest),
+        showClubName: Boolean(d.club.trim()),
+        showTitle: size === 'story',
+        showSubtitle: false,
+        showTag: Boolean(d.season.trim()),
+        align: 'center',
+        showDivider: false,
+        surface: 'transparent',
+      },
+      footer: {
+        sponsorsHeading: 'CLUB SPONSORS',
+        sponsorStyle: 'logo-tile',
+        showSponsors: sponsors.length > 0,
+        showQr: Boolean(opts.qr?.canvas || opts.qr?.dataUrl),
+        surface: sponsors.length || opts.qr ? 'glass-bar' : 'transparent',
+        showTopAccent: Boolean(sponsors.length || opts.qr),
+      },
+    }),
+    opts.sectionConfig,
+  );
 
-    if (size === 'story') {
-      ctx.textAlign = 'center';
-      if (d.season.trim()) {
-        ctx.fillStyle = st.edge;
-        spacing(ctx, 8);
-        ctx.font = `700 34px ${f.heading}`;
-        ctx.fillText(`SEASON ${d.season.trim().toUpperCase()}`, W / 2, 210);
+  const theme = createGraphicTheme({ mode: 'dark', primary: d.colour || st.edge, accent: st.edge });
+
+  return composeGraphic({
+    format: size,
+    theme,
+    config,
+    header: {
+      clubName: d.club.trim(),
+      clubLogoUrl: d.crest || null,
+      title: storyHeading(d).toUpperCase(),
+      tag: d.season.trim() ? `SEASON ${d.season.trim().toUpperCase()}` : undefined,
+      sponsors,
+    },
+    footer: {
+      sponsors,
+      qr: opts.qr ?? null,
+      clubLink: opts.clubLink,
+      clubName: d.club.trim() || undefined,
+    },
+    backdrop: (ctx, bw, bh) => {
+      ctx.fillStyle = '#070A0F';
+      ctx.fillRect(0, 0, bw, bh);
+      const glow = ctx.createRadialGradient(bw / 2, bh * 0.45, 0, bw / 2, bh * 0.45, Math.max(bw, bh) * 0.6);
+      glow.addColorStop(0, `${st.edge}66`);
+      glow.addColorStop(1, `${st.edge}00`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, bw, bh);
+      ctx.save();
+      ctx.globalAlpha = 0.1;
+      ctx.strokeStyle = st.edge;
+      ctx.lineWidth = 2;
+      ctx.translate(bw / 2, bh / 2);
+      ctx.rotate((32 * Math.PI) / 180);
+      for (let i = -80; i <= 80; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 36, -bh * 1.2);
+        ctx.lineTo(i * 36, bh * 1.2);
+        ctx.stroke();
       }
-      ctx.fillStyle = '#FFFFFF';
-      spacing(ctx, -1);
-      const heading = storyHeading(d).toUpperCase();
-      fitFont(ctx, heading, 900, 84, 48, f.heading, W - 120);
-      ctx.fillText(heading, W / 2, 310);
-      spacing(ctx, 0);
-    }
-  }
+      ctx.restore();
+    },
+    renderContent: async (ctx, rect, { W: cw }) => {
+      // Fit the shield card cleanly inside ContentRect
+      const fitScale = Math.min((rect.w * 0.94) / CARD_BOX.w, (rect.h * 0.96) / CARD_BOX.h);
+      const cardW = CARD_BOX.w * fitScale;
+      const cardH = CARD_BOX.h * fitScale;
+      const cardLeft = (cw - cardW) / 2;
+      const cardTop = rect.y + (rect.h - cardH) / 2;
 
-  await drawCard(ctx, d, left, top, k, f, size === 'card');
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 60;
+      ctx.shadowOffsetY = 30;
+      ctx.translate(cardLeft, cardTop);
+      ctx.scale(fitScale, fitScale);
+      ctx.fillStyle = '#000000';
+      ctx.fill(new Path2D(OUTLINE));
+      ctx.restore();
 
-  if (size !== 'card') {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    spacing(ctx, 0);
-    ctx.font = `600 ${size === 'story' ? 30 : 24}px ${f.body}`;
-    ctx.fillText('● Made at itsfootball.club', W / 2, size === 'story' ? H - 150 : H - 26);
-  }
-
-  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Could not create the image.'))), 'image/png'));
+      await drawCard(ctx, d, cardLeft, cardTop, fitScale, f, false);
+    },
+  });
 }

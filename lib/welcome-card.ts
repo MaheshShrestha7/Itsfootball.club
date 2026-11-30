@@ -28,6 +28,21 @@ import {
   type WelcomeStyle,
 } from '@/lib/welcome-card-meta';
 
+import {
+  computeGraphicLayout,
+  createGraphicTheme,
+  defaultGraphicConfig,
+  drawFooter,
+  drawHeader,
+  legacySponsorsToGraphic,
+  loadGraphicFonts,
+  loadGraphicSponsors,
+  mergeGraphicConfig,
+  type DeepPartial,
+  type GraphicSectionConfig,
+  type GraphicSponsor,
+} from '@/lib/graphics';
+
 export type { WelcomeHeadlineId, WelcomeMemberCategory, WelcomePaletteMode, WelcomeStyle };
 
 export interface WelcomeCardInput {
@@ -57,6 +72,9 @@ export interface WelcomeCardOptions {
   /** True when photoUrl is a background-removed transparent PNG cutout */
   cutout?: boolean;
   sponsors?: CardSponsor[];
+  graphicSponsors?: GraphicSponsor[];
+  clubLink?: string;
+  sectionConfig?: DeepPartial<GraphicSectionConfig>;
 }
 
 const DISPLAY_FONT = 'Impact, "Arial Narrow", "Helvetica Neue", system-ui, sans-serif';
@@ -272,42 +290,17 @@ function drawCrestMedallion(
  * lower-tier on 0.72x tiles below up to 5/row, centred white rounded tiles under OUR SPONSORS).
  */
 function drawTieredSponsorFooter(
-  ctx: CanvasRenderingContext2D,
-  areaW: number,
-  topY: number,
-  padX: number,
-  block: ReturnType<typeof sponsorBlock> | null,
-  labelH: number,
-  maxTileW: number,
-  clubName: string,
-  light = false,
+  _ctx: CanvasRenderingContext2D,
+  _areaW: number,
+  _topY: number,
+  _padX: number,
+  _block: ReturnType<typeof sponsorBlock> | null,
+  _labelH: number,
+  _maxTileW: number,
+  _clubName: string,
+  _light = false,
 ) {
-  const rule = light ? 'rgba(10,10,14,0.18)' : 'rgba(255,255,255,0.16)';
-  const muted = light ? 'rgba(10,10,14,0.62)' : 'rgba(255,255,255,0.62)';
-  ctx.save();
-  ctx.strokeStyle = rule;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(padX, topY);
-  ctx.lineTo(areaW - padX, topY);
-  ctx.stroke();
-
-  if (block && block.rows.length) {
-    // Draw contrast-aware heading and delegate tiered white-tile placement to share-card's sponsorRow
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = muted;
-    ctx.font = `700 18px ${MONO_FONT}`;
-    ctx.fillText('O U R   S P O N S O R S', areaW / 2, topY + 24);
-    sponsorRow(ctx, block, topY, labelH, '', areaW, padX, maxTileW, SANS_FONT, SANS_FONT);
-  } else {
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 20px ${MONO_FONT}`;
-    ctx.fillStyle = muted;
-    ctx.textAlign = 'center';
-    ctx.fillText(`${clubName.toUpperCase()}  //  ITSFOOTBALL.CLUB`, areaW / 2, topY + 34, areaW - padX * 2);
-  }
-  ctx.restore();
+  // Handled by modular Bottom Section (drawFooter from lib/graphics)
 }
 
 function drawArchitecturalJersey(
@@ -461,14 +454,49 @@ export async function drawWelcomeCard(
   const isSt = format === 'story';
   const pad = 64;
 
-  // Tiered sponsor layout matching lib/share-card.ts (Platinum/Gold top row bigger, lower-tier 0.72x below)
+  const graphicSponsors = options.graphicSponsors ?? legacySponsorsToGraphic(options.sponsors);
+  const resolvedConfig = mergeGraphicConfig(
+    defaultGraphicConfig({
+      header: {
+        enabled: false, // Each of the 7 artistic welcome styles renders its own editorial top bar unless user enables modular Header override
+        showTitle: false,
+        showDivider: false,
+        surface: 'glass',
+      },
+      footer: {
+        sponsorsHeading: 'CLUB SPONSORS',
+        sponsorStyle: 'logo-tile',
+        showSponsors: graphicSponsors.length > 0,
+        showQr: false,
+        surface: 'glass-bar',
+      },
+    }),
+    options.sectionConfig,
+  );
+  const headerData = {
+    clubName: club.name,
+    clubShortName: club.short_name || undefined,
+    clubLogoUrl: club.logo_url,
+    title: member.displayName,
+    tag: getWelcomeHeadline(options.headlineId).short,
+    sponsors: graphicSponsors,
+  };
+  const footerData = {
+    sponsors: graphicSponsors,
+    clubLink: options.clubLink || `itsfootball.club/${club.slug}`,
+    clubName: club.name,
+  };
+  const modularLayout = computeGraphicLayout({ format, config: resolvedConfig, header: headerData, footer: footerData });
+  const [modularFonts, modularLoadedSponsors] = await Promise.all([
+    loadGraphicFonts(),
+    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+  ]);
+
   const spLabelH = 44;
-  const spBaseTileH = isSt ? 92 : isSq ? 64 : 76;
-  const spMaxH = isSt ? 260 : isSq ? 164 : 204;
   const spMaxTileW = isSt ? 260 : 230;
-  const spBlock = loadedSponsors.length ? sponsorBlock(loadedSponsors, spLabelH, spBaseTileH, spMaxH) : null;
-  const spBottomPad = style === 'heritage' ? 54 : 32;
-  const footerHReserve = spBlock ? spBlock.height + spBottomPad + 10 : 102;
+  // Suppress legacy sponsor block since modular Bottom Section renders full 5-tier sponsors + vector branding
+  const spBlock = null;
+  const footerHReserve = modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48;
   const footerY = h - footerHReserve;
 
   const clubShort = (club.short_name || club.name.split(/\s+/).map(s => s[0]).join('') || 'FC').slice(0, 4).toUpperCase();
@@ -1060,6 +1088,45 @@ export async function drawWelcomeCard(
     drawTieredSponsorFooter(ctx, w, footerY, 76, spBlock, spLabelH, spMaxTileW - 10, club.name, false);
     drawFilmGrain(ctx, w, h, 0.045);
   }
+
+  const modularTheme = createGraphicTheme({
+    mode: style === 'swiss' && palette.inkOnPrimary === '#0A0A0C' ? 'light' : 'dark',
+    primary: palette.primary,
+    secondary: club.secondary_color || palette.primary,
+    accent: palette.accent,
+  });
+
+  if (resolvedConfig.header.enabled) {
+    drawHeader(
+      ctx,
+      headerData,
+      modularLayout.mainSponsors,
+      resolvedConfig.header,
+      modularLayout.headerMetrics,
+      modularLayout.W,
+      modularLayout.pad,
+      modularLayout.scale,
+      modularTheme,
+      modularFonts,
+      crest,
+      modularLoadedSponsors,
+    );
+  }
+
+  drawFooter(
+    ctx,
+    footerData,
+    resolvedConfig.footer,
+    modularLayout.footerMetrics,
+    modularLayout.W,
+    modularLayout.H,
+    modularLayout.pad,
+    modularLayout.scale,
+    modularTheme,
+    modularFonts,
+    modularLoadedSponsors,
+    null,
+  );
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Could not build welcome graphic.'))), 'image/png');

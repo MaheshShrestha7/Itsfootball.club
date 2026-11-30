@@ -14,6 +14,7 @@ import {
   type PlayerCardFinish, type PlayerCardSize, type PlayerCardType, type PlayerStatKey,
 } from '@/lib/player-card';
 import { trackToolUse } from '@/lib/platform-tracking';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 
 type Foot = '' | 'R' | 'L' | 'LR';
 
@@ -220,6 +221,14 @@ export default function PlayerCardTool({ defaultPosition = 'ST', defaultFinish, 
   const labelText = state.labels[state.type] ?? '';
   const heading = state.headings[state.type] ?? '';
 
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    'tool:player-card',
+    {
+      header: { align: 'center', showDivider: false, surface: 'transparent', showMainSponsor: false },
+      footer: { showSponsors: false, showQr: false, surface: 'transparent', showTopAccent: false },
+    },
+  );
+
   const render = () => drawPlayerCard({
     type: state.type,
     detail,
@@ -241,7 +250,7 @@ export default function PlayerCardTool({ defaultPosition = 'ST', defaultFinish, 
       .filter(k => (state.stats[k] ?? '') !== '')
       .map(k => ({ short: PLAYER_STATS.find(s => s.key === k)!.short, value: state.stats[k]! })),
     photo: photo ? { src: photo, cutout: !!original, zoom: frame.zoom, x: frame.x, y: frame.y } : null,
-  }, state.size);
+  }, state.size, { sectionConfig });
 
   // Redraw the preview shortly after each change
   useEffect(() => {
@@ -254,9 +263,9 @@ export default function PlayerCardTool({ defaultPosition = 'ST', defaultFinish, 
       }).catch(() => { /* the download shows any error */ });
     }, 150);
     return () => { cancelled = true; clearTimeout(t); };
-    // render reads only state, the photo and its frame
+    // render reads only state, the photo, sectionConfig and its frame
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, photo, original, frame]);
+  }, [state, photo, original, frame, sectionConfig]);
 
   // Drag the preview to move the photo: pixels on screen become design-box units on the card
   const onDown = (e: ReactPointerEvent<HTMLImageElement>) => {
@@ -598,6 +607,19 @@ export default function PlayerCardTool({ defaultPosition = 'ST', defaultFinish, 
               ))}
             </div>
           </>
+        )}
+
+        {state.size !== 'card' && (
+          <div style={{ marginTop: '0.75rem', marginBottom: '0.75rem' }}>
+            <GraphicSectionControls
+              config={sectionConfig}
+              onChange={setSectionConfig}
+              onReset={resetSectionConfig}
+              collapsible
+              defaultOpen={false}
+              defaultTab="top"
+            />
+          </div>
         )}
 
         {/* Stays in reach at the bottom of the screen on a phone, with a thumbnail of the card */}

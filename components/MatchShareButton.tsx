@@ -2,12 +2,14 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Share2, Download, X, Copy } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { CARD_SIZES, drawMatchCard, lineupHasPositions, shareLink, type CardFormat, type CardKind, type CardOptions } from '@/lib/share-card';
 import type { Club, Match, MatchEvent } from '@/lib/supabase/types';
 import { matchPath } from '@/lib/slugs';
 import { tagLink } from '@/lib/visit-source';
 import { useClub } from '@/lib/club-context';
-import { matchCardSponsors } from '@/lib/sponsors';
+import { clubSponsorsToGraphic } from '@/lib/graphics';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import { useOneSponsor } from './GroundSponsors';
 import SocialPostButton, { type SocialPostProps } from './admin/SocialPostButton';
 import { Kaushan_Script } from 'next/font/google';
@@ -56,20 +58,41 @@ export default function MatchShareButton({ match, club, hideScore = false, event
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  // The club's sponsors on the site, biggest tier first, up to 9 (SP-F2); "Show sponsors" leaves them off
   const { sponsors } = useClub();
-  const [showSponsors, setShowSponsors] = useState(true);
-  const sponsorKey = JSON.stringify(matchCardSponsors(sponsors, club.id));
-  const cardSponsors = useMemo(() => JSON.parse(sponsorKey) as ReturnType<typeof matchCardSponsors>, [sponsorKey]);
-  // One sponsor on the Player of the Match card (a package with the "Player of the Match graphic" tick),
-  // looked up once the dialog opens: Admin, Matches has a Share button on every fixture
+  const qrWrapRef = useRef<HTMLDivElement>(null);
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(
+    `${club.id}:match`,
+    {
+      header: { showTitle: false, surface: 'transparent', showDivider: false, mainSponsorStyle: 'logo-and-name' },
+      footer: {
+        sponsorsHeading: 'CLUB SPONSORS',
+        sponsorStyle: 'logo-tile',
+        showQr: false,
+        qrCtaLine1: 'Match centre',
+        qrCtaLine2: '& live stats',
+        surface: 'glass-bar',
+      },
+    },
+  );
+  // One sponsor on the Player of the Match card (a package with the "Player of the Match graphic" tick)
   const potmSponsor = useOneSponsor(open ? club : undefined, 'potm_graphic');
+  const graphicSponsors = useMemo(() => {
+    const base = clubSponsorsToGraphic(sponsors, { clubId: club.id, max: 12 });
+    if (kind === 'motm' && potmSponsor) {
+      return [
+        { id: potmSponsor.id, name: potmSponsor.name, logoUrl: potmSponsor.logo_url, tier: 'platinum' as const, placement: 'main' as const },
+        ...base.filter(s => s.id !== potmSponsor.id),
+      ];
+    }
+    return base;
+  }, [sponsors, club.id, kind, potmSponsor]);
   const motmName = motm?.name || '';
   const motmPhoto = motm?.photo || undefined;
   const hasMotm = !!motmName && match.status === 'completed';
   const hasLineup = ((match.is_club_home ?? true) ? match.home_lineup_coords : match.away_lineup_coords)?.length;
   const onPitch = lineupHasPositions(match);
   const fileName = `${club.slug}-${kind === 'motm' ? 'player-of-the-match' : kind !== 'score' ? 'lineup' : match.status === 'completed' && !hideScore ? 'result' : 'fixture'}-${format}.png`;
+  const matchQrUrl = typeof window !== 'undefined' ? `${window.location.origin}${matchPath(club.slug, match)}` : '';
 
   // Only the goals matter here, and the caller may pass a new array on every render (a live match
   // ticks), so the graphic redraws when a goal changes, not on every render
@@ -92,17 +115,21 @@ export default function MatchShareButton({ match, club, hideScore = false, event
     setError(null);
     setImage(null);
     const card: CardKind = kind === 'motm' && !hasMotm ? 'score' : kind;
+    const qrCanvas = sectionConfig.footer.showQr ? qrWrapRef.current?.querySelector('canvas') ?? null : null;
     drawMatchCard(match, club, card, shareLink(club), card === 'motm' ? {
-      // As the free Player of the Match maker draws it: the name in a brush script, a stats line with icons
       hideScore, format, icons: true,
       motm: { name: motmName, photo: motmPhoto, line: motmLine, nameFont: motmFont.style.fontFamily },
-      ...(showSponsors && potmSponsor ? { motmSponsor: { src: potmSponsor.logo_url || undefined, name: potmSponsor.name } } : {}),
+      ...(potmSponsor ? { motmSponsor: { src: potmSponsor.logo_url || undefined, name: potmSponsor.name } } : {}),
+      graphicSponsors,
+      sectionConfig,
+      qr: qrCanvas ? { canvas: qrCanvas, url: matchQrUrl, ctaLine1: 'Match centre', ctaLine2: '& live stats' } : null,
     } : {
       hideScore, format, events: hideScore ? undefined : goals, photos,
       ...(card === 'score' && headline ? { headline } : {}),
-      // The Team list is the whole matchday squad: the starters, then the substitutes
       ...(card === 'lineup-list' ? { headline: ['MATCHDAY', 'SQUAD'] as [string, string], subs: bench } : {}),
-      ...(showSponsors && cardSponsors.length ? { sponsors: cardSponsors, sponsorsLabel: 'CLUB SPONSORS' } : {}),
+      graphicSponsors,
+      sectionConfig,
+      qr: qrCanvas ? { canvas: qrCanvas, url: matchQrUrl, ctaLine1: 'Match centre', ctaLine2: '& live stats' } : null,
     })
       .then(blob => {
         if (stale) return;
@@ -111,7 +138,7 @@ export default function MatchShareButton({ match, club, hideScore = false, event
       })
       .catch(e => !stale && setError((e as Error).message));
     return () => { stale = true; if (url) URL.revokeObjectURL(url); };
-  }, [open, kind, format, match, club, hideScore, goals, photos, bench, showSponsors, cardSponsors, hasMotm, motmName, motmPhoto, motmLine, potmSponsor, headline]);
+  }, [open, kind, format, match, club, hideScore, goals, photos, bench, sectionConfig, graphicSponsors, hasMotm, motmName, motmPhoto, motmLine, potmSponsor, headline, matchQrUrl]);
 
   const show = () => { setOpen(true); ref.current?.showModal(); };
   const hide = () => { ref.current?.close(); };
@@ -226,12 +253,22 @@ export default function MatchShareButton({ match, club, hideScore = false, event
             : <p className="text-note" role="status">Drawing your graphic…</p>}
         </div>
 
-        {(kind === 'motm' && hasMotm ? !!potmSponsor : cardSponsors.length > 0) && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', fontSize: '0.88rem', color: 'var(--text-secondary)', cursor: 'pointer', minHeight: 36 }}>
-            <input type="checkbox" checked={showSponsors} onChange={e => setShowSponsors(e.target.checked)} style={{ width: 18, height: 18 }} />
-            Show sponsors
-          </label>
-        )}
+        <div ref={qrWrapRef} style={{ display: 'none' }} aria-hidden="true">
+          {matchQrUrl && <QRCodeCanvas value={matchQrUrl} size={256} level="M" includeMargin={false} />}
+        </div>
+
+        <div style={{ marginTop: '0.75rem' }}>
+          <GraphicSectionControls
+            config={sectionConfig}
+            onChange={setSectionConfig}
+            onReset={resetSectionConfig}
+            sponsors={graphicSponsors}
+            supportsQr
+            collapsible
+            defaultOpen={false}
+            defaultTab="bottom"
+          />
+        </div>
 
         {caption !== undefined && (
           <div style={{ marginTop: '0.75rem' }}>
