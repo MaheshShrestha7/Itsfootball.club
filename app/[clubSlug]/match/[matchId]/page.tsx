@@ -11,12 +11,14 @@ import { GOAL_RIBBON_MS, GOAL_SEQUENCE_MS, GOAL_STINGER_MS, GoalSponsorRibbon, G
 import PlayerAvatar from '@/components/PlayerAvatar';
 import SponsorMarquee from '@/components/SponsorMarquee';
 import { isSponsorOnSite, topTierSponsors } from '@/lib/sponsors';
-import { titleSponsor } from '@/lib/tournament-sponsors';
+import { sponsorSize, titleSponsor } from '@/lib/tournament-sponsors';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { isSupabaseConfigured, getSupabaseClient } from '@/lib/supabase/client';
 import { isPlayerMember, type PitchPosition } from '@/lib/supabase/types';
 import { extractCrestTextColor } from '@/lib/image-color';
 import {
+  Award,
+  Calendar,
   Shield,
   Radio,
   Clock,
@@ -25,6 +27,7 @@ import {
   Settings,
   AlertCircle,
   Share2,
+  Trophy,
   Volume2,
   VolumeX,
   Sparkles,
@@ -113,7 +116,10 @@ export default function MatchCenterPage({
   const squadPlayers = allSquadPlayers.filter(p => attendingIds.has(p.id));
 
   // Club-wide partners (event-scoped sponsors belong to their event's page)
-  const matchSponsors = club ? sponsors.filter(s => s.club_id === club.id && !s.event_id && isSponsorOnSite(s)) : [];
+  const matchSponsors = useMemo(
+    () => (club ? sponsors.filter(s => s.club_id === club.id && !s.event_id && isSponsorOnSite(s)) : []),
+    [club, sponsors],
+  );
 
   // Man of the Match, resolved from the verified audit ledger for this fixture
   const motmLog = match ? activityLogs.find(l => l.event_type === 'match_motm' && l.reference_id === match.id) : undefined;
@@ -174,6 +180,47 @@ export default function MatchCenterPage({
   const mainSponsor = useMemo(() => titleSponsor(tournamentSponsors), [tournamentSponsors]);
   const mainSponsorRef = useRef(mainSponsor);
   mainSponsorRef.current = mainSponsor;
+
+  // Pitchside scrolling partner ticker: prefer active tournament sponsors, else fall back to club-wide partners
+  const boardPartners = useMemo(() => {
+    const activeCup = tournamentSponsors
+      .filter(s => s.is_active)
+      .slice()
+      .sort((a, b) => {
+        const rank = (s: typeof a) => {
+          if (s.placement === 'title') return 0;
+          const sz = sponsorSize(s);
+          return sz === 'platinum' ? 1 : sz === 'gold' ? 2 : sz === 'silver' ? 3 : 4;
+        };
+        const dr = rank(a) - rank(b);
+        return dr !== 0 ? dr : a.display_order - b.display_order;
+      });
+    if (activeCup.length > 0) {
+      return {
+        label: 'Cup partners',
+        items: activeCup.map(s => ({
+          id: s.id,
+          name: s.name,
+          logoUrl: s.logo_url || undefined,
+          websiteUrl: s.website_url || undefined,
+          tier: s.placement === 'title' ? 'Official Partner' : sponsorSize(s) === 'platinum' ? 'Platinum' : sponsorSize(s) === 'gold' ? 'Gold' : undefined,
+        })),
+      };
+    }
+    if (matchSponsors.length > 0) {
+      return {
+        label: 'Club partners',
+        items: matchSponsors.map(s => ({
+          id: s.id,
+          name: s.name,
+          logoUrl: s.logo_url || undefined,
+          websiteUrl: s.website_url || undefined,
+          tier: s.label?.trim() || (s.tier === 'platinum' ? 'Principal' : s.tier === 'gold' ? 'Gold' : undefined),
+        })),
+      };
+    }
+    return { label: '', items: [] as { id: string; name: string; logoUrl?: string; websiteUrl?: string; tier?: string }[] };
+  }, [tournamentSponsors, matchSponsors]);
 
   // Latest goal event per side so the settled sponsor ribbon can credit the scorer when available
   const latestGoalBySideRef = useRef<Partial<Record<Side, { scorer?: string; minuteLabel: string }>>>({});
@@ -485,7 +532,6 @@ export default function MatchCenterPage({
             ? <><span className="team-name-full">{name}</span><span className="team-name-short">{side === 'home' ? homeShort : awayShort}</span></>
             : name}
         </span>
-        <span className="stb-bar" aria-hidden="true" />
       </span>
     );
   };
@@ -603,15 +649,21 @@ export default function MatchCenterPage({
           )}
 
           <div className="stb-top">
-            <span className="stb-comp">
-              {reportCup ? (
-                <Link href={`/${resolvedParams.clubSlug}/events/${reportCup.id}`}>{competition || reportCup.title}</Link>
-              ) : competition}
-              {ownTitle && <span>{competition || reportCup ? ', ' : ''}{ownTitle}</span>}
+            <span className="stb-top-comp">
+              <Trophy size={13} aria-hidden="true" className="stb-top-ico is-gold" />
+              <span>
+                {reportCup ? (
+                  <Link href={`/${resolvedParams.clubSlug}/events/${reportCup.id}`}>{competition || reportCup.title}</Link>
+                ) : competition}
+                {ownTitle && <span className="stb-top-stage">{competition || reportCup ? ' · ' : ''}{ownTitle}</span>}
+              </span>
             </span>
-            <span>
-              <LocalTime value={kickoffIso(match, clubTimeZone(club))} options={{ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }} />
-              {match.match_time && <>, <LocalTime value={kickoffIso(match, clubTimeZone(club))} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></>}
+            <span className="stb-top-date">
+              <Calendar size={13} aria-hidden="true" className="stb-top-ico" />
+              <span>
+                <LocalTime value={kickoffIso(match, clubTimeZone(club))} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />
+                {match.match_time && <> · <LocalTime value={kickoffIso(match, clubTimeZone(club))} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></>}
+              </span>
             </span>
           </div>
 
@@ -643,7 +695,7 @@ export default function MatchCenterPage({
                 )}
                 <span className={`stb-state${match.status === 'live' ? ' is-live' : ''}`}>
                   {match.status === 'live' ? (
-                    <span>{match.is_paused ? 'Paused' : 'Live'} <LiveMinute match={match} />&apos;{match.added_time > 0 && ` +${match.added_time}`}</span>
+                    <span>{match.is_paused ? 'Paused' : 'Live'} · <LiveMinute match={match} />&apos;{match.added_time > 0 && ` +${match.added_time}`}</span>
                   ) : match.status === 'halftime' ? 'Half-time'
                     : match.status === 'upcoming' ? 'Kick-off'
                     : match.status === 'postponed' ? 'New date to come'
@@ -680,19 +732,70 @@ export default function MatchCenterPage({
               {(ground || match.venue) && (
                 <div>
                   <dt className="sr-only">Ground</dt>
-                  <MapPin size={15} aria-hidden="true" />
-                  <dd>{ground ? <Link href={groundPath(ground)}>{ground.name}</Link> : match.venue}{match.pitch_label ? `, ${match.pitch_label}` : ''}</dd>
+                  <MapPin size={14} aria-hidden="true" />
+                  <dd>{ground ? <Link href={groundPath(ground)}>{ground.name}</Link> : match.venue}{match.pitch_label ? ` · ${match.pitch_label}` : ''}</dd>
                 </div>
               )}
               {(validHalfMinutes(match.half_minutes) !== null || (match.match_format && match.match_format !== '11v11')) && (
                 <div>
                   <dt className="sr-only">Length</dt>
-                  <Clock size={15} aria-hidden="true" />
-                  <dd>{lengthLabel(match)}{match.match_format && match.match_format !== '11v11' ? `, ${match.match_format.replace(/v\d+$/, '-a-side')}` : ''}</dd>
+                  <Clock size={14} aria-hidden="true" />
+                  <dd>{lengthLabel(match)}{match.match_format && match.match_format !== '11v11' ? ` · ${match.match_format.replace(/v\d+$/, '-a-side')}` : ''}</dd>
                 </div>
               )}
             </dl>
           )}
+
+          {boardPartners.items.length > 0 && (() => {
+            const repeat = boardPartners.items.length <= 2 ? 4 : 2;
+            const looped = Array.from({ length: repeat }, () => boardPartners.items).flat();
+            return (
+              <div className="stb-ticker" aria-label={boardPartners.label}>
+                <span className="stb-ticker-label">
+                  <Award size={12} aria-hidden="true" className="stb-ticker-ico" />
+                  <span>{boardPartners.label}</span>
+                </span>
+                <div className="stb-ticker-marquee">
+                  <div className="stb-ticker-track">
+                    {looped.map((partner, idx) => {
+                      const initials = partner.name.split(/\s+/).filter(Boolean).slice(0, 3).map(w => w[0]).join('').toUpperCase();
+                      const inner = (
+                        <>
+                          <span className="stb-ticker-logo">
+                            {partner.logoUrl ? (
+                              <img src={partner.logoUrl} alt="" loading="lazy" decoding="async" />
+                            ) : (
+                              <span className="stb-ticker-badge">{initials}</span>
+                            )}
+                          </span>
+                          <span className="stb-ticker-name">{partner.name}</span>
+                          {partner.tier && <span className="stb-ticker-tier">{partner.tier}</span>}
+                        </>
+                      );
+                      const isDup = idx >= boardPartners.items.length;
+                      return partner.websiteUrl ? (
+                        <a
+                          key={`${partner.id}-${idx}`}
+                          href={partner.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="stb-ticker-item"
+                          tabIndex={isDup ? -1 : undefined}
+                          aria-hidden={isDup || undefined}
+                        >
+                          {inner}
+                        </a>
+                      ) : (
+                        <span key={`${partner.id}-${idx}`} className="stb-ticker-item" aria-hidden={isDup || undefined}>
+                          {inner}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </section>
 
         {/* Directions, parking and wet weather from the ground guide, before and during the match */}
