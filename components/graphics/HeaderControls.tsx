@@ -31,8 +31,8 @@ function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
         {label}
       </span>
       <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
@@ -46,14 +46,14 @@ function Segmented<T extends string>({
               onClick={() => onChange(o.id)}
               style={{
                 flex: '1 1 auto',
-                padding: '0.32rem 0.5rem',
+                padding: '0.36rem 0.52rem',
                 borderRadius: 8,
-                fontSize: '0.74rem',
+                fontSize: '0.75rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                border: `1px solid ${active ? 'var(--c-green, #10B981)' : 'var(--border-subtle, rgba(148,163,184,0.28))'}`,
-                background: active ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                border: `1px solid ${active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--border-subtle, rgba(15, 23, 42, 0.14))'}`,
+                background: active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--bg-surface, transparent)',
+                color: active ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-secondary)',
               }}
             >
               {o.label}
@@ -68,7 +68,7 @@ function Segmented<T extends string>({
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 15, height: 15, accentColor: 'var(--c-green, #10B981)' }} />
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 15, height: 15, accentColor: 'var(--club-primary, var(--c-green, #10B981))' }} />
       <span>{label}</span>
     </label>
   );

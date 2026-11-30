@@ -113,7 +113,13 @@ export default function SponsorThanksPoster({ club, onClose }: {
           {rows.map(row => (
             <div key={row.tier} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.7rem' }}>
               {row.list.map(sp => (
-                <PrintSponsorTile key={sp.id} name={sp.name} logoUrl={sp.logo_url} {...(TILE[sp.tier] || TILE.grassroots)} />
+                <PrintSponsorTile
+                  key={sp.id}
+                  name={sp.name}
+                  logoUrl={sp.logo_url}
+                  showName={sectionConfig.footer.showSponsorName}
+                  {...(TILE[sp.tier] || TILE.grassroots)}
+                />
               ))}
             </div>
           ))}

@@ -70,9 +70,10 @@ export function GraphicSectionControls({
   return (
     <div
       style={{
-        border: '1px solid var(--border-subtle, rgba(148,163,184,0.22))',
+        border: '1px solid var(--border-medium, rgba(15, 23, 42, 0.14))',
         borderRadius: 12,
-        background: 'var(--bg-elevated, rgba(15, 23, 42, 0.35))',
+        background: 'var(--bg-surface-elevated, var(--bg-surface, #FFFFFF))',
+        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
         overflow: 'hidden',
       }}
     >
@@ -82,8 +83,8 @@ export function GraphicSectionControls({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0.55rem 0.75rem',
-          borderBottom: open ? '1px solid var(--border-subtle, rgba(148,163,184,0.18))' : 'none',
+          padding: '0.6rem 0.8rem',
+          borderBottom: open ? '1px solid var(--border-subtle, rgba(15, 23, 42, 0.1))' : 'none',
           gap: '0.5rem',
         }}
       >
@@ -93,21 +94,21 @@ export function GraphicSectionControls({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.4rem',
+            gap: '0.45rem',
             background: 'transparent',
             border: 'none',
             padding: 0,
             color: 'var(--text-primary)',
             fontWeight: 800,
-            fontSize: '0.8rem',
+            fontSize: '0.82rem',
             cursor: collapsible ? 'pointer' : 'default',
           }}
         >
-          <SlidersHorizontal size={14} aria-hidden="true" style={{ color: 'var(--c-green, #10B981)' }} />
+          <SlidersHorizontal size={14} aria-hidden="true" style={{ color: 'var(--club-primary, var(--c-green, #10B981))' }} />
           <span>Graphic Sections</span>
           {collapsible && (
             <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              ({open ? 'Hide' : 'Customise Top · Content · Bottom'})
+              ({open ? 'Hide' : 'Top · Content · Bottom'})
             </span>
           )}
         </button>
@@ -121,10 +122,10 @@ export function GraphicSectionControls({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.3rem',
-              background: 'transparent',
-              border: 'none',
-              padding: '0.2rem 0.4rem',
-              borderRadius: 6,
+              background: 'var(--bg-pitch, rgba(15, 23, 42, 0.05))',
+              border: '1px solid var(--border-subtle, rgba(15, 23, 42, 0.1))',
+              padding: '0.24rem 0.5rem',
+              borderRadius: 7,
               color: 'var(--text-secondary)',
               fontSize: '0.72rem',
               fontWeight: 700,
@@ -139,62 +140,79 @@ export function GraphicSectionControls({
 
       {open && (
         <>
-          {/* 3-Section Tabs */}
-          <div
-            role="tablist"
-            aria-label="Graphic section controls"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '0.25rem',
-              padding: '0.45rem 0.55rem',
-              background: 'rgba(0, 0, 0, 0.12)',
-              borderBottom: '1px solid var(--border-subtle, rgba(148,163,184,0.16))',
-            }}
-          >
-            {tabs.map(t => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(t.id)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    padding: '0.42rem 0.4rem',
-                    borderRadius: 8,
-                    border: `1px solid ${active ? 'var(--c-green, #10B981)' : 'transparent'}`,
-                    background: active ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {t.icon}
-                  <span>{t.label}</span>
-                  {t.badge && (
+          {/* 3-Section Segmented Tabs */}
+          <div style={{ padding: '0.6rem 0.75rem 0' }}>
+            <div
+              role="tablist"
+              aria-label="Graphic section controls"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '0.25rem',
+                padding: '0.25rem',
+                borderRadius: 10,
+                background: 'var(--bg-pitch, rgba(15, 23, 42, 0.05))',
+                border: '1px solid var(--border-subtle, rgba(15, 23, 42, 0.1))',
+              }}
+            >
+              {tabs.map(t => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(t.id)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.12rem',
+                      padding: '0.42rem 0.3rem',
+                      borderRadius: 8,
+                      border: `1px solid ${active ? 'var(--club-primary, var(--c-green, #10B981))' : 'transparent'}`,
+                      background: active ? 'var(--club-primary, var(--c-green, #10B981))' : 'transparent',
+                      color: active ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-secondary)',
+                      boxShadow: active ? '0 1px 3px rgba(0, 0, 0, 0.14)' : 'none',
+                      cursor: 'pointer',
+                      minWidth: 0,
+                      transition: 'background 0.15s ease, color 0.15s ease',
+                    }}
+                  >
                     <span
                       style={{
-                        fontSize: '0.65rem',
-                        fontWeight: 700,
-                        padding: '0.08rem 0.35rem',
-                        borderRadius: 999,
-                        background: active ? 'rgba(16,185,129,0.22)' : 'rgba(148,163,184,0.16)',
-                        color: active ? 'var(--c-green, #10B981)' : 'var(--text-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        lineHeight: 1.15,
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {t.badge}
+                      {t.icon}
+                      <span>{t.label}</span>
                     </span>
-                  )}
-                </button>
-              );
-            })}
+                    <span
+                      style={{
+                        fontSize: '0.64rem',
+                        fontWeight: 700,
+                        lineHeight: 1.1,
+                        opacity: active ? 0.9 : 0.72,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        maxWidth: '100%',
+                      }}
+                    >
+                      {t.badge || 'Body'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Active Section Panel */}
@@ -217,11 +235,11 @@ export function GraphicSectionControls({
                     gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
                     gap: '0.5rem',
                     paddingTop: contentControls ? '0.55rem' : 0,
-                    borderTop: contentControls ? '1px solid var(--border-subtle, rgba(148,163,184,0.18))' : 'none',
+                    borderTop: contentControls ? '1px solid var(--border-subtle, rgba(15, 23, 42, 0.1))' : 'none',
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
                       Content spacing
                     </span>
                     <div style={{ display: 'flex', gap: '0.25rem' }}>
@@ -235,14 +253,14 @@ export function GraphicSectionControls({
                             onClick={() => onChange({ ...config, content: { ...config.content, density: d } })}
                             style={{
                               flex: 1,
-                              padding: '0.3rem 0.35rem',
+                              padding: '0.34rem 0.4rem',
                               borderRadius: 8,
-                              fontSize: '0.72rem',
+                              fontSize: '0.74rem',
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: `1px solid ${active ? 'var(--c-green, #10B981)' : 'var(--border-subtle, rgba(148,163,184,0.28))'}`,
-                              background: active ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                              color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                              border: `1px solid ${active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--border-subtle, rgba(15, 23, 42, 0.14))'}`,
+                              background: active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--bg-surface, transparent)',
+                              color: active ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-secondary)',
                             }}
                           >
                             {d === 'compact' ? 'Tight' : d === 'balanced' ? 'Normal' : 'Airy'}
@@ -252,9 +270,9 @@ export function GraphicSectionControls({
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
-                      Vertical align
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                      Vertical position
                     </span>
                     <div style={{ display: 'flex', gap: '0.25rem' }}>
                       {(['top', 'center', 'stretch'] as ContentAlignOption[]).map(a => {
@@ -267,14 +285,14 @@ export function GraphicSectionControls({
                             onClick={() => onChange({ ...config, content: { ...config.content, verticalAlign: a } })}
                             style={{
                               flex: 1,
-                              padding: '0.3rem 0.35rem',
+                              padding: '0.34rem 0.4rem',
                               borderRadius: 8,
-                              fontSize: '0.72rem',
+                              fontSize: '0.74rem',
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: `1px solid ${active ? 'var(--c-green, #10B981)' : 'var(--border-subtle, rgba(148,163,184,0.28))'}`,
-                              background: active ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                              color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                              border: `1px solid ${active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--border-subtle, rgba(15, 23, 42, 0.14))'}`,
+                              background: active ? 'var(--club-primary, var(--c-green, #10B981))' : 'var(--bg-surface, transparent)',
+                              color: active ? 'var(--text-on-primary, #FFFFFF)' : 'var(--text-secondary)',
                             }}
                           >
                             {a === 'top' ? 'Top' : a === 'center' ? 'Center' : 'Fill'}
