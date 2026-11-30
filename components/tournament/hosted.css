@@ -1286,19 +1286,29 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tg-head p { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
 .tg-body {
   display: grid;
-  grid-template-columns: 350px 1fr;
+  grid-template-columns: 350px minmax(0, 1fr);
   gap: 1.15rem;
   padding: 1rem 1.25rem 1.25rem;
   overflow-y: auto;
+  overflow-x: hidden;
   align-items: start;
 }
 @media (max-width: 840px) {
-  .tg-body { grid-template-columns: 1fr; }
+  .tg-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.85rem 1rem 1rem;
+  }
 }
 .tg-controls {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.tg-controls > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .tg-sec-lbl {
   font-size: 0.7rem;
@@ -1403,10 +1413,14 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .tg-select {
+  flex: 1;
   width: 100%;
   min-width: 0;
+  max-width: 100%;
   padding: 0.48rem 0.65rem;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
@@ -1415,6 +1429,8 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tg-select:focus {
   outline: none;
@@ -1425,7 +1441,9 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 0.6rem;
+  min-width: 0;
 }
+.tg-select-row > * { min-width: 0; }
 .tg-photo-box {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -1434,6 +1452,9 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .tg-slider-row {
   display: flex;
@@ -1443,16 +1464,19 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
   color: var(--text-secondary);
 }
 .tg-slider-row input { flex: 1; accent-color: var(--club-primary); }
-.tg-toggles { display: flex; flex-direction: column; gap: 0.45rem; }
+.tg-toggles { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
 .tg-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.8rem;
   color: var(--text-primary);
   cursor: pointer;
+  min-width: 0;
 }
-.tg-toggle input { width: 16px; height: 16px; accent-color: var(--club-primary); }
+.tg-toggle span { min-width: 0; overflow-wrap: anywhere; }
+.tg-toggle input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--club-primary); }
 .tg-actions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
