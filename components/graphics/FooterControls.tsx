@@ -136,6 +136,32 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
                     onChange={sponsorStyle => patch({ sponsorStyle })}
                   />
 
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                        Sponsors cover area
+                      </span>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
+                        {Math.round(value.sponsorsCoverPct ?? 24)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={55}
+                      step={1}
+                      value={value.sponsorsCoverPct ?? 24}
+                      onChange={e => patch({ sponsorsCoverPct: Number(e.target.value) })}
+                      aria-label="Sponsors section cover percentage"
+                      style={{ width: '100%', accentColor: 'var(--club-primary, var(--c-green, #10B981))', cursor: 'pointer' }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                      <span>10%</span>
+                      <span>24% default</span>
+                      <span>55%</span>
+                    </div>
+                  </div>
+
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem' }}>
                     <Segmented<TierCurveOption>
                       label="Tier sizing"

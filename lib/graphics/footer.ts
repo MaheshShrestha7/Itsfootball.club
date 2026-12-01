@@ -53,10 +53,10 @@ export function measureFooter(
   const contentW = W - pad * 2;
   const qrMetrics = measureQrBlock(config, scale, hasQr);
 
-  // Sponsors use 100% of full width, capped cleanly so Content always stays generous even on 1:1 square
-  const isSquare = Math.abs(W - H) < 40;
+  // Sponsors use 100% of full width, with configurable vertical cover % (10%–55%, default 24%)
   const isStory = H / W >= 1.65;
-  const maxSponsorH = Math.round(H * (isSquare ? 0.165 : isStory ? 0.22 : 0.20));
+  const coverPct = Math.max(10, Math.min(55, config.sponsorsCoverPct ?? 24));
+  const maxSponsorH = Math.round(H * (coverPct / 100));
 
   const sponsorPlan = config.showSponsors
     ? layoutTieredSponsors(footerSponsors, {
