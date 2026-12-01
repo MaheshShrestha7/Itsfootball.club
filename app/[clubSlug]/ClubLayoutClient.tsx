@@ -1,7 +1,7 @@
 'use client';
 
 import { Skeleton } from '@/components/Skeleton';
-import React, { use, useEffect } from 'react';
+import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClub } from '@/lib/club-context';
@@ -11,6 +11,19 @@ import ClubTabBar from '@/components/ClubTabBar';
 import { hexToRgb, evaluateColorContrast, clubInkVars } from '@/lib/theme-utils';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { featureClosingPath } from '@/lib/club-features';
+import { isPrivateClub } from '@/lib/public-tournaments';
+import { useAuth } from '@/lib/auth-context';
+import { getSupabaseClient } from '@/lib/supabase/client';
+import { DEFAULT_CREST } from '@/lib/crest';
+
+// Pages of a private club that visitors can still open: signing in and joining, the club's own admin
+// (which checks access itself), and links handed to one person (payments, tickets, passes, scorers,
+// tournament entries, friendly invites, a sponsor's invoice). Everything else shows the private page.
+const OPEN_WHEN_PRIVATE = ['member', 'account', 'admin', 'pay', 'tickets', 'verify', 'score', 'tournament-entry', 'friendly'];
+const openWhenPrivate = (rest: string) => {
+  const parts = rest.split('/').filter(Boolean);
+  return OPEN_WHEN_PRIVATE.includes(parts[0]) || (parts[0] === 'sponsor' && parts.length > 1);
+};
 
 export default function ClubLayoutClient({
   children,
@@ -30,6 +43,23 @@ export default function ClubLayoutClient({
     clubs.find(c => c.slug.toLowerCase() === resolvedParams.clubSlug.toLowerCase());
   // Wait for the first load from Supabase before declaring a club missing
   const finishedLoading = isHydrated && syncStatus.phase !== 'loading';
+
+  // A club hidden from public view (Mission Control): only its members, guardians, admins and platform admins see it
+  const isPrivate = isPrivateClub(club);
+  const { user, isLoading: authLoading, getUserRoleForClub, hasClubAdminAccess, isPlatformAdmin } = useAuth();
+  const knownToClub = !!club && (!!getUserRoleForClub(club.id) || hasClubAdminAccess(club.id) || isPlatformAdmin);
+  // Guardians of a junior member have no role of their own; undefined while the check runs
+  const [guardianOf, setGuardianOf] = useState<{ key: string; ok: boolean } | null>(null);
+  const guardianKey = isPrivate && user && club && !knownToClub ? `${user.id}:${club.id}` : '';
+  useEffect(() => {
+    const db = getSupabaseClient();
+    if (!guardianKey || !db || !club) return;
+    let cancelled = false;
+    db.rpc('is_active_club_member', { p_club_id: club.id })
+      .then(({ data }) => { if (!cancelled) setGuardianOf({ key: guardianKey, ok: data === true }); }, () => { if (!cancelled) setGuardianOf({ key: guardianKey, ok: false }); });
+    return () => { cancelled = true; };
+  }, [guardianKey, club]);
+  const guardianOk = guardianKey ? (guardianOf?.key === guardianKey ? guardianOf.ok : undefined) : false;
 
   // Track real public page visits for live club analytics
   useEffect(() => {
@@ -89,6 +119,32 @@ export default function ClubLayoutClient({
   // On a club's own domain the path has no /{club} in front
   const rest = path === `/${club.slug}` || path.startsWith(`/${club.slug}/`) ? path.slice(club.slug.length + 1) : path;
   const closedBy = isAdmin || /^\/admin(\/|$)/.test(rest) ? null : featureClosingPath(club, rest);
+
+  if (isPrivate && !openWhenPrivate(rest) && !knownToClub) {
+    const checking = authLoading || guardianOk === undefined;
+    if (checking || !guardianOk) {
+      return (
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem' }}>
+          {checking ? (
+            <div role="status" style={{ width: 'min(320px, 80vw)' }}>
+              <span className="sr-only">Loading</span>
+              <Skeleton style={{ height: 12 }} />
+            </div>
+          ) : (
+            <div className="glass-panel" style={{ maxWidth: 440, width: '100%', padding: '2rem 1.5rem', textAlign: 'center' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={club.logo_url || DEFAULT_CREST} alt="" width={72} height={72} style={{ objectFit: 'contain', marginBottom: '1rem' }} />
+              <h1 style={{ fontSize: '1.5rem', fontWeight: 900, marginBottom: '0.5rem' }}>{club.name}</h1>
+              <p className="text-muted" style={{ marginBottom: '1.5rem' }}>
+                {user ? 'This club\'s site is private. Your account isn\'t a member of this club yet.' : 'This club\'s site is private. Members can sign in to see it.'}
+              </p>
+              <Link href={`/${club.slug}/member`} className="btn btn-primary">{user ? 'Go to the members page' : 'Member sign in'}</Link>
+            </div>
+          )}
+        </div>
+      );
+    }
+  }
 
   return (
     <div

@@ -22,12 +22,21 @@ export function isEventClub(club: WithConfig): boolean {
   return !!config && typeof config === 'object' && (config as { kind?: unknown }).kind === 'event';
 }
 
-/** A hidden test club (config.hidden, Mission Control's "Test club" switch): its pages work by direct link
- *  but it stays out of club lists, the sitemap, search engines and the grounds directory */
-export function isHiddenClub(club: WithConfig): boolean {
+const configFlag = (club: WithConfig, key: 'hidden' | 'private') => {
   const config = club?.config;
-  return !!config && typeof config === 'object' && (config as { hidden?: unknown }).hidden === true;
-}
+  return !!config && typeof config === 'object' && (config as Record<string, unknown>)[key] === true;
+};
+
+/** A private club (config.private, Mission Control's "Hide from public" switch): only its members, admins and
+ *  platform admins see its site; visitors get a "private club" page. Also counts as hidden (below). */
+export const isPrivateClub = (club: WithConfig) => configFlag(club, 'private');
+
+/** A hidden test club (config.hidden, Mission Control's "Test club" switch) or a private club: it stays out of
+ *  club lists, the sitemap, search engines and the grounds directory. A test club still opens by direct link. */
+export const isHiddenClub = (club: WithConfig) => configFlag(club, 'hidden') || isPrivateClub(club);
+
+/** Only the "Test club" switch itself (config.hidden), for that switch in Mission Control */
+export const isTestClub = (club: WithConfig) => configFlag(club, 'hidden');
 
 /** Clubs shown in directories, menus and the sitemap */
 export const isListedClub = (club: WithConfig) => !isEventClub(club) && !isHiddenClub(club);

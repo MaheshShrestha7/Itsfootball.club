@@ -11,7 +11,7 @@ import PopupPanel from '@/components/PopupPanel';
 import { Crest } from '@/components/admin/platform/McArt';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { platformApi, useCanChange } from '@/components/admin/platform/api';
-import { isHiddenClub } from '@/lib/public-tournaments';
+import { isPrivateClub, isTestClub } from '@/lib/public-tournaments';
 import { CLUB_FEATURES, CLUBSCORE_FEATURE, SCORE_BY_CHAT_FEATURE, featuresOff, type ClubFeatureKey } from '@/lib/club-features';
 import { notify } from '@/components/ConfirmDialog';
 import { X, Mail, Users, ExternalLink, Shield, Link2, Check } from 'lucide-react';
@@ -54,8 +54,8 @@ export default function ClubDetailDrawer({
     client.from('platform_home_demo').select('club_id').maybeSingle()
       .then(({ data, error }) => setDemoId(error ? 'missing' : (data?.club_id as string | null) ?? null));
   }, [club]);
-  // The "Test club" switch: clubs.config.hidden (undefined while loading)
-  const [hiddenFor, setHiddenFor] = React.useState<{ id: string; hidden: boolean } | null>(null);
+  // The "Test club" switch (clubs.config.hidden) and the "Hide from public" switch (clubs.config.private)
+  const [hiddenFor, setHiddenFor] = React.useState<{ id: string; hidden: boolean; private: boolean } | null>(null);
   const [hiddenSaving, setHiddenSaving] = React.useState(false);
   // The club's Features switches: clubs.config.features_off, the same list as its Admin -> Features page
   const [offFor, setOffFor] = React.useState<{ id: string; off: ClubFeatureKey[] } | null>(null);
@@ -69,7 +69,7 @@ export default function ClubDetailDrawer({
     if (!client || !club) return;
     client.from('clubs').select('config').eq('id', club.id).maybeSingle()
       .then(({ data }) => {
-        setHiddenFor({ id: club.id, hidden: isHiddenClub(data) });
+        setHiddenFor({ id: club.id, hidden: isTestClub(data), private: isPrivateClub(data) });
         setOffFor({ id: club.id, off: featuresOff(data) });
       });
     client.from('clubscore_rules').select('is_active').eq('club_id', club.id).limit(1).maybeSingle()
@@ -78,6 +78,7 @@ export default function ClubDetailDrawer({
       .then(res => { if (!res.error) setChatFor({ id: club.id, on: !!res.clubs?.find(c => c.club_id === club.id)?.scoring_enabled }); });
   }, [club]);
   const hidden = club && hiddenFor?.id === club.id ? hiddenFor.hidden : undefined;
+  const isPrivate = club && hiddenFor?.id === club.id ? hiddenFor.private : undefined;
   const off = club && offFor?.id === club.id ? offFor.off : undefined;
   const scoreOn = club && scoreFor?.id === club.id ? scoreFor.on : undefined;
   const chatOn = club && chatFor?.id === club.id ? chatFor.on : undefined;
@@ -107,9 +108,20 @@ export default function ClubDetailDrawer({
     const res = await platformApi<{ hidden?: boolean }>('clubs', { action: 'hidden', clubId: club.id, hidden: !hidden });
     setHiddenSaving(false);
     if (res.error) return showToast(res.error);
-    setHiddenFor({ id: club.id, hidden: !!res.hidden });
+    setHiddenFor({ id: club.id, hidden: !!res.hidden, private: !!isPrivate });
     showToast(res.hidden
       ? `${club.name} is now a hidden test club. Lists and search drop it within a few minutes; direct links still work.`
+      : `${club.name} is public again. It shows in club lists and search within a few minutes.`);
+  };
+
+  const togglePrivate = async () => {
+    setHiddenSaving(true);
+    const res = await platformApi<{ private?: boolean }>('clubs', { action: 'private', clubId: club.id, private: !isPrivate });
+    setHiddenSaving(false);
+    if (res.error) return showToast(res.error);
+    setHiddenFor({ id: club.id, hidden: !!hidden, private: !!res.private });
+    showToast(res.private
+      ? `${club.name} is hidden from the public. Visitors see a private club page; members and admins still sign in as normal.`
       : `${club.name} is public again. It shows in club lists and search within a few minutes.`);
   };
 
@@ -164,7 +176,7 @@ export default function ClubDetailDrawer({
           <div className="mc-cp-top">
             <Crest logoUrl={club.logo_url} label={club.short_name} color={club.primary_color} />
             <div className="who">
-              <h2>{club.name} <span className={`mc-flag ${status.tone}`}>{status.label}</span>{hidden && <span className="mc-flag">Test club</span>}</h2>
+              <h2>{club.name} <span className={`mc-flag ${status.tone}`}>{status.label}</span>{isPrivate && <span className="mc-flag">Hidden from public</span>}{hidden && <span className="mc-flag">Test club</span>}</h2>
               <small title={`itsfootball.club/${club.slug}`}>itsfootball.club/{club.slug}</small>
             </div>
             <button type="button" className="mc-icon-btn" onClick={copyLink} aria-label="Copy a link to this panel" title="Copy a link to this panel">
@@ -235,7 +247,20 @@ export default function ClubDetailDrawer({
                 </ul>
               </section>
             )}
-            {hidden !== undefined && (
+            {isPrivate !== undefined && (
+              <section className="mc-cp-sec" aria-labelledby="mc-cp-private">
+                <h3 id="mc-cp-private">Public view</h3>
+                <p className="mc-muted" style={{ marginBottom: 10 }}>
+                  {isPrivate
+                    ? 'Hidden from the public. Visitors and search engines see a "private club" page instead of the site. Members, guardians and club admins sign in and use it as normal.'
+                    : 'Anyone can see this club\'s site. Hide it to show the site only to signed-in members and club admins. Payment, ticket, sponsor and scorer links keep working.'}
+                </p>
+                <button type="button" className="mc-pill-btn ghost" disabled={hiddenSaving} onClick={togglePrivate}>
+                  {hiddenSaving ? 'Saving…' : isPrivate ? 'Show to the public' : 'Hide from public view'}
+                </button>
+              </section>
+            )}
+            {hidden !== undefined && !isPrivate && (
               <section className="mc-cp-sec" aria-labelledby="mc-cp-test">
                 <h3 id="mc-cp-test">Test club</h3>
                 <p className="mc-muted" style={{ marginBottom: 10 }}>

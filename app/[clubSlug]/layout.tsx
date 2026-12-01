@@ -6,7 +6,7 @@ import { clubExists } from '@/lib/supabase/server-data';
 import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
 import { findClubBySlug, newsMissing, resolveMatchParam } from '@/lib/supabase/club-lookup';
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
-import { isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
+import { isEventClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
 import ClubLayoutClient from './ClubLayoutClient';
 
 // The club home page. Every child route sets its own metadata, so this only ever applies to /[clubSlug].
@@ -92,7 +92,8 @@ export default async function ClubLayout({
 
   return (
     <>
-      {schema}
+      {/* A club hidden from public view keeps its details out of the HTML crawlers read */}
+      {isPrivateClub(lookup) ? null : schema}
       <ClubLayoutClient params={params} fallback={fallback}>{children}</ClubLayoutClient>
     </>
   );
