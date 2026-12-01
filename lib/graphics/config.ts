@@ -35,6 +35,8 @@ export interface HeaderSectionConfig {
   mainSponsorIds: string[];
   mainSponsorStyle: MainSponsorStyle;
   mainSponsorScale: LogoSizeOption;
+  /** Target % of total graphic area covered by main (presenting) sponsor logo (2–10%, default 5%) */
+  mainSponsorCoverPct: number;
   surface: HeaderSurfaceOption;
   showDivider: boolean;
 }
@@ -84,6 +86,7 @@ export type DeepPartial<T> = {
 };
 
 export const DEFAULT_VISIBLE_TIERS: Record<SponsorTierLevel, boolean> = {
+  presenting: true,
   platinum: true,
   gold: true,
   silver: true,
@@ -111,6 +114,7 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       mainSponsorIds: [],
       mainSponsorStyle: 'presents',
       mainSponsorScale: 'md',
+      mainSponsorCoverPct: 5,
       surface: 'transparent',
       showDivider: true,
     },
@@ -130,7 +134,7 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       excludedSponsorIds: [],
       showTierLabels: true,
       showTierRails: true,
-      excludeMainSponsors: true,
+      excludeMainSponsors: false,
       showQr: true,
       qrSize: 'md',
       qrPosition: 'right',

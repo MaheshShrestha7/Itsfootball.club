@@ -68,11 +68,11 @@ export function measureFooter(
     : { rows: [], headingH: 0, gapX: 0, gapY: 0, totalH: 0, compression: 1 };
 
   const sponsorsH = sponsorPlan.rows.length > 0 ? sponsorPlan.totalH : 0;
-  const topPad = sponsorsH > 0 ? Math.round(18 * scale) : Math.round(14 * scale);
-  const brandMinH = Math.round((config.brandStyle === 'compact' ? 32 : 42) * scale);
+  const topPad = sponsorsH > 0 ? Math.round(14 * scale) : Math.round(10 * scale);
+  const brandMinH = Math.round((config.brandStyle === 'compact' ? 28 : 34) * scale);
   const bottomStripH = qrMetrics.enabled ? Math.max(qrMetrics.totalH, brandMinH) : brandMinH;
-  const stripGap = sponsorsH > 0 ? Math.round(16 * scale) : 0;
-  const bottomPad = Math.round((isStory ? 26 : 18) * scale);
+  const stripGap = sponsorsH > 0 ? Math.round(12 * scale) : 0;
+  const bottomPad = Math.round((isStory ? 18 : 12) * scale);
 
   const totalH = topPad + sponsorsH + stripGap + bottomStripH + bottomPad;
 

@@ -16,9 +16,9 @@ export interface QrBlockMetrics {
   ctaW: number;
 }
 
-const QR_BASE_BOX = { sm: 68, md: 84, lg: 106 } as const;
+const QR_BASE_BOX = { sm: 48, md: 58, lg: 70 } as const;
 
-/** Computes deterministic space required by the QR dock inside the Bottom Section. */
+/** Computes deterministic space required by the ultra-compact QR dock inside the Bottom Section (<2% area). */
 export function measureQrBlock(
   config: FooterSectionConfig,
   scale: number,
@@ -28,11 +28,11 @@ export function measureQrBlock(
     return { enabled: false, totalW: 0, totalH: 0, qrBox: 0, pad: 0, ctaW: 0 };
   }
   const qrBox = Math.round(QR_BASE_BOX[config.qrSize] * scale);
-  const pad = Math.round(8 * scale);
+  const pad = Math.round(5 * scale);
   const hasCta = Boolean(config.qrCtaLine1.trim() || config.qrCtaLine2.trim());
-  const ctaW = hasCta ? Math.round(112 * scale) : 0;
+  const ctaW = hasCta ? Math.round(98 * scale) : 0;
   const totalH = qrBox + pad * 2;
-  const totalW = totalH + (ctaW ? ctaW + Math.round(12 * scale) : 0);
+  const totalW = totalH + (ctaW ? ctaW + Math.round(10 * scale) : 0);
   return { enabled: true, totalW, totalH, qrBox, pad, ctaW };
 }
 

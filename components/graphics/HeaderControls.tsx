@@ -208,24 +208,39 @@ export function HeaderControls({ value, onChange, sponsors = [] }: HeaderControl
                     />
                   )}
                   {value.mainSponsorMode !== 'none' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem' }}>
+                    <>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                            Main sponsor cover area
+                          </span>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
+                            {(value.mainSponsorCoverPct ?? 5).toFixed(1)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={2}
+                          max={10}
+                          step={0.5}
+                          value={value.mainSponsorCoverPct ?? 5}
+                          onChange={e => patch({ mainSponsorCoverPct: Number(e.target.value) })}
+                          aria-label="Main sponsor cover percentage"
+                          style={{ width: '100%', accentColor: 'var(--club-primary, var(--c-green, #10B981))', cursor: 'pointer' }}
+                        />
+                      </div>
+
                       <Segmented<MainSponsorStyle>
                         label="Lockup style"
                         value={value.mainSponsorStyle}
                         options={[
                           { id: 'presents', label: 'Presents' },
                           { id: 'logo-and-name', label: 'Logo+Name' },
-                          { id: 'logo-only', label: 'Logo' },
+                          { id: 'logo-only', label: 'Logo only' },
                         ]}
                         onChange={mainSponsorStyle => patch({ mainSponsorStyle })}
                       />
-                      <Segmented<LogoSizeOption>
-                        label="Scale"
-                        value={value.mainSponsorScale}
-                        options={[{ id: 'sm', label: 'S' }, { id: 'md', label: 'M' }, { id: 'lg', label: 'L' }]}
-                        onChange={mainSponsorScale => patch({ mainSponsorScale })}
-                      />
-                    </div>
+                    </>
                   )}
                 </>
               )}
