@@ -17,7 +17,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function GET(req: NextRequest) {
   const clubId = req.nextUrl.searchParams.get('clubId') || '';
   if (!clubId) return fail('Invalid request.', 400);
-  const auth = await requireClubPerm(req, clubId, ['content', 'match-center', 'matches'], 'view');
+  const auth = await requireClubPerm(req, clubId, ['content', 'match-center', 'matches', 'lineup', 'events', 'squad'], 'view');
   if (!auth.ok) return fail(auth.error, auth.status);
   const db = getServiceClient();
   if (!metaConfig() || !db) return NextResponse.json({ configured: false });
