@@ -19,7 +19,7 @@ import { titleSponsor, type TournamentSponsor } from '@/lib/tournament-sponsors'
 import { tournamentSponsorsToGraphic } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
 import { useAuth } from '@/lib/auth-context';
-import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
+import { makeSocialPostKey, publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 interface Props {
@@ -259,14 +259,15 @@ export default function TournamentGraphicModal({
     try {
       const res = await publishSocial({
         clubId: club.id,
-        key: `tournament:${tournament.id}:${template}:${format}:${Date.now()}`,
+        key: makeSocialPostKey('tournament', `${tournament.id}-${template}-${format}`),
         caption: buildCaption(),
         by: user?.full_name || '',
         image: blob,
       });
       const summary = publishSummary(res);
-      setSocialNote({ text: summary, ok: res.status === 'shared' });
-      flash(summary);
+      const ok = res.status === 'shared';
+      setSocialNote({ text: summary, ok });
+      if (ok) flash(summary);
     } finally {
       setPostingSocial(false);
     }

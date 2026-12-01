@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getAccessToken } from '@/lib/supabase/client';
-import type { SocialSettings } from '@/lib/social-posts';
+import { makeSocialPostKey, type SocialSettings } from '@/lib/social-posts';
+
+export { makeSocialPostKey };
 
 // The browser's side of posting to the club's Facebook Page and Instagram (/api/social/meta, /api/social/publish)
 

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
+import { makeSocialPostKey, publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
 
 // "Post to Facebook and Instagram" in the share popups of Admin > Social media, once the club's
 // Page is connected. onPost posts the graphic shown and says how it went; onDone runs once the popup
@@ -112,9 +112,10 @@ export function ClubSocialPostButton({
         setNote({ text: 'Graphic is still rendering. Please try again in a moment.', ok: false });
         return;
       }
+      const [rawPrefix, ...rest] = postKey.split(':');
       const res = await publishSocial({
         clubId,
-        key: `${postKey}:${Date.now()}`,
+        key: makeSocialPostKey(rawPrefix || 'graphic', rest.join('-') || 'post'),
         caption: getCaption(),
         by: user?.full_name || '',
         image: img,
