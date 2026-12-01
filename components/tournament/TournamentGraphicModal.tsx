@@ -454,7 +454,7 @@ export default function TournamentGraphicModal({
                       value={spotlightMessage}
                       onChange={e => setSpotlightMessage(e.target.value)}
                       placeholder={`Proudly supporting ${tournament.name}`}
-                      style={{ width: '100%', fontSize: '0.82rem', padding: '0.45rem 0.65rem' }}
+                      style={{ width: '100%', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box', fontSize: '0.85rem', padding: '0.48rem 0.65rem' }}
                     />
                   </div>
                 )}

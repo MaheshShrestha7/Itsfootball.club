@@ -26,6 +26,7 @@ import {
   defaultGraphicConfig,
   drawFooter,
   drawHeader,
+  drawImageCrisp,
   loadGraphicFonts,
   loadGraphicSponsors,
   mergeGraphicConfig,
@@ -786,6 +787,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const clubPrimary = hex(club.primary_color, '#1D4ED8');
   const clubSecondary = hex(club.secondary_color, '#0F172A');
@@ -1769,7 +1772,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         const scaleFit = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
         const dw = iw * scaleFit;
         const dh = ih * scaleFit;
-        ctx.drawImage(trimmedImg, stageX + (stageW - dw) / 2, stageTop + (stageH - dh) / 2, dw, dh);
+        drawImageCrisp(ctx, trimmedImg, stageX + (stageW - dw) / 2, stageTop + (stageH - dh) / 2, dw, dh);
       } else {
         // Text-only featured sponsor fills the hero stage with bold typography
         const heroWrap = wrapTextLines(ctx, featured.name.toUpperCase(), stageW - 40, 900, 62, 28, DISPLAY_FONT, 3);
