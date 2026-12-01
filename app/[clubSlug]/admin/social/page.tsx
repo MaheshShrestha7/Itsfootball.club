@@ -7,13 +7,25 @@ import { useAuth } from '@/lib/auth-context';
 import { useUrlTab } from '@/lib/use-url-tab';
 import { useMatchShare } from '@/lib/use-match-share';
 import { useSocialMarks, useSocialReady, useSocialSettings } from '@/lib/use-social-posts';
-import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
+import {
+  cancelScheduledSocial,
+  fetchScheduledSocial,
+  publishSocial,
+  publishSummary,
+  updateScheduledCaption,
+  useSocialAccount,
+  type ScheduledSocialItem,
+} from '@/lib/social-publish';
 import {
   AUTO_TRIGGERS,
+  BIRTHDAY_HOURS,
+  DEFAULT_BIRTHDAY_HOUR,
   SOCIAL_TRIGGERS,
   TIMING_LABEL,
   buildBirthdayPostData,
   buildWelcomePostData,
+  formatHourLabel,
+  isAutoEligible,
   socialCaption,
   socialQueue,
   splitQueue,
@@ -150,12 +162,33 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
   }), [matches, events, birthdayMembers, currentSeasonLabel, club, settings, tz, now, clubTeams, shareProps]);
   const { todo, later, done } = splitQueue(posts, marks || {});
 
+  // Scheduled auto-posts queued for the hourly cron (so Coming up shows "Auto-posts ...")
+  const [scheduledMap, setScheduledMap] = useState<Record<string, ScheduledSocialItem>>({});
+  useEffect(() => {
+    if (!connected || !club.id) return;
+    let live = true;
+    void fetchScheduledSocial(club.id).then(res => {
+      if (live) setScheduledMap(Object.fromEntries((res.items || []).map(item => [item.post_key, item])));
+    });
+    return () => { live = false; };
+  }, [connected, club.id, settings]);
+  const scheduled = connected ? scheduledMap : {};
+
   // Captions as edited here, before the post is marked (then the mark keeps them)
   const [edits, setEdits] = useState<Record<string, string>>({});
   const captionOf = (p: SocialPost) => edits[p.key] ?? marks?.[p.key]?.caption ?? p.caption;
   const [saveError, setSaveError] = useState(false);
   const setMark = async (p: SocialPost, status: 'shared' | 'skipped' | null) => {
     setSaveError(!(await mark(p.key, status, status ? captionOf(p) : undefined)));
+    if (connected && (status === 'skipped' || status === 'shared')) {
+      void cancelScheduledSocial(club.id, p.key);
+      setScheduledMap(prev => {
+        if (!prev[p.key]) return prev;
+        const next = { ...prev };
+        delete next[p.key];
+        return next;
+      });
+    }
   };
 
   // Straight to the club's Page and Instagram; the server marks it, this screen catches up
@@ -168,8 +201,14 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
     const trigger = (open: () => void) => (
       <button type="button" className="btn btn-primary btn-sm" onClick={open}><Share2 size={14} aria-hidden="true" /> Share</button>
     );
+    const onCaption = (c: string) => {
+      setEdits(e => ({ ...e, [p.key]: c }));
+      if (connected && (scheduled[p.key] || (!p.ready && isAutoEligible(p, settings.rules[p.trigger])))) {
+        void updateScheduledCaption(club.id, p.key, c);
+      }
+    };
     const common = {
-      caption: captionOf(p), onCaption: (c: string) => setEdits(e => ({ ...e, [p.key]: c })), onShared: () => void setMark(p, 'shared'), trigger,
+      caption: captionOf(p), onCaption, onShared: () => void setMark(p, 'shared'), trigger,
       post: connected ? { to: postTo, page: account?.page, onPost: (image: Blob) => postNow(p.key, captionOf(p), image), onDone: () => void setMark(p, 'shared') } : undefined,
     };
     if (p.welcome) return <WelcomeShareButton member={p.welcome} club={club} {...common} />;
@@ -182,13 +221,15 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
   const row = (p: SocialPost, state: 'todo' | 'later' | 'done') => {
     const Icon = ICON[p.trigger];
     const m = marks?.[p.key];
+    const willAuto = state === 'later' && connected && isAutoEligible(p, settings.rules[p.trigger]);
     return (
       <li key={p.key} className="glass-panel social-post">
         <span className="social-post-icon" aria-hidden="true"><Icon size={18} /></span>
         <div className="social-post-body">
           <h3>{p.title}</h3>
           <p className="social-post-when">
-            {state === 'later' ? `Ready ${shortWhen(p.readyAt, tz)}`
+            {state === 'later'
+              ? (willAuto ? `Auto-posts ${shortWhen(p.readyAt, tz)}` : `Ready ${shortWhen(p.readyAt, tz)}`)
               : state === 'done' && m ? `${m.status === 'shared' ? 'Shared' : 'Skipped'}${m.by_name ? ` by ${m.by_name}` : ''}, ${shortWhen(Date.parse(m.at), tz)}`
               : m?.status === 'posting' ? 'Posting now…'
               : m?.status === 'failed' ? 'It didn’t post last time. Try again, or share it from your phone.'
@@ -203,12 +244,14 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
             ) : (
               <>
                 {shareButton(p)}
-                {state === 'todo' && <>
+                {state === 'todo' && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void setMark(p, 'shared')}>
                     <CheckCircle2 size={14} aria-hidden="true" /> Mark as posted
                   </button>
+                )}
+                {(state === 'todo' || willAuto) && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void setMark(p, 'skipped')}>Skip</button>
-                </>}
+                )}
               </>
             )}
           </div>
@@ -217,8 +260,13 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
     );
   };
 
-  const setRule = (key: SocialTrigger, next: { on?: boolean; when?: SocialTiming; auto?: boolean }) =>
-    change({ ...settings, rules: { ...settings.rules, [key]: { ...settings.rules[key], ...next } } });
+  const setRule = (key: SocialTrigger, next: { on?: boolean; when?: SocialTiming; auto?: boolean; hour?: number }) => {
+    const cur = settings.rules[key];
+    const autoPatch = next.auto === undefined ? {}
+      : next.auto ? { auto: true, autoSince: cur.auto && cur.autoSince ? cur.autoSince : new Date().toISOString() }
+      : { auto: undefined, autoSince: undefined };
+    change({ ...settings, rules: { ...settings.rules, [key]: { ...cur, ...next, ...autoPatch } } });
+  };
 
   return (
     <div>
@@ -340,18 +388,28 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
                         <h3 id={`rule-${t.key}`}>{t.label}</h3>
                         <p>{t.what}</p>
                       </div>
-                      {t.timings && (
-                        <select className="form-input" aria-label={`When the ${t.label} post is ready`} value={rule.when} disabled={!rule.on || !canEdit}
-                          onChange={e => setRule(t.key, { when: e.target.value as SocialTiming })}>
-                          {t.timings.map(v => <option key={v} value={v}>{TIMING_LABEL[v]}</option>)}
-                        </select>
-                      )}
-                      {connected && (AUTO_TRIGGERS as readonly string[]).includes(t.key) && (
-                        <select className="form-input" aria-label={`How the ${t.label} post goes out`} value={rule.auto ? 'auto' : 'check'} disabled={!rule.on || !canEdit}
-                          onChange={e => setRule(t.key, { auto: e.target.value === 'auto' })}>
-                          <option value="check">Check first</option>
-                          <option value="auto">Post to {postTo} by itself</option>
-                        </select>
+                      {(t.timings || t.hasHour || (connected && (AUTO_TRIGGERS as readonly string[]).includes(t.key))) && (
+                        <div className="social-rule-controls">
+                          {t.timings && (
+                            <select className="form-input" aria-label={`When the ${t.label} post is ready`} value={rule.when} disabled={!rule.on || !canEdit}
+                              onChange={e => setRule(t.key, { when: e.target.value as SocialTiming })}>
+                              {t.timings.map(v => <option key={v} value={v}>{TIMING_LABEL[v]}</option>)}
+                            </select>
+                          )}
+                          {t.hasHour && (
+                            <select className="form-input" aria-label={`Time of day for ${t.label}`} value={rule.hour ?? DEFAULT_BIRTHDAY_HOUR} disabled={!rule.on || !canEdit}
+                              onChange={e => setRule(t.key, { hour: Number(e.target.value) })}>
+                              {BIRTHDAY_HOURS.map(h => <option key={h} value={h}>{formatHourLabel(h)}</option>)}
+                            </select>
+                          )}
+                          {connected && (AUTO_TRIGGERS as readonly string[]).includes(t.key) && (
+                            <select className="form-input" aria-label={`How the ${t.label} post goes out`} value={rule.auto ? 'auto' : 'check'} disabled={!rule.on || !canEdit}
+                              onChange={e => setRule(t.key, { auto: e.target.value === 'auto' })}>
+                              <option value="check">Check first</option>
+                              <option value="auto">Post to {postTo} by itself</option>
+                            </select>
+                          )}
+                        </div>
                       )}
                       <input type="checkbox" role="switch" className="mc-switch" aria-labelledby={`rule-${t.key}`} checked={rule.on} disabled={!canEdit}
                         onChange={e => setRule(t.key, { on: e.target.checked })} />
@@ -359,6 +417,11 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
                   );
                 })}
               </ul>
+              {connected && (
+                <p className="social-rules-note">
+                  Switching a post to go out by itself applies to new and upcoming posts from now on — anything already in Ready to share stays for you to check first.
+                </p>
+              )}
               <div className="social-tags">
                 <label htmlFor="social-hashtags">Added to every caption</label>
                 <input id="social-hashtags" className="form-input" maxLength={300} placeholder="#YourClub #YourLeague" value={settings.hashtags} disabled={!canEdit}

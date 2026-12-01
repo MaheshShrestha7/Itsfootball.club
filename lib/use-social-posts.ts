@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { useAutosaved } from '@/lib/use-match-reviews';
 import { DEFAULT_SOCIAL, readSocialSettings, type SocialMark, type SocialSettings } from '@/lib/social-posts';
+import { notifySocialSettingsChanged } from '@/lib/social-publish';
 
 // Admin > Social media's saved parts (migration 20261187): the club's rules and hashtags, and what
 // admins did with each post. Without the migration (or a database) they stay in this browser.
@@ -38,11 +39,14 @@ export function useSocialSettings(clubId: string, db: boolean | null, authorName
     const sb = getSupabaseClient();
     if (!sb || !db) {
       const local = readLocal();
-      return writeLocal({ ...local, [clubId]: { ...local[clubId], settings: s } });
+      const ok = writeLocal({ ...local, [clubId]: { ...local[clubId], settings: s } });
+      if (ok) notifySocialSettingsChanged(clubId);
+      return ok;
     }
     const { error } = await sb.from('social_settings').upsert(
       { club_id: clubId, rules: s.rules, hashtags: s.hashtags, updated_by_name: authorName || null, updated_at: new Date().toISOString() },
       { onConflict: 'club_id' });
+    if (!error) notifySocialSettingsChanged(clubId);
     return !error;
   }, [clubId, db, authorName]);
 

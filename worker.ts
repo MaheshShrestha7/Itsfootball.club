@@ -19,9 +19,10 @@ export default {
   fetch: handler.fetch,
 
   async scheduled(event: { cron?: string }, env: Env, ctx: Ctx) {
-    // Hourly: tell IndexNow about pages that just changed, and check health (alerts by email).
+    // Hourly: tell IndexNow about pages that just changed, check health (alerts by email),
+    // and publish any scheduled social media posts that are due.
     // Daily (22:00 UTC): reminder emails.
-    const jobs = event.cron === HOURLY ? ['indexnow', 'health'] : ['reminders'];
+    const jobs = event.cron === HOURLY ? ['indexnow', 'health', 'social'] : ['reminders'];
     for (const job of jobs) {
       const request = new Request(`https://itsfootball.club/api/cron/${job}`, {
         method: 'POST',

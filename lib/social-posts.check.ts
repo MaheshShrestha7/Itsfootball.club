@@ -1,5 +1,21 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_SOCIAL, SOCIAL_POST_KEY_RE, autoTriggerFor, clubUrl, makeSocialPostKey, readSocialSettings, socialQueue, splitQueue, type QueueInput } from './social-posts';
+import {
+  AUTO_TRIGGERS,
+  DEFAULT_BIRTHDAY_HOUR,
+  DEFAULT_SOCIAL,
+  SOCIAL_POST_KEY_RE,
+  autoTriggerFor,
+  clubUrl,
+  formatHourLabel,
+  isAutoEligible,
+  localDateTimeMs,
+  makeSocialPostKey,
+  readSocialSettings,
+  socialContentHash,
+  socialQueue,
+  splitQueue,
+  type QueueInput,
+} from './social-posts';
 import type { ClubEvent, Match } from './supabase/types';
 
 const H = 36e5;
@@ -80,13 +96,34 @@ assert.equal(split.later[0].key, 'fixture:later');
 const failed = splitQueue(q, { 'fulltime:ft': { status: 'failed', at: at(now) }, 'kickoff:live': { status: 'posting', at: at(now) } });
 assert.ok(failed.todo.some(p => p.key === 'fulltime:ft') && failed.todo.some(p => p.key === 'kickoff:live'));
 
-// Posting by itself: only kick-off, half time and full time, and only when switched on
-const autos = readSocialSettings({ rules: { kickoff: { auto: true }, fixture: { auto: true }, fulltime: { auto: 'yes' } } });
+// Posting by itself: all 9 triggers supported when auto === true, with optional autoSince and birthday hour
+assert.equal(AUTO_TRIGGERS.length, 9);
+const sinceIso = '2026-11-20T00:00:00.000Z';
+const autos = readSocialSettings({
+  rules: {
+    kickoff: { auto: true, autoSince: sinceIso },
+    fixture: { auto: true, autoSince: 'not-a-date' },
+    fulltime: { auto: 'yes' },
+    birthday: { auto: true, hour: 15 },
+    welcome: { auto: true, autoSince: sinceIso },
+  },
+});
 assert.equal(autos.rules.kickoff.auto, true);
+assert.equal(autos.rules.kickoff.autoSince, sinceIso);
 assert.equal(autos.rules.kickoff.on, true);
-assert.equal(autos.rules.fixture.auto, undefined);
+assert.equal(autos.rules.fixture.auto, true);
+assert.equal(autos.rules.fixture.autoSince, undefined, 'invalid autoSince ignored');
 assert.equal(autos.rules.fulltime.auto, undefined);
+assert.equal(autos.rules.birthday.hour, 15);
+assert.equal(DEFAULT_SOCIAL.rules.birthday.hour, DEFAULT_BIRTHDAY_HOUR);
+assert.equal(readSocialSettings({ rules: { birthday: { hour: 99 } } }).rules.birthday.hour, DEFAULT_BIRTHDAY_HOUR, 'bad hour falls back to 9');
 assert.equal(DEFAULT_SOCIAL.rules.fulltime.auto, undefined, 'check first by default');
+assert.equal(isAutoEligible({ readyAt: Date.parse(sinceIso) - 1000 }, autos.rules.welcome), false, 'items before autoSince are not auto-posted');
+assert.equal(isAutoEligible({ readyAt: Date.parse(sinceIso) }, autos.rules.welcome), true, 'items at/after autoSince are eligible');
+assert.equal(isAutoEligible({ readyAt: Date.parse(sinceIso) }, autos.rules.fulltime), false, 'non-auto rules are not eligible');
+assert.equal(formatHourLabel(9), '9:00 am');
+assert.equal(formatHourLabel(12), '12:00 pm');
+assert.equal(formatHourLabel(18), '6:00 pm');
 assert.equal(autoTriggerFor('upcoming', 'live'), 'kickoff');
 assert.equal(autoTriggerFor('live', 'halftime'), 'halftime');
 assert.equal(autoTriggerFor('halftime', 'live'), null, 'second half starting is no post');
@@ -94,6 +131,22 @@ assert.equal(autoTriggerFor('live', 'completed'), 'fulltime');
 assert.equal(autoTriggerFor('upcoming', 'completed'), 'fulltime', 'a result typed in');
 assert.equal(autoTriggerFor('postponed', 'completed'), null);
 assert.equal(autoTriggerFor('live', 'live'), null);
+
+// Birthday local hour: Australia/Sydney is UTC+11 on 2026-11-20, so 9:00 AM Sydney = 2026-11-19T22:00:00Z
+assert.equal(localDateTimeMs(2026, 11, 20, 9, 'Australia/Sydney'), Date.parse('2026-11-19T22:00:00Z'));
+assert.equal(localDateTimeMs(2026, 11, 20, 14, 'Australia/Sydney'), Date.parse('2026-11-20T03:00:00Z'));
+// If birthday hour is set to 14 (2pm Sydney) and now is 11am Sydney, birthday today is not ready yet
+const bdayAfternoon = socialQueue({
+  ...input,
+  matches: [],
+  events: [],
+  settings: readSocialSettings({ rules: { birthday: { on: true, hour: 14 } } }),
+  members: [{ id: 'm1', full_name: 'Rohan Gurung', date_of_birth: '2000-11-20', status: 'active', membership_status: 'approved' }],
+});
+assert.equal(bdayAfternoon.length, 1);
+assert.equal(bdayAfternoon[0].ready, false, '2pm Sydney birthday is still Coming up at 11am Sydney');
+assert.equal(bdayAfternoon[0].readyAt, Date.parse('2026-11-20T03:00:00Z'));
+assert.ok(socialContentHash(bdayAfternoon[0]).length > 4);
 
 // Custom domains drop the slug
 assert.equal(clubUrl({ slug: 'cp', custom_domain: 'cpfc.com.au' }, '/cp/match/x'), 'https://cpfc.com.au/match/x');

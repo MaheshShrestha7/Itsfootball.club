@@ -14,11 +14,15 @@ export type SocialTrigger = 'fixture' | 'team' | 'kickoff' | 'halftime' | 'fullt
 /** When a fixture or event post becomes ready: as soon as it's on the site, or a set time before it starts */
 export type SocialTiming = 'now' | 'day' | 'two_days' | 'week';
 
-/** auto: posted to the connected Facebook Page and Instagram by itself (AUTO_TRIGGERS only); otherwise an admin checks it first */
-export interface SocialRule { on: boolean; when?: SocialTiming; auto?: boolean }
+/**
+ * auto: posted to the connected Facebook Page and Instagram by itself; otherwise an admin checks it first.
+ * autoSince: ISO timestamp when auto-posting was turned on, so older already-ready posts aren't blasted.
+ * hour: local hour (0–23) for birthday posts (defaults to 9, i.e. 9:00 AM club local time).
+ */
+export interface SocialRule { on: boolean; when?: SocialTiming; auto?: boolean; autoSince?: string; hour?: number }
 export interface SocialSettings { rules: Record<SocialTrigger, SocialRule>; hashtags: string }
 
-export const SOCIAL_TRIGGERS: { key: SocialTrigger; label: string; what: string; timings?: SocialTiming[] }[] = [
+export const SOCIAL_TRIGGERS: { key: SocialTrigger; label: string; what: string; timings?: SocialTiming[]; hasHour?: boolean }[] = [
   { key: 'fixture', label: 'Matchday', what: 'Matchday graphic with the date, kick-off and ground', timings: ['day', 'two_days', 'now'] },
   { key: 'team', label: 'Team announced', what: 'Matchday squad graphic once the lineup is saved' },
   { key: 'kickoff', label: 'Kick-off', what: 'Graphic and live score link while the game is on' },
@@ -26,20 +30,43 @@ export const SOCIAL_TRIGGERS: { key: SocialTrigger; label: string; what: string;
   { key: 'fulltime', label: 'Full time', what: 'Result graphic with the scorers' },
   { key: 'motm', label: 'Player of the Match', what: 'Player of the Match card once it is in the stats' },
   { key: 'event', label: 'Events', what: 'Public events, with the flyer if there is one', timings: ['now', 'week', 'two_days', 'day'] },
-  { key: 'birthday', label: 'Player birthdays', what: 'Birthday card from squad dates of birth (junior privacy rules apply)' },
+  { key: 'birthday', label: 'Player birthdays', what: 'Birthday card from squad dates of birth (junior privacy rules apply)', hasHour: true },
   { key: 'welcome', label: 'Welcome new members', what: 'Welcome to the club card when a member joins or is approved (junior privacy rules apply)' },
 ];
 
-/** Posts that can go out by themselves: the moment matters, and the words and graphic come from the score */
-export const AUTO_TRIGGERS = ['kickoff', 'halftime', 'fulltime'] as const;
+/** All triggers that can be switched to post to Facebook and Instagram by themselves */
+export const AUTO_TRIGGERS = ['fixture', 'team', 'kickoff', 'halftime', 'fulltime', 'motm', 'event', 'birthday', 'welcome'] as const;
+/** Live match status transitions posted immediately by whoever moves the game on */
+export const LIVE_AUTO_TRIGGERS = ['kickoff', 'halftime', 'fulltime'] as const;
+/** Future-scheduled triggers pre-rendered in the browser and published on time by the hourly cron */
+export const SCHEDULED_AUTO_TRIGGERS = ['fixture', 'event', 'birthday'] as const;
+
+export const DEFAULT_BIRTHDAY_HOUR = 9;
+export const BIRTHDAY_HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] as const;
+
+export function formatHourLabel(hour: number): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h === 0) return '12:00 am';
+  if (h < 12) return `${h}:00 am`;
+  if (h === 12) return '12:00 pm';
+  return `${h - 12}:00 pm`;
+}
 
 /** The post a status change makes: kick-off, the break, or the final whistle */
-export function autoTriggerFor(prev: Match['status'], now: Match['status']): (typeof AUTO_TRIGGERS)[number] | null {
+export function autoTriggerFor(prev: Match['status'], now: Match['status']): (typeof LIVE_AUTO_TRIGGERS)[number] | null {
   if (prev === now) return null;
   if (now === 'live' && prev === 'upcoming') return 'kickoff';
   if (now === 'halftime') return 'halftime';
   if (now === 'completed' && prev !== 'cancelled' && prev !== 'postponed') return 'fulltime';
   return null;
+}
+
+/** Whether a post is eligible to auto-post under its rule (respects autoSince so older items aren't blasted) */
+export function isAutoEligible(post: Pick<SocialPost, 'readyAt'>, rule: SocialRule | undefined): boolean {
+  if (!rule?.on || !rule.auto) return false;
+  if (!rule.autoSince) return true;
+  const since = Date.parse(rule.autoSince);
+  return Number.isNaN(since) || post.readyAt >= since;
 }
 
 export const TIMING_LABEL: Record<SocialTiming, string> = {
@@ -50,7 +77,7 @@ const TIMING_MS: Record<SocialTiming, number> = { now: Infinity, day: 864e5, two
 export const DEFAULT_SOCIAL: SocialSettings = {
   rules: {
     fixture: { on: true, when: 'day' }, team: { on: true }, kickoff: { on: true }, halftime: { on: false },
-    fulltime: { on: true }, motm: { on: false }, event: { on: true, when: 'now' }, birthday: { on: true },
+    fulltime: { on: true }, motm: { on: false }, event: { on: true, when: 'now' }, birthday: { on: true, hour: DEFAULT_BIRTHDAY_HOUR },
     welcome: { on: true },
   },
   hashtags: '',
@@ -63,10 +90,18 @@ export function readSocialSettings(raw: unknown): SocialSettings {
   for (const t of SOCIAL_TRIGGERS) {
     const saved = r.rules?.[t.key];
     if (!saved) continue;
+    const isAuto = (AUTO_TRIGGERS as readonly string[]).includes(t.key) && saved.auto === true;
+    const autoSince = isAuto && typeof saved.autoSince === 'string' && !Number.isNaN(Date.parse(saved.autoSince))
+      ? saved.autoSince : undefined;
+    const hour = t.hasHour
+      ? (typeof saved.hour === 'number' && Number.isInteger(saved.hour) && saved.hour >= 0 && saved.hour <= 23
+        ? saved.hour : (rules[t.key].hour ?? DEFAULT_BIRTHDAY_HOUR))
+      : undefined;
     rules[t.key] = {
       on: typeof saved.on === 'boolean' ? saved.on : rules[t.key].on,
       ...(t.timings ? { when: t.timings.includes(saved.when as SocialTiming) ? saved.when as SocialTiming : rules[t.key].when } : {}),
-      ...((AUTO_TRIGGERS as readonly string[]).includes(t.key) && saved.auto === true ? { auto: true } : {}),
+      ...(hour !== undefined ? { hour } : {}),
+      ...(isAuto ? { auto: true, ...(autoSince ? { autoSince } : {}) } : {}),
     };
   }
   return { rules, hashtags: typeof r.hashtags === 'string' ? r.hashtags.slice(0, 300) : '' };
@@ -211,6 +246,26 @@ function localYmd(ms: number, timeZone: string): { y: number; m: number; d: numb
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms));
   const get = (t: string) => Number(parts.find(p => p.type === t)?.value || 0);
   return { y: get('year'), m: get('month'), d: get('day') };
+}
+
+/** UTC epoch ms corresponding to YYYY-MM-DD HH:00:00 in `timeZone` (2-pass convergence handles DST) */
+export function localDateTimeMs(y: number, m: number, d: number, hour: number, timeZone: string): number {
+  const target = Date.UTC(y, m - 1, d, hour, 0, 0);
+  const localOf = (ms: number) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(ms));
+    const n = (t: string) => Number(parts.find(p => p.type === t)?.value || 0);
+    return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour') % 24, n('minute'), n('second'));
+  };
+  let guess = target;
+  for (let i = 0; i < 2; i++) {
+    const diff = localOf(guess) - target;
+    if (diff === 0) break;
+    guess -= diff;
+  }
+  return guess;
 }
 
 /** Build a BirthdayPostData for any member (for the queue or on-demand birthday card maker) */
@@ -393,21 +448,22 @@ export function socialQueue(input: QueueInput): SocialPost[] {
 
       // Check current year and next year (covers Dec -> Jan rollover)
       let matchedYear: number | null = null;
-      let diffDays = Infinity;
+      let matchedDay = day;
       for (const yr of [today.y, today.y + 1]) {
         const clampedDay = month === 2 && day === 29 && !isLeapYear(yr) ? 28 : day;
         const bdayNum = Math.floor(Date.UTC(yr, month - 1, clampedDay) / DAY);
         const diff = bdayNum - todayDayNum;
         if (diff >= -1 && diff <= BIRTHDAY_LOOKAHEAD_DAYS) {
           matchedYear = yr;
-          diffDays = diff;
+          matchedDay = clampedDay;
           break;
         }
       }
       if (matchedYear === null) continue;
       const data = buildBirthdayPostData(member, matchedYear);
       if (!data) continue;
-      const readyAt = diffDays <= 0 ? now + diffDays * DAY : now + diffDays * DAY;
+      const bdayHour = rules.birthday.hour ?? DEFAULT_BIRTHDAY_HOUR;
+      const readyAt = localDateTimeMs(matchedYear, month, matchedDay, bdayHour, timeZone);
       add(
         'birthday',
         readyAt,
@@ -446,9 +502,30 @@ export function splitQueue(posts: SocialPost[], marks: Record<string, SocialMark
   const isDone = (p: SocialPost) => marks[p.key]?.status === 'shared' || marks[p.key]?.status === 'skipped';
   return {
     todo: posts.filter(p => p.ready && !isDone(p)),
-    later: posts.filter(p => !p.ready).sort((a, b) => a.readyAt - b.readyAt),
-    done: posts.filter(p => p.ready && isDone(p)),
+    later: posts.filter(p => !p.ready && !isDone(p)).sort((a, b) => a.readyAt - b.readyAt),
+    done: posts.filter(p => isDone(p)),
   };
+}
+
+/** Deterministic content hash for a scheduled post so the browser only re-renders when data changes */
+export function socialContentHash(p: SocialPost): string {
+  const parts = [
+    p.key,
+    String(p.readyAt),
+    p.caption,
+    p.match ? [p.match.match_date, p.match.match_time || '', p.match.venue || '', p.match.home_team_name, p.match.away_team_name, p.match.home_team_logo || '', p.match.away_team_logo || ''].join('|') : '',
+    p.event ? [p.event.title, p.event.start_time, p.event.location || '', p.event.flyer_url || '', String(p.event.ticket_price_cents || 0)].join('|') : '',
+    p.birthday ? [p.birthday.displayName, p.birthday.photoUrl || '', String(p.birthday.jerseyNumber ?? ''), p.birthday.position || '', p.birthday.teamName || '', p.birthday.dateLabel].join('|') : '',
+    p.welcome ? [p.welcome.displayName, p.welcome.photoUrl || '', p.welcome.roleLabel, p.welcome.teamName || '', String(p.welcome.jerseyNumber ?? '')].join('|') : '',
+  ].join('\n');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < parts.length; i++) {
+    const c = parts.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}`;
 }
 
 /** Matches /api/social/publish KEY_RE and social_post_marks_post_key_check in Postgres */
