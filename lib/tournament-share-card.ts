@@ -44,7 +44,8 @@ export type TournamentGraphicTemplate =
   | 'bracket'
   | 'scorers'
   | 'champions'
-  | 'sponsors';
+  | 'sponsors'
+  | 'spotlight';
 
 export type TournamentGraphicFormat = CardFormat;
 
@@ -104,6 +105,7 @@ export const TOURNAMENT_TEMPLATES: { id: TournamentGraphicTemplate; label: strin
   { id: 'scorers', label: 'Golden Boot', desc: 'Top scorers', tag: 'GOLDEN BOOT' },
   { id: 'champions', label: 'Champions', desc: 'Winner & awards', tag: 'CHAMPIONS' },
   { id: 'sponsors', label: 'Thanks Sponsors', desc: 'Tier-sized logos', tag: 'THANK YOU SPONSORS' },
+  { id: 'spotlight', label: 'Sponsor Spotlight', desc: 'Single featured sponsor', tag: 'SPONSOR SPOTLIGHT' },
 ];
 
 export interface TournamentScorerRow {
@@ -134,6 +136,10 @@ export interface TournamentGraphicOptions {
   scheduleFilter?: string;
   /** 0-indexed page for Matchday Schedule when matches exceed one card */
   schedulePage?: number;
+  /** Featured sponsor ID for the Sponsor Spotlight graphic type */
+  spotlightSponsorId?: string;
+  /** Optional custom shout-out message for the Sponsor Spotlight graphic type */
+  spotlightMessage?: string;
   /** Detailed per-section configuration for Top (Header), Content, and Bottom (Footer) */
   sectionConfig?: DeepPartial<GraphicSectionConfig>;
   /** Club domain/link shown in Bottom Section signature bar */
@@ -769,6 +775,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     selectedGroup,
     scheduleFilter = 'all',
     schedulePage = 0,
+    spotlightSponsorId,
+    spotlightMessage,
     sectionConfig,
     clubLink,
   } = opts;
@@ -832,19 +840,22 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         mainSponsorStyle: 'presents',
       },
       footer: {
-        showSponsors: showSponsors && template !== 'sponsors',
+        showSponsors: showSponsors && template !== 'sponsors' && template !== 'spotlight',
         sponsorsHeading: 'OFFICIAL TOURNAMENT PARTNERS',
         sponsorStyle: 'logo-and-name',
         showQr,
-        qrCtaLine1: 'Live scores',
-        qrCtaLine2: '& tables',
+        qrCtaLine1: template === 'spotlight' ? 'Visit sponsor' : 'Live scores',
+        qrCtaLine2: template === 'spotlight' ? 'website' : '& tables',
       },
     }),
     sectionConfig,
   );
-  // On the dedicated Sponsors template, avoid duplicating the sponsor grid in the footer unless explicitly forced
-  if (template === 'sponsors') {
+  // On dedicated Sponsor templates, avoid duplicating sponsor bars so the centerpiece owns full focus
+  if (template === 'sponsors' || template === 'spotlight') {
     resolvedConfig.footer.showSponsors = false;
+  }
+  if (template === 'spotlight') {
+    resolvedConfig.header.showMainSponsor = false;
   }
 
   const headerData = {
@@ -858,7 +869,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   };
   const footerData = {
     sponsors: graphicSponsors,
-    qr: qrDataUrl ? { dataUrl: qrDataUrl, ctaLine1: 'Live scores', ctaLine2: '& tables' } : null,
+    qr: qrDataUrl
+      ? {
+          dataUrl: qrDataUrl,
+          ctaLine1: template === 'spotlight' ? 'Visit sponsor' : 'Live scores',
+          ctaLine2: template === 'spotlight' ? 'website' : '& tables',
+        }
+      : null,
     clubLink: clubLink || (club.custom_domain ? club.custom_domain : `itsfootball.club/${club.slug}`),
     clubName: club.name,
   };
@@ -898,7 +915,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       : Promise.resolve(null),
     resolvedConfig.footer.showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
     loadGraphicSponsors(
-      template === 'sponsors' ? graphicSponsors : [...layout.mainSponsors, ...layout.footerSponsors],
+      template === 'sponsors' || template === 'spotlight'
+        ? graphicSponsors
+        : [...layout.mainSponsors, ...layout.footerSponsors],
       24,
     ),
     Promise.all(
@@ -1646,6 +1665,168 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       }
 
       sy += rows * cardH + Math.max(0, rows - 1) * rowGap + Math.round(tierGapBase * k);
+    }
+  } else if (template === 'spotlight') {
+    // Dedicated Single-Sponsor Hero Spotlight centered inside ContentRect
+    const featured = activeSponsors.find(s => s.id === spotlightSponsorId) ?? activeSponsors[0];
+    if (!featured) {
+      ctx.fillStyle = T.muted;
+      ctx.font = `700 30px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ADD A TOURNAMENT SPONSOR TO FEATURE IN THE SPOTLIGHT', W / 2, bodyTop + bodyH / 2);
+    } else {
+      const isLight = style === 'editorial';
+      const sz = sponsorSize(featured);
+      const tierInfo =
+        featured.placement === 'title'
+          ? { label: 'PRESENTING PARTNER', rail: T.accent }
+          : sz === 'platinum'
+            ? { label: 'PLATINUM PARTNER', rail: '#38BDF8' }
+            : sz === 'gold'
+              ? { label: 'GOLD PARTNER', rail: '#F59E0B' }
+              : sz === 'silver'
+                ? { label: 'SILVER PARTNER', rail: isLight ? '#64748B' : '#CBD5E1' }
+                : sz === 'bronze'
+                  ? { label: 'BRONZE PARTNER', rail: '#D97706' }
+                  : { label: (featured.category || 'OFFICIAL PARTNER').toUpperCase(), rail: T.accent };
+
+      const centerY = bodyTop + bodyH / 2;
+
+      // Subtle volumetric tier glow behind the hero spotlight card
+      if (!isLight) {
+        ctx.save();
+        const glow = ctx.createRadialGradient(W / 2, centerY, 40, W / 2, centerY, W * 0.56);
+        glow.addColorStop(0, `${tierInfo.rail}38`);
+        glow.addColorStop(0.55, `${tierInfo.rail}12`);
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, bodyTop, W, bodyH);
+        ctx.restore();
+      }
+
+      const cardW = Math.min(W - PAD * 2, 860);
+      const cardH = Math.min(bodyH - 24, format === 'story' ? 880 : format === 'square' ? 540 : 680);
+      const cx = (W - cardW) / 2;
+      const cy = centerY - cardH / 2;
+      const cardRadius = 28;
+
+      ctx.save();
+      ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 44;
+      drawGlassCard(ctx, cx, cy, cardW, cardH, T, cardRadius);
+      ctx.restore();
+
+      // Metallic top tier rail
+      ctx.fillStyle = tierInfo.rail;
+      roundRect(ctx, cx + 44, cy, cardW - 88, 7, 3.5);
+      ctx.fill();
+
+      // Tier eyebrow pill
+      const pillY = cy + Math.round(cardH * 0.06);
+      const pillH = Math.round(Math.min(44, cardH * 0.075));
+      const pillFontPx = Math.max(15, Math.round(pillH * 0.46));
+      const pillTxt = `★  ${tierInfo.label}`;
+      ctx.save();
+      ctx.font = `800 ${pillFontPx}px ${BODY_FONT}`;
+      const pillW = Math.min(cardW - 80, ctx.measureText(pillTxt).width + 44);
+      ctx.fillStyle = isLight ? `${tierInfo.rail}18` : `${tierInfo.rail}24`;
+      roundRect(ctx, W / 2 - pillW / 2, pillY, pillW, pillH, pillH / 2);
+      ctx.fill();
+      ctx.strokeStyle = `${tierInfo.rail}66`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = isLight ? '#0F172A' : tierInfo.rail;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pillTxt, W / 2, pillY + pillH / 2 + 1);
+      ctx.restore();
+
+      // Hero Logo Stage (centered, high-contrast white stage with trimmed logo)
+      const trimmedImg = loadedGraphicSponsors.get(featured.id)?.img ?? sponsorImgMap.get(featured.id) ?? null;
+      const stageTop = pillY + pillH + Math.round(cardH * 0.05);
+      const stageW = cardW - 96;
+      const stageH = Math.round(cardH * (trimmedImg ? 0.48 : 0.4));
+      const stageX = W / 2 - stageW / 2;
+
+      if (trimmedImg) {
+        ctx.save();
+        ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.30)';
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = '#FFFFFF';
+        roundRect(ctx, stageX, stageTop, stageW, stageH, 20);
+        ctx.fill();
+        if (isLight) {
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        const iw = 'naturalWidth' in trimmedImg ? trimmedImg.naturalWidth : trimmedImg.width;
+        const ih = 'naturalHeight' in trimmedImg ? trimmedImg.naturalHeight : trimmedImg.height;
+        const innerPad = Math.max(16, Math.round(stageH * 0.09));
+        const scaleFit = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
+        const dw = iw * scaleFit;
+        const dh = ih * scaleFit;
+        ctx.drawImage(trimmedImg, stageX + (stageW - dw) / 2, stageTop + (stageH - dh) / 2, dw, dh);
+      } else {
+        // Text-only featured sponsor fills the hero stage with bold typography
+        const heroWrap = wrapTextLines(ctx, featured.name.toUpperCase(), stageW - 40, 900, 62, 28, DISPLAY_FONT, 3);
+        const blockH = heroWrap.lines.length * heroWrap.lineHeight;
+        const startTy = stageTop + (stageH - blockH) / 2;
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `900 ${heroWrap.fontSize}px ${DISPLAY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        heroWrap.lines.forEach((line, li) => {
+          ctx.fillText(line, W / 2, startTy + li * heroWrap.lineHeight);
+        });
+      }
+
+      // Sponsor Name + Custom Shout-out + Website cleanly stacked below logo stage
+      let ty = stageTop + stageH + Math.round(cardH * 0.05);
+      const textMaxW = cardW - 88;
+      if (trimmedImg && featured.name) {
+        const nameWrap = wrapTextLines(
+          ctx,
+          featured.name,
+          textMaxW,
+          800,
+          format === 'square' ? 34 : 40,
+          20,
+          BODY_FONT,
+          2,
+        );
+        ctx.fillStyle = T.stripInk;
+        ctx.font = `800 ${nameWrap.fontSize}px ${BODY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        nameWrap.lines.forEach((line, li) => {
+          ctx.fillText(line, W / 2, ty + li * nameWrap.lineHeight);
+        });
+        ty += nameWrap.lines.length * nameWrap.lineHeight + Math.round(cardH * 0.025);
+      }
+
+      const shoutout = (spotlightMessage || '').trim() || `Proudly supporting ${tournament.name}`;
+      const shoutWrap = wrapTextLines(ctx, shoutout, textMaxW, 600, 24, 16, BODY_FONT, 2);
+      ctx.fillStyle = T.muted;
+      ctx.font = `600 ${shoutWrap.fontSize}px ${BODY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      shoutWrap.lines.forEach((line, li) => {
+        ctx.fillText(line, W / 2, ty + li * shoutWrap.lineHeight);
+      });
+      ty += shoutWrap.lines.length * shoutWrap.lineHeight + Math.round(cardH * 0.02);
+
+      const cleanWeb = (featured.website_url || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      if (cleanWeb && ty < cy + cardH - 22) {
+        ctx.fillStyle = isLight ? clubPrimary : tierInfo.rail;
+        ctx.font = `700 22px ${BODY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(ellipsize(ctx, cleanWeb, textMaxW), W / 2, ty);
+      }
     }
   }
 

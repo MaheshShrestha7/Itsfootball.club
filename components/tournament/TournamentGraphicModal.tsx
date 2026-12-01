@@ -77,12 +77,31 @@ export default function TournamentGraphicModal({
       },
     },
   );
+  const activeTournamentSponsors = useMemo(
+    () => sponsors.filter(s => s.is_active !== false),
+    [sponsors],
+  );
   const graphicSponsors = useMemo(() => tournamentSponsorsToGraphic(sponsors), [sponsors]);
   const [photoSrc, setPhotoSrc] = useState<string | undefined>(tournament.banner_url);
   const [photoDim, setPhotoDim] = useState(64);
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>(undefined);
   const [scheduleFilter, setScheduleFilter] = useState<string>('all');
   const [schedulePage, setSchedulePage] = useState<number>(0);
+  const [spotlightSponsorId, setSpotlightSponsorId] = useState<string>(() => activeTournamentSponsors[0]?.id || '');
+  const [spotlightMessage, setSpotlightMessage] = useState<string>('');
+
+  const featuredSponsor = useMemo(
+    () => activeTournamentSponsors.find(s => s.id === spotlightSponsorId) ?? activeTournamentSponsors[0] ?? null,
+    [activeTournamentSponsors, spotlightSponsorId],
+  );
+
+  const qrValue = useMemo(() => {
+    if (template === 'spotlight' && featuredSponsor?.website_url?.trim()) {
+      const raw = featuredSponsor.website_url.trim();
+      return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    }
+    return publicUrl;
+  }, [template, featuredSponsor, publicUrl]);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -98,7 +117,7 @@ export default function TournamentGraphicModal({
 
   useEffect(() => {
     setSocialResult(null);
-  }, [template, format, style]);
+  }, [template, format, style, spotlightSponsorId]);
 
   const qrHostRef = useRef<HTMLDivElement>(null);
 
@@ -160,6 +179,8 @@ export default function TournamentGraphicModal({
           selectedGroup,
           scheduleFilter,
           schedulePage: safeSchedulePage,
+          spotlightSponsorId: featuredSponsor?.id,
+          spotlightMessage,
           sectionConfig,
           clubLink: shareLink(club),
         });
@@ -197,6 +218,9 @@ export default function TournamentGraphicModal({
     selectedGroup,
     scheduleFilter,
     safeSchedulePage,
+    featuredSponsor?.id,
+    spotlightMessage,
+    qrValue,
   ]);
 
   if (!open) return null;
@@ -228,6 +252,20 @@ export default function TournamentGraphicModal({
   };
 
   const buildCaption = () => {
+    if (template === 'spotlight' && featuredSponsor) {
+      const shout = spotlightMessage.trim() || `Thank you to ${featuredSponsor.name} for supporting ${tournament.name}!`;
+      const webLine = featuredSponsor.website_url?.trim()
+        ? `🌐 ${featuredSponsor.website_url.trim().replace(/^https?:\/\//i, '')}`
+        : '';
+      return [
+        `🌟 Sponsor Spotlight: ${featuredSponsor.name}`,
+        shout,
+        webLine,
+        '',
+        `⚽ ${tournament.name} — hosted by ${club.name}`,
+        publicUrl,
+      ].filter((line, i, arr) => line !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
+    }
     const presents = titleSponsor(sponsors);
     const tplLabel = TOURNAMENT_TEMPLATES.find(t => t.id === template)?.label || 'Tournament Update';
     const headline = presents ? `${presents.name} presents ${tournament.name}` : tournament.name;
@@ -323,7 +361,7 @@ export default function TournamentGraphicModal({
 
         {/* Hidden real QR SVG used to feed the canvas renderer */}
         <div ref={qrHostRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }} aria-hidden="true">
-          <QRCodeSVG value={publicUrl} size={180} level="M" includeMargin={false} />
+          <QRCodeSVG value={qrValue} size={180} level="M" includeMargin={false} />
         </div>
 
         <div className="tg-body">
@@ -378,6 +416,50 @@ export default function TournamentGraphicModal({
                 ))}
               </select>
             </div>
+
+            {template === 'spotlight' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div>
+                  <label className="tg-sec-lbl" htmlFor="tg-spotlight-sponsor">
+                    Featured Sponsor ({activeTournamentSponsors.length})
+                  </label>
+                  {activeTournamentSponsors.length > 0 ? (
+                    <select
+                      id="tg-spotlight-sponsor"
+                      className="tg-select"
+                      value={featuredSponsor?.id || ''}
+                      onChange={e => setSpotlightSponsorId(e.target.value)}
+                    >
+                      {activeTournamentSponsors.map(sp => (
+                        <option key={sp.id} value={sp.id}>
+                          {sp.name} ({sp.placement === 'title' ? 'Presenting' : sp.category})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      Add an active sponsor in the Sponsors tab to feature them here.
+                    </p>
+                  )}
+                </div>
+                {activeTournamentSponsors.length > 0 && (
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-spotlight-msg">
+                      Shout-out Message (optional)
+                    </label>
+                    <input
+                      id="tg-spotlight-msg"
+                      type="text"
+                      className="form-input"
+                      value={spotlightMessage}
+                      onChange={e => setSpotlightMessage(e.target.value)}
+                      placeholder={`Proudly supporting ${tournament.name}`}
+                      style={{ width: '100%', fontSize: '0.82rem', padding: '0.45rem 0.65rem' }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {template === 'standings' && groups.length > 1 && (
               <div>
