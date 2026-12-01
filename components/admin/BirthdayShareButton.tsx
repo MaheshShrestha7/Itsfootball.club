@@ -277,21 +277,24 @@ export default function BirthdayShareButton({
 
           {/* Right: 7 Variations, Palette, Photo, Caption */}
           <div className="bday-controls-col">
-            {/* 7 Styles */}
+            {/* Styles Dropdown */}
             <div className="bday-section">
-              <span className="bday-label">Style (7 variations)</span>
-              <div className="bday-pills">
+              <label className="bday-label" htmlFor={`${titleId}-style`}>
+                Style ({BIRTHDAY_STYLES.length} variations)
+              </label>
+              <select
+                id={`${titleId}-style`}
+                className="form-input"
+                value={style}
+                onChange={e => setStyle(e.target.value as BirthdayStyle)}
+                style={{ width: '100%', fontSize: '0.86rem', fontWeight: 700 }}
+              >
                 {BIRTHDAY_STYLES.map(s => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`btn btn-sm ${style === s.id ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => setStyle(s.id)}
-                  >
-                    {s.num} {s.label}
-                  </button>
+                  <option key={s.id} value={s.id}>
+                    {s.num} {s.label} — {s.hint}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
 
             {/* Format + Palette */}
