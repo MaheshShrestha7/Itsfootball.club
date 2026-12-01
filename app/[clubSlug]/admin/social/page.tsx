@@ -166,7 +166,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
 
   const shareButton = (p: SocialPost) => {
     const trigger = (open: () => void) => (
-      <button type="button" className="btn btn-primary btn-sm" onClick={open}><Share2 size={14} aria-hidden="true" /> Share from my phone</button>
+      <button type="button" className="btn btn-primary btn-sm" onClick={open}><Share2 size={14} aria-hidden="true" /> Share</button>
     );
     const common = {
       caption: captionOf(p), onCaption: (c: string) => setEdits(e => ({ ...e, [p.key]: c })), onShared: () => void setMark(p, 'shared'), trigger,
