@@ -512,7 +512,7 @@ export default function TournamentGraphicModal({
               </button>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary tg-action-full"
                 onClick={handlePostToSocials}
                 disabled={!socialsConnected || !blob || postingSocial}
                 title={

@@ -43,7 +43,7 @@ export default function PrintablePoster({ accent, zoom, onClose, onPrint, contro
       className="printable-poster-overlay"
       style={{
         position: 'fixed', inset: 0, overflowY: 'auto', overscrollBehavior: 'contain', background: 'rgba(0, 0, 0, 0.9)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1.5rem',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 'clamp(0.75rem, 3vw, 1.5rem)',
       }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -62,8 +62,8 @@ export default function PrintablePoster({ accent, zoom, onClose, onPrint, contro
       <div
         className="printable-poster"
         style={{
-          margin: 'auto', background: '#FFFFFF', color: '#0F172A', padding: '2.5rem', borderRadius: '16px', maxWidth: '560px',
-          width: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+          margin: 'auto', background: '#FFFFFF', color: '#0F172A', padding: 'clamp(1.1rem, 4vw, 2.5rem)', borderRadius: '16px', maxWidth: '560px',
+          width: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.6)', boxSizing: 'border-box',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }} className="no-print">
@@ -89,7 +89,7 @@ export default function PrintablePoster({ accent, zoom, onClose, onPrint, contro
           {controls}
         </div>
 
-        <div className="no-print" style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
           <button type="button" onClick={() => { onPrint?.(); window.print(); }} className="btn btn-primary" style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Printer size={16} />
             <span>Print Poster</span>
