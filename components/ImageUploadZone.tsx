@@ -273,8 +273,8 @@ export default function ImageUploadZone({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', minWidth: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.25rem' }}>
         <label className="form-label" style={{ marginBottom: 0 }}>
           {label}
         </label>
@@ -325,11 +325,11 @@ export default function ImageUploadZone({
       </div>
 
       {showUrlInput && (
-        <form onSubmit={handleApplyUrl} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.25rem' }}>
+        <form onSubmit={handleApplyUrl} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.25rem', minWidth: 0 }}>
           <input aria-label="Image URL"
             type="url"
             className="form-input"
-            style={{ fontSize: '0.8rem', padding: '0.45rem 0.65rem' }}
+            style={{ fontSize: '0.8rem', padding: '0.45rem 0.65rem', minWidth: 0, flex: 1 }}
             placeholder="https://images.unsplash.com/... or image link"
             value={urlInputValue}
             onChange={e => setUrlInputValue(e.target.value)}
