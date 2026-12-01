@@ -216,6 +216,60 @@ export function wrapCanvasText(
   };
 }
 
+/**
+ * Draws an image/canvas cleanly onto `ctx` with high-quality smoothing and
+ * progressive 0.5x half-step downscaling when shrinking by >2x (prevents
+ * jagged aliasing/shimmering on detailed logos in compact sponsor tiles).
+ */
+export function drawImageCrisp(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | HTMLCanvasElement | null,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+): void {
+  if (!img || dw <= 0 || dh <= 0) return;
+  const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
+  const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+  if (!iw || !ih) return;
+
+  const prevEnabled = ctx.imageSmoothingEnabled;
+  const prevQuality = ctx.imageSmoothingQuality;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  let src: HTMLImageElement | HTMLCanvasElement = img;
+  let sw = iw;
+  let sh = ih;
+
+  // Step down in 0.5x increments while source is >2x larger than destination
+  if (typeof document !== 'undefined' && (sw > dw * 2 || sh > dh * 2)) {
+    let steps = 0;
+    while ((sw > dw * 2 || sh > dh * 2) && steps < 4) {
+      const nw = Math.max(Math.round(dw), Math.round(sw * 0.5));
+      const nh = Math.max(Math.round(dh), Math.round(sh * 0.5));
+      if (nw === sw && nh === sh) break;
+      const stepCanvas = document.createElement('canvas');
+      stepCanvas.width = nw;
+      stepCanvas.height = nh;
+      const sctx = stepCanvas.getContext('2d');
+      if (!sctx) break;
+      sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = 'high';
+      sctx.drawImage(src, 0, 0, sw, sh, 0, 0, nw, nh);
+      src = stepCanvas;
+      sw = nw;
+      sh = nh;
+      steps++;
+    }
+  }
+
+  ctx.drawImage(src, 0, 0, sw, sh, dx, dy, dw, dh);
+  ctx.imageSmoothingEnabled = prevEnabled;
+  ctx.imageSmoothingQuality = prevQuality;
+}
+
 export function drawImageContain(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | HTMLCanvasElement | null,
@@ -231,5 +285,5 @@ export function drawImageContain(
   const scale = Math.min(maxW / iw, maxH / ih);
   const w = iw * scale;
   const h = ih * scale;
-  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  drawImageCrisp(ctx, img, cx - w / 2, cy - h / 2, w, h);
 }

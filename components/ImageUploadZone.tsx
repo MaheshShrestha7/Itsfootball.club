@@ -29,16 +29,28 @@ function hasTransparency(ctx: CanvasRenderingContext2D, width: number, height: n
   return false;
 }
 
-// Client-side compression to prevent gigantic base64 strings from exhausting localStorage
-const compressImage = async (file: File, maxDim: number): Promise<File> => {
-  if (file.type === 'image/svg+xml') return file;
+const LOGO_FOLDERS = new Set(['sponsors', 'logos', 'branding', 'crests', 'tournaments']);
+
+// Client-side optimization before upload: keeps logos lossless & crisp (up to maxDim, PNG, SVG→PNG),
+// while compressing large photos to JPEG to keep uploads fast and lightweight.
+const compressImage = async (file: File, maxDim: number, preserveLossless = false): Promise<File> => {
+  const isSvg = file.type === 'image/svg+xml';
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
+        const natW = img.naturalWidth || img.width || maxDim;
+        const natH = img.naturalHeight || img.height || maxDim;
+        let width = natW;
+        let height = natH;
+
+        if (isSvg) {
+          // Rasterize vector SVG logos at full target resolution so they pass strict raster upload checks cleanly
+          const scale = maxDim / Math.max(natW, natH);
+          width = Math.max(1, Math.round(natW * scale));
+          height = Math.max(1, Math.round(natH * scale));
+        } else if (width > maxDim || height > maxDim) {
           if (width > height) {
             height = Math.round((height * maxDim) / width);
             width = maxDim;
@@ -46,16 +58,24 @@ const compressImage = async (file: File, maxDim: number): Promise<File> => {
             width = Math.round((width * maxDim) / height);
             height = maxDim;
           }
+        } else if (preserveLossless && (file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/jpeg')) {
+          // Already within maxDim in a crisp raster format — upload original untouched to avoid re-encoding loss
+          return resolve(file);
         }
+
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) return resolve(file);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, width, height);
-        // A logo with a see-through background stays a PNG: JPEG has no transparency, so it would
-        // turn the background black (SPE-3, 28 Oct 2026 sponsors test). Photos stay JPEG.
-        const type = file.type !== 'image/jpeg' && hasTransparency(ctx, width, height) ? 'image/png' : 'image/jpeg';
+
+        // Keep PNG lossless for SVGs, logo folders (avoids blurry JPEG artifacts around white-bg logo text),
+        // or any image with transparency. Photos stay JPEG.
+        const keepPng = isSvg || (preserveLossless && file.type !== 'image/jpeg') || (file.type !== 'image/jpeg' && hasTransparency(ctx, width, height));
+        const type = keepPng ? 'image/png' : 'image/jpeg';
         canvas.toBlob(
           (blob) => {
             if (blob) {
@@ -65,7 +85,7 @@ const compressImage = async (file: File, maxDim: number): Promise<File> => {
             }
           },
           type,
-          0.85
+          type === 'image/jpeg' ? 0.9 : undefined
         );
       };
       img.onerror = () => resolve(file);
@@ -78,8 +98,8 @@ const compressImage = async (file: File, maxDim: number): Promise<File> => {
 
 /** Compresses an image and uploads it through /api/upload; returns its public URL. Throws a readable message on failure. */
 export async function uploadImage(file: File, { folder = 'uploads', clubId, maxDimension = 1200 }: { folder?: string; clubId?: string; maxDimension?: number } = {}): Promise<string> {
-  // Auto-compress image before upload to avoid massive base64 payloads
-  const fileToUpload = await compressImage(file, maxDimension);
+  const preserveLossless = LOGO_FOLDERS.has(folder.toLowerCase());
+  const fileToUpload = await compressImage(file, maxDimension, preserveLossless);
 
   const formData = new FormData();
   formData.append('file', fileToUpload);
@@ -119,7 +139,7 @@ export async function deleteUploadedPhoto(clubId: string, url: string, folder: '
 
 export default function ImageUploadZone({
   label,
-  recommendedText = 'PNG, JPG, WebP or GIF up to 5MB',
+  recommendedText = 'PNG, SVG, JPG, WebP or GIF up to 5MB',
   currentImageUrl,
   onUploadComplete,
   folder = 'uploads',
@@ -146,9 +166,9 @@ export default function ImageUploadZone({
   }, [currentImageUrl]);
 
   const validateFile = (file: File): string | null => {
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
-      return 'Invalid file type. Please upload a PNG, JPG, WebP, or GIF file.';
+      return 'Invalid file type. Please upload a PNG, SVG, JPG, WebP, or GIF file.';
     }
     if (file.size > maxSizeBytes) {
       const maxMb = Math.round(maxSizeBytes / (1024 * 1024));
@@ -170,7 +190,8 @@ export default function ImageUploadZone({
 
     try {
       setUploadProgress(50);
-      const url = await uploadImage(file, { folder, clubId, maxDimension: maxDimension ?? (aspectRatio === '16:9' ? 1200 : 500) });
+      const defaultMaxDim = LOGO_FOLDERS.has(folder.toLowerCase()) ? 1600 : 1200;
+      const url = await uploadImage(file, { folder, clubId, maxDimension: maxDimension ?? defaultMaxDim });
       setUploadProgress(100);
       setPreviewUrl(url);
       setUrlInputValue(url);
@@ -322,7 +343,7 @@ export default function ImageUploadZone({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png, image/jpeg, image/webp, image/gif"
+        accept="image/png, image/jpeg, image/webp, image/gif, image/svg+xml"
         style={{ display: 'none' }}
         onChange={handleFileChange}
         aria-label={label}

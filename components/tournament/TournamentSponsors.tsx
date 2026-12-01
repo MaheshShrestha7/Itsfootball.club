@@ -242,7 +242,7 @@ function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, on
             <label htmlFor="ts-name" className="form-label">Name *</label>
             <input id="ts-name" className="form-input" value={name} maxLength={120} required onChange={e => setName(e.target.value)} />
           </div>
-          <ImageUploadZone clubId={clubId} folder="sponsors" aspectRatio="free" label="Logo" recommendedText="PNG with a see-through background looks best"
+          <ImageUploadZone clubId={clubId} folder="sponsors" aspectRatio="free" maxDimension={1600} label="Logo" recommendedText="High-res PNG or SVG with a transparent background looks sharpest"
             currentImageUrl={logo || undefined} onUploadComplete={setLogo} />
           <fieldset className="ht-fx-status">
             <legend className="form-label">Category</legend>

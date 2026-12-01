@@ -3,7 +3,7 @@ import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { inOrder as orderTournamentSponsors, sponsorSize as tournamentSponsorSize, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import type { Sponsor, SponsorSizeScale } from '@/lib/supabase/types';
 import type { FooterSectionConfig, GraphicSectionConfig, SponsorDensityOption, TierCurveOption } from './config';
-import { drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking, wrapCanvasText } from './theme';
+import { drawImageCrisp, drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking, wrapCanvasText } from './theme';
 import {
   SPONSOR_TIER_ORDER,
   type GraphicFonts,
@@ -386,12 +386,20 @@ function loadCorsImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Trims blank white/transparent margins around a sponsor logo so it fills its tile cleanly. */
+/**
+ * Trims blank white/transparent margins around a sponsor logo so it fills its tile cleanly.
+ * Uses a fast <=512px scan canvas only to detect the bounding box, then crops directly from
+ * the full-resolution source image (up to 2048px) so crisp logos never lose detail.
+ */
 function trimLogoMargins(img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
   try {
-    const k = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(1, Math.round(img.naturalWidth * k));
-    const h = Math.max(1, Math.round(img.naturalHeight * k));
+    const natW = img.naturalWidth;
+    const natH = img.naturalHeight;
+    if (!natW || !natH) return img;
+
+    const k = Math.min(1, 512 / Math.max(natW, natH));
+    const w = Math.max(1, Math.round(natW * k));
+    const h = Math.max(1, Math.round(natH * k));
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
@@ -411,15 +419,37 @@ function trimLogoMargins(img: HTMLImageElement): HTMLImageElement | HTMLCanvasEl
       }
     }
     if (right < 0) return img;
-    const pad = Math.round(Math.max(right - left, bottom - top) * 0.04);
-    left = Math.max(0, left - pad);
-    top = Math.max(0, top - pad);
-    const cw = Math.min(w, right + pad + 1) - left;
-    const ch = Math.min(h, bottom + pad + 1) - top;
+
+    // Map detected scan bounds back to full-resolution source pixel coordinates
+    const srcLeftRaw = Math.floor(left / k);
+    const srcTopRaw = Math.floor(top / k);
+    const srcRightRaw = Math.min(natW, Math.ceil((right + 1) / k));
+    const srcBottomRaw = Math.min(natH, Math.ceil((bottom + 1) / k));
+
+    const pad = Math.round(Math.max(srcRightRaw - srcLeftRaw, srcBottomRaw - srcTopRaw) * 0.04);
+    const srcX = Math.max(0, srcLeftRaw - pad);
+    const srcY = Math.max(0, srcTopRaw - pad);
+    const srcW = Math.min(natW, srcRightRaw + pad) - srcX;
+    const srcH = Math.min(natH, srcBottomRaw + pad) - srcY;
+    if (srcW <= 0 || srcH <= 0) return img;
+
+    // If the logo already fills >=98% of its frame and isn't oversized, return the original image directly
+    const maxOut = 2048;
+    if (srcW >= natW * 0.98 && srcH >= natH * 0.98 && Math.max(natW, natH) <= maxOut) {
+      return img;
+    }
+
+    const outScale = Math.min(1, maxOut / Math.max(srcW, srcH));
+    const outW = Math.max(1, Math.round(srcW * outScale));
+    const outH = Math.max(1, Math.round(srcH * outScale));
     const out = document.createElement('canvas');
-    out.width = cw;
-    out.height = ch;
-    out.getContext('2d')?.drawImage(c, left, top, cw, ch, 0, 0, cw, ch);
+    out.width = outW;
+    out.height = outH;
+    const octx = out.getContext('2d');
+    if (!octx) return img;
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
     return out;
   } catch {
     return img;
@@ -625,7 +655,7 @@ function drawSingleSponsorCard(
       const s = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
       const dw = iw * s;
       const dh = ih * s;
-      ctx.drawImage(img, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
+      drawImageCrisp(ctx, img, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
 
       // Compact sponsor name caption centered underneath the logo (wraps up to 2 lines if long to prevent truncation)
       if (showCaption && wrappedCaption) {
@@ -694,7 +724,7 @@ function drawSingleSponsorCard(
       const s = Math.min((w - pad * 2) / iw, bodyH / ih);
       const dw = iw * s;
       const dh = ih * s;
-      ctx.drawImage(img, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
+      drawImageCrisp(ctx, img, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
     } else if (name) {
       const wrapped = wrapCanvasText(ctx, name.toUpperCase(), w - pad * 2, fontWeight, Math.round(fontSize * 1.08), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
       const blockH = wrapped.lines.length * wrapped.lineHeight;
@@ -731,7 +761,7 @@ function drawSingleSponsorCard(
       const s = Math.min((w - pad) / iw, imgBoxH / ih);
       const dw = iw * s;
       const dh = ih * s;
-      ctx.drawImage(img, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
+      drawImageCrisp(ctx, img, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
 
       if (showCaption && wrappedCaption) {
         const blockH = wrappedCaption.lines.length * wrappedCaption.lineHeight;

@@ -1191,11 +1191,12 @@ export default function AdminSponsorsPage({
                   <ImageUploadZone
                     clubId={club.id}
                     label="Sponsor Logo"
-                    recommendedText="Transparent PNG or square logo, up to 5MB. Until there is one, their initials show."
+                    recommendedText="High-res transparent PNG or SVG, up to 5MB. Until there is one, their initials show."
                     currentImageUrl={form.logo_url}
                     onUploadComplete={url => setForm({ ...form, logo_url: url })}
                     folder="sponsors"
                     aspectRatio="1:1"
+                    maxDimension={1600}
                   />
                 </div>
 

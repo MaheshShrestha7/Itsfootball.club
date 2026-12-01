@@ -132,6 +132,8 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
   canvas.height = layout.H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser.');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const allNeededSponsors = [...layout.mainSponsors, ...layout.footerSponsors];
   const [fonts, clubImg, loadedSponsors, qrImg] = await Promise.all([
