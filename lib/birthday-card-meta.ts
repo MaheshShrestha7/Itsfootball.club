@@ -2,7 +2,7 @@
 // Kept browser-free so unit tests (lib/birthday-card.check.ts) run in Node.
 import { readableClubInk } from '@/lib/theme-utils';
 
-export type BirthdayStyle = 'ucl' | 'heritage' | 'swiss' | 'kinetic' | 'monograph' | 'magazine' | 'kit';
+export type BirthdayStyle = 'ucl' | 'heritage' | 'swiss' | 'kinetic' | 'monograph' | 'magazine' | 'kit' | 'crest-halo';
 export type BirthdayPaletteMode = 'club' | 'inverted' | 'gold' | 'noir' | 'custom';
 
 export interface BirthdayStyleMeta {
@@ -15,13 +15,14 @@ export interface BirthdayStyleMeta {
 }
 
 export const BIRTHDAY_STYLES: BirthdayStyleMeta[] = [
-  { id: 'ucl',       num: '01', label: 'UCL Nights',        hint: 'Dark broadcast & volumetric glow' },
-  { id: 'heritage',  num: '02', label: 'Heritage Luxe',     hint: 'Double gold frame & editorial serif' },
-  { id: 'swiss',     num: '03', label: 'Swiss Brutalist',   hint: 'Full club colour asymmetric grid' },
-  { id: 'kinetic',   num: '04', label: 'Kinetic Type Wall', hint: 'Repeating outline type & slash' },
-  { id: 'monograph', num: '05', label: 'Duotone Monograph', hint: 'Monochrome portrait & accent rail' },
-  { id: 'magazine',  num: '06', label: 'Stadium Magazine',  hint: 'Full-bleed cover & masthead' },
-  { id: 'kit',       num: '07', label: 'Architectural Kit', hint: 'No-photo / junior-safe club jersey', worksWithoutPhoto: true },
+  { id: 'ucl',        num: '01', label: 'UCL Nights',        hint: 'Dark broadcast & volumetric glow' },
+  { id: 'heritage',   num: '02', label: 'Heritage Luxe',     hint: 'Double gold frame & editorial serif' },
+  { id: 'swiss',      num: '03', label: 'Swiss Brutalist',   hint: 'Full club colour asymmetric grid' },
+  { id: 'kinetic',    num: '04', label: 'Kinetic Type Wall', hint: 'Repeating outline type & slash' },
+  { id: 'monograph',  num: '05', label: 'Duotone Monograph', hint: 'Monochrome portrait & accent rail' },
+  { id: 'magazine',   num: '06', label: 'Stadium Magazine',  hint: 'Full-bleed cover & masthead' },
+  { id: 'kit',        num: '07', label: 'Architectural Kit', hint: 'No-photo / junior-safe club jersey', worksWithoutPhoto: true },
+  { id: 'crest-halo', num: '08', label: 'Crest Halo',        hint: 'Club logo backdrop & arched text behind player' },
 ];
 
 export const BIRTHDAY_PALETTES: { id: BirthdayPaletteMode; label: string }[] = [

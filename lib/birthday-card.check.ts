@@ -7,9 +7,10 @@ import {
   splitDisplayName,
 } from './birthday-card-meta';
 
-// Exactly 7 distinct variations
-assert.equal(BIRTHDAY_STYLES.length, 7);
-assert.equal(new Set(BIRTHDAY_STYLES.map(s => s.id)).size, 7);
+// Exactly 8 distinct variations (including Crest Halo)
+assert.equal(BIRTHDAY_STYLES.length, 8);
+assert.equal(new Set(BIRTHDAY_STYLES.map(s => s.id)).size, 8);
+assert.ok(BIRTHDAY_STYLES.some(s => s.id === 'crest-halo'));
 
 // Default club colours & contrast ink
 const crimson = resolveBirthdayPalette('#C8102E', '#E5C158', 'club');
