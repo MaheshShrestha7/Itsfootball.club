@@ -9,7 +9,7 @@ import {
   type PulseTournamentRow,
 } from '../home-pulse';
 import { fetchPaged } from '../paged';
-import type { SummaryMatch } from '../public-tournaments';
+import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
 import type { ClubMember, ClubTeam, ClubTeamMember, MatchType } from './types';
 
@@ -28,8 +28,8 @@ export interface ClubMetadataRow {
   stadium_name: string | null;
   stadium_address: string | null;
   founded_year: number | null;
-  /** config.kind 'event': a tournament-only club; config.hidden: a hidden test club (lib/public-tournaments.ts) */
-  config: { kind?: string; hidden?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown } | null;
+  /** config.kind 'event': a tournament-only club; config.hidden: a hidden test club; config.private: hidden from public view (lib/public-tournaments.ts) */
+  config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown } | null;
 }
 
 async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
@@ -388,10 +388,10 @@ export interface HomeDemoClub { slug: string; name: string }
  * Mission Control. null: none picked yet (or before that migration), so the page keeps its old pick.
  */
 export async function findHomeDemoClub(): Promise<HomeDemoClub | null> {
-  const rows = await publicRows<{ clubs: { slug: string; name: string; is_active: boolean } | null }>(
-    'platform_home_demo?select=clubs(slug,name,is_active)&club_id=not.is.null&limit=1', 300);
+  const rows = await publicRows<{ clubs: { slug: string; name: string; is_active: boolean; config: unknown } | null }>(
+    'platform_home_demo?select=clubs(slug,name,is_active,config)&club_id=not.is.null&limit=1', 300);
   const club = rows?.[0]?.clubs;
-  return club?.is_active && club.slug ? { slug: club.slug, name: club.name } : null;
+  return club?.is_active && club.slug && !isPrivateClub(club) ? { slug: club.slug, name: club.name } : null;
 }
 
 /** +14h UTC buffer covers up to UTC+14 (AU/NZ) so same-day local articles/dates are never hidden by UTC lag */
