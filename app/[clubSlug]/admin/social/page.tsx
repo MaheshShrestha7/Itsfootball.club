@@ -161,7 +161,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
   // Straight to the club's Page and Instagram; the server marks it, this screen catches up
   const postNow = async (key: string, caption: string, image: Blob) => {
     const r = await publishSocial({ clubId: club.id, key, caption, by: name, image });
-    return { note: publishSummary(r), ok: r.status === 'shared' };
+    return { note: publishSummary(r), ok: r.status === 'shared', result: r };
   };
 
   const shareButton = (p: SocialPost) => {
@@ -170,7 +170,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
     );
     const common = {
       caption: captionOf(p), onCaption: (c: string) => setEdits(e => ({ ...e, [p.key]: c })), onShared: () => void setMark(p, 'shared'), trigger,
-      post: connected ? { to: postTo, onPost: (image: Blob) => postNow(p.key, captionOf(p), image), onDone: () => void setMark(p, 'shared') } : undefined,
+      post: connected ? { to: postTo, page: account?.page, onPost: (image: Blob) => postNow(p.key, captionOf(p), image), onDone: () => void setMark(p, 'shared') } : undefined,
     };
     if (p.welcome) return <WelcomeShareButton member={p.welcome} club={club} {...common} />;
     if (p.birthday) return <BirthdayShareButton player={p.birthday} club={club} {...common} />;
@@ -250,6 +250,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
                 onCaption={setPickedWelcomeCaption}
                 post={connected ? {
                   to: postTo,
+                  page: account?.page,
                   onPost: image => postNow(`welcome:${pickedWelcome.memberId}`, pickedWelcomeCaption ?? defaultPickedWelcomeCaption, image),
                   onDone: () => void mark(`welcome:${pickedWelcome.memberId}`, 'shared', pickedWelcomeCaption ?? defaultPickedWelcomeCaption),
                 } : undefined}
@@ -269,6 +270,7 @@ export default function AdminSocialPage({ params }: { params: Promise<{ clubSlug
                 onCaption={setPickedCaption}
                 post={connected ? {
                   to: postTo,
+                  page: account?.page,
                   onPost: image => postNow(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, pickedCaption ?? defaultPickedCaption, image),
                   onDone: () => void mark(`birthday:${pickedBirthday.memberId}:${pickedBirthday.year}`, 'shared', pickedCaption ?? defaultPickedCaption),
                 } : undefined}
