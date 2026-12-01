@@ -54,6 +54,8 @@ export interface FooterSectionConfig {
   showSponsorName: boolean;
   tierCurve: TierCurveOption;
   sponsorDensity: SponsorDensityOption;
+  /** Target % of graphic height allocated to Bottom Sponsors section (10–55%, default 24%) */
+  sponsorsCoverPct: number;
   visibleTiers: Record<SponsorTierLevel, boolean>;
   excludedSponsorIds: string[];
   showTierLabels: boolean;
@@ -130,6 +132,7 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       showSponsorName: true,
       tierCurve: 'tiered-auto',
       sponsorDensity: 'standard',
+      sponsorsCoverPct: 24,
       visibleTiers: { ...DEFAULT_VISIBLE_TIERS },
       excludedSponsorIds: [],
       showTierLabels: true,

@@ -257,8 +257,10 @@ export function PosterFooter({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
             {grouped.flatMap(({ tier, items }) => {
               const spec = TIER_SPECS[tier];
-              const scale = spec.scale[config.tierCurve] * density;
-              const h = Math.max(40, Math.round(78 * scale));
+              const coverPct = Math.max(10, Math.min(55, config.sponsorsCoverPct ?? 24));
+              const coverScale = Math.pow(coverPct / 24, 0.55);
+              const scale = spec.scale[config.tierCurve] * density * coverScale;
+              const h = Math.max(36, Math.round(78 * scale));
               return items.map(sp => (
                 <PrintSponsorTile
                   key={sp.id}
