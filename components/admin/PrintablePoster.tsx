@@ -370,7 +370,7 @@ export function PrintSponsorTile({
             />
           </div>
           {showName && (
-            <span style={{ fontWeight: 700, fontSize: Math.max(8, Math.round(fontSize * 0.65)), color: '#334155', lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', flexShrink: 0 }}>
+            <span style={{ fontWeight: 700, fontSize: Math.max(8, Math.round(fontSize * 0.65)), color: '#334155', lineHeight: 1.08, textAlign: 'center', wordBreak: 'break-word', maxWidth: '100%', flexShrink: 0 }}>
               {name}
             </span>
           )}

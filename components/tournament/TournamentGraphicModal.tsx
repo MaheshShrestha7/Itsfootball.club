@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Copy, Download, FileText, Image as ImageIcon, Loader2, Share2, Upload, X } from 'lucide-react';
+import { Copy, Download, FileText, Image as ImageIcon, Loader2, Send, Share2, Upload, X } from 'lucide-react';
 import {
   drawTournamentGraphic,
   filterScheduleMatches,
@@ -18,6 +18,8 @@ import { CARD_SIZES, shareLink } from '@/lib/share-card';
 import { titleSponsor, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import { tournamentSponsorsToGraphic } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { useAuth } from '@/lib/auth-context';
+import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 interface Props {
@@ -85,6 +87,13 @@ export default function TournamentGraphicModal({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [rendering, setRendering] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const { user } = useAuth();
+  const { account: socialAccount } = useSocialAccount(club.id, open);
+  const socialsConnected = !!socialAccount?.connected && !!socialAccount.page;
+  const socialTarget = socialAccount?.page?.instagram ? 'Facebook & Instagram' : 'Facebook';
+  const [postingSocial, setPostingSocial] = useState(false);
+  const [socialNote, setSocialNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   const qrHostRef = useRef<HTMLDivElement>(null);
 
@@ -213,7 +222,7 @@ export default function TournamentGraphicModal({
     }
   };
 
-  const handleCopyCaption = async () => {
+  const buildCaption = () => {
     const presents = titleSponsor(sponsors);
     const tplLabel = TOURNAMENT_TEMPLATES.find(t => t.id === template)?.label || 'Tournament Update';
     const headline = presents ? `${presents.name} presents ${tournament.name}` : tournament.name;
@@ -224,7 +233,7 @@ export default function TournamentGraphicModal({
       datePart ? `📅 ${datePart}` : '',
       tournament.venue ? `📍 ${tournament.venue}` : '',
     ].filter(Boolean);
-    const caption = [
+    return [
       `⚽ ${headline}`,
       `${tplLabel} — hosted by ${club.name}`,
       ...metaLines,
@@ -232,11 +241,34 @@ export default function TournamentGraphicModal({
       `Follow live scores, tables & fixtures:`,
       publicUrl,
     ].join('\n');
+  };
+
+  const handleCopyCaption = async () => {
     try {
-      await navigator.clipboard.writeText(caption);
+      await navigator.clipboard.writeText(buildCaption());
       flash('Caption copied — ready for WhatsApp & Instagram');
     } catch {
       flash('Could not copy caption');
+    }
+  };
+
+  const handlePostToSocials = async () => {
+    if (!blob || !socialsConnected || postingSocial) return;
+    setPostingSocial(true);
+    setSocialNote(null);
+    try {
+      const res = await publishSocial({
+        clubId: club.id,
+        key: `tournament:${tournament.id}:${template}:${format}:${Date.now()}`,
+        caption: buildCaption(),
+        by: user?.full_name || '',
+        image: blob,
+      });
+      const summary = publishSummary(res);
+      setSocialNote({ text: summary, ok: res.status === 'shared' });
+      flash(summary);
+    } finally {
+      setPostingSocial(false);
     }
   };
 
@@ -478,6 +510,20 @@ export default function TournamentGraphicModal({
               <button type="button" className="btn btn-primary" onClick={handleDownload} disabled={!previewUrl}>
                 <Download size={15} aria-hidden="true" /> Download PNG
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handlePostToSocials}
+                disabled={!socialsConnected || !blob || postingSocial}
+                title={
+                  socialsConnected
+                    ? `Post graphic & caption directly to ${socialTarget}`
+                    : 'Connect Facebook or Instagram in Admin → Social Media to post directly'
+                }
+              >
+                {postingSocial ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
+                {postingSocial ? 'Posting…' : socialsConnected ? `Post to ${socialTarget}` : 'Post to Socials'}
+              </button>
               <button type="button" className="btn btn-secondary" onClick={handleCopy} disabled={!blob}>
                 <Copy size={15} aria-hidden="true" /> Copy
               </button>
@@ -488,6 +534,19 @@ export default function TournamentGraphicModal({
                 <Share2 size={15} aria-hidden="true" /> Share
               </button>
             </div>
+            {socialNote && (
+              <p
+                role="status"
+                style={{
+                  margin: 0,
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: socialNote.ok ? 'var(--c-green, #047857)' : 'var(--c-red, #DC2626)',
+                }}
+              >
+                {socialNote.text}
+              </p>
+            )}
           </div>
 
           {/* Right: Live PNG Stage */}

@@ -1575,8 +1575,18 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
           if (trimmedImg) {
             const showCaption = showNameWithLogo && Boolean(s.name);
             const captionGap = showCaption ? Math.max(3, Math.round(cardH * 0.025)) : 0;
-            // ~90% space to logo stage, ~10% to subtle sponsor name underneath (100% logo if disabled)
-            const textAreaH = showCaption ? Math.max(15, Math.round(availH * 0.13)) : 0;
+            const maxLabelW = bw - pad * 2;
+            const baseCaptionPx = Math.max(10, Math.round(tier.maxFont * k));
+            const wrappedCaption = showCaption
+              ? wrapTextLines(ctx, s.name, maxLabelW, 700, baseCaptionPx, Math.max(9, Math.round(baseCaptionPx * 0.65)), BODY_FONT, 2)
+              : null;
+            // ~90% space to logo stage, ~10% to subtle sponsor name underneath (expands slightly only when 2 lines needed to avoid truncation)
+            const naturalTextH = wrappedCaption
+              ? wrappedCaption.lines.length * wrappedCaption.lineHeight + 2
+              : 0;
+            const textAreaH = showCaption
+              ? Math.min(Math.round(availH * 0.24), Math.max(Math.round(availH * 0.13), naturalTextH))
+              : 0;
             const stageH = Math.max(24, availH - textAreaH - captionGap);
             const stageW = bw - pad * 2;
             const stageX = bx + pad;
@@ -1595,34 +1605,32 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
             const dh = ih * scaleFit;
             ctx.drawImage(trimmedImg, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
 
-            if (showCaption) {
-              const captionPx = Math.max(10, Math.min(Math.round(tier.maxFont * k), Math.round(textAreaH * 0.76)));
-              const textY = stageY + stageH + captionGap + textAreaH / 2;
+            if (showCaption && wrappedCaption) {
+              const blockH = wrappedCaption.lines.length * wrappedCaption.lineHeight;
+              const textCenterY = stageY + stageH + captionGap + textAreaH / 2;
+              const firstLineY = textCenterY - blockH / 2 + wrappedCaption.lineHeight / 2;
               ctx.save();
               ctx.fillStyle = T.stripInk;
-              ctx.globalAlpha = 0.9;
-              ctx.font = `700 ${captionPx}px ${BODY_FONT}`;
+              ctx.globalAlpha = 0.92;
+              ctx.font = `700 ${wrappedCaption.fontSize}px ${BODY_FONT}`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              let label = s.name;
-              const maxLabelW = bw - pad * 2;
-              while (label.length > 3 && ctx.measureText(label).width > maxLabelW) {
-                label = label.slice(0, -2) + '…';
-              }
-              ctx.fillText(label, bx + bw / 2, textY);
+              wrappedCaption.lines.forEach((line, li) => {
+                ctx.fillText(line, bx + bw / 2, firstLineY + li * wrappedCaption.lineHeight);
+              });
               ctx.restore();
             }
           } else {
-            // Text-only sponsor: bold centered typography
+            // Text-only sponsor: bold centered typography (up to 3 lines so long names never truncate)
             const nameWrap = wrapTextLines(
               ctx,
               s.name,
               bw - pad * 2.4,
               800,
               Math.max(14, Math.round(tier.maxFont * 1.25 * k)),
-              12,
+              10,
               BODY_FONT,
-              2,
+              3,
             );
             const blockH = nameWrap.lines.length * nameWrap.lineHeight;
             const startTy = contentTop + (availH - blockH) / 2;
