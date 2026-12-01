@@ -12,9 +12,10 @@ export const GRAPHIC_SIZES: Record<GraphicFormat, { w: number; h: number }> = {
   paper: { w: 1754, h: 2480 },
 };
 
-export type SponsorTierLevel = 'platinum' | 'gold' | 'silver' | 'bronze' | 'partner';
+export type SponsorTierLevel = 'presenting' | 'platinum' | 'gold' | 'silver' | 'bronze' | 'partner';
 
 export const SPONSOR_TIER_ORDER: readonly SponsorTierLevel[] = [
+  'presenting',
   'platinum',
   'gold',
   'silver',

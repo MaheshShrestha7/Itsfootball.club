@@ -14,6 +14,8 @@ export interface HeaderMetrics {
   topPad: number;
   mastheadH: number;
   mainSponsorH: number;
+  mainLogoH: number;
+  mainLogoW: number;
   titleBlockH: number;
   metaH: number;
   bottomPad: number;
@@ -21,7 +23,6 @@ export interface HeaderMetrics {
 }
 
 const LOGO_PX: Record<LogoSizeOption, number> = { sm: 54, md: 72, lg: 92 };
-const MAIN_SPONSOR_H: Record<LogoSizeOption, number> = { sm: 42, md: 54, lg: 68 };
 
 /** Pure height measurement for Section 1 (Top Section: Header). */
 export function measureHeader(
@@ -33,20 +34,44 @@ export function measureHeader(
   scale: number,
 ): HeaderMetrics {
   if (!config.enabled) {
-    return { enabled: false, topPad: 0, mastheadH: 0, mainSponsorH: 0, titleBlockH: 0, metaH: 0, bottomPad: 0, totalH: 0 };
+    return {
+      enabled: false,
+      topPad: 0,
+      mastheadH: 0,
+      mainSponsorH: 0,
+      mainLogoH: 0,
+      mainLogoW: 0,
+      titleBlockH: 0,
+      metaH: 0,
+      bottomPad: 0,
+      totalH: 0,
+    };
   }
 
   const isStory = H / W >= 1.65;
-  const topPad = Math.round((isStory ? 64 : 44) * scale);
+  const isSquare = Math.abs(W - H) < 40;
+  const topPad = Math.round((isStory ? 56 : isSquare ? 28 : 38) * scale);
   const logoSz = Math.round(LOGO_PX[config.logoSize] * scale);
   const hasMasthead = config.showLogo || config.showClubName || (config.showTag && Boolean(config.tagOverride || data.tag));
-  const mastheadH = hasMasthead ? Math.max(logoSz, Math.round(56 * scale)) : 0;
+  const mastheadH = hasMasthead ? Math.max(logoSz, Math.round(54 * scale)) : 0;
 
+  // Size main (presenting) sponsor logo directly from configurable cover % of total graphic area (default 5%)
   const hasMainSponsor = config.showMainSponsor && mainSponsors.length > 0;
-  const mainLogoH = Math.round(MAIN_SPONSOR_H[config.mainSponsorScale] * scale);
-  const mainSponsorH = hasMainSponsor
-    ? mainLogoH + (config.mainSponsorStyle === 'presents' ? Math.round(36 * scale) : Math.round(16 * scale))
+  const coverPct = Math.max(2, Math.min(10, config.mainSponsorCoverPct ?? 5));
+  const targetLogoArea = (W * H) * (coverPct / 100);
+  const aspect = 2.25;
+  const maxLogoH = Math.round(H * (isSquare ? 0.105 : isStory ? 0.145 : 0.155));
+  const mainLogoH = hasMainSponsor
+    ? Math.round(Math.min(maxLogoH, Math.max(48 * scale, Math.sqrt(targetLogoArea / aspect))))
     : 0;
+  const mainLogoW = hasMainSponsor
+    ? Math.round(Math.min(W - Math.round(112 * scale), mainLogoH * aspect))
+    : 0;
+
+  const showMainName = config.mainSponsorStyle !== 'logo-only';
+  const nameLineH = showMainName ? Math.round(26 * scale) : 0;
+  const presentsLineH = config.mainSponsorStyle === 'presents' ? Math.round(22 * scale) : 0;
+  const mainSponsorH = hasMainSponsor ? mainLogoH + nameLineH + presentsLineH + Math.round(8 * scale) : 0;
 
   const titleText = (config.titleOverride || data.title || '').trim();
   const subtitleText = (data.subtitle || '').trim();
@@ -56,18 +81,18 @@ export function measureHeader(
   let titleBlockH = 0;
   if (hasTitle) {
     const approxLines = titleText.length > 18 ? 2 : 1;
-    titleBlockH += Math.round((approxLines === 2 ? 142 : 78) * scale);
+    titleBlockH += Math.round((approxLines === 2 ? (isSquare ? 116 : 136) : 74) * scale);
   }
   if (hasSubtitle) {
-    titleBlockH += Math.round(38 * scale);
+    titleBlockH += Math.round(34 * scale);
   }
 
-  const metaH = config.showSubtitle && data.meta?.length ? Math.round(36 * scale) : 0;
-  const dividerGap = config.showDivider ? Math.round(24 * scale) : Math.round(14 * scale);
+  const metaH = config.showSubtitle && data.meta?.length ? Math.round(32 * scale) : 0;
+  const dividerGap = config.showDivider ? Math.round(20 * scale) : Math.round(12 * scale);
 
   const sectionGaps =
-    (mastheadH && (mainSponsorH || titleBlockH || metaH) ? Math.round(22 * scale) : 0) +
-    (mainSponsorH && (titleBlockH || metaH) ? Math.round(14 * scale) : 0);
+    (mastheadH && (mainSponsorH || titleBlockH || metaH) ? Math.round(18 * scale) : 0) +
+    (mainSponsorH && (titleBlockH || metaH) ? Math.round(12 * scale) : 0);
 
   const totalH = topPad + mastheadH + mainSponsorH + titleBlockH + metaH + sectionGaps + dividerGap;
 
@@ -76,6 +101,8 @@ export function measureHeader(
     topPad,
     mastheadH,
     mainSponsorH,
+    mainLogoH,
+    mainLogoW,
     titleBlockH,
     metaH,
     bottomPad: dividerGap,
@@ -174,14 +201,27 @@ export function drawHeader(
       }
     }
 
-    y += metrics.mastheadH + (metrics.mainSponsorH || metrics.titleBlockH || metrics.metaH ? Math.round(22 * scale) : 0);
+    y += metrics.mastheadH + (metrics.mainSponsorH || metrics.titleBlockH || metrics.metaH ? Math.round(18 * scale) : 0);
   }
 
-  // 2. Main Sponsor(s) Lockup
+  // 2. Main Sponsor(s) Lockup (logo sized by mainSponsorCoverPct, name underneath)
   if (metrics.mainSponsorH > 0 && mainSponsors.length > 0) {
-    const logoH = Math.round(MAIN_SPONSOR_H[config.mainSponsorScale] * scale);
-    drawMainSponsorLockup(ctx, mainSponsors, loadedSponsors, pad, y, contentW, logoH, scale, centered, config, theme, fonts);
-    y += metrics.mainSponsorH + (metrics.titleBlockH || metrics.metaH ? Math.round(14 * scale) : 0);
+    drawMainSponsorLockup(
+      ctx,
+      mainSponsors,
+      loadedSponsors,
+      pad,
+      y,
+      contentW,
+      metrics.mainLogoW,
+      metrics.mainLogoH,
+      scale,
+      centered,
+      config,
+      theme,
+      fonts,
+    );
+    y += metrics.mainSponsorH + (metrics.titleBlockH || metrics.metaH ? Math.round(12 * scale) : 0);
   }
 
   // 3. Graphic Title & Subtitle
@@ -306,6 +346,7 @@ function drawMainSponsorLockup(
   x: number,
   y: number,
   availW: number,
+  targetLogoW: number,
   logoH: number,
   scale: number,
   centered: boolean,
@@ -315,29 +356,22 @@ function drawMainSponsorLockup(
 ): void {
   const isPresents = config.mainSponsorStyle === 'presents';
   const showName = config.mainSponsorStyle !== 'logo-only';
-  const gap = Math.round(14 * scale);
+  const gap = Math.round(18 * scale);
 
-  // Build item widths using full available width per sponsor so long sponsor names never truncate
-  const perSponsorMaxW = Math.max(160, (availW - Math.max(0, sponsors.length - 1) * gap) / Math.max(1, sponsors.length));
+  // Distribute available width cleanly across 1..N main sponsors while honoring targetLogoW
+  const maxPerItemW = Math.max(120, Math.floor((availW - Math.max(0, sponsors.length - 1) * gap) / Math.max(1, sponsors.length)));
   const items = sponsors.map(s => {
     const img = loaded.get(s.id)?.img ?? null;
-    const iw = img ? ('naturalWidth' in img ? img.naturalWidth : img.width) : 0;
-    const ih = img ? ('naturalHeight' in img ? img.naturalHeight : img.height) : 0;
-    const tileW = img && ih > 0
-      ? Math.round(Math.max(logoH * 1.1, Math.min(logoH * 2.1, (iw / ih) * logoH + 14 * scale)))
-      : Math.round(logoH * 2.4);
-    ctx.font = `700 ${Math.round(24 * scale)}px ${fonts.body}`;
-    const maxNameCap = Math.max(100, Math.round(perSponsorMaxW - tileW - 14 * scale));
-    const nameW = showName && img ? Math.min(maxNameCap, Math.ceil(ctx.measureText(s.name).width + 12 * scale)) : 0;
-    return { sponsor: s, img, tileW, nameW, totalW: tileW + (nameW ? 12 * scale + nameW : 0) };
+    const tileW = Math.min(maxPerItemW, Math.max(Math.round(logoH * 1.45), targetLogoW));
+    return { sponsor: s, img, tileW };
   });
 
-  const groupW = items.reduce((sum, it) => sum + it.totalW, 0) + Math.max(0, items.length - 1) * gap;
+  const groupW = items.reduce((sum, it) => sum + it.tileW, 0) + Math.max(0, items.length - 1) * gap;
   let cx = centered ? x + Math.max(0, (availW - groupW) / 2) : x;
 
   for (const it of items) {
-    // Logo tile
-    drawRoundRect(ctx, cx, y, it.tileW, logoH, Math.round(8 * scale));
+    // Logo tile (sized directly from mainSponsorCoverPct)
+    drawRoundRect(ctx, cx, y, it.tileW, logoH, Math.round(10 * scale));
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     if (theme.mode === 'light') {
@@ -346,17 +380,17 @@ function drawMainSponsorLockup(
       ctx.stroke();
     }
 
-    const pad = Math.round(logoH * 0.14);
+    const innerPad = Math.max(4, Math.round(logoH * 0.1));
     if (it.img) {
-      drawImageContain(ctx, it.img, cx + it.tileW / 2, y + logoH / 2, it.tileW - pad * 2, logoH - pad * 2);
+      drawImageContain(ctx, it.img, cx + it.tileW / 2, y + logoH / 2, it.tileW - innerPad * 2, logoH - innerPad * 2);
     } else {
       const wrapped = wrapCanvasText(
         ctx,
         it.sponsor.name.toUpperCase(),
-        it.tileW - pad * 2,
+        it.tileW - innerPad * 2,
         800,
-        Math.round(logoH * 0.34),
-        Math.max(10, Math.round(10 * scale)),
+        Math.round(logoH * 0.36),
+        Math.max(10, Math.round(11 * scale)),
         fonts.heading,
         2,
       );
@@ -371,38 +405,37 @@ function drawMainSponsorLockup(
       });
     }
 
-    if (showName && it.img && it.nameW > 0) {
-      const wrapped = wrapCanvasText(
+    // Sponsor name centered directly underneath its logo
+    if (showName && it.img && it.sponsor.name) {
+      const nameMaxW = Math.min(availW, Math.max(it.tileW, Math.round(280 * scale)));
+      const namePx = fitCanvasText(
         ctx,
         it.sponsor.name,
-        it.nameW,
         700,
-        Math.round(24 * scale),
-        Math.round(13 * scale),
+        Math.round(20 * scale),
+        nameMaxW,
         fonts.body,
-        2,
+        Math.round(12 * scale),
       );
       ctx.fillStyle = theme.ink;
-      ctx.font = `700 ${wrapped.fontSize}px ${fonts.body}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const totalH = wrapped.lines.length * wrapped.lineHeight;
-      const startY = y + logoH / 2 - totalH / 2 + wrapped.lineHeight / 2;
-      wrapped.lines.forEach((line, li) => {
-        ctx.fillText(line, cx + it.tileW + 12 * scale, startY + li * wrapped.lineHeight);
-      });
+      ctx.font = `700 ${namePx}px ${fonts.body}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(ellipsizeCanvasText(ctx, it.sponsor.name, nameMaxW), cx + it.tileW / 2, y + logoH + Math.round(6 * scale));
     }
 
-    cx += it.totalW + gap;
+    cx += it.tileW + gap;
   }
 
   if (isPresents) {
+    const presentsY = y + logoH + (showName ? Math.round(30 * scale) : Math.round(8 * scale));
+    const anchorX = centered ? x + availW / 2 : x + groupW / 2;
     ctx.fillStyle = theme.accent;
-    ctx.font = `800 ${Math.round(16 * scale)}px ${fonts.body}`;
-    ctx.textAlign = centered ? 'center' : 'left';
+    ctx.font = `800 ${Math.round(15 * scale)}px ${fonts.body}`;
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     setTracking(ctx, 4 * scale);
-    ctx.fillText(sponsors.length > 1 ? 'PRESENT' : 'PRESENTS', centered ? x + availW / 2 : x, y + logoH + Math.round(8 * scale));
+    ctx.fillText(sponsors.length > 1 ? 'PRESENT' : 'PRESENTS', anchorX, presentsY);
     setTracking(ctx, 0);
   }
 }

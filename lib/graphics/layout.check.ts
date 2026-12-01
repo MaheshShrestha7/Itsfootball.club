@@ -148,5 +148,40 @@ for (const format of ['story', 'post', 'square', 'paper'] as GraphicFormat[]) {
   assert.ok(logoOnlyRatio > withNameRatio && logoOnlyRatio >= 0.94, 'showSponsorName: false expands logo ratio to full sponsor area');
 }
 
+// 8. Presenting sponsor ranks #1 in bottom sponsors, mainSponsorCoverPct scales header logo, and QR strip stays ultra-compact
+{
+  const withPresenting: GraphicSponsor[] = [
+    { id: 'pres-1', name: 'Apex Motors', tier: 'presenting', placement: 'main', logoUrl: 'https://example.com/apex.png' },
+    ...SAMPLE_SPONSORS,
+  ];
+  const smallCover = computeGraphicLayout({
+    format: 'post',
+    config: defaultGraphicConfig({ header: { mainSponsorCoverPct: 2.5 } }),
+    header: { clubName: 'Riverside Rovers', title: 'Cup Final', sponsors: withPresenting },
+    footer: { sponsors: withPresenting, qr: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+  });
+  const defaultCover = computeGraphicLayout({
+    format: 'post',
+    config: defaultGraphicConfig({ header: { mainSponsorCoverPct: 5 } }),
+    header: { clubName: 'Riverside Rovers', title: 'Cup Final', sponsors: withPresenting },
+    footer: { sponsors: withPresenting, qr: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' } },
+  });
+  assert.ok(
+    defaultCover.headerMetrics.mainLogoH > smallCover.headerMetrics.mainLogoH,
+    'mainSponsorCoverPct 5% renders larger logo than 2.5%',
+  );
+  assert.equal(defaultCover.footerSponsors[0].id, 'pres-1', 'Presenting sponsor appears in bottom sponsors by default');
+  assert.equal(
+    defaultCover.footerMetrics.sponsorPlan.rows[0].items[0].tier,
+    'presenting',
+    'Presenting sponsor is highest tier in bottom sponsors grid',
+  );
+  assert.ok(
+    defaultCover.footerMetrics.qrMetrics.totalH <= 72,
+    `QR dock stays ultra-compact (${defaultCover.footerMetrics.qrMetrics.totalH}px)`,
+  );
+}
+
 console.log('lib/graphics/layout.check.ts: ALL PASSED');
+
 

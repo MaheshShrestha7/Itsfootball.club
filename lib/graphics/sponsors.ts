@@ -25,6 +25,14 @@ export interface TierSpec {
 }
 
 export const TIER_SPECS: Record<SponsorTierLevel, TierSpec> = {
+  presenting: {
+    key: 'presenting',
+    label: 'PRESENTING',
+    titleLabel: 'Presenting Sponsor',
+    rail: '#22D3EE',
+    scale: { 'tiered-auto': 1.2, 'tiered-strong': 1.28, uniform: 0.88 },
+    fontWeight: 900,
+  },
   platinum: {
     key: 'platinum',
     label: 'PLATINUM',
@@ -75,6 +83,7 @@ export const DENSITY_MULTIPLIER: Record<SponsorDensityOption, number> = {
 
 export function normalizeTier(raw: string | null | undefined): SponsorTierLevel {
   const v = (raw || '').toLowerCase().trim();
+  if (v === 'presenting' || v === 'title' || v === 'main') return 'presenting';
   if (v === 'platinum') return 'platinum';
   if (v === 'gold') return 'gold';
   if (v === 'silver') return 'silver';
@@ -115,7 +124,7 @@ export function clubSponsorsToGraphic(
       logoUrl: s.logo_url,
       tier,
       sizeOverride: sizeScaleToTier(s.size_scale),
-      placement: tier === 'platinum' ? 'main' : 'footer',
+      placement: tier === 'platinum' || tier === 'presenting' ? 'main' : 'footer',
       label: s.label || undefined,
     };
   });
@@ -125,16 +134,17 @@ export function clubSponsorsToGraphic(
 export function tournamentSponsorsToGraphic(sponsors: TournamentSponsor[]): GraphicSponsor[] {
   const active = orderTournamentSponsors(sponsors).filter(s => s.is_active !== false);
   return active.map(s => {
+    const isTitle = s.placement === 'title';
     const size = tournamentSponsorSize(s);
-    const tier = normalizeTier(s.category);
-    const mappedSize = size === 'small' ? 'partner' : normalizeTier(size);
+    const tier: SponsorTierLevel = isTitle ? 'presenting' : normalizeTier(s.category);
+    const mappedSize = isTitle ? 'presenting' : size === 'small' ? 'partner' : normalizeTier(size);
     return {
       id: s.id,
       name: s.name,
       logoUrl: s.logo_url,
       tier,
       sizeOverride: mappedSize !== tier ? mappedSize : undefined,
-      placement: s.placement === 'title' ? 'main' : 'footer',
+      placement: isTitle ? 'main' : 'footer',
       label: s.category,
     };
   });
