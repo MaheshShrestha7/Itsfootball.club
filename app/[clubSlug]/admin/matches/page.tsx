@@ -18,6 +18,7 @@ import { venueText } from '@/lib/grounds';
 import DoorCheckinQrModal from '@/components/DoorCheckinQrModal';
 import MatchShareButton from '@/components/MatchShareButton';
 import { useMatchShare } from '@/lib/use-match-share';
+import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
 import CheckinPoster from '@/components/admin/CheckinPoster';
 import {
   Calendar,
@@ -121,6 +122,9 @@ export default function AdminMatchesPage({
   const multiTeam = teams.length > 1;
   // The share graphics' goals, photos, substitutes and Player of the Match, with junior players shortened
   const shareProps = useMatchShare(club);
+  const { account: socialAccount } = useSocialAccount(club.id);
+  const socialsConnected = !!socialAccount?.connected && !!socialAccount.page;
+  const socialTarget = socialAccount?.page?.instagram ? 'Facebook & Instagram' : 'Facebook';
 
   // Filters state
   const [statusTab, setStatusTab] = useState<'all' | 'upcoming' | 'completed' | 'live'>('all');
@@ -1153,6 +1157,33 @@ export default function AdminMatchesPage({
                   {/* Matchday / result graphic for Instagram, Facebook and WhatsApp */}
                   <MatchShareButton
                     {...shareProps(m)}
+                    post={{
+                      to: socialTarget,
+                      disabled: !socialsConnected,
+                      onPost: async image => {
+                        const matchUrl = club.custom_domain
+                          ? `https://${club.custom_domain}/match/${m.slug || m.id}`
+                          : `${SITE_URL}${matchPath(club.slug, m)}`;
+                        const scoreLine =
+                          isCompleted && !publicScoreHidden(m, clubTeams)
+                            ? `${m.home_team_name} ${m.home_score ?? 0} – ${m.away_score ?? 0} ${m.away_team_name}`
+                            : `${m.home_team_name} vs ${m.away_team_name}`;
+                        const caption = [
+                          `⚽ ${scoreLine}`,
+                          m.competition ? m.competition : '',
+                          club.name,
+                          matchUrl,
+                        ].filter(Boolean).join('\n');
+                        const res = await publishSocial({
+                          clubId: club.id,
+                          key: `match:${m.id}:${Date.now()}`,
+                          caption,
+                          by: user?.full_name || '',
+                          image,
+                        });
+                        return { note: publishSummary(res), ok: res.status === 'shared' };
+                      },
+                    }}
                     trigger={open => (
                       <button
                         type="button"

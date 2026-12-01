@@ -3,7 +3,7 @@ import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { inOrder as orderTournamentSponsors, sponsorSize as tournamentSponsorSize, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import type { Sponsor, SponsorSizeScale } from '@/lib/supabase/types';
 import type { FooterSectionConfig, GraphicSectionConfig, SponsorDensityOption, TierCurveOption } from './config';
-import { drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking } from './theme';
+import { drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking, wrapCanvasText } from './theme';
 import {
   SPONSOR_TIER_ORDER,
   type GraphicFonts,
@@ -545,10 +545,10 @@ function drawSingleSponsorCard(
     ctx.save();
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.85;
-    ctx.font = `700 ${tierFontPx}px ${fonts.body}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    setTracking(ctx, 0.5 * scale);
+    fitCanvasText(ctx, spec.titleLabel, 700, tierFontPx, w - pad * 2, fonts.body, Math.max(6, Math.round(6.5 * scale)));
+    setTracking(ctx, 0.35 * scale);
     ctx.fillText(ellipsizeCanvasText(ctx, spec.titleLabel, w - pad * 2), x + w / 2, topY + tierBandH / 2);
     setTracking(ctx, 0);
     ctx.restore();
@@ -591,7 +591,14 @@ function drawSingleSponsorCard(
       // 90% logo / 10% name when showSponsorName is enabled; 100% logo when disabled
       const availH = Math.max(22 * scale, y + h - contentTop - pad * 0.6);
       const captionGap = showCaption ? Math.round(2 * scale) : 0;
-      const textAreaH = showCaption ? Math.max(Math.round(11 * scale), Math.round(availH * 0.14)) : 0;
+      const captionMaxPx = Math.max(Math.round(8.5 * scale), Math.min(Math.round(12 * scale), Math.round(fontSize * 0.68)));
+      const wrappedCaption = showCaption
+        ? wrapCanvasText(ctx, name, w - pad * 2, Math.min(700, fontWeight), captionMaxPx, Math.max(7, Math.round(7.5 * scale)), fonts.body, 2)
+        : null;
+      const naturalCaptionH = wrappedCaption ? wrappedCaption.lines.length * wrappedCaption.lineHeight + 2 : 0;
+      const textAreaH = showCaption
+        ? Math.min(Math.round(availH * 0.28), Math.max(Math.round(11 * scale), Math.round(availH * 0.14), naturalCaptionH))
+        : 0;
       const stageH = Math.max(18 * scale, availH - textAreaH - captionGap);
       const stageW = w - pad * 2;
       const stageX = x + pad;
@@ -610,27 +617,35 @@ function drawSingleSponsorCard(
       const dh = ih * s;
       ctx.drawImage(img, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
 
-      // Compact ~10% sponsor name caption centered underneath the logo (when enabled)
-      if (showCaption) {
-        const captionPx = Math.max(Math.round(8.5 * scale), Math.min(Math.round(12 * scale), Math.round(fontSize * 0.68)));
-        const textY = stageY + stageH + captionGap + textAreaH / 2;
+      // Compact sponsor name caption centered underneath the logo (wraps up to 2 lines if long to prevent truncation)
+      if (showCaption && wrappedCaption) {
+        const blockH = wrappedCaption.lines.length * wrappedCaption.lineHeight;
+        const centerY = stageY + stageH + captionGap + textAreaH / 2;
+        const firstY = centerY - blockH / 2 + wrappedCaption.lineHeight / 2;
         ctx.fillStyle = theme.footerInk;
         ctx.globalAlpha = 0.88;
+        ctx.font = `${Math.min(700, fontWeight)} ${wrappedCaption.fontSize}px ${fonts.body}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        fitCanvasText(ctx, name, Math.min(700, fontWeight), captionPx, w - pad * 2, fonts.body, Math.round(8 * scale));
-        ctx.fillText(ellipsizeCanvasText(ctx, name, w - pad * 2), x + w / 2, textY);
+        wrappedCaption.lines.forEach((line, li) => {
+          ctx.fillText(line, x + w / 2, firstY + li * wrappedCaption.lineHeight);
+        });
         ctx.globalAlpha = 1;
       }
     } else if (name) {
-      // Text-only sponsor: subtle tier label above + bold tier-scaled name centered in remaining space
+      // Text-only sponsor: subtle tier label above + bold tier-scaled wrapped name (up to 3 lines, no truncation)
       const remTop = contentTop;
       const remH = Math.max(16 * scale, y + h - remTop - pad * 0.5);
+      const wrapped = wrapCanvasText(ctx, name, w - pad * 2, fontWeight, Math.round(fontSize * 1.12), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
+      const blockH = wrapped.lines.length * wrapped.lineHeight;
+      const firstY = remTop + remH / 2 - blockH / 2 + wrapped.lineHeight / 2;
       ctx.fillStyle = theme.footerInk;
+      ctx.font = `${fontWeight} ${wrapped.fontSize}px ${fonts.heading}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      fitCanvasText(ctx, name, fontWeight, Math.round(fontSize * 1.12), w - pad * 2, fonts.heading, 10);
-      ctx.fillText(ellipsizeCanvasText(ctx, name, w - pad * 2), x + w / 2, remTop + remH / 2);
+      wrapped.lines.forEach((line, li) => {
+        ctx.fillText(line, x + w / 2, firstY + li * wrapped.lineHeight);
+      });
     }
   } else if (config.sponsorStyle === 'logo-tile') {
     // Crisp white tile: subtle tier label above, logo taking 100% of remaining space
@@ -671,11 +686,16 @@ function drawSingleSponsorCard(
       const dh = ih * s;
       ctx.drawImage(img, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
     } else if (name) {
+      const wrapped = wrapCanvasText(ctx, name.toUpperCase(), w - pad * 2, fontWeight, Math.round(fontSize * 1.08), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
+      const blockH = wrapped.lines.length * wrapped.lineHeight;
+      const firstY = contentTop + bodyH / 2 - blockH / 2 + wrapped.lineHeight / 2;
       ctx.fillStyle = theme.tileInk;
+      ctx.font = `${fontWeight} ${wrapped.fontSize}px ${fonts.heading}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      fitCanvasText(ctx, name.toUpperCase(), fontWeight, Math.round(fontSize * 1.08), w - pad * 2, fonts.heading, 10);
-      ctx.fillText(ellipsizeCanvasText(ctx, name.toUpperCase(), w - pad * 2), x + w / 2, contentTop + bodyH / 2);
+      wrapped.lines.forEach((line, li) => {
+        ctx.fillText(line, x + w / 2, firstY + li * wrapped.lineHeight);
+      });
     }
   } else {
     // 'minimal': 90% logo / 10% name when showSponsorName is enabled; 100% logo when disabled
@@ -687,7 +707,14 @@ function drawSingleSponsorCard(
     const remH = Math.max(18 * scale, y + h - contentTop);
     if (img) {
       const showCaption = config.showSponsorName !== false && Boolean(name);
-      const textAreaH = showCaption ? Math.max(Math.round(10 * scale), Math.round(remH * 0.14)) : 0;
+      const captionMaxPx = Math.max(Math.round(8.5 * scale), Math.min(Math.round(12 * scale), Math.round(fontSize * 0.68)));
+      const wrappedCaption = showCaption
+        ? wrapCanvasText(ctx, name, w - pad, Math.min(700, fontWeight), captionMaxPx, Math.max(7, Math.round(7.5 * scale)), fonts.body, 2)
+        : null;
+      const naturalCaptionH = wrappedCaption ? wrappedCaption.lines.length * wrappedCaption.lineHeight + 2 : 0;
+      const textAreaH = showCaption
+        ? Math.min(Math.round(remH * 0.28), Math.max(Math.round(10 * scale), Math.round(remH * 0.14), naturalCaptionH))
+        : 0;
       const imgBoxH = Math.max(16 * scale, showCaption ? Math.min(logoH, remH - textAreaH) : remH);
       const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
       const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
@@ -696,22 +723,31 @@ function drawSingleSponsorCard(
       const dh = ih * s;
       ctx.drawImage(img, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
 
-      if (showCaption) {
-        const captionPx = Math.max(Math.round(8.5 * scale), Math.min(Math.round(12 * scale), Math.round(fontSize * 0.68)));
+      if (showCaption && wrappedCaption) {
+        const blockH = wrappedCaption.lines.length * wrappedCaption.lineHeight;
+        const centerY = y + h - textAreaH / 2;
+        const firstY = centerY - blockH / 2 + wrappedCaption.lineHeight / 2;
         ctx.fillStyle = theme.footerInk;
         ctx.globalAlpha = 0.88;
+        ctx.font = `${Math.min(700, fontWeight)} ${wrappedCaption.fontSize}px ${fonts.body}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        fitCanvasText(ctx, name, Math.min(700, fontWeight), captionPx, w - pad, fonts.body, 8);
-        ctx.fillText(ellipsizeCanvasText(ctx, name, w - pad), x + w / 2, y + h - textAreaH / 2);
+        wrappedCaption.lines.forEach((line, li) => {
+          ctx.fillText(line, x + w / 2, firstY + li * wrappedCaption.lineHeight);
+        });
         ctx.globalAlpha = 1;
       }
     } else if (name) {
+      const wrapped = wrapCanvasText(ctx, name.toUpperCase(), w - pad, fontWeight, Math.round(fontSize * 1.1), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
+      const blockH = wrapped.lines.length * wrapped.lineHeight;
+      const firstY = contentTop + remH / 2 - blockH / 2 + wrapped.lineHeight / 2;
       ctx.fillStyle = theme.footerInk;
+      ctx.font = `${fontWeight} ${wrapped.fontSize}px ${fonts.heading}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      fitCanvasText(ctx, name.toUpperCase(), fontWeight, Math.round(fontSize * 1.1), w - pad, fonts.heading, 10);
-      ctx.fillText(ellipsizeCanvasText(ctx, name.toUpperCase(), w - pad), x + w / 2, contentTop + remH / 2);
+      wrapped.lines.forEach((line, li) => {
+        ctx.fillText(line, x + w / 2, firstY + li * wrapped.lineHeight);
+      });
     }
   }
 

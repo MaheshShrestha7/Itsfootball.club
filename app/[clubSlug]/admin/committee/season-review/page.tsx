@@ -23,6 +23,7 @@ import { loadSeasonRecords, useSeasonExtras, useSeasonReviewReady, useSeasonShar
 import { drawSeasonCard, type SeasonCardFormat } from '@/lib/season-card';
 import { legacySponsorsToGraphic } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { ClubSocialPostButton } from '@/components/admin/SocialPostButton';
 
 const MAX_ROWS = 100000;
 
@@ -234,6 +235,20 @@ export default function SeasonReviewPage({ params }: { params: Promise<{ clubSlu
               <div className="mc-next-actions">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => void download('story')}><Download size={14} aria-hidden="true" /> Story (9:16)</button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void download('post')}><Download size={14} aria-hidden="true" /> Post (4:5)</button>
+                <ClubSocialPostButton
+                  clubId={club.id}
+                  postKey={`season-review:${season}:${view ?? CLUB}`}
+                  compact
+                  disabled={!shown || view === null}
+                  getImage={() => (shown && view !== null ? drawSeasonCard(cardInput(view), 'post').catch(() => null) : null)}
+                  getCaption={() => {
+                    const teamName = view && view !== CLUB ? teamLabel(teams.find(t => t.id === view) || { name: 'Team' }) : '';
+                    return [
+                      `⚽ ${club.name}${teamName ? ` (${teamName})` : ''} — Season ${season} in Numbers`,
+                      link || '',
+                    ].filter(Boolean).join('\n');
+                  }}
+                />
               </div>
               <div style={{ marginTop: '0.75rem' }}>
                 <GraphicSectionControls

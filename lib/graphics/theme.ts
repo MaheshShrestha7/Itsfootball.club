@@ -174,7 +174,8 @@ export function wrapCanvasText(
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return { lines: [''], fontSize: minFont, lineHeight: Math.round(minFont * 1.15) };
 
-  for (let size = maxFont; size >= minFont; size -= 2) {
+  const step = maxFont <= 18 ? 1 : 2;
+  for (let size = maxFont; size >= minFont; size -= step) {
     ctx.font = `${weight} ${size}px ${family}`;
     const lines: string[] = [];
     let current = '';

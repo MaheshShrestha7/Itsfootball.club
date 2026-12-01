@@ -126,10 +126,11 @@ export function drawHeader(
     // Cap stage ribbon width at 42% of content width so club name never gets crushed
     let tagW = 0;
     let tagText = rawTag;
+    let tagFontPx = Math.round(21 * scale);
     const tagH = Math.round(38 * scale);
     if (showTag) {
-      ctx.font = `900 ${Math.round(21 * scale)}px ${fonts.display}`;
       const maxTagInnerW = Math.round(contentW * 0.42 - 36 * scale);
+      tagFontPx = fitCanvasText(ctx, rawTag, 900, Math.round(21 * scale), maxTagInnerW, fonts.display, Math.round(13 * scale));
       tagText = ellipsizeCanvasText(ctx, rawTag, maxTagInnerW);
       tagW = Math.round(ctx.measureText(tagText).width + 36 * scale);
     }
@@ -151,7 +152,7 @@ export function drawHeader(
         ctx.fillStyle = theme.ink;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        fitCanvasText(ctx, clubName, 800, Math.round(30 * scale), nameW + 10, fonts.heading, Math.round(18 * scale));
+        fitCanvasText(ctx, clubName, 800, Math.round(30 * scale), nameW + 10, fonts.heading, Math.round(13 * scale));
         ctx.fillText(ellipsizeCanvasText(ctx, clubName, nameW + 10), rx, cy);
       }
     } else {
@@ -165,11 +166,11 @@ export function drawHeader(
         ctx.fillStyle = theme.ink;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        fitCanvasText(ctx, clubName, 800, Math.round(30 * scale), maxNameW, fonts.heading, Math.round(18 * scale));
+        fitCanvasText(ctx, clubName, 800, Math.round(30 * scale), maxNameW, fonts.heading, Math.round(13 * scale));
         ctx.fillText(ellipsizeCanvasText(ctx, clubName, maxNameW), lx, cy);
       }
       if (showTag) {
-        drawStageRibbon(ctx, W - pad - tagW, cy - tagH / 2, tagW, tagH, tagText, scale, theme, fonts);
+        drawStageRibbon(ctx, W - pad - tagW, cy - tagH / 2, tagW, tagH, tagText, scale, theme, fonts, tagFontPx);
       }
     }
 
@@ -212,7 +213,7 @@ export function drawHeader(
     ctx.fillStyle = theme.muted;
     ctx.textAlign = centered ? 'center' : 'left';
     ctx.textBaseline = 'top';
-    fitCanvasText(ctx, subtitleText, 600, Math.round(26 * scale), contentW, fonts.body, Math.round(16 * scale));
+    fitCanvasText(ctx, subtitleText, 600, Math.round(26 * scale), contentW, fonts.body, Math.round(12 * scale));
     ctx.fillText(ellipsizeCanvasText(ctx, subtitleText, contentW), centered ? W / 2 : pad, y);
     y += Math.round(34 * scale);
   }
@@ -224,7 +225,7 @@ export function drawHeader(
       ctx.fillStyle = theme.muted;
       ctx.textAlign = centered ? 'center' : 'left';
       ctx.textBaseline = 'top';
-      fitCanvasText(ctx, metaStr, 600, Math.round(22 * scale), contentW, fonts.body, Math.round(15 * scale));
+      fitCanvasText(ctx, metaStr, 600, Math.round(22 * scale), contentW, fonts.body, Math.round(12 * scale));
       ctx.fillText(ellipsizeCanvasText(ctx, metaStr, contentW), centered ? W / 2 : pad, y);
     }
   }
@@ -282,6 +283,7 @@ function drawStageRibbon(
   scale: number,
   theme: GraphicTheme,
   fonts: GraphicFonts,
+  fontPx?: number,
 ): void {
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
@@ -290,7 +292,7 @@ function drawStageRibbon(
   ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.transform(1, 0, 0.16, 1, 0, 0);
   ctx.fillStyle = theme.tagInk;
-  ctx.font = `900 ${Math.round(21 * scale)}px ${fonts.display}`;
+  ctx.font = `900 ${fontPx ?? Math.round(21 * scale)}px ${fonts.display}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 0, 1);
@@ -315,16 +317,18 @@ function drawMainSponsorLockup(
   const showName = config.mainSponsorStyle !== 'logo-only';
   const gap = Math.round(14 * scale);
 
-  // Build item widths
+  // Build item widths using full available width per sponsor so long sponsor names never truncate
+  const perSponsorMaxW = Math.max(160, (availW - Math.max(0, sponsors.length - 1) * gap) / Math.max(1, sponsors.length));
   const items = sponsors.map(s => {
     const img = loaded.get(s.id)?.img ?? null;
     const iw = img ? ('naturalWidth' in img ? img.naturalWidth : img.width) : 0;
     const ih = img ? ('naturalHeight' in img ? img.naturalHeight : img.height) : 0;
     const tileW = img && ih > 0
       ? Math.round(Math.max(logoH * 1.1, Math.min(logoH * 2.1, (iw / ih) * logoH + 14 * scale)))
-      : Math.round(logoH * 2.1);
+      : Math.round(logoH * 2.4);
     ctx.font = `700 ${Math.round(24 * scale)}px ${fonts.body}`;
-    const nameW = showName && img ? Math.min(Math.round(260 * scale), ctx.measureText(s.name).width + 12 * scale) : 0;
+    const maxNameCap = Math.max(100, Math.round(perSponsorMaxW - tileW - 14 * scale));
+    const nameW = showName && img ? Math.min(maxNameCap, Math.ceil(ctx.measureText(s.name).width + 12 * scale)) : 0;
     return { sponsor: s, img, tileW, nameW, totalW: tileW + (nameW ? 12 * scale + nameW : 0) };
   });
 
@@ -346,19 +350,47 @@ function drawMainSponsorLockup(
     if (it.img) {
       drawImageContain(ctx, it.img, cx + it.tileW / 2, y + logoH / 2, it.tileW - pad * 2, logoH - pad * 2);
     } else {
+      const wrapped = wrapCanvasText(
+        ctx,
+        it.sponsor.name.toUpperCase(),
+        it.tileW - pad * 2,
+        800,
+        Math.round(logoH * 0.34),
+        Math.max(10, Math.round(10 * scale)),
+        fonts.heading,
+        2,
+      );
       ctx.fillStyle = '#0F172A';
+      ctx.font = `800 ${wrapped.fontSize}px ${fonts.heading}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      fitCanvasText(ctx, it.sponsor.name.toUpperCase(), 800, Math.round(logoH * 0.36), it.tileW - pad * 2, fonts.heading, 12);
-      ctx.fillText(ellipsizeCanvasText(ctx, it.sponsor.name.toUpperCase(), it.tileW - pad * 2), cx + it.tileW / 2, y + logoH / 2 + 1);
+      const totalH = wrapped.lines.length * wrapped.lineHeight;
+      const startY = y + logoH / 2 - totalH / 2 + wrapped.lineHeight / 2;
+      wrapped.lines.forEach((line, li) => {
+        ctx.fillText(line, cx + it.tileW / 2, startY + li * wrapped.lineHeight);
+      });
     }
 
     if (showName && it.img && it.nameW > 0) {
+      const wrapped = wrapCanvasText(
+        ctx,
+        it.sponsor.name,
+        it.nameW,
+        700,
+        Math.round(24 * scale),
+        Math.round(13 * scale),
+        fonts.body,
+        2,
+      );
       ctx.fillStyle = theme.ink;
+      ctx.font = `700 ${wrapped.fontSize}px ${fonts.body}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      fitCanvasText(ctx, it.sponsor.name, 700, Math.round(24 * scale), it.nameW, fonts.body, Math.round(14 * scale));
-      ctx.fillText(ellipsizeCanvasText(ctx, it.sponsor.name, it.nameW), cx + it.tileW + 12 * scale, y + logoH / 2);
+      const totalH = wrapped.lines.length * wrapped.lineHeight;
+      const startY = y + logoH / 2 - totalH / 2 + wrapped.lineHeight / 2;
+      wrapped.lines.forEach((line, li) => {
+        ctx.fillText(line, cx + it.tileW + 12 * scale, startY + li * wrapped.lineHeight);
+      });
     }
 
     cx += it.totalW + gap;
