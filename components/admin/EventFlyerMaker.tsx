@@ -141,7 +141,7 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
 
   return createPortal(
     <div className="flyer-maker-overlay" role="dialog" aria-modal="true" aria-label={`${isFixture ? 'Make a matchday poster' : 'Make a flyer'} for ${event.title}`}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0, 0, 0, 0.88)', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.25rem' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0, 0, 0, 0.88)', overflowY: 'auto', overscrollBehavior: 'contain', padding: 'clamp(0.75rem, 3vw, 1.25rem)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <style>{`
         @media print {
@@ -159,14 +159,14 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
       {/* Hidden QR, drawn into the flyer */}
       <QRCodeCanvas ref={qrRef} value={qrValue} size={640} level="M" marginSize={0} style={{ display: 'none' }} aria-hidden="true" />
 
-      <div className="flyer-maker-layout" style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', justifyContent: 'center', alignItems: 'flex-start', maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ flex: '1 1 340px', maxWidth: 560, display: 'flex', justifyContent: 'center' }}>
+      <div className="flyer-maker-layout" style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', justifyContent: 'center', alignItems: 'flex-start', maxWidth: 1100, margin: '0 auto' }}>
+        <div style={{ flex: '1 1 min(100%, 340px)', minWidth: 0, width: '100%', maxWidth: 560, display: 'flex', justifyContent: 'center' }}>
           {image
             ? <img className="flyer-print" src={image.url} alt={`${isFixture ? 'Poster' : 'Flyer'} for ${event.title}`} style={{ width: '100%', maxHeight: '86vh', objectFit: 'contain', borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.6)' }} />
             : <p className="text-note no-print" role="status" style={{ padding: '3rem 0' }}>{error || (isFixture ? 'Drawing your poster…' : 'Drawing your flyer…')}</p>}
         </div>
 
-        <div className="glass-panel no-print" style={{ flex: '1 1 320px', maxWidth: 440, padding: '1.5rem' }}>
+        <div className="glass-panel no-print" style={{ flex: '1 1 min(100%, 320px)', minWidth: 0, width: '100%', maxWidth: 440, padding: 'clamp(1rem, 3.5vw, 1.5rem)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 900, margin: 0 }}>{isFixture ? 'Matchday poster' : 'Make a flyer'}</h2>
