@@ -1159,6 +1159,7 @@ export default function AdminMatchesPage({
                     {...shareProps(m)}
                     post={{
                       to: socialTarget,
+                      page: socialAccount?.page,
                       disabled: !socialsConnected,
                       onPost: async image => {
                         const matchUrl = club.custom_domain
@@ -1181,7 +1182,7 @@ export default function AdminMatchesPage({
                           by: user?.full_name || '',
                           image,
                         });
-                        return { note: publishSummary(res), ok: res.status === 'shared' };
+                        return { note: publishSummary(res), ok: res.status === 'shared', result: res };
                       },
                     }}
                     trigger={open => (

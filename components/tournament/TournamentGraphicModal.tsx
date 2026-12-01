@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Copy, Download, FileText, Image as ImageIcon, Loader2, Send, Share2, Upload, X } from 'lucide-react';
+import { Check, Copy, Download, FileText, Image as ImageIcon, Loader2, RotateCcw, Send, Share2, Upload, X } from 'lucide-react';
 import {
   drawTournamentGraphic,
   filterScheduleMatches,
@@ -18,8 +18,9 @@ import { CARD_SIZES, shareLink } from '@/lib/share-card';
 import { titleSponsor, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import { tournamentSponsorsToGraphic } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { SocialPostFeedbackCard, socialButtonVisualStyle } from '@/components/admin/SocialPostButton';
 import { useAuth } from '@/lib/auth-context';
-import { makeSocialPostKey, publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
+import { makeSocialPostKey, publishSocial, publishSummary, useSocialAccount, type PublishResult } from '@/lib/social-publish';
 import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 
 interface Props {
@@ -93,7 +94,11 @@ export default function TournamentGraphicModal({
   const socialsConnected = !!socialAccount?.connected && !!socialAccount.page;
   const socialTarget = socialAccount?.page?.instagram ? 'Facebook & Instagram' : 'Facebook';
   const [postingSocial, setPostingSocial] = useState(false);
-  const [socialNote, setSocialNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const [socialResult, setSocialResult] = useState<PublishResult | null>(null);
+
+  useEffect(() => {
+    setSocialResult(null);
+  }, [template, format, style]);
 
   const qrHostRef = useRef<HTMLDivElement>(null);
 
@@ -255,7 +260,7 @@ export default function TournamentGraphicModal({
   const handlePostToSocials = async () => {
     if (!blob || !socialsConnected || postingSocial) return;
     setPostingSocial(true);
-    setSocialNote(null);
+    setSocialResult(null);
     try {
       const res = await publishSocial({
         clubId: club.id,
@@ -264,10 +269,8 @@ export default function TournamentGraphicModal({
         by: user?.full_name || '',
         image: blob,
       });
-      const summary = publishSummary(res);
-      const ok = res.status === 'shared';
-      setSocialNote({ text: summary, ok });
-      if (ok) flash(summary);
+      setSocialResult(res);
+      if (res.status === 'shared') flash(publishSummary(res));
     } finally {
       setPostingSocial(false);
     }
@@ -507,47 +510,73 @@ export default function TournamentGraphicModal({
               />
             </div>
 
-            <div className="tg-actions">
-              <button type="button" className="btn btn-primary" onClick={handleDownload} disabled={!previewUrl}>
-                <Download size={15} aria-hidden="true" /> Download PNG
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary tg-action-full"
-                onClick={handlePostToSocials}
-                disabled={!socialsConnected || !blob || postingSocial}
-                title={
-                  socialsConnected
-                    ? `Post graphic & caption directly to ${socialTarget}`
-                    : 'Connect Facebook or Instagram in Admin → Social Media to post directly'
-                }
-              >
-                {postingSocial ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
-                {postingSocial ? 'Posting…' : socialsConnected ? `Post to ${socialTarget}` : 'Post to Socials'}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleCopy} disabled={!blob}>
-                <Copy size={15} aria-hidden="true" /> Copy
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleCopyCaption}>
-                <FileText size={15} aria-hidden="true" /> Caption
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleShare} disabled={!blob}>
-                <Share2 size={15} aria-hidden="true" /> Share
-              </button>
-            </div>
-            {socialNote && (
-              <p
-                role="status"
-                style={{
-                  margin: 0,
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: socialNote.ok ? 'var(--c-green, #047857)' : 'var(--c-red, #DC2626)',
-                }}
-              >
-                {socialNote.text}
-              </p>
-            )}
+            {(() => {
+              const socialStatus: 'idle' | 'success' | 'partial' | 'error' = !socialResult
+                ? 'idle'
+                : socialResult.status === 'shared'
+                  ? socialResult.errors?.length
+                    ? 'partial'
+                    : 'success'
+                  : 'error';
+              return (
+                <>
+                  <div className="tg-actions">
+                    <button type="button" className="btn btn-primary" onClick={handleDownload} disabled={!previewUrl}>
+                      <Download size={15} aria-hidden="true" /> Download PNG
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary tg-action-full"
+                      style={socialButtonVisualStyle(socialStatus)}
+                      onClick={handlePostToSocials}
+                      disabled={!socialsConnected || !blob || postingSocial}
+                      title={
+                        socialsConnected
+                          ? `Post graphic & caption directly to ${socialTarget}`
+                          : 'Connect Facebook or Instagram in Admin → Social Media to post directly'
+                      }
+                    >
+                      {postingSocial ? (
+                        <Loader2 size={15} className="spin" aria-hidden="true" />
+                      ) : socialStatus === 'success' ? (
+                        <Check size={15} aria-hidden="true" />
+                      ) : socialStatus === 'error' || socialStatus === 'partial' ? (
+                        <RotateCcw size={15} aria-hidden="true" />
+                      ) : (
+                        <Send size={15} aria-hidden="true" />
+                      )}
+                      {postingSocial
+                        ? `Posting to ${socialTarget}…`
+                        : !socialsConnected
+                          ? 'Post to Socials'
+                          : socialStatus === 'success'
+                            ? `Posted to ${socialTarget}`
+                            : socialStatus === 'error'
+                              ? 'Try again'
+                              : `Post to ${socialTarget}`}
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={handleCopy} disabled={!blob}>
+                      <Copy size={15} aria-hidden="true" /> Copy
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={handleCopyCaption}>
+                      <FileText size={15} aria-hidden="true" /> Caption
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={handleShare} disabled={!blob}>
+                      <Share2 size={15} aria-hidden="true" /> Share
+                    </button>
+                  </div>
+                  {socialResult && (
+                    <SocialPostFeedbackCard
+                      result={socialResult}
+                      fallbackText={publishSummary(socialResult)}
+                      fallbackOk={socialResult.status === 'shared'}
+                      page={socialAccount?.page}
+                      onDismiss={() => setSocialResult(null)}
+                    />
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {/* Right: Live PNG Stage */}
