@@ -450,3 +450,24 @@ export function splitQueue(posts: SocialPost[], marks: Record<string, SocialMark
     done: posts.filter(p => p.ready && isDone(p)),
   };
 }
+
+/** Matches /api/social/publish KEY_RE and social_post_marks_post_key_check in Postgres */
+export const SOCIAL_POST_KEY_RE = /^[a-z]{3,10}:[A-Za-z0-9-]{1,64}(:[0-9]{4})?$/;
+
+/**
+ * Builds a unique, server- and DB-valid post key (`<prefix>:<id>-<ts36>`) for on-demand
+ * graphics surfaces (tournaments, match cards, flyers, posters, season review).
+ */
+export function makeSocialPostKey(prefix: string, id: string, now = Date.now()): string {
+  const rawPrefix = prefix.toLowerCase().replace(/[^a-z]/g, '').slice(0, 10);
+  const cleanPrefix = rawPrefix.length >= 3 ? rawPrefix : 'graphic';
+  const ts = Math.max(0, Math.floor(now)).toString(36);
+  const maxIdLen = Math.max(1, 64 - ts.length - 1);
+  const cleanId = id
+    .replace(/[^A-Za-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxIdLen)
+    .replace(/-+$/, '');
+  return `${cleanPrefix}:${cleanId ? `${cleanId}-${ts}` : ts}`;
+}
+

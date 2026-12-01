@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_SOCIAL, autoTriggerFor, clubUrl, readSocialSettings, socialQueue, splitQueue, type QueueInput } from './social-posts';
+import { DEFAULT_SOCIAL, SOCIAL_POST_KEY_RE, autoTriggerFor, clubUrl, makeSocialPostKey, readSocialSettings, socialQueue, splitQueue, type QueueInput } from './social-posts';
 import type { ClubEvent, Match } from './supabase/types';
 
 const H = 36e5;
@@ -202,5 +202,25 @@ const noWelcomes = socialQueue({
   members: [{ id: 'w1', full_name: 'Rohan Gurung', status: 'active', membership_status: 'approved', reviewed_at: at(now - H) }],
 });
 assert.equal(noWelcomes.length, 0);
+
+// On-demand graphics post keys always match /api/social/publish and Postgres post_key check
+const uuid = '550e8400-e29b-41d4-a716-446655440000';
+const samples = [
+  makeSocialPostKey('tournament', `${uuid}-official_draw-portrait`, now),
+  makeSocialPostKey('match', uuid, now),
+  makeSocialPostKey('event-fixtures', `${uuid}-portrait`, now),
+  makeSocialPostKey('match-poster', `${uuid}-story`, now),
+  makeSocialPostKey('event-flyer', `${uuid}-post`, now),
+  makeSocialPostKey('season-review', `2026/27-${uuid}`, now),
+  makeSocialPostKey('x', '!!!', now),
+];
+for (const k of samples) {
+  assert.match(k, SOCIAL_POST_KEY_RE, `Expected valid social post key, got: ${k}`);
+}
+assert.notEqual(
+  makeSocialPostKey('tournament', `${uuid}-draw-portrait`, now),
+  makeSocialPostKey('tournament', `${uuid}-draw-portrait`, now + 1),
+  'Consecutive manual posts produce distinct keys',
+);
 
 console.log('social-posts checks passed');

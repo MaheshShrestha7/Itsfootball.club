@@ -18,7 +18,7 @@ import { venueText } from '@/lib/grounds';
 import DoorCheckinQrModal from '@/components/DoorCheckinQrModal';
 import MatchShareButton from '@/components/MatchShareButton';
 import { useMatchShare } from '@/lib/use-match-share';
-import { publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
+import { makeSocialPostKey, publishSocial, publishSummary, useSocialAccount } from '@/lib/social-publish';
 import CheckinPoster from '@/components/admin/CheckinPoster';
 import {
   Calendar,
@@ -1176,7 +1176,7 @@ export default function AdminMatchesPage({
                         ].filter(Boolean).join('\n');
                         const res = await publishSocial({
                           clubId: club.id,
-                          key: `match:${m.id}:${Date.now()}`,
+                          key: makeSocialPostKey('match', m.id),
                           caption,
                           by: user?.full_name || '',
                           image,

@@ -5,7 +5,7 @@ import { durableRateLimit } from '@/lib/rate-limit';
 import { matchesFileSignature } from '@/lib/file-signature';
 import { isR2Configured, uploadBufferToR2 } from '@/lib/storage/r2';
 import { MetaError, metaConfig, postInstagram, postPagePhoto, unseal } from '@/lib/meta-graph';
-import { AUTO_TRIGGERS, readSocialSettings } from '@/lib/social-posts';
+import { AUTO_TRIGGERS, SOCIAL_POST_KEY_RE, readSocialSettings } from '@/lib/social-posts';
 
 // Posts one Admin > Social media post to the club's Facebook Page and Instagram (migration 20261188).
 // The browser draws the graphic (the server can't) and sends it as a JPEG; it's stored in the club's
@@ -13,7 +13,7 @@ import { AUTO_TRIGGERS, readSocialSettings } from '@/lib/social-posts';
 // story?: "1" (Instagram Story, no caption), auto?: "1" (a kick-off/half/full time post made by the
 // scorer's screen, allowed for match scorers when the club turned that post on) }.
 // The mark is claimed first ("posting"), so two admins' screens never post the same thing twice.
-const KEY_RE = /^[a-z]{3,10}:[A-Za-z0-9-]{1,64}(:[0-9]{4})?$/;
+const KEY_RE = SOCIAL_POST_KEY_RE;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX = 8 * 1024 * 1024;
 const STALE = 5 * 60000;
