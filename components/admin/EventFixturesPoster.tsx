@@ -8,6 +8,7 @@ import { CARD_SIZES, shareLink } from '@/lib/share-card';
 import { publicScoreHidden } from '@/lib/teams';
 import { normalizeTier, type GraphicSponsor } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { ClubSocialPostButton } from './SocialPostButton';
 import type { Club, ClubEvent, ClubTeam, Match } from '@/lib/supabase/types';
 
 /**
@@ -165,6 +166,20 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
           defaultTab="bottom"
         />
       </div>
+
+      <ClubSocialPostButton
+        clubId={club.id}
+        postKey={`event-fixtures:${event.id}:${format}`}
+        disabled={!image}
+        getImage={() => image?.blob ?? null}
+        getCaption={() =>
+          [
+            `⚽ ${event.title} — Fixtures (${games.length} ${games.length === 1 ? 'match' : 'matches'})`,
+            club.name,
+            shareLink(club),
+          ].filter(Boolean).join('\n')
+        }
+      />
 
       <div className="confirm-dialog-actions">
         <button type="button" className="btn btn-secondary" onClick={download} disabled={!image}>

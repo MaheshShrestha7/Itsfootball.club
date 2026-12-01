@@ -13,6 +13,7 @@ import { savePassImage } from '@/lib/pass-image';
 import { SITE_URL } from '@/lib/seo';
 import { normalizeTier, type GraphicSponsor } from '@/lib/graphics';
 import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { ClubSocialPostButton } from './SocialPostButton';
 import type { Club, ClubEvent } from '@/lib/supabase/types';
 
 type Choice = 'A5' | 'A4' | 'A3' | 'story' | 'post';
@@ -224,6 +225,20 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
                 <Download size={16} /> Download {choice === 'story' ? 'Story' : 'Post'} image
               </button>
             )}
+            <ClubSocialPostButton
+              clubId={club.id}
+              postKey={`${isFixture ? 'match-poster' : 'event-flyer'}:${event.id}:${choice}`}
+              disabled={!image}
+              getImage={() => image?.blob ?? null}
+              getCaption={() =>
+                [
+                  event.title,
+                  event.location ? `📍 ${event.location}` : '',
+                  club.name,
+                  fixtureUrl || `${club.custom_domain ? `https://${club.custom_domain}` : `${SITE_URL}/${club.slug}`}/events/${event.id}`,
+                ].filter(Boolean).join('\n')
+              }
+            />
             {canSaveFlyer && (
               <>
                 <button type="button" className="btn btn-secondary" disabled={!image || saving === 'saving'} onClick={saveAsFlyer}>
