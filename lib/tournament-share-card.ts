@@ -922,6 +922,11 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         ? graphicSponsors
         : [...layout.mainSponsors, ...layout.footerSponsors],
       24,
+      {
+        removeLogoBg: resolvedConfig.footer.removeLogoBg,
+        logoBgTolerance: resolvedConfig.footer.logoBgTolerance,
+        logoBgRemoveInterior: resolvedConfig.footer.logoBgRemoveInterior,
+      },
     ),
     Promise.all(
       participants.slice(0, 16).map(async p => {

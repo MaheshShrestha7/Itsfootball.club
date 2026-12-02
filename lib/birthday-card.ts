@@ -431,7 +431,11 @@ export async function drawBirthdayCard(
   const modularLayout = computeGraphicLayout({ format, config: resolvedConfig, header: headerData, footer: footerData });
   const [modularFonts, modularLoadedSponsors] = await Promise.all([
     loadGraphicFonts(),
-    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16, {
+      removeLogoBg: resolvedConfig.footer.removeLogoBg,
+      logoBgTolerance: resolvedConfig.footer.logoBgTolerance,
+      logoBgRemoveInterior: resolvedConfig.footer.logoBgRemoveInterior,
+    }),
   ]);
 
   const footerY = h - (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);

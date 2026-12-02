@@ -11,6 +11,7 @@ export type ContentDensityOption = 'compact' | 'balanced' | 'spacious';
 export type ContentAlignOption = 'top' | 'center' | 'stretch';
 
 export type FooterSponsorStyle = 'logo-tile' | 'logo-and-name' | 'minimal';
+export type SponsorLogoBlendStyle = 'soft-glass' | 'seamless' | 'monochrome';
 export type TierCurveOption = 'tiered-auto' | 'tiered-strong' | 'uniform';
 export type SponsorDensityOption = 'compact' | 'standard' | 'prominent';
 export type QrPositionOption = 'right' | 'left';
@@ -52,6 +53,16 @@ export interface FooterSectionConfig {
   sponsorsHeading: string;
   sponsorStyle: FooterSponsorStyle;
   showSponsorName: boolean;
+  /** Remove solid rectangular backgrounds from sponsor logos via edge cutout */
+  removeLogoBg: boolean;
+  /** Color sensitivity for logo background removal (10–75, default 34) */
+  logoBgTolerance: number;
+  /** Also remove enclosed background pixels inside letters (O, A, P, etc.) */
+  logoBgRemoveInterior: boolean;
+  /** Toggle smooth visual blending for sponsor logos instead of solid white boxes */
+  blendSponsorLogos: boolean;
+  /** Blend style used when blendSponsorLogos is enabled */
+  sponsorLogoBlendStyle: SponsorLogoBlendStyle;
   tierCurve: TierCurveOption;
   sponsorDensity: SponsorDensityOption;
   /** Target % of graphic height allocated to Bottom Sponsors section (10–55%, default 24%) */
@@ -130,6 +141,11 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       sponsorsHeading: 'OFFICIAL PARTNERS',
       sponsorStyle: 'logo-and-name',
       showSponsorName: true,
+      removeLogoBg: false,
+      logoBgTolerance: 34,
+      logoBgRemoveInterior: true,
+      blendSponsorLogos: false,
+      sponsorLogoBlendStyle: 'soft-glass',
       tierCurve: 'tiered-auto',
       sponsorDensity: 'standard',
       sponsorsCoverPct: 24,

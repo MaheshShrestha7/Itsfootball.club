@@ -139,7 +139,11 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
   const [fonts, clubImg, loadedSponsors, qrImg] = await Promise.all([
     loadGraphicFonts(),
     opts.header.clubLogoUrl ? loadImageSafe(opts.header.clubLogoUrl) : Promise.resolve(null),
-    loadGraphicSponsors(allNeededSponsors, 20),
+    loadGraphicSponsors(allNeededSponsors, 20, {
+      removeLogoBg: config.footer.removeLogoBg,
+      logoBgTolerance: config.footer.logoBgTolerance,
+      logoBgRemoveInterior: config.footer.logoBgRemoveInterior,
+    }),
     opts.footer.qr?.canvas
       ? Promise.resolve(null)
       : opts.footer.qr?.dataUrl

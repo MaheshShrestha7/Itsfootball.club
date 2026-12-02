@@ -472,15 +472,189 @@ function trimLogoMargins(img: HTMLImageElement): HTMLImageElement | HTMLCanvasEl
   }
 }
 
+export interface SponsorLogoProcessOptions {
+  removeLogoBg?: boolean;
+  logoBgTolerance?: number;
+  logoBgRemoveInterior?: boolean;
+}
+
+/**
+ * Removes solid rectangular backgrounds (white, off-white, or colored) from a sponsor logo
+ * by sampling its corners and knocking out matching background pixels with soft anti-aliased
+ * edge feathering, then trimming excess transparent margins at full resolution.
+ */
+export function removeSponsorLogoBackground(
+  img: HTMLImageElement | HTMLCanvasElement,
+  tolerance = 34,
+  removeInterior = true,
+): HTMLImageElement | HTMLCanvasElement {
+  try {
+    const natW = 'naturalWidth' in img ? img.naturalWidth : img.width;
+    const natH = 'naturalHeight' in img ? img.naturalHeight : img.height;
+    if (!natW || !natH) return img;
+
+    const maxSide = 1600;
+    const sc = Math.min(1, maxSide / Math.max(natW, natH));
+    const w = Math.max(1, Math.round(natW * sc));
+    const h = Math.max(1, Math.round(natH * sc));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return img;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    // Sample the 4 corners to detect a solid opaque background
+    const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h - 1) * w + (w - 1)) * 4];
+    let br = 0, bg = 0, bb = 0, count = 0;
+    for (const idx of corners) {
+      if (d[idx + 3] > 200) {
+        br += d[idx];
+        bg += d[idx + 1];
+        bb += d[idx + 2];
+        count++;
+      }
+    }
+    if (!count) return img; // Already transparent corners
+    br /= count;
+    bg /= count;
+    bb /= count;
+
+    const tol = Math.max(8, Math.min(85, tolerance));
+    const tolSq = tol * tol * 3;
+    const featherSq = (tol + 22) * (tol + 22) * 3;
+    const distSq = (idx: number) => {
+      const dr = d[idx] - br;
+      const dg = d[idx + 1] - bg;
+      const db = d[idx + 2] - bb;
+      return dr * dr + dg * dg + db * db;
+    };
+
+    if (removeInterior) {
+      for (let i = 0; i < w * h; i++) {
+        const idx = i * 4;
+        if (d[idx + 3] === 0) continue;
+        const ds = distSq(idx);
+        if (ds <= tolSq) {
+          d[idx + 3] = 0;
+        } else if (ds < featherSq) {
+          const t = (Math.sqrt(ds) - Math.sqrt(tolSq)) / (Math.sqrt(featherSq) - Math.sqrt(tolSq));
+          d[idx + 3] = Math.round(d[idx + 3] * Math.min(1, Math.max(0, t)));
+        }
+      }
+    } else {
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let qh = 0, qt = 0;
+      const push = (x: number, y: number) => {
+        const pos = y * w + x;
+        if (visited[pos]) return;
+        if (distSq(pos * 4) <= tolSq) {
+          visited[pos] = 1;
+          queue[qt++] = pos;
+        }
+      };
+      for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+      for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+      while (qh < qt) {
+        const pos = queue[qh++];
+        const x = pos % w;
+        const y = (pos / w) | 0;
+        d[pos * 4 + 3] = 0;
+        if (x > 0) push(x - 1, y);
+        if (x < w - 1) push(x + 1, y);
+        if (y > 0) push(x, y - 1);
+        if (y < h - 1) push(x, y + 1);
+      }
+      // Soft 1px anti-alias feather on boundary pixels
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const pos = y * w + x;
+          if (visited[pos]) continue;
+          if (visited[pos - 1] || visited[pos + 1] || visited[pos - w] || visited[pos + w]) {
+            const ds = distSq(pos * 4);
+            if (ds < featherSq) {
+              const t = (Math.sqrt(ds) - Math.sqrt(tolSq)) / (Math.sqrt(featherSq) - Math.sqrt(tolSq));
+              d[pos * 4 + 3] = Math.round(d[pos * 4 + 3] * Math.min(1, Math.max(0, t)));
+            }
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+
+    // Trim transparent margins cleanly after cutout
+    let left = w, top = h, right = -1, bottom = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 16) {
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
+        }
+      }
+    }
+    if (right < 0) return img;
+    const pad = Math.round(Math.max(right - left, bottom - top) * 0.04);
+    const sx = Math.max(0, left - pad);
+    const sy = Math.max(0, top - pad);
+    const sw = Math.min(w, right + pad + 1) - sx;
+    const sh = Math.min(h, bottom + pad + 1) - sy;
+    if (sw >= w * 0.96 && sh >= h * 0.96) return c;
+    const out = document.createElement('canvas');
+    out.width = sw;
+    out.height = sh;
+    out.getContext('2d')?.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+    return out;
+  } catch {
+    return img;
+  }
+}
+
+/** Tints a cutout sponsor logo into a single clean broadcast color (e.g. pure white or dark ink). */
+export function tintLogoMonochrome(
+  img: HTMLImageElement | HTMLCanvasElement,
+  color: string,
+): HTMLCanvasElement {
+  const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
+  const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, iw);
+  out.height = Math.max(1, ih);
+  const g = out.getContext('2d');
+  if (!g) return out;
+  g.drawImage(img, 0, 0, out.width, out.height);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, out.width, out.height);
+  g.globalCompositeOperation = 'source-over';
+  return out;
+}
+
 export async function loadGraphicSponsors(
   sponsors: GraphicSponsor[],
   max = 16,
+  opts?: SponsorLogoProcessOptions,
 ): Promise<Map<string, LoadedGraphicSponsor>> {
   const map = new Map<string, LoadedGraphicSponsor>();
   await Promise.all(
     sponsors.slice(0, max).map(async s => {
       const raw = s.logoUrl ? await loadCorsImage(s.logoUrl) : null;
-      const img = raw ? trimLogoMargins(raw) : null;
+      let img: HTMLImageElement | HTMLCanvasElement | null = raw ? trimLogoMargins(raw) : null;
+      if (img && opts?.removeLogoBg) {
+        img = removeSponsorLogoBackground(
+          img,
+          opts.logoBgTolerance ?? 34,
+          opts.logoBgRemoveInterior !== false,
+        );
+      }
       map.set(s.id, { ...s, img, effectiveTier: effectiveTierOf(s) });
     }),
   );
@@ -659,19 +833,66 @@ function drawSingleSponsorCard(
       const stageW = w - pad * 2;
       const stageX = x + pad;
       const stageY = contentTop;
+      const stageR = Math.min(6 * scale, stageH / 4);
+      const blendOn = Boolean(config.blendSponsorLogos);
+      const blendStyle = config.sponsorLogoBlendStyle ?? 'soft-glass';
+      const isLight = theme.mode === 'light';
 
-      // Crisp white logo backing so any logo fills cleanly
-      drawRoundRect(ctx, stageX, stageY, stageW, stageH, Math.min(6 * scale, stageH / 4));
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
+      let drawImg: HTMLImageElement | HTMLCanvasElement = img;
+      if (blendOn && blendStyle === 'monochrome') {
+        const cutout = config.removeLogoBg
+          ? img
+          : removeSponsorLogoBackground(img, config.logoBgTolerance ?? 34, config.logoBgRemoveInterior !== false);
+        drawImg = tintLogoMonochrome(cutout, isLight ? '#0F172A' : '#FFFFFF');
+      }
 
-      const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
-      const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+      ctx.save();
+      if (!blendOn) {
+        // Default crisp white logo backing
+        drawRoundRect(ctx, stageX, stageY, stageW, stageH, stageR);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+      } else if (blendStyle === 'soft-glass') {
+        drawRoundRect(ctx, stageX, stageY, stageW, stageH, stageR);
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = Math.max(1, 1.2 * scale);
+        ctx.stroke();
+      } else if (blendStyle === 'seamless') {
+        if (!isLight) {
+          const halo = ctx.createRadialGradient(
+            stageX + stageW / 2,
+            stageY + stageH / 2,
+            4,
+            stageX + stageW / 2,
+            stageY + stageH / 2,
+            Math.max(stageW, stageH) * 0.56,
+          );
+          halo.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+          halo.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+          halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(stageX, stageY, stageW, stageH);
+        }
+      } else if (blendStyle === 'monochrome') {
+        drawRoundRect(ctx, stageX, stageY, stageW, stageH, stageR);
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.fill();
+      }
+
+      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
+      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
       const innerPad = Math.max(2, Math.round(stageH * 0.04));
       const s = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
       const dw = iw * s;
       const dh = ih * s;
-      drawImageCrisp(ctx, img, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
+      if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
+        ctx.shadowBlur = Math.round(12 * scale);
+      }
+      drawImageCrisp(ctx, drawImg, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
+      ctx.restore();
 
       // Compact sponsor name caption centered underneath the logo (wraps up to 2 lines if long to prevent truncation)
       if (showCaption && wrappedCaption) {
@@ -704,16 +925,33 @@ function drawSingleSponsorCard(
       });
     }
   } else if (config.sponsorStyle === 'logo-tile') {
-    // Crisp white tile: subtle tier label above, logo taking 100% of remaining space
-    drawRoundRect(ctx, x, y, w, h, radius);
-    ctx.fillStyle = theme.tileBg;
-    ctx.fill();
-    if (theme.mode === 'light') {
-      ctx.strokeStyle = theme.tileBorder;
-      ctx.lineWidth = Math.max(1, 2 * scale);
+    const blendOn = Boolean(config.blendSponsorLogos);
+    const blendStyle = config.sponsorLogoBlendStyle ?? 'soft-glass';
+    const isLight = theme.mode === 'light';
+
+    // Tile surface: crisp white by default, or blended glass / seamless / monochrome when enabled
+    if (!blendOn) {
+      drawRoundRect(ctx, x, y, w, h, radius);
+      ctx.fillStyle = theme.tileBg;
+      ctx.fill();
+      if (isLight) {
+        ctx.strokeStyle = theme.tileBorder;
+        ctx.lineWidth = Math.max(1, 2 * scale);
+        ctx.stroke();
+      }
+    } else if (blendStyle === 'soft-glass') {
+      drawRoundRect(ctx, x, y, w, h, radius);
+      ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.11)';
+      ctx.fill();
+      ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = Math.max(1, 1.5 * scale);
       ctx.stroke();
+    } else if (blendStyle === 'monochrome') {
+      drawRoundRect(ctx, x, y, w, h, radius);
+      ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
     }
-    const railH = config.showTierRails ? Math.max(2.5, 3 * scale) : 0;
+    const railH = config.showTierRails && !(blendOn && blendStyle === 'seamless') ? Math.max(2.5, 3 * scale) : 0;
     if (railH > 0) {
       ctx.fillStyle = railColor;
       ctx.fillRect(x + radius * 0.5, y + h - railH, w - radius, railH);
@@ -721,8 +959,9 @@ function drawSingleSponsorCard(
 
     let contentTop = y + pad * 0.4;
     if (showTierTop) {
-      const tileTierColor =
-        tier === 'platinum'
+      const tileTierColor = blendOn
+        ? tierTextColor
+        : tier === 'platinum'
           ? '#92400E'
           : tier === 'gold'
             ? '#B45309'
@@ -735,17 +974,45 @@ function drawSingleSponsorCard(
 
     const bodyH = Math.max(18 * scale, y + h - railH - contentTop - pad * 0.4);
     if (img) {
-      const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
-      const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+      let drawImg: HTMLImageElement | HTMLCanvasElement = img;
+      if (blendOn && blendStyle === 'monochrome') {
+        const cutout = config.removeLogoBg
+          ? img
+          : removeSponsorLogoBackground(img, config.logoBgTolerance ?? 34, config.logoBgRemoveInterior !== false);
+        drawImg = tintLogoMonochrome(cutout, isLight ? '#0F172A' : '#FFFFFF');
+      }
+      ctx.save();
+      if (blendOn && blendStyle === 'seamless' && !isLight) {
+        const halo = ctx.createRadialGradient(
+          x + w / 2,
+          contentTop + bodyH / 2,
+          4,
+          x + w / 2,
+          contentTop + bodyH / 2,
+          Math.max(w, bodyH) * 0.56,
+        );
+        halo.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+        halo.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+        halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(x, contentTop, w, bodyH);
+      }
+      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
+      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
       const s = Math.min((w - pad * 2) / iw, bodyH / ih);
       const dw = iw * s;
       const dh = ih * s;
-      drawImageCrisp(ctx, img, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
+      if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
+        ctx.shadowBlur = Math.round(12 * scale);
+      }
+      drawImageCrisp(ctx, drawImg, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
+      ctx.restore();
     } else if (name) {
       const wrapped = wrapCanvasText(ctx, name.toUpperCase(), w - pad * 2, fontWeight, Math.round(fontSize * 1.08), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
       const blockH = wrapped.lines.length * wrapped.lineHeight;
       const firstY = contentTop + bodyH / 2 - blockH / 2 + wrapped.lineHeight / 2;
-      ctx.fillStyle = theme.tileInk;
+      ctx.fillStyle = blendOn ? theme.footerInk : theme.tileInk;
       ctx.font = `${fontWeight} ${wrapped.fontSize}px ${fonts.heading}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -755,6 +1022,9 @@ function drawSingleSponsorCard(
     }
   } else {
     // 'minimal': 90% logo / 10% name when showSponsorName is enabled; 100% logo when disabled
+    const blendOn = Boolean(config.blendSponsorLogos);
+    const blendStyle = config.sponsorLogoBlendStyle ?? 'soft-glass';
+    const isLight = theme.mode === 'light';
     let contentTop = y + pad * 0.3;
     if (showTierTop) {
       drawTierMicroLabel(contentTop, tierTextColor);
@@ -762,6 +1032,13 @@ function drawSingleSponsorCard(
     }
     const remH = Math.max(18 * scale, y + h - contentTop);
     if (img) {
+      let drawImg: HTMLImageElement | HTMLCanvasElement = img;
+      if (blendOn && blendStyle === 'monochrome') {
+        const cutout = config.removeLogoBg
+          ? img
+          : removeSponsorLogoBackground(img, config.logoBgTolerance ?? 34, config.logoBgRemoveInterior !== false);
+        drawImg = tintLogoMonochrome(cutout, isLight ? '#0F172A' : '#FFFFFF');
+      }
       const showCaption = config.showSponsorName !== false && Boolean(name);
       const captionMaxPx = Math.max(Math.round(8.5 * scale), Math.min(Math.round(12 * scale), Math.round(fontSize * 0.68)));
       const wrappedCaption = showCaption
@@ -772,12 +1049,18 @@ function drawSingleSponsorCard(
         ? Math.min(Math.round(remH * 0.28), Math.max(Math.round(10 * scale), Math.round(remH * 0.14), naturalCaptionH))
         : 0;
       const imgBoxH = Math.max(16 * scale, showCaption ? Math.min(logoH, remH - textAreaH) : remH);
-      const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
-      const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
+      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
       const s = Math.min((w - pad) / iw, imgBoxH / ih);
       const dw = iw * s;
       const dh = ih * s;
-      drawImageCrisp(ctx, img, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
+      ctx.save();
+      if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
+        ctx.shadowBlur = Math.round(12 * scale);
+      }
+      drawImageCrisp(ctx, drawImg, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
+      ctx.restore();
 
       if (showCaption && wrappedCaption) {
         const blockH = wrappedCaption.lines.length * wrappedCaption.lineHeight;
