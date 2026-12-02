@@ -982,9 +982,14 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const bodyBottom = layout.contentRect.y + layout.contentRect.h;
   const bodyH = layout.contentRect.h;
 
-  // 4. Template-specific Broadcast Data Zone
+  // 4. Template-specific Broadcast Data Zone (strictly clipped to ContentRect)
   const teamByName = (name: string) =>
     participants.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, bodyTop, W, bodyH);
+  ctx.clip();
 
   if (template === 'promo') {
     const shown = participants.slice(0, format === 'story' ? 16 : 12);
@@ -1002,25 +1007,32 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         rowChunks.push(shown.slice(i, i + cols));
       }
 
-      const orbR =
+      const rawOrbR =
         shown.length <= 2 ? 92
         : shown.length <= 4 ? 76
         : shown.length <= 8 ? 62
         : shown.length <= 12 ? 52
         : 46;
-      const labelSpace = shown.length <= 4 ? 68 : 56;
-      const rowGap = shown.length <= 4 ? 38 : 26;
+      const rawLabelSpace = shown.length <= 4 ? 68 : 56;
+      const rawRowGap = shown.length <= 4 ? 38 : 26;
+      const rawHeaderH = shown.length >= 2 ? 42 : 0;
+      const rawGridH = rawHeaderH + rowChunks.length * (rawOrbR * 2 + rawLabelSpace) + Math.max(0, rowChunks.length - 1) * rawRowGap;
+      const fitK = rawGridH > bodyH - 12 && rawGridH > 0 ? Math.max(0.45, (bodyH - 12) / rawGridH) : 1;
+
+      const orbR = Math.round(rawOrbR * fitK);
+      const labelSpace = Math.round(rawLabelSpace * fitK);
+      const rowGap = Math.round(rawRowGap * fitK);
+      const headerH = Math.round(rawHeaderH * fitK);
       const colGap = shown.length <= 2 ? 64 : shown.length <= 4 ? 44 : 26;
       const cellW = Math.min(260, (W - PAD * 2 - colGap * (cols - 1)) / cols);
       const rowBlockH = orbR * 2 + labelSpace;
 
-      const headerH = shown.length >= 2 ? 42 : 0;
       const totalGridH = headerH + rowChunks.length * rowBlockH + Math.max(0, rowChunks.length - 1) * rowGap;
-      let curY = bodyTop + Math.max(8, (bodyH - totalGridH) / 2);
+      let curY = bodyTop + Math.max(4, (bodyH - totalGridH) / 2);
 
       if (shown.length >= 2) {
         ctx.fillStyle = T.accent;
-        ctx.font = `900 22px ${DISPLAY_FONT}`;
+        ctx.font = `900 ${Math.max(15, Math.round(22 * fitK))}px ${DISPLAY_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText(`${shown.length} PARTICIPATING CLUBS`, W / 2, curY);
@@ -1049,8 +1061,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
             p.name,
             cellW + colGap * 0.5,
             700,
-            shown.length <= 4 ? 26 : 21,
-            16,
+            Math.max(14, Math.round((shown.length <= 4 ? 26 : 21) * fitK)),
+            12,
             BODY_FONT,
             2,
           );
@@ -1059,7 +1071,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           nameWrap.lines.forEach((line, li) => {
-            ctx.fillText(line, cx, cy + orbR + 14 + li * nameWrap.lineHeight);
+            ctx.fillText(line, cx, cy + orbR + Math.round(12 * fitK) + li * nameWrap.lineHeight);
           });
         });
         curY += rowBlockH + rowGap;
@@ -1087,33 +1099,36 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       const bx = PAD + c * (colW + gap);
       const by = startY + r * (boxH + gap);
       drawGlassCard(ctx, bx, by, colW, boxH, T, 10);
+      const grpHeadH = Math.min(52, Math.max(30, Math.round(boxH * 0.22)));
       ctx.fillStyle = T.scoreBg;
-      roundRect(ctx, bx, by, colW, 52, 10);
+      roundRect(ctx, bx, by, colW, grpHeadH, 10);
       ctx.fill();
-      ctx.fillRect(bx, by + 40, colW, 12);
+      ctx.fillRect(bx, by + grpHeadH - 12, colW, 12);
       ctx.fillStyle = T.scoreInk;
-      ctx.font = `800 22px ${BODY_FONT}`;
+      ctx.font = `800 ${Math.min(22, Math.max(14, Math.round(grpHeadH * 0.46)))}px ${BODY_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`Group ${grp}`, bx + 18, by + 27);
-      ctx.font = `600 17px ${BODY_FONT}`;
+      ctx.fillText(`Group ${grp}`, bx + 18, by + grpHeadH / 2 + 1);
+      ctx.font = `600 ${Math.min(17, Math.max(12, Math.round(grpHeadH * 0.35)))}px ${BODY_FONT}`;
       ctx.textAlign = 'right';
-      ctx.fillText(`${list.length} teams`, bx + colW - 18, by + 27);
+      ctx.fillText(`${list.length} teams`, bx + colW - 18, by + grpHeadH / 2 + 1);
 
       const maxTeams = Math.min(list.length, 6);
-      const rowH = (boxH - 52) / Math.max(4, maxTeams);
+      const rowH = Math.max(18, (boxH - grpHeadH) / Math.max(4, maxTeams));
+      const orbR = Math.min(20, Math.max(7, Math.floor(rowH * 0.34)));
+      const teamPx = Math.min(22, Math.max(11, Math.floor(rowH * 0.54)));
       list.slice(0, maxTeams).forEach((p, ri) => {
-        const ry = by + 52 + ri * rowH;
+        const ry = by + grpHeadH + ri * rowH;
         if (ri > 0) {
           ctx.fillStyle = T.divider;
           ctx.fillRect(bx + 14, ry, colW - 28, 1);
         }
-        drawBadgeOrb(ctx, teamCrestMap.get(p.id) ?? null, bx + 40, ry + rowH / 2, 22, p.short_name || p.name, hex(p.color, clubPrimary));
+        drawBadgeOrb(ctx, teamCrestMap.get(p.id) ?? null, bx + 18 + orbR, ry + rowH / 2, orbR, p.short_name || p.name, hex(p.color, clubPrimary));
         ctx.fillStyle = T.stripInk;
-        ctx.font = `700 22px ${BODY_FONT}`;
+        ctx.font = `700 ${teamPx}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, p.name, colW - 88), bx + 74, ry + rowH / 2 + 1);
+        ctx.fillText(ellipsize(ctx, p.name, colW - (34 + orbR * 2)), bx + 28 + orbR * 2, ry + rowH / 2 + 1);
       });
     });
   } else if (template === 'schedule') {
@@ -1130,33 +1145,37 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.textBaseline = 'middle';
       ctx.fillText('No fixtures match this filter yet', W / 2, bodyTop + bodyH / 2);
     } else {
-      const gap = 14;
-      const rowH = Math.min(118, (bodyH - gap * Math.max(0, ordered.length - 1)) / Math.max(1, ordered.length));
+      const gap = Math.min(14, Math.max(6, Math.round(bodyH * 0.02)));
+      const rowH = Math.max(36, Math.min(118, (bodyH - gap * Math.max(0, ordered.length - 1)) / Math.max(1, ordered.length)));
       const startY = bodyTop + Math.max(0, (bodyH - (rowH * ordered.length + gap * Math.max(0, ordered.length - 1))) / 2);
+      const timePx = Math.min(26, Math.max(13, Math.round(rowH * 0.28)));
+      const pitchPx = Math.min(17, Math.max(10, Math.round(rowH * 0.19)));
+      const bugH = Math.min(50, Math.max(24, Math.round(rowH * 0.58)));
+      const bugW = Math.min(104, Math.max(68, Math.round(bugH * 2.08)));
+      const orbR = Math.min(22, Math.max(10, Math.round(rowH * 0.26)));
+      const teamMaxPx = Math.min(24, Math.max(13, Math.round(rowH * 0.28)));
 
       ordered.forEach((m, i) => {
         const ry = startY + i * (rowH + gap);
         const rw = W - PAD * 2;
         drawGlassCard(ctx, PAD, ry, rw, rowH, T, 10);
         ctx.fillStyle = T.accent;
-        ctx.fillRect(PAD, ry + 8, 6, rowH - 16);
+        ctx.fillRect(PAD, ry + Math.round(rowH * 0.1), 6, Math.max(12, Math.round(rowH * 0.8)));
 
         const ko = kickoff(m);
         ctx.fillStyle = T.stripInk;
-        ctx.font = `800 26px ${BODY_FONT}`;
+        ctx.font = `800 ${timePx}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ko.time || 'TBC', PAD + 22, ry + rowH * 0.38);
+        ctx.fillText(ko.time || 'TBC', PAD + 20, ry + rowH * 0.36);
         ctx.fillStyle = T.stripMuted;
-        ctx.font = `600 17px ${BODY_FONT}`;
-        ctx.fillText(ellipsize(ctx, m.pitch_label || m.tournament_group || 'Match', 124), PAD + 22, ry + rowH * 0.72);
+        ctx.font = `600 ${pitchPx}px ${BODY_FONT}`;
+        ctx.fillText(ellipsize(ctx, m.pitch_label || m.tournament_group || 'Match', 124), PAD + 20, ry + rowH * 0.72);
 
         // Centered broadcast matchup: [Home Name] [Home Crest] [ SCORE / VS ] [Away Crest] [Away Name]
-        const matchLeft = PAD + 158;
-        const matchRight = PAD + rw - 24;
+        const matchLeft = PAD + 152;
+        const matchRight = PAD + rw - 20;
         const midCenter = (matchLeft + matchRight) / 2;
-        const bugW = 104;
-        const bugH = 50;
         const bugX = midCenter - bugW / 2;
         const bugY = ry + (rowH - bugH) / 2;
 
@@ -1166,34 +1185,33 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         const hasScore = m.status === 'live' || m.status === 'halftime' || m.status === 'completed';
         const bugText = hasScore ? `${m.home_score} – ${m.away_score}` : 'vs';
         ctx.fillStyle = T.scoreInk;
-        ctx.font = `800 ${hasScore ? 28 : 22}px ${BODY_FONT}`;
+        ctx.font = `800 ${Math.min(hasScore ? 28 : 22, Math.max(13, Math.round(bugH * 0.54)))}px ${BODY_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(bugText, midCenter, bugY + bugH / 2 + 1);
 
-        const orbR = 22;
-        const homeOrbX = bugX - 14 - orbR;
-        const awayOrbX = bugX + bugW + 14 + orbR;
-        const sideW = Math.max(90, homeOrbX - orbR - 14 - matchLeft);
+        const homeOrbX = bugX - 12 - orbR;
+        const awayOrbX = bugX + bugW + 12 + orbR;
+        const sideW = Math.max(80, homeOrbX - orbR - 12 - matchLeft);
         const hp = teamByName(m.home_team_name);
         const ap = teamByName(m.away_team_name);
 
         drawBadgeOrb(ctx, hp ? (teamCrestMap.get(hp.id) ?? null) : null, homeOrbX, ry + rowH / 2, orbR, hp?.short_name || m.home_team_name, hex(hp?.color, clubPrimary));
         drawBadgeOrb(ctx, ap ? (teamCrestMap.get(ap.id) ?? null) : null, awayOrbX, ry + rowH / 2, orbR, ap?.short_name || m.away_team_name, hex(ap?.color, '#0F172A'));
 
-        const homeFont = fit(ctx, m.home_team_name, 700, 24, sideW, BODY_FONT, 16);
+        const homeFont = fit(ctx, m.home_team_name, 700, teamMaxPx, sideW, BODY_FONT, 12);
         ctx.fillStyle = T.stripInk;
         ctx.font = `700 ${homeFont}px ${BODY_FONT}`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, m.home_team_name, sideW), homeOrbX - orbR - 14, ry + rowH / 2 + 1);
+        ctx.fillText(ellipsize(ctx, m.home_team_name, sideW), homeOrbX - orbR - 12, ry + rowH / 2 + 1);
 
-        const awayFont = fit(ctx, m.away_team_name, 700, 24, sideW, BODY_FONT, 16);
+        const awayFont = fit(ctx, m.away_team_name, 700, teamMaxPx, sideW, BODY_FONT, 12);
         ctx.fillStyle = T.stripInk;
         ctx.font = `700 ${awayFont}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ellipsize(ctx, m.away_team_name, sideW), awayOrbX + orbR + 14, ry + rowH / 2 + 1);
+        ctx.fillText(ellipsize(ctx, m.away_team_name, sideW), awayOrbX + orbR + 12, ry + rowH / 2 + 1);
       });
     }
   } else if (template === 'standings') {
@@ -1209,9 +1227,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     } else {
       const adv = tournament.teams_advancing_per_group ?? 2;
       const tw = W - PAD * 2;
-      const headH = 60;
-      const subH = 44;
-      const rowH = Math.min(76, (bodyH - headH - subH) / Math.max(4, rows.length));
+      const headH = Math.min(60, Math.max(34, Math.round(bodyH * 0.14)));
+      const subH = Math.min(44, Math.max(24, Math.round(bodyH * 0.10)));
+      const rowH = Math.max(20, Math.min(76, (bodyH - headH - subH) / Math.max(4, rows.length)));
       const totalH = headH + subH + rowH * Math.max(1, rows.length);
       const startY = bodyTop + Math.max(0, (bodyH - totalH) / 2);
 
@@ -1220,20 +1238,20 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.fillStyle = T.scoreBg;
       ctx.fillRect(PAD, startY, tw, headH);
       ctx.fillStyle = T.scoreInk;
-      ctx.font = `900 32px ${DISPLAY_FONT}`;
+      ctx.font = `900 ${Math.min(32, Math.max(18, Math.round(headH * 0.54)))}px ${DISPLAY_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(activeGroup ? `${activeGroup.toUpperCase()} STANDINGS` : 'STANDINGS', PAD + 22, startY + headH / 2);
       if (adv > 0 && groups.length > 1) {
         ctx.textAlign = 'right';
-        ctx.font = `800 22px ${DISPLAY_FONT}`;
+        ctx.font = `800 ${Math.min(22, Math.max(14, Math.round(headH * 0.38)))}px ${DISPLAY_FONT}`;
         ctx.fillText(`TOP ${adv} QUALIFY`, PAD + tw - 22, startY + headH / 2);
       }
 
       // Column headers
       const colY = startY + headH + subH / 2;
       ctx.fillStyle = T.stripMuted;
-      ctx.font = `800 20px ${BODY_FONT}`;
+      ctx.font = `800 ${Math.min(20, Math.max(12, Math.round(subH * 0.48)))}px ${BODY_FONT}`;
       ctx.textAlign = 'left';
       ctx.fillText('POS · TEAM', PAD + 24, colY);
       ctx.textAlign = 'right';
@@ -1241,6 +1259,10 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.fillText('W', PAD + tw - 180, colY);
       ctx.fillText('GD', PAD + tw - 102, colY);
       ctx.fillText('PTS', PAD + tw - 24, colY);
+
+      const rankPx = Math.min(28, Math.max(13, Math.round(rowH * 0.56)));
+      const namePx = Math.min(24, Math.max(12, Math.round(rowH * 0.50)));
+      const ptsPx = Math.min(28, Math.max(13, Math.round(rowH * 0.56)));
 
       rows.forEach((s, i) => {
         const ry = startY + headH + subH + i * rowH;
@@ -1252,12 +1274,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         }
         const p = participants.find(x => x.id === s.team_id) || teamByName(s.name);
         ctx.fillStyle = T.stripMuted;
-        ctx.font = `900 28px ${DISPLAY_FONT}`;
+        ctx.font = `900 ${rankPx}px ${DISPLAY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(i + 1), PAD + 24, ry + rowH / 2 + 1);
 
-        const crestR = Math.min(18, Math.round(rowH * 0.28));
+        const crestR = Math.min(18, Math.max(7, Math.round(rowH * 0.30)));
         drawBadgeOrb(
           ctx,
           p ? (teamCrestMap.get(p.id) ?? null) : null,
@@ -1269,13 +1291,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         );
 
         ctx.fillStyle = T.stripInk;
-        ctx.font = `700 24px ${BODY_FONT}`;
+        ctx.font = `700 ${namePx}px ${BODY_FONT}`;
         ctx.fillText(ellipsize(ctx, s.name, tw - 406), PAD + 98, ry + rowH / 2 + 1);
         ctx.textAlign = 'right';
         ctx.fillText(String(s.played), PAD + tw - 250, ry + rowH / 2 + 1);
         ctx.fillText(String(s.won), PAD + tw - 180, ry + rowH / 2 + 1);
         ctx.fillText(s.goal_difference > 0 ? `+${s.goal_difference}` : String(s.goal_difference), PAD + tw - 102, ry + rowH / 2 + 1);
-        ctx.font = `800 28px ${BODY_FONT}`;
+        ctx.font = `800 ${ptsPx}px ${BODY_FONT}`;
         ctx.fillText(String(s.points), PAD + tw - 24, ry + rowH / 2 + 1);
       });
     }
@@ -1296,13 +1318,18 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       const gap = 36;
       const singleCol = !rightMatch && leftList.length === 1;
       const colW = singleCol ? Math.min(640, W - PAD * 2) : (W - PAD * 2 - gap) / 2;
+      const hasTwoLeft = !singleCol && Boolean(leftList[1]);
+      const labelH = 26;
+      const vGap = 24;
+      const bh = hasTwoLeft
+        ? Math.min(144, Math.max(82, Math.floor((bodyH - labelH * 2 - vGap - 16) / 2)))
+        : Math.min(144, Math.max(88, Math.floor(bodyH - labelH - 24)));
       const drawKoBox = (x: number, yPos: number, label: string, m: Match) => {
         ctx.fillStyle = T.accent;
-        ctx.font = `800 18px ${BODY_FONT}`;
+        ctx.font = `800 ${Math.max(14, Math.round(18 * (bh / 144)))}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(label, x, yPos - 8);
-        const bh = 144;
+        ctx.fillText(label, x, yPos - 6);
         drawGlassCard(ctx, x, yPos, colW, bh, T, 10);
         ctx.fillStyle = T.accent;
         ctx.fillRect(x, yPos + 8, 6, bh - 16);
@@ -1313,28 +1340,32 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
           { name: m.home_team_name, sc: m.status === 'upcoming' ? '–' : String(m.home_score) },
           { name: m.away_team_name, sc: m.status === 'upcoming' ? '–' : String(m.away_score) },
         ];
+        const orbR = Math.max(12, Math.round(17 * (bh / 144)));
+        const nameFont = Math.max(16, Math.round(22 * (bh / 144)));
+        const scoreFont = Math.max(18, Math.round(24 * (bh / 144)));
         rowsData.forEach((r, ri) => {
           const ry = yPos + ri * (bh / 2) + bh / 4;
           const tp = teamByName(r.name);
           drawBadgeOrb(
             ctx,
             tp ? (teamCrestMap.get(tp.id) ?? null) : null,
-            x + 38,
+            x + 34,
             ry,
-            17,
+            orbR,
             tp?.short_name || r.name,
             hex(tp?.color, clubPrimary),
           );
           ctx.fillStyle = T.stripInk;
-          ctx.font = `700 22px ${BODY_FONT}`;
+          ctx.font = `700 ${nameFont}px ${BODY_FONT}`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(ellipsize(ctx, r.name, colW - 134), x + 66, ry + 1);
+          ctx.fillText(ellipsize(ctx, r.name, colW - 130), x + 62, ry + 1);
           ctx.fillStyle = T.scoreBg;
-          roundRect(ctx, x + colW - 64, yPos + ri * (bh / 2) + 14, 50, bh / 2 - 28, 6);
+          const scBoxH = Math.max(24, bh / 2 - 20);
+          roundRect(ctx, x + colW - 64, ry - scBoxH / 2, 50, scBoxH, 6);
           ctx.fill();
           ctx.fillStyle = T.scoreInk;
-          ctx.font = `800 24px ${BODY_FONT}`;
+          ctx.font = `800 ${scoreFont}px ${BODY_FONT}`;
           ctx.textAlign = 'center';
           ctx.fillText(r.sc, x + colW - 39, ry + 1);
         });
@@ -1342,11 +1373,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
       const centerY = bodyTop + bodyH / 2;
       if (singleCol && leftList[0]) {
-        drawKoBox((W - colW) / 2, centerY - 72, leftList[0].tournament_stage === 'final' ? 'GRAND FINAL' : 'KNOCKOUT MATCH', leftList[0]);
+        drawKoBox((W - colW) / 2, centerY - bh / 2 + labelH / 2, leftList[0].tournament_stage === 'final' ? 'GRAND FINAL' : 'KNOCKOUT MATCH', leftList[0]);
       } else {
-        if (leftList[0]) drawKoBox(PAD, leftList[1] ? centerY - 178 : centerY - 72, 'SEMI-FINAL 1', leftList[0]);
-        if (leftList[1]) drawKoBox(PAD, centerY + 34, 'SEMI-FINAL 2', leftList[1]);
-        if (rightMatch) drawKoBox(PAD + colW + gap, centerY - 72, 'GRAND FINAL', rightMatch);
+        const totalStackH = hasTwoLeft ? bh * 2 + labelH * 2 + vGap : bh + labelH;
+        const stackTop = bodyTop + Math.max(4, (bodyH - totalStackH) / 2);
+        if (leftList[0]) drawKoBox(PAD, stackTop + labelH, 'SEMI-FINAL 1', leftList[0]);
+        if (leftList[1]) drawKoBox(PAD, stackTop + labelH + bh + vGap + labelH, 'SEMI-FINAL 2', leftList[1]);
+        if (rightMatch) drawKoBox(PAD + colW + gap, centerY - bh / 2 + labelH / 2, 'GRAND FINAL', rightMatch);
       }
     }
   } else if (template === 'scorers') {
@@ -1358,54 +1391,59 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.textBaseline = 'middle';
       ctx.fillText('Goalscorers will appear once goals are logged', W / 2, bodyTop + bodyH / 2);
     } else {
-      const gap = 14;
-      const rowH = Math.min(110, (bodyH - gap * Math.max(0, top.length - 1)) / Math.max(1, top.length));
+      const gap = Math.min(14, Math.max(6, Math.round(bodyH * 0.02)));
+      const rowH = Math.max(36, Math.min(110, (bodyH - gap * Math.max(0, top.length - 1)) / Math.max(1, top.length)));
       const startY = bodyTop + Math.max(0, (bodyH - (rowH * top.length + gap * Math.max(0, top.length - 1))) / 2);
+      const rankPx = Math.min(32, Math.max(15, Math.round(rowH * 0.34)));
+      const orbR = Math.min(22, Math.max(10, Math.round(rowH * 0.26)));
+      const namePx = Math.min(28, Math.max(14, Math.round(rowH * 0.30)));
+      const teamPx = Math.min(18, Math.max(10, Math.round(rowH * 0.20)));
+      const bugH = Math.min(58, Math.max(24, Math.round(rowH * 0.62)));
+      const bugW = Math.min(88, Math.max(54, Math.round(bugH * 1.52)));
+      const goalPx = Math.min(34, Math.max(15, Math.round(bugH * 0.58)));
 
       top.forEach((sc, i) => {
         const ry = startY + i * (rowH + gap);
         const rw = W - PAD * 2;
         drawGlassCard(ctx, PAD, ry, rw, rowH, T, 10);
         ctx.fillStyle = T.accent;
-        ctx.fillRect(PAD, ry + 8, 6, rowH - 16);
+        ctx.fillRect(PAD, ry + Math.round(rowH * 0.1), 6, Math.max(12, Math.round(rowH * 0.8)));
 
         ctx.fillStyle = T.accent2;
-        ctx.font = `800 32px ${BODY_FONT}`;
+        ctx.font = `800 ${rankPx}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(i + 1).padStart(2, '0'), PAD + 26, ry + rowH / 2 + 1);
 
         const tp = sc.team ? teamByName(sc.team) : undefined;
-        let textX = PAD + 100;
+        let textX = PAD + 96;
         if (sc.team) {
           drawBadgeOrb(
             ctx,
             tp ? (teamCrestMap.get(tp.id) ?? null) : null,
-            PAD + 116,
+            PAD + 96 + orbR,
             ry + rowH / 2,
-            22,
+            orbR,
             tp?.short_name || sc.team,
             hex(tp?.color, clubPrimary),
           );
-          textX = PAD + 152;
+          textX = PAD + 110 + orbR * 2;
         }
 
         ctx.fillStyle = T.stripInk;
-        ctx.font = `700 28px ${BODY_FONT}`;
-        ctx.fillText(ellipsize(ctx, sc.name, rw - (textX - PAD) - 130), textX, ry + rowH * (sc.team ? 0.38 : 0.52));
+        ctx.font = `700 ${namePx}px ${BODY_FONT}`;
+        ctx.fillText(ellipsize(ctx, sc.name, rw - (textX - PAD) - bugW - 36), textX, ry + rowH * (sc.team ? 0.36 : 0.52));
         if (sc.team) {
           ctx.fillStyle = T.stripMuted;
-          ctx.font = `600 18px ${BODY_FONT}`;
-          ctx.fillText(ellipsize(ctx, sc.team, rw - (textX - PAD) - 130), textX, ry + rowH * 0.72);
+          ctx.font = `600 ${teamPx}px ${BODY_FONT}`;
+          ctx.fillText(ellipsize(ctx, sc.team, rw - (textX - PAD) - bugW - 36), textX, ry + rowH * 0.72);
         }
 
-        const bugW = 88;
-        const bugH = 58;
         ctx.fillStyle = T.scoreBg;
         roundRect(ctx, PAD + rw - bugW - 20, ry + (rowH - bugH) / 2, bugW, bugH, 8);
         ctx.fill();
         ctx.fillStyle = T.scoreInk;
-        ctx.font = `800 34px ${BODY_FONT}`;
+        ctx.font = `800 ${goalPx}px ${BODY_FONT}`;
         ctx.textAlign = 'center';
         ctx.fillText(String(sc.goals), PAD + rw - bugW / 2 - 20, ry + rowH / 2 + 1);
       });
@@ -1434,21 +1472,56 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       awards.push({ label: 'PLAYER OF TOURNAMENT', val: tournament.player_of_tournament_name });
     }
 
-    const cy = bodyTop + bodyH * (awards.length > 0 ? 0.35 : 0.48);
+    // Sequential proportional vertical stack so Crest Orb, Year, Winner Name, Final Score Pill,
+    // and Awards Cards NEVER overlap at any bodyH (including 1:1 Square or high Bottom Sponsors %).
+    const hasFinal = Boolean(finalMatch);
+    const hasAwards = awards.length > 0;
+    const baseOrbR = 74;
+    const baseYearH = 26;
+    const baseNameH = 66;
+    const baseScoreH = hasFinal ? 46 : 0;
+    const baseAwardH = hasAwards ? 104 : 0;
+    const baseGaps = 14 + 10 + (hasFinal ? 18 : 0) + (hasAwards ? 22 : 0);
+    const naturalH = baseOrbR * 2 + baseYearH + baseNameH + baseScoreH + baseAwardH + baseGaps;
+    const k = naturalH > bodyH - 12 ? Math.max(0.55, (bodyH - 12) / naturalH) : 1;
 
-    drawBadgeOrb(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2, cy - 43, 76, winnerName, clubPrimary, T.accent);
+    const orbR = Math.round(baseOrbR * k);
+    const yearPx = Math.max(15, Math.round(22 * k));
+    const yearH = Math.round(baseYearH * k);
+    const nameMaxPx = Math.max(30, Math.round(62 * k));
+    const scoreH = hasFinal ? Math.max(34, Math.round(baseScoreH * k)) : 0;
+    const awardH = hasAwards ? Math.max(68, Math.round(baseAwardH * k)) : 0;
+    const g1 = Math.max(8, Math.round(14 * k));
+    const g2 = Math.max(6, Math.round(10 * k));
+    const g3 = hasFinal ? Math.max(10, Math.round(18 * k)) : 0;
+    const g4 = hasAwards ? Math.max(12, Math.round(22 * k)) : 0;
+
+    const wSize = fit(ctx, winnerName, 800, nameMaxPx, W - PAD * 2, BODY_FONT, 24);
+    const actualNameH = Math.round(wSize * 1.08);
+    const totalStackH = orbR * 2 + g1 + yearH + g2 + actualNameH + g3 + scoreH + g4 + awardH;
+    let curY = bodyTop + Math.max(6, (bodyH - totalStackH) / 2);
+
+    // 1. Champion Crest Orb
+    drawBadgeOrb(ctx, wp ? (teamCrestMap.get(wp.id) ?? null) : clubImg, W / 2, curY + orbR, orbR, winnerName, clubPrimary, T.accent);
+    curY += orbR * 2 + g1;
+
+    // 2. Year Champions Eyebrow
     ctx.fillStyle = T.accent;
-    ctx.font = `800 22px ${BODY_FONT}`;
+    ctx.font = `800 ${yearPx}px ${BODY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(`${yearText} CHAMPIONS`, W / 2, cy + 50);
+    ctx.fillText(`${yearText} CHAMPIONS`, W / 2, curY);
+    curY += yearH + g2;
 
-    const wSize = fit(ctx, winnerName, 800, 64, W - PAD * 2, BODY_FONT, 36);
+    // 3. Winner Team Name
     ctx.fillStyle = T.ink;
     ctx.font = `800 ${wSize}px ${BODY_FONT}`;
-    ctx.fillText(ellipsize(ctx, winnerName, W - PAD * 2), W / 2, cy + 88);
+    ctx.fillText(ellipsize(ctx, winnerName, W - PAD * 2), W / 2, curY);
+    curY += actualNameH;
 
+    // 4. Final Match Score Pill
     if (finalMatch) {
+      curY += g3;
       const hasPens =
         finalMatch.home_score === finalMatch.away_score &&
         finalMatch.home_penalty_score != null &&
@@ -1456,31 +1529,36 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         (finalMatch.home_penalty_score > 0 || finalMatch.away_penalty_score > 0);
       const pensPart = hasPens ? `  (${finalMatch.home_penalty_score}–${finalMatch.away_penalty_score} pens)` : '';
       const scoreStr = `Final  ·  ${finalMatch.home_team_name}  ${finalMatch.home_score} – ${finalMatch.away_score}  ${finalMatch.away_team_name}${pensPart}`;
-      ctx.font = `700 22px ${BODY_FONT}`;
+      const scorePx = Math.max(16, Math.round(22 * k));
+      ctx.font = `700 ${scorePx}px ${BODY_FONT}`;
       const sw = Math.min(W - PAD * 2, ctx.measureText(scoreStr).width + 48);
-      drawGlassCard(ctx, W / 2 - sw / 2, cy + 178, sw, 48, T, 10);
+      drawGlassCard(ctx, W / 2 - sw / 2, curY, sw, scoreH, T, 10);
       ctx.fillStyle = T.stripInk;
       ctx.textBaseline = 'middle';
-      ctx.fillText(ellipsize(ctx, scoreStr, sw - 24), W / 2, cy + 202);
+      ctx.fillText(ellipsize(ctx, scoreStr, sw - 24), W / 2, curY + scoreH / 2 + 1);
+      curY += scoreH;
     }
 
-    if (awards.length > 0) {
-      const awardY = bodyBottom - 122;
+    // 5. Tournament Awards Cards (guaranteed below Final Score Pill with clean spacing)
+    if (hasAwards) {
+      const awardY = Math.min(bodyBottom - awardH - 4, curY + g4);
       const awW = awards.length === 1 ? Math.min(560, W - PAD * 2) : (W - PAD * 2 - 20) / 2;
       const startX = awards.length === 1 ? (W - awW) / 2 : PAD;
+      const lblPx = Math.max(12, Math.round(15 * k));
+      const valPx = Math.max(18, Math.round(25 * k));
       awards.forEach((aw, i) => {
         const ax = startX + i * (awW + 20);
-        drawGlassCard(ctx, ax, awardY, awW, 108, T, 10);
+        drawGlassCard(ctx, ax, awardY, awW, awardH, T, 10);
         ctx.fillStyle = T.accent;
         ctx.fillRect(ax + 12, awardY, awW - 24, 4);
         ctx.fillStyle = T.stripMuted;
-        ctx.font = `800 15px ${BODY_FONT}`;
+        ctx.font = `800 ${lblPx}px ${BODY_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(aw.label, ax + 18, awardY + 20);
+        ctx.fillText(aw.label, ax + 18, awardY + Math.round(16 * k));
         ctx.fillStyle = T.stripInk;
-        ctx.font = `700 26px ${BODY_FONT}`;
-        ctx.fillText(ellipsize(ctx, aw.val, awW - 36), ax + 18, awardY + 48);
+        ctx.font = `700 ${valPx}px ${BODY_FONT}`;
+        ctx.fillText(ellipsize(ctx, aw.val, awW - 36), ax + 18, awardY + Math.round(42 * k));
       });
     }
   } else if (template === 'sponsors') {
@@ -1561,17 +1639,17 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       return acc + tierHeadingH + rows * t.cardH + Math.max(0, rows - 1) * rowGapBase + (idx < pyramid.length - 1 ? tierGapBase : 0);
     }, 0);
 
-    const k = rawEstH > bodyH && rawEstH > 0 ? Math.max(0.55, (bodyH - 8) / rawEstH) : 1;
+    const k = rawEstH > bodyH && rawEstH > 0 ? Math.max(0.42, (bodyH - 8) / rawEstH) : 1;
     const scaledTotalH = rawEstH * k;
     const showNameWithLogo = resolvedConfig.footer.showSponsorName !== false;
 
-    let sy = bodyTop + Math.max(6, (bodyH - scaledTotalH) / 2);
+    let sy = bodyTop + Math.max(4, (bodyH - scaledTotalH) / 2);
     for (const tier of pyramid) {
       if (sy > bodyBottom - 40) break;
-      const headingPx = Math.max(12, Math.round(15 * k));
+      const headingPx = Math.max(11, Math.round(15 * k));
       const headingStep = Math.round(tierHeadingH * k);
-      const cardH = Math.max(62, Math.round(tier.cardH * k));
-      const rowGap = Math.max(8, Math.round(rowGapBase * k));
+      const cardH = Math.max(48, Math.round(tier.cardH * k));
+      const rowGap = Math.max(6, Math.round(rowGapBase * k));
       const colGap = Math.max(10, Math.round(16 * k));
       const maxCardW = Math.round(tier.cardW * Math.min(1, k + 0.12));
 
@@ -1594,7 +1672,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         const rowTotalW = rowItems.length * bw + Math.max(0, rowItems.length - 1) * colGap;
         const rowStartX = (W - rowTotalW) / 2;
         const by = sy + r * (cardH + rowGap);
-        if (by + cardH > bodyBottom + 12) break;
+        if (by + cardH > bodyBottom) break;
 
         rowItems.forEach((s, ci) => {
           const bx = rowStartX + ci * (bw + colGap);
@@ -1728,10 +1806,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       }
 
       const cardW = Math.min(W - PAD * 2, 860);
-      const cardH = Math.min(bodyH - 24, format === 'story' ? 880 : format === 'square' ? 540 : 680);
+      const cardH = Math.max(200, Math.min(bodyH - 20, format === 'story' ? 880 : format === 'square' ? 540 : 680));
+      const sk = Math.min(1, cardH / 540);
       const cx = (W - cardW) / 2;
       const cy = centerY - cardH / 2;
-      const cardRadius = 28;
+      const cardBottom = cy + cardH - Math.max(10, Math.round(cardH * 0.04));
+      const cardRadius = Math.max(16, Math.round(28 * sk));
 
       ctx.save();
       ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.45)';
@@ -1741,17 +1821,17 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
       // Metallic top tier rail
       ctx.fillStyle = tierInfo.rail;
-      roundRect(ctx, cx + 44, cy, cardW - 88, 7, 3.5);
+      roundRect(ctx, cx + 44, cy, cardW - 88, Math.max(4, Math.round(7 * sk)), 3.5);
       ctx.fill();
 
       // Tier eyebrow pill
-      const pillY = cy + Math.round(cardH * 0.06);
-      const pillH = Math.round(Math.min(44, cardH * 0.075));
-      const pillFontPx = Math.max(15, Math.round(pillH * 0.46));
+      const pillY = cy + Math.round(cardH * 0.055);
+      const pillH = Math.max(22, Math.round(Math.min(44, cardH * 0.08)));
+      const pillFontPx = Math.max(12, Math.round(pillH * 0.46));
       const pillTxt = `★  ${tierInfo.label}`;
       ctx.save();
       ctx.font = `800 ${pillFontPx}px ${BODY_FONT}`;
-      const pillW = Math.min(cardW - 80, ctx.measureText(pillTxt).width + 44);
+      const pillW = Math.min(cardW - 80, ctx.measureText(pillTxt).width + Math.round(44 * Math.max(0.65, sk)));
       ctx.fillStyle = isLight ? `${tierInfo.rail}18` : `${tierInfo.rail}24`;
       roundRect(ctx, W / 2 - pillW / 2, pillY, pillW, pillH, pillH / 2);
       ctx.fill();
@@ -1766,9 +1846,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
       // Hero Logo Stage (centered, high-contrast white stage with trimmed logo)
       const trimmedImg = loadedGraphicSponsors.get(featured.id)?.img ?? sponsorImgMap.get(featured.id) ?? null;
-      const stageTop = pillY + pillH + Math.round(cardH * 0.05);
-      const stageW = cardW - 96;
-      const stageH = Math.round(cardH * (trimmedImg ? 0.48 : 0.4));
+      const stageTop = pillY + pillH + Math.round(cardH * 0.045);
+      const stageW = cardW - Math.round(96 * Math.max(0.6, sk));
+      const stageH = Math.round(cardH * (trimmedImg ? 0.44 : 0.38));
       const stageX = W / 2 - stageW / 2;
 
       if (trimmedImg) {
@@ -1776,7 +1856,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.30)';
         ctx.shadowBlur = 24;
         ctx.fillStyle = '#FFFFFF';
-        roundRect(ctx, stageX, stageTop, stageW, stageH, 20);
+        roundRect(ctx, stageX, stageTop, stageW, stageH, Math.max(12, Math.round(20 * sk)));
         ctx.fill();
         if (isLight) {
           ctx.strokeStyle = '#E2E8F0';
@@ -1787,16 +1867,25 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
         const iw = 'naturalWidth' in trimmedImg ? trimmedImg.naturalWidth : trimmedImg.width;
         const ih = 'naturalHeight' in trimmedImg ? trimmedImg.naturalHeight : trimmedImg.height;
-        const innerPad = Math.max(16, Math.round(stageH * 0.09));
+        const innerPad = Math.max(8, Math.round(stageH * 0.09));
         const scaleFit = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
         const dw = iw * scaleFit;
         const dh = ih * scaleFit;
         drawImageCrisp(ctx, trimmedImg, stageX + (stageW - dw) / 2, stageTop + (stageH - dh) / 2, dw, dh);
       } else {
         // Text-only featured sponsor fills the hero stage with bold typography
-        const heroWrap = wrapTextLines(ctx, featured.name.toUpperCase(), stageW - 40, 900, 62, 28, DISPLAY_FONT, 3);
+        const heroWrap = wrapTextLines(
+          ctx,
+          featured.name.toUpperCase(),
+          stageW - 40,
+          900,
+          Math.max(24, Math.round(62 * sk)),
+          Math.max(16, Math.round(28 * sk)),
+          DISPLAY_FONT,
+          cardH < 340 ? 2 : 3,
+        );
         const blockH = heroWrap.lines.length * heroWrap.lineHeight;
-        const startTy = stageTop + (stageH - blockH) / 2;
+        const startTy = stageTop + Math.max(0, (stageH - blockH) / 2);
         ctx.fillStyle = T.stripInk;
         ctx.font = `900 ${heroWrap.fontSize}px ${DISPLAY_FONT}`;
         ctx.textAlign = 'center';
@@ -1807,50 +1896,70 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       }
 
       // Sponsor Name + Custom Shout-out + Website cleanly stacked below logo stage
-      let ty = stageTop + stageH + Math.round(cardH * 0.05);
+      let ty = stageTop + stageH + Math.max(8, Math.round(cardH * 0.045));
       const textMaxW = cardW - 88;
       if (trimmedImg && featured.name) {
+        const nameMaxPx = Math.max(16, Math.round((format === 'square' ? 34 : 40) * sk));
+        const nameMinPx = Math.max(13, Math.round(20 * sk));
         const nameWrap = wrapTextLines(
           ctx,
           featured.name,
           textMaxW,
           800,
-          format === 'square' ? 34 : 40,
-          20,
+          nameMaxPx,
+          nameMinPx,
           BODY_FONT,
-          2,
+          cardH < 360 ? 1 : 2,
         );
-        ctx.fillStyle = T.stripInk;
-        ctx.font = `800 ${nameWrap.fontSize}px ${BODY_FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        nameWrap.lines.forEach((line, li) => {
-          ctx.fillText(line, W / 2, ty + li * nameWrap.lineHeight);
-        });
-        ty += nameWrap.lines.length * nameWrap.lineHeight + Math.round(cardH * 0.025);
+        if (ty + nameWrap.lines.length * nameWrap.lineHeight <= cardBottom) {
+          ctx.fillStyle = T.stripInk;
+          ctx.font = `800 ${nameWrap.fontSize}px ${BODY_FONT}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          nameWrap.lines.forEach((line, li) => {
+            ctx.fillText(line, W / 2, ty + li * nameWrap.lineHeight);
+          });
+          ty += nameWrap.lines.length * nameWrap.lineHeight + Math.max(4, Math.round(cardH * 0.022));
+        }
       }
 
       const shoutout = (spotlightMessage || '').trim() || `Proudly supporting ${tournament.name}`;
-      const shoutWrap = wrapTextLines(ctx, shoutout, textMaxW, 600, 24, 16, BODY_FONT, 2);
-      ctx.fillStyle = T.muted;
-      ctx.font = `600 ${shoutWrap.fontSize}px ${BODY_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      shoutWrap.lines.forEach((line, li) => {
-        ctx.fillText(line, W / 2, ty + li * shoutWrap.lineHeight);
-      });
-      ty += shoutWrap.lines.length * shoutWrap.lineHeight + Math.round(cardH * 0.02);
+      const shoutMaxPx = Math.max(13, Math.round(24 * sk));
+      const shoutMinPx = Math.max(11, Math.round(16 * sk));
+      const shoutWrap = wrapTextLines(
+        ctx,
+        shoutout,
+        textMaxW,
+        600,
+        shoutMaxPx,
+        shoutMinPx,
+        BODY_FONT,
+        cardH < 340 ? 1 : 2,
+      );
+      if (ty + shoutWrap.lines.length * shoutWrap.lineHeight <= cardBottom) {
+        ctx.fillStyle = T.muted;
+        ctx.font = `600 ${shoutWrap.fontSize}px ${BODY_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        shoutWrap.lines.forEach((line, li) => {
+          ctx.fillText(line, W / 2, ty + li * shoutWrap.lineHeight);
+        });
+        ty += shoutWrap.lines.length * shoutWrap.lineHeight + Math.max(4, Math.round(cardH * 0.018));
+      }
 
       const cleanWeb = (featured.website_url || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-      if (cleanWeb && ty < cy + cardH - 22) {
+      const webPx = Math.max(12, Math.round(22 * sk));
+      if (cleanWeb && ty + webPx <= cardBottom) {
         ctx.fillStyle = isLight ? clubPrimary : tierInfo.rail;
-        ctx.font = `700 22px ${BODY_FONT}`;
+        ctx.font = `700 ${webPx}px ${BODY_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText(ellipsize(ctx, cleanWeb, textMaxW), W / 2, ty);
       }
     }
   }
+
+  ctx.restore();
 
   // 3. Bottom Section (Modular Footer: Tiered Sponsors + QR + itsfootball.club vector branding)
   drawFooter(

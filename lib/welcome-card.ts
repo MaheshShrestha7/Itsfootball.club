@@ -509,8 +509,10 @@ export async function drawWelcomeCard(
   const spMaxTileW = isSt ? 260 : 230;
   // Suppress legacy sponsor block since modular Bottom Section renders full 5-tier sponsors + vector branding
   const spBlock = null;
-  const footerHReserve = modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48;
-  const footerY = h - footerHReserve;
+  const designFooterY = h - 48;
+  const useModularBodyClip = resolvedConfig.header.enabled || modularLayout.footerMetrics.enabled;
+  const footerHReserve = useModularBodyClip ? 48 : (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);
+  const footerY = useModularBodyClip ? designFooterY : h - footerHReserve;
 
   const clubShort = (club.short_name || club.name.split(/\s+/).map(s => s[0]).join('') || 'FC').slice(0, 4).toUpperCase();
   const numStr = member.jerseyNumber != null ? String(member.jerseyNumber) : '';
@@ -528,21 +530,35 @@ export async function drawWelcomeCard(
   const badgeCorner = numStr ? `NO. ${numStr}` : (member.roleLabel || 'MEMBER').toUpperCase();
   const photoOpts = { zoom: options.zoom, focusX: options.focusX, focusY: options.focusY, cutout: options.cutout };
 
-  // When modular Top Header is enabled on editorial styles 01-07, clip & map the style body
-  // cleanly into modularLayout.contentRect (skipping the built-in top club bar) to prevent doubling.
-  const useModularBodyClip = resolvedConfig.header.enabled;
+  // When modular Top Header OR Bottom Footer is enabled on editorial styles 01-07,
+  // clip & uniformly scale the natural [srcTop..designFooterY] canvas into [dstTop..dstBot] so styles 01-07
+  // NEVER collide with their own top bars, NEVER double headers, and NEVER bleed under the Bottom Sponsors section.
   if (useModularBodyClip) {
-    ctx.fillStyle = palette.deep;
+    ctx.fillStyle = style === 'heritage' ? '#FAF7F0' : style === 'swiss' ? '#0C0E14' : palette.deep;
     ctx.fillRect(0, 0, w, h);
-    const dst = modularLayout.contentRect;
-    const srcTop = isSt ? 150 : 126;
-    const srcH = Math.max(240, footerY - srcTop);
-    const fitK = Math.min(1, dst.h / srcH);
+    const dstTop = resolvedConfig.header.enabled ? modularLayout.contentRect.y : 0;
+    const dstBot = modularLayout.footerMetrics.enabled
+      ? modularLayout.contentRect.y + modularLayout.contentRect.h
+      : h;
+    const dstH = Math.max(180, dstBot - dstTop);
+    const srcTop = resolvedConfig.header.enabled
+      ? style === 'heritage' || style === 'seal'
+        ? 172
+        : style === 'swiss'
+          ? 156
+          : style === 'ucl'
+            ? 148
+            : style === 'monograph'
+              ? 128
+              : 0
+      : 0;
+    const srcH = Math.max(240, designFooterY - srcTop);
+    const fitK = Math.min(1, dstH / srcH);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, dst.y, w, dst.h);
+    ctx.rect(0, dstTop, w, dstH);
     ctx.clip();
-    ctx.translate(w / 2, dst.y + Math.max(0, (dst.h - srcH * fitK) / 2));
+    ctx.translate(w / 2, dstTop + Math.max(0, (dstH - srcH * fitK) / 2));
     ctx.scale(fitK, fitK);
     ctx.translate(-w / 2, -srcTop);
   }

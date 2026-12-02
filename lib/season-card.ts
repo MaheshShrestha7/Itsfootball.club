@@ -113,33 +113,40 @@ export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardForma
       ctx.restore();
     },
     renderContent: (ctx, rect, { fonts }) => {
-      const gap = 22;
       const figs = i.card.figures.slice(0, 4);
       const figRows = Math.max(1, Math.ceil(figs.length / 2));
       const hasCup = Boolean(i.card.cup);
       const hasAward = Boolean(i.card.award);
 
       // Compute balanced heights so everything fits inside rect cleanly even at high bottom sponsor %
+      const baseGap = 22;
       const baseCupH = hasCup ? (story ? 136 : 112) : 0;
-      const baseAwardH = hasAward ? (i.card.awardSub ? 110 : 68) : 0;
-      const baseExtraH = (hasCup ? baseCupH + 24 : 0) + (hasAward ? baseAwardH + 16 : 0);
-      const minGridH = figRows * 92 + (figRows - 1) * gap;
-      const fitScale = minGridH + baseExtraH > rect.h ? Math.max(0.55, rect.h / (minGridH + baseExtraH)) : 1;
+      const baseAwardH = hasAward ? (i.card.awardSub ? 104 : 62) : 0;
+      const baseAfterGridGap = hasCup || hasAward ? 20 : 0;
+      const baseCupGap = hasCup && hasAward ? 20 : 0;
+      const baseExtraH = baseAfterGridGap + baseCupH + baseCupGap + baseAwardH;
+      const minGridH = figRows * 88 + (figRows - 1) * baseGap;
+      const fitScale = minGridH + baseExtraH > rect.h ? Math.max(0.5, rect.h / (minGridH + baseExtraH)) : 1;
+
+      const gap = Math.max(10, Math.round(baseGap * fitScale));
+      const afterGridGap = hasCup || hasAward ? Math.max(10, Math.round(baseAfterGridGap * fitScale)) : 0;
+      const cupGap = hasCup && hasAward ? Math.max(10, Math.round(baseCupGap * fitScale)) : 0;
       const cupH = Math.round(baseCupH * fitScale);
       const awardH = Math.round(baseAwardH * fitScale);
-      const extraH = (hasCup ? cupH + Math.round(24 * fitScale) : 0) + (hasAward ? awardH + Math.round(16 * fitScale) : 0);
-      const availForGrid = Math.max(80, rect.h - extraH);
-      const th = Math.max(56, Math.min(story ? 220 : 176, Math.floor((availForGrid - gap * (figRows - 1)) / figRows)));
+      const extraH = afterGridGap + cupH + cupGap + awardH;
+      const availForGrid = Math.max(72, rect.h - extraH);
+      const th = Math.max(52, Math.min(story ? 220 : 176, Math.floor((availForGrid - gap * (figRows - 1)) / figRows)));
       const tw = (rect.w - gap) / 2;
 
       const totalBlockH = figRows * th + (figRows - 1) * gap + extraH;
       let y = rect.y + Math.max(0, (rect.h - totalBlockH) / 2);
 
       // 2x2 glass stat tiles
+      const tileRadius = Math.max(14, Math.round(28 * fitScale));
       figs.forEach(([value, label], k) => {
         const x = rect.x + (k % 2) * (tw + gap);
         const ty = y + Math.floor(k / 2) * (th + gap);
-        drawRoundRect(ctx, x, ty, tw, th, 28);
+        drawRoundRect(ctx, x, ty, tw, th, tileRadius);
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -149,42 +156,49 @@ export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardForma
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        fitCanvasText(ctx, value, 800, Math.min(110, Math.round(th * 0.52)), tw - 56, fonts.heading, 36);
+        const valMax = Math.min(110, Math.round(th * 0.52));
+        const valMin = Math.min(36, Math.max(18, Math.round(th * 0.42)));
+        fitCanvasText(ctx, value, 800, valMax, tw - 56, fonts.heading, valMin);
         ctx.fillText(value, x + 28, ty + th * 0.58);
 
-        ctx.font = `600 ${Math.min(32, Math.round(th * 0.17))}px ${fonts.body}`;
+        ctx.font = `600 ${Math.max(12, Math.min(32, Math.round(th * 0.18)))}px ${fonts.body}`;
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.fillText(ellipsizeCanvasText(ctx, label, tw - 56), x + 28, ty + th * 0.84);
+        ctx.fillText(ellipsizeCanvasText(ctx, label, tw - 56), x + 28, ty + th * 0.85);
       });
-      y += figRows * (th + gap);
+      y += figRows * th + (figRows - 1) * gap + afterGridGap;
 
       // Cup achievement pill
       if (i.card.cup) {
-        drawRoundRect(ctx, rect.x, y, rect.w, cupH, 28);
+        drawRoundRect(ctx, rect.x, y, rect.w, cupH, tileRadius);
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
-        const r = story ? 36 : 30;
+        const r = Math.min(story ? 36 : 30, Math.round(cupH * 0.34));
+        const badgeX = rect.x + 24 + r;
         ctx.beginPath();
-        ctx.arc(rect.x + 28 + r, y + cupH / 2, r, 0, Math.PI * 2);
+        ctx.arc(badgeX, y + cupH / 2, r, 0, Math.PI * 2);
         ctx.fillStyle = '#D4A017';
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(rect.x + 28 + r, y + cupH / 2, r * 0.62, 0, Math.PI * 2);
+        ctx.arc(badgeX, y + cupH / 2, r * 0.62, 0, Math.PI * 2);
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = Math.max(2, Math.round(4 * fitScale));
         ctx.stroke();
 
+        const cupTextX = badgeX + r + 22;
+        const cupTextW = rect.x + rect.w - cupTextX - 20;
         ctx.fillStyle = '#0F172A';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        fitCanvasText(ctx, i.card.cup, 800, story ? 42 : 36, rect.w - 150, fonts.heading, 22);
-        ctx.fillText(ellipsizeCanvasText(ctx, i.card.cup, rect.w - 150), rect.x + 122, y + (i.card.cupSub ? cupH * 0.48 : cupH * 0.6));
+        const cupMaxPx = Math.max(18, Math.round((story ? 42 : 36) * fitScale));
+        const cupMinPx = Math.max(14, Math.round(22 * fitScale));
+        fitCanvasText(ctx, i.card.cup, 800, cupMaxPx, cupTextW, fonts.heading, cupMinPx);
+        ctx.fillText(ellipsizeCanvasText(ctx, i.card.cup, cupTextW), cupTextX, y + (i.card.cupSub ? cupH * 0.48 : cupH * 0.62));
         if (i.card.cupSub) {
           ctx.fillStyle = '#64748B';
-          ctx.font = `600 ${story ? 28 : 24}px ${fonts.body}`;
-          ctx.fillText(ellipsizeCanvasText(ctx, i.card.cupSub, rect.w - 150), rect.x + 122, y + cupH * 0.78);
+          ctx.font = `600 ${Math.max(13, Math.round((story ? 28 : 24) * fitScale))}px ${fonts.body}`;
+          ctx.fillText(ellipsizeCanvasText(ctx, i.card.cupSub, cupTextW), cupTextX, y + cupH * 0.8);
         }
-        y += cupH + 24;
+        y += cupH + cupGap;
       }
 
       // Award highlight
@@ -192,12 +206,14 @@ export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardForma
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        fitCanvasText(ctx, i.card.award, 800, story ? 50 : 42, rect.w, fonts.heading, 26);
-        ctx.fillText(ellipsizeCanvasText(ctx, i.card.award, rect.w), rect.x, y + 46);
+        const awMaxPx = Math.max(20, Math.round((story ? 50 : 42) * fitScale));
+        const awMinPx = Math.max(15, Math.round(26 * fitScale));
+        fitCanvasText(ctx, i.card.award, 800, awMaxPx, rect.w, fonts.heading, awMinPx);
+        ctx.fillText(ellipsizeCanvasText(ctx, i.card.award, rect.w), rect.x, y + Math.round(awardH * (i.card.awardSub ? 0.44 : 0.72)));
         if (i.card.awardSub) {
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.font = `600 ${story ? 30 : 26}px ${fonts.body}`;
-          ctx.fillText(ellipsizeCanvasText(ctx, i.card.awardSub, rect.w), rect.x, y + 90);
+          ctx.font = `600 ${Math.max(13, Math.round((story ? 30 : 26) * fitScale))}px ${fonts.body}`;
+          ctx.fillText(ellipsizeCanvasText(ctx, i.card.awardSub, rect.w), rect.x, y + Math.round(awardH * 0.86));
         }
       }
     },

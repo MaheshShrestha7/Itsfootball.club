@@ -447,25 +447,41 @@ export async function drawBirthdayCard(
     }),
   ]);
 
-  const footerY = h - (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);
+  const actualFooterY = h - (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);
+  const designFooterY = h - 48;
   const photoOpts = { zoom: options.zoom, focusX: options.focusX, focusY: options.focusY, cutout: options.cutout };
 
-  // When modular Top Header is enabled on editorial styles 01-07 (style !== 'crest-halo'),
-  // clip & map the style body cleanly into modularLayout.contentRect (skipping the built-in top masthead)
-  // so there is zero doubling of club logos/titles and zero collision with the Bottom Sponsors section.
-  const useModularBodyClip = style !== 'crest-halo' && resolvedConfig.header.enabled;
+  // When modular Top Header OR Bottom Footer is enabled on editorial styles 01-07 (style !== 'crest-halo'),
+  // clip & uniformly scale the natural [srcTop..designFooterY] canvas into [dstTop..dstBot] so styles 01-07
+  // NEVER collide with their own top bars, NEVER double headers, and NEVER bleed under the Bottom Sponsors section.
+  const useModularBodyClip = style !== 'crest-halo' && (resolvedConfig.header.enabled || modularLayout.footerMetrics.enabled);
+  const footerY = useModularBodyClip ? designFooterY : actualFooterY;
   if (useModularBodyClip) {
-    ctx.fillStyle = palette.deep;
+    ctx.fillStyle = style === 'heritage' ? '#FAF7F0' : style === 'swiss' ? '#0C0E14' : palette.deep;
     ctx.fillRect(0, 0, w, h);
-    const dst = modularLayout.contentRect;
-    const srcTop = isSt ? 150 : 126;
-    const srcH = Math.max(240, footerY - srcTop);
-    const fitK = Math.min(1, dst.h / srcH);
+    const dstTop = resolvedConfig.header.enabled ? modularLayout.contentRect.y : 0;
+    const dstBot = modularLayout.footerMetrics.enabled
+      ? modularLayout.contentRect.y + modularLayout.contentRect.h
+      : h;
+    const dstH = Math.max(180, dstBot - dstTop);
+    const srcTop = resolvedConfig.header.enabled
+      ? style === 'heritage' || style === 'kit'
+        ? 172
+        : style === 'swiss'
+          ? 156
+          : style === 'ucl'
+            ? 148
+            : style === 'monograph'
+              ? 128
+              : 0
+      : 0;
+    const srcH = Math.max(240, designFooterY - srcTop);
+    const fitK = Math.min(1, dstH / srcH);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, dst.y, w, dst.h);
+    ctx.rect(0, dstTop, w, dstH);
     ctx.clip();
-    ctx.translate(w / 2, dst.y + Math.max(0, (dst.h - srcH * fitK) / 2));
+    ctx.translate(w / 2, dstTop + Math.max(0, (dstH - srcH * fitK) / 2));
     ctx.scale(fitK, fitK);
     ctx.translate(-w / 2, -srcTop);
   }
@@ -1003,10 +1019,11 @@ export async function drawBirthdayCard(
   // ───────────────────────────────────────────────────────────────────────────
   else if (style === 'crest-halo') {
     const bodyTop = resolvedConfig.header.enabled ? modularLayout.contentRect.y : 0;
-    const bodyBot = footerY;
-    const bodyH = Math.max(460, bodyBot - bodyTop);
+    const bodyBot = actualFooterY;
+    const bodyH = Math.max(160, bodyBot - bodyTop);
+    const hk = Math.min(1, bodyH / (isSq ? 660 : isSt ? 1080 : 820));
 
-    // 1. Atmospheric urban grunge backdrop tinted with club palette
+    // 1. Atmospheric urban grunge backdrop tinted with club palette (full bleed)
     const bgGrad = ctx.createRadialGradient(w * 0.2, bodyTop + bodyH * 0.14, 30, w * 0.5, bodyTop + bodyH * 0.52, w * 1.15);
     bgGrad.addColorStop(0, rgba(palette.accent, 0.44));
     bgGrad.addColorStop(0.32, rgba(palette.primary, 0.58));
@@ -1014,23 +1031,29 @@ export async function drawBirthdayCard(
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
+    // Clip all Crest Halo foreground content strictly inside [bodyTop..bodyBot]
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, bodyTop, w, bodyH);
+    ctx.clip();
+
     // Procedural paint-drip streaks & stadium light slash
     ctx.save();
     ctx.globalAlpha = 0.14;
     ctx.fillStyle = '#FFFFFF';
     for (let i = 0; i < 16; i++) {
       const sx = (i * 73 + 29) % w;
-      const sh = 90 + ((i * 97) % 240);
+      const sh = Math.round((90 + ((i * 97) % 240)) * hk);
       ctx.fillRect(sx, bodyTop, 3 + (i % 4), sh);
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.20)';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = Math.max(4, Math.round(10 * hk));
     ctx.beginPath();
     ctx.moveTo(-40, bodyTop + bodyH * 0.22);
     ctx.quadraticCurveTo(w * 0.36, bodyTop + bodyH * 0.36, w + 40, bodyTop + bodyH * 0.54);
     ctx.stroke();
 
-    const cornerGlow = ctx.createRadialGradient(w * 0.88, bodyBot - 120, 20, w * 0.88, bodyBot - 120, 380);
+    const cornerGlow = ctx.createRadialGradient(w * 0.88, bodyBot - Math.round(120 * hk), 20, w * 0.88, bodyBot - Math.round(120 * hk), Math.round(380 * hk));
     cornerGlow.addColorStop(0, rgba(palette.accent, 0.32));
     cornerGlow.addColorStop(1, 'transparent');
     ctx.globalAlpha = 1;
@@ -1039,12 +1062,12 @@ export async function drawBirthdayCard(
     ctx.restore();
 
     // 2. Oversized Club Logo Backdrop centered behind the player
-    const crestSize = Math.min(w * 0.84, bodyH * 0.72);
+    const crestSize = Math.min(w * 0.84, bodyH * 0.68);
     const crestCx = w / 2;
     const crestCy = bodyTop + bodyH * 0.56;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.62)';
-    ctx.shadowBlur = 48;
+    ctx.shadowBlur = Math.round(48 * hk);
     if (crest) {
       const iw = crest.naturalWidth || crest.width || 1;
       const ih = crest.naturalHeight || crest.height || 1;
@@ -1060,7 +1083,7 @@ export async function drawBirthdayCard(
 
     // 3. Wide-tracked "H A P P Y" + giant arched "B I R T H D A Y" BEHIND the player
     const happyY = bodyTop + bodyH * (isSt ? 0.085 : 0.095);
-    const happyPx = Math.round(isSq ? 42 : isSt ? 54 : 48);
+    const happyPx = Math.max(18, Math.round((isSq ? 42 : isSt ? 54 : 48) * hk));
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.font = `300 ${happyPx}px ${SANS_FONT}`;
@@ -1073,17 +1096,17 @@ export async function drawBirthdayCard(
 
     // Arched condensed BIRTHDAY behind the player's head
     const bdayChars = 'BIRTHDAY'.split('');
-    const bdayPx = Math.round(isSq ? 164 : isSt ? 204 : 186);
-    const arcRadius = 1180;
+    const bdayPx = Math.max(54, Math.round((isSq ? 164 : isSt ? 204 : 186) * hk));
+    const arcRadius = Math.round(1180 * Math.max(0.65, hk));
     const spreadRad = 0.56;
-    const arcCenterY = bodyTop + bodyH * (isSt ? 0.205 : 0.22);
+    const arcCenterY = bodyTop + bodyH * (isSt ? 0.215 : 0.24);
     ctx.save();
     ctx.font = `900 ${bdayPx}px ${DISPLAY_FONT}`;
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.68)';
-    ctx.shadowBlur = 28;
+    ctx.shadowBlur = Math.round(28 * hk);
     const startA = -spreadRad / 2;
     const stepA = spreadRad / (bdayChars.length - 1);
     bdayChars.forEach((ch, i) => {
@@ -1099,7 +1122,7 @@ export async function drawBirthdayCard(
     // 4. Foreground Player Cutout (overlaps both club logo & arched BIRTHDAY text!)
     if (photo) {
       const playerTop = bodyTop + bodyH * (isSt ? 0.13 : 0.145);
-      const playerH = Math.max(240, bodyBot - playerTop);
+      const playerH = Math.max(100, bodyBot - playerTop);
       drawPhotoBox(ctx, photo, 0, playerTop, w, playerH, {
         ...photoOpts,
         fadeBottom: !options.cutout,
@@ -1107,7 +1130,7 @@ export async function drawBirthdayCard(
     }
 
     // 5. Sleek bottom-right player name lockup (stays crisp over any jersey)
-    const scrimH = 164;
+    const scrimH = Math.min(Math.round(164 * hk), Math.round(bodyH * 0.42));
     const scrim = ctx.createLinearGradient(0, bodyBot - scrimH, 0, bodyBot);
     scrim.addColorStop(0, 'rgba(0,0,0,0)');
     scrim.addColorStop(1, 'rgba(0,0,0,0.78)');
@@ -1116,7 +1139,9 @@ export async function drawBirthdayCard(
 
     const trackedName = fullUpper.length <= 16 ? fullUpper.split('').join(' ') : fullUpper;
     const nameMaxW = w - pad * 2;
-    const namePx = fitFontSize(ctx, trackedName, nameMaxW, 44, 24, s => `700 ${s}px ${SANS_FONT}`);
+    const namePx = fitFontSize(ctx, trackedName, nameMaxW, Math.max(20, Math.round(44 * hk)), Math.max(14, Math.round(24 * hk)), s => `700 ${s}px ${SANS_FONT}`);
+    const subBottomPad = Math.max(8, Math.round(18 * hk));
+    const nameBottomPad = subBottomPad + Math.max(18, Math.round(30 * hk));
     ctx.save();
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
@@ -1124,14 +1149,16 @@ export async function drawBirthdayCard(
     ctx.shadowBlur = 12;
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `700 ${namePx}px ${SANS_FONT}`;
-    ctx.fillText(trackedName, w - pad, bodyBot - 48);
+    ctx.fillText(trackedName, w - pad, bodyBot - nameBottomPad);
 
     const subText = [roleLine, showAge && player.turningAge ? `TURNING ${player.turningAge}` : ''].filter(Boolean).join('  ·  ') || (options.clubLink || club.name);
-    const subPx = fitFontSize(ctx, subText, nameMaxW, 22, 14, s => `600 ${s}px ${SANS_FONT}`);
+    const subPx = fitFontSize(ctx, subText, nameMaxW, Math.max(13, Math.round(22 * hk)), Math.max(11, Math.round(14 * hk)), s => `600 ${s}px ${SANS_FONT}`);
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
     ctx.font = `600 ${subPx}px ${SANS_FONT}`;
-    ctx.fillText(subText, w - pad, bodyBot - 18);
+    ctx.fillText(subText, w - pad, bodyBot - subBottomPad);
     ctx.restore();
+
+    ctx.restore(); // End Crest Halo ContentRect clip
 
     drawFilmGrain(ctx, w, h, 0.055);
   }
