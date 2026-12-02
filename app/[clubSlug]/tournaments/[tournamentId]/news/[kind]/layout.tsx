@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { findTournamentById } from '@/lib/supabase/club-lookup';
+import { findClubTournament } from '@/lib/supabase/club-lookup';
 import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
 import { WRITEUP_LABELS, isWriteupKind } from '@/lib/tournament-writeups';
 
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string; tournamentId: string; kind: string }> }): Promise<Metadata> {
   const { clubSlug, tournamentId, kind } = await params;
-  const tournament = await findTournamentById(tournamentId);
+  const tournament = await findClubTournament(clubSlug, tournamentId);
   return clubPageMetadata(clubSlug, club => {
     const path = `/${club.slug}/tournaments/${tournamentId}/news/${kind}`;
     if (!tournament || tournament.club_id !== club.id || !isWriteupKind(kind)) {

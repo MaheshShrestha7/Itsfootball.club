@@ -4,6 +4,7 @@ import React, { useState, useEffect, use } from 'react';
 import LocalTime from '@/components/LocalTime';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
+import { eventPath, findByParam, tournamentPath } from '@/lib/slugs';
 import TournamentBracketView from '@/components/tournament/TournamentBracketView';
 import TournamentStandingsTable from '@/components/tournament/TournamentStandingsTable';
 import TournamentMatchesList from '@/components/tournament/TournamentMatchesList';
@@ -53,7 +54,8 @@ export default function PublicTournamentDetailPage({
   } = useClub();
 
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
-  const tournament = tournaments.find(t => t.id === resolvedParams.tournamentId);
+  const tournament = tournaments.find(t => t.id === resolvedParams.tournamentId) ||
+    (club ? findByParam(tournaments.filter(t => t.club_id === club.id), resolvedParams.tournamentId) : undefined);
 
   const [activeTab, setActiveTab] = useState<TournamentTab>('overview');
   // Group + knockout cups: the Table tab holds both the groups and the knockout bracket
@@ -218,7 +220,7 @@ export default function PublicTournamentDetailPage({
                   </span>
                 )}
                 {linkedEvent && (
-                  <Link href={`/${club.slug}/events/${linkedEvent.id}`} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
+                  <Link href={eventPath(club.slug, linkedEvent)} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
                     <Sparkles size={13} />
                     <span>Part of {linkedEvent.title}</span>
                   </Link>
@@ -232,7 +234,7 @@ export default function PublicTournamentDetailPage({
 
       {/* Main Tabs and Content */}
       <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '1.35rem 1.25rem 4rem 1.25rem' }}>
-        <AgeGroupTabs tournaments={tournaments} tournament={tournament} href={t => `/${club.slug}/tournaments/${t.id}`} />
+        <AgeGroupTabs tournaments={tournaments} tournament={tournament} href={t => tournamentPath(club.slug, t)} />
 
         {/* Stats and News only once they have something in them */}
         <TournamentTabRow active={tab} onChange={setActiveTab} tabs={[
@@ -336,7 +338,7 @@ export default function PublicTournamentDetailPage({
           tournamentName={tournament.name}
           clubName={club.name}
           venue={tournament.venue}
-          url={`${typeof window !== 'undefined' ? window.location.origin : SITE_URL}/${club.slug}/tournaments/${tournament.id}`}
+          url={`${typeof window !== 'undefined' ? window.location.origin : SITE_URL}${tournamentPath(club.slug, tournament)}`}
           mainSponsor={titleSponsor(tournamentSponsors)}
           onClose={() => setQrOpen(false)}
         />

@@ -12,6 +12,7 @@ import type { ClubEvent } from '@/lib/supabase/types';
 import LocalTime from '@/components/LocalTime';
 import MyTickets from '@/components/MyTickets';
 import ClubSubPage, { EmptyState, ListSkeleton, MonthGroup, UpcomingPastTabs } from '@/components/ClubSubPage';
+import { eventPath } from '@/lib/slugs';
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
 const CATEGORY: Record<string, string> = { social: 'Social', training: 'Training', agm: 'AGM', trial: 'Trials', tournament: 'Tournament', match: 'Matchday' };
@@ -40,7 +41,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
     const price = e.ticket_price_cents ?? 0;
     const isPast = view === 'past';
     return (
-      <Link key={e.id} href={`/${club.slug}/events/${e.id}`} className="glass-panel glass-panel-interactive events-list-item">
+      <Link key={e.id} href={eventPath(club.slug, e)} className="glass-panel glass-panel-interactive events-list-item">
         <div style={{ minWidth: 0 }}>
           <span className="badge" style={{ fontSize: '0.68rem', marginBottom: '0.35rem' }}>{CATEGORY[e.category] || 'Event'}</span>
           <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{e.title}</h2>

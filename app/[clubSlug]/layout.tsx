@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { clubExists } from '@/lib/supabase/server-data';
 import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
-import { findClubBySlug, newsMissing, resolveMatchParam } from '@/lib/supabase/club-lookup';
+import { findClubBySlug, newsMissing, resolveEventParam, resolveMatchParam, resolveTournamentParam } from '@/lib/supabase/club-lookup';
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
 import { isEventClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
 import ClubLayoutClient from './ClubLayoutClient';
@@ -36,13 +36,18 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
  * /{club}/match/{param} or /{club}/news/{slug}: 'missing' when Supabase says the match or article doesn't
  * exist, or the current slug when a match was asked for by its id or a slug it had before a reschedule.
  */
-async function checkSubPage(clubSlug: string, pathname: string): Promise<'missing' | { matchSlug: string } | null> {
+async function checkSubPage(clubSlug: string, pathname: string): Promise<'missing' | { moveTo: string } | null> {
   const [, , section, id, ...rest] = pathname.split('/');
   if (!id || rest.length) return null;
   if (section === 'match') {
     const found = await resolveMatchParam(clubSlug, id);
     if (found === 'missing') return 'missing';
-    return found?.slug && found.slug !== id ? { matchSlug: found.slug } : null;
+    return found?.slug && found.slug !== id ? { moveTo: `match/${found.slug}` } : null;
+  }
+  // Events and cups only move to their slug, never 404 here: a private event is hidden from this lookup
+  if (section === 'events' || section === 'tournaments') {
+    const found = await (section === 'events' ? resolveEventParam : resolveTournamentParam)(clubSlug, id);
+    return found && found !== 'missing' && found.slug && found.slug !== id ? { moveTo: `${section}/${found.slug}` } : null;
   }
   if (section === 'news') return (await newsMissing(clubSlug, decodeSlugParam(id))) ? 'missing' : null;
   return null;
@@ -85,9 +90,9 @@ export default async function ClubLayout({
   // An old address (previous_slugs): move permanently to the same page at the current one
   const moved = oldAddressRedirect(clubSlug, lookup?.slug, pathname, head.get('x-search') || '');
   if (moved) permanentRedirect(moved);
-  // One URL per match for search engines and shared links: the id and old slugs move to the readable slug.
-  // The path keeps the club slug, which a club's own domain passes straight through (middleware.ts).
-  if (subPage?.matchSlug) permanentRedirect(`/${lookup?.slug || clubSlug}/match/${subPage.matchSlug}`);
+  // One URL per match, event and cup for search engines and shared links: the id and old slugs move to the
+  // readable slug. The path keeps the club slug, which a club's own domain passes straight through (middleware.ts).
+  if (subPage?.moveTo) permanentRedirect(`/${lookup?.slug || clubSlug}/${subPage.moveTo}${head.get('x-search') || ''}`);
   const fallback = lookup ? { name: lookup.name, motto: lookup.motto || '' } : undefined;
 
   return (

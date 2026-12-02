@@ -1,7 +1,7 @@
 // schema.org JSON-LD builders, rendered server-side from live data (see components/JsonLd.tsx).
 import { AREA_SERVED, SITE_NAME, SITE_URL, SOCIAL_PROFILES } from './seo';
 import { CONTACT_EMAIL, FEE_PHRASE } from './faq';
-import { matchPath, newsPath } from './slugs';
+import { eventPath, matchPath, newsPath, tournamentPath } from './slugs';
 import { isPlayed } from './public-tournaments';
 import { groundPath, type GroundRow } from './grounds';
 import { clubTimeZone } from './dates';
@@ -448,7 +448,7 @@ function matchReportNode(club: ClubMetadataRow, match: MatchMetadataRow): Json {
 /** A public club event (social, AGM, training day...) */
 export function eventSchema(club: ClubMetadataRow, event: EventMetadataRow, report = false) {
   const place = event.location || club.stadium_name;
-  const url = abs(`/${club.slug}/events/${event.id}`);
+  const url = abs(eventPath(club.slug, event));
   const football = event.category === 'tournament' || event.category === 'match';
   const logo = absUrl(club.logo_url);
   // A completed cup's page carries its write-up: described as a news article about the event
@@ -468,8 +468,8 @@ export function eventSchema(club: ClubMetadataRow, event: EventMetadataRow, repo
   return graph({
     '@type': football ? 'SportsEvent' : 'Event',
     ...(football ? { sport: 'Soccer' } : {}),
-    '@id': abs(`/${club.slug}/events/${event.id}#event`),
-    url: abs(`/${club.slug}/events/${event.id}`),
+    '@id': abs(`${eventPath(club.slug, event)}#event`),
+    url: abs(eventPath(club.slug, event)),
     name: event.title,
     description: event.description,
     startDate: event.start_time,
@@ -488,8 +488,8 @@ export function tournamentSchema(club: ClubMetadataRow, tournament: TournamentMe
   const place = tournament.venue || club.stadium_name;
   return graph({
     '@type': 'SportsEvent',
-    '@id': abs(`/${club.slug}/tournaments/${tournament.id}#event`),
-    url: abs(`/${club.slug}/tournaments/${tournament.id}`),
+    '@id': abs(`${tournamentPath(club.slug, tournament)}#event`),
+    url: abs(tournamentPath(club.slug, tournament)),
     name,
     description: tournament.description,
     sport: 'Soccer',

@@ -126,42 +126,47 @@ async function publicRowMissing(path: string): Promise<boolean> {
   return rows !== null && rows.length === 0;
 }
 
-/** Whether matches have their slug columns yet (migration 20261117_match_slugs.sql). Until then a select
- *  naming slug fails, so every lookup below leaves it out and match URLs stay on the id. */
-export async function matchSlugsReady(): Promise<boolean> {
-  return (await publicRows('matches?select=slug,previous_slugs&limit=1', 300)) !== null;
+/** Whether a table has its slug columns yet (matches: 20261117_match_slugs.sql; events, tournaments:
+ *  20261203_event_tournament_slugs.sql). Until then a select naming them fails, so every lookup below
+ *  leaves them out and those URLs stay on the id. */
+async function slugsReady(table: 'matches' | 'events' | 'tournaments'): Promise<boolean> {
+  return (await publicRows(`${table}?select=slug,previous_slugs&limit=1`, 300)) !== null;
 }
+export const matchSlugsReady = () => slugsReady('matches');
 
-/** The REST filter for one of a club's matches named by a /match/{param} URL: its id, its slug or a slug
- *  it had before a reschedule. null when the param can't name a match. */
-async function matchParamFilter(clubId: string, param: string): Promise<string | null> {
+/** The REST filter for one of a club's matches, events or cups named by a URL param: its id, its slug or a
+ *  slug it had before a rename or reschedule. null when the param can't name one. */
+async function paramFilter(table: 'matches' | 'events' | 'tournaments', clubId: string, param: string): Promise<string | null> {
   if (UUID.test(param)) return `id=eq.${param}&club_id=eq.${clubId}`;
   const slug = param.toLowerCase();
-  if (slug.length > 120 || !MATCH_SLUG.test(slug) || !(await matchSlugsReady())) return null;
+  if (slug.length > 120 || !MATCH_SLUG.test(slug) || !(await slugsReady(table))) return null;
   return `club_id=eq.${clubId}&or=(slug.eq.${slug},previous_slugs.cs.{${slug}})`;
 }
 
 export type MatchParamResult =
-  /** Supabase answered: no such match in this club */
+  /** Supabase answered: no such row in this club (or the public can't see it) */
   | 'missing'
   /** Couldn't tell (lookup failed): serve the page as asked */
   | null
   | { id: string; slug: string | null };
 
-/** The match a /{club}/match/{param} URL names, so the club layout can 404 a missing one and send an id or
- *  old slug on to the current slug (matches are public to everyone by RLS) */
-export async function resolveMatchParam(clubSlug: string, param: string): Promise<MatchParamResult> {
+/** The row a /{club}/{match|events|tournaments}/{param} URL names, so the club layout can 404 a missing match
+ *  and send an id or old slug on to the current slug */
+async function resolveParam(table: 'matches' | 'events' | 'tournaments', clubSlug: string, param: string): Promise<MatchParamResult> {
   const club = await findClubBySlug(clubSlug);
   if (!club) return null;
-  const filter = await matchParamFilter(club.id, param);
+  const filter = await paramFilter(table, club.id, param);
   if (!filter) return 'missing';
-  const ready = await matchSlugsReady();
-  const rows = await publicRows<{ id: string; slug?: string | null }>(`matches?select=${ready ? 'id,slug' : 'id'}&${filter}&limit=2`);
+  const ready = await slugsReady(table);
+  const rows = await publicRows<{ id: string; slug?: string | null }>(`${table}?select=${ready ? 'id,slug' : 'id'}&${filter}&limit=2`);
   if (!rows) return null;
-  // A slug that is one match's current slug and another's old one (can't be made by the trigger, but cheap to settle)
+  // A slug that is one row's current slug and another's old one (can't be made by the trigger, but cheap to settle)
   const row = rows.find(r => r.slug === param.toLowerCase()) || rows[0];
-  return row ? { id: row.id, slug: row.slug || null } : 'missing';
+  return row ? { id: row.id, slug: (ready && row.slug) || null } : 'missing';
 }
+export const resolveMatchParam = (clubSlug: string, param: string) => resolveParam('matches', clubSlug, param);
+export const resolveEventParam = (clubSlug: string, param: string) => resolveParam('events', clubSlug, param);
+export const resolveTournamentParam = (clubSlug: string, param: string) => resolveParam('tournaments', clubSlug, param);
 
 /** A news slug this club has never used (news is public to everyone by RLS) */
 export async function newsMissing(clubSlug: string, slug: string): Promise<boolean> {
@@ -178,7 +183,7 @@ const matchColumns = async () => (await matchSlugsReady() ? `${MATCH_COLUMNS},sl
 export async function findClubMatch(clubSlug: string, param: string): Promise<MatchMetadataRow | null> {
   const club = await findClubBySlug(clubSlug);
   if (!club || !param) return null;
-  const filter = await matchParamFilter(club.id, param);
+  const filter = await paramFilter('matches', club.id, param);
   if (!filter) return null;
   const rows = await publicRows<MatchMetadataRow>(`matches?select=${await matchColumns()}&${filter}&limit=2`);
   const row = rows?.find(r => r.slug === param.toLowerCase()) || rows?.[0];
@@ -267,6 +272,8 @@ async function fetchOne<T>(table: string, select: string, id: string): Promise<T
 
 export interface EventMetadataRow {
   id: string;
+  /** Missing until migration 20261203_event_tournament_slugs.sql runs */
+  slug?: string | null;
   club_id: string;
   title: string;
   category: string | null;
@@ -286,6 +293,8 @@ export const findEventById = (eventId: string) =>
 
 export interface TournamentMetadataRow {
   id: string;
+  slug?: string | null;
+  previous_slugs?: string[] | null;
   club_id: string;
   name: string;
   season: string | null;
@@ -299,6 +308,23 @@ export interface TournamentMetadataRow {
 
 export const findTournamentById = (tournamentId: string) =>
   fetchOne<TournamentMetadataRow>('tournaments', 'id,club_id,name,season,format,venue,banner_url,start_date,end_date,description', tournamentId);
+
+/** One of a club's rows by the URL param of its page (id, slug or old slug), for metadata and JSON-LD */
+async function findClubRow<T>(table: 'events' | 'tournaments', select: string, clubSlug: string, param: string): Promise<T | null> {
+  const club = await findClubBySlug(clubSlug);
+  if (!club || !param) return null;
+  const filter = await paramFilter(table, club.id, param);
+  if (!filter) return null;
+  const rows = await publicRows<T & { slug?: string | null }>(`${table}?select=${select}&${filter}&limit=2`, 60);
+  return rows?.find(r => r.slug === param.toLowerCase()) || rows?.[0] || null;
+}
+
+/** A club's public event by its /events/{param} (`*`: see findEventById) */
+export const findClubEvent = (clubSlug: string, param: string) => findClubRow<EventMetadataRow>('events', '*', clubSlug, param);
+
+/** A club cup by its /tournaments/{param}; slug comes with it once previous_slugs exists (see tournamentPath) */
+export const findClubTournament = async (clubSlug: string, param: string) =>
+  findClubRow<TournamentMetadataRow>('tournaments', `id,club_id,name,season,format,venue,banner_url,start_date,end_date,description${(await slugsReady('tournaments')) ? ',slug,previous_slugs' : ''}`, clubSlug, param);
 
 export interface EventTournamentRow extends TournamentMetadataRow {
   slug: string | null;
@@ -638,8 +664,8 @@ export interface SitemapData {
   matches: { id: string; slug?: string | null; club_id: string; status: string; match_date: string | null; created_at: string | null; is_audited: boolean | null; audited_at: string | null; tournament_id?: string | null; tournament_stage?: string | null }[];
   /** Matches with at least one goal scorer logged; empty when that couldn't be read */
   goalMatchIds: Set<string>;
-  events: { id: string; club_id: string; start_time: string | null; created_at: string | null; completed_at?: string | null }[];
-  tournaments: { id: string; club_id: string; status: string | null; updated_at: string | null }[];
+  events: { id: string; slug?: string | null; club_id: string; start_time: string | null; created_at: string | null; completed_at?: string | null }[];
+  tournaments: { id: string; slug?: string | null; previous_slugs?: string[] | null; club_id: string; status: string | null; updated_at: string | null }[];
   news: { club_id: string; slug: string; published_at: string | null; updated_at: string | null }[];
   teams: { club_id: string; slug: string }[];
   shopClubIds: string[];
@@ -652,12 +678,14 @@ export interface SitemapData {
 
 /** Everything the public can read that deserves a sitemap entry. Events are public-only by RLS. */
 export async function listSitemapData(): Promise<SitemapData> {
-  const matchSlug = (await matchSlugsReady()) ? 'slug,' : '';
+  const [matchSlug, eventSlug, cupSlug] = await Promise.all(
+    (['matches', 'events', 'tournaments'] as const).map(async t => ((await slugsReady(t)) ? 'slug,' : ''))
+  );
   const [clubs, matches, events, tournaments, news, teams, products, photos, participants, packages, goalRows] = await Promise.all([
     fetchRows<SitemapData['clubs'][number]>('clubs?select=id,slug,updated_at,config&is_active=eq.true&order=id'),
     fetchRows<SitemapData['matches'][number]>(`matches?select=id,${matchSlug}club_id,status,match_date,created_at,is_audited,audited_at,tournament_id,tournament_stage&order=match_date.desc,id`),
-    fetchRows<SitemapData['events'][number]>('events?select=id,club_id,start_time,created_at,completed_at&is_public=eq.true&order=start_time.desc,id'),
-    fetchRows<SitemapData['tournaments'][number]>('tournaments?select=id,club_id,status,updated_at&order=id'),
+    fetchRows<SitemapData['events'][number]>(`events?select=id,${eventSlug}club_id,start_time,created_at,completed_at&is_public=eq.true&order=start_time.desc,id`),
+    fetchRows<SitemapData['tournaments'][number]>(`tournaments?select=id,${cupSlug ? 'slug,previous_slugs,' : ''}club_id,status,updated_at&order=id`),
     // Published only: a scheduled article joins the sitemap once its time comes
     fetchRows<SitemapData['news'][number]>(`news_articles?select=club_id,slug,published_at,updated_at&published_at=lte.${new Date().toISOString().slice(0, 13)}:59:59Z&order=id`),
     fetchRows<SitemapData['teams'][number]>('club_teams?select=club_id,slug&is_active=eq.true&slug=not.is.null&order=id'),
