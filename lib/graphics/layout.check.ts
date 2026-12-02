@@ -182,6 +182,60 @@ for (const format of ['story', 'post', 'square', 'paper'] as GraphicFormat[]) {
   );
 }
 
+// 9. Stress test: 0px overlap across all 180 combinations of format x mainSponsorCoverPct x sponsorsCoverPct x sponsorCount
+{
+  const makeSponsors = (n: number): GraphicSponsor[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `stress-sp-${i}`,
+      name: i === 0 ? 'Apex Presenting Sports' : `Sponsor Partner ${i + 1}`,
+      tier: i === 0 ? 'presenting' : i < 2 ? 'platinum' : i < 4 ? 'gold' : i < 7 ? 'silver' : 'bronze',
+      placement: i === 0 ? 'main' : 'footer',
+      logoUrl: 'https://example.com/logo.png',
+    }));
+
+  for (const format of ['square', 'post', 'story'] as const) {
+    const minExpectedContent = format === 'square' ? 300 : format === 'story' ? 480 : 360;
+    for (const mainPct of [2, 5, 10]) {
+      for (const spPct of [10, 24, 40, 55]) {
+        for (const spCount of [0, 1, 3, 6, 12]) {
+          const sponsors = makeSponsors(spCount);
+          const layout = computeGraphicLayout({
+            format,
+            config: defaultGraphicConfig({
+              header: { mainSponsorCoverPct: mainPct, showMainSponsor: true },
+              footer: { sponsorsCoverPct: spPct, showSponsors: true, showQr: true },
+            }),
+            header: {
+              clubName: 'Westside United Football Club',
+              title: 'Summer Invitational Championship Cup 2026',
+              subtitle: 'Finals Weekend',
+              tag: 'MATCHDAY',
+              meta: [{ icon: 'calendar', text: 'Sat 12 Dec · 3:00 PM' }],
+              sponsors,
+            },
+            footer: {
+              sponsors,
+              qr: { dataUrl: 'data:image/png;base64,AA==' },
+              clubLink: 'itsfootball.club/westside',
+            },
+          });
+
+          const tag = `${format} main=${mainPct}% sp=${spPct}% n=${spCount}`;
+          assert.ok(layout.contentRect.y >= layout.headerMetrics.totalH, `${tag}: content starts at/below header`);
+          assert.ok(
+            layout.contentRect.y + layout.contentRect.h <= layout.H - layout.footerMetrics.totalH,
+            `${tag}: content ends above footer (contentBottom=${layout.contentRect.y + layout.contentRect.h}, footerTop=${layout.H - layout.footerMetrics.totalH})`,
+          );
+          assert.ok(
+            layout.contentRect.h >= minExpectedContent,
+            `${tag}: content height >= ${minExpectedContent}px (got ${layout.contentRect.h}px)`,
+          );
+        }
+      }
+    }
+  }
+}
+
 console.log('lib/graphics/layout.check.ts: ALL PASSED');
 
 
