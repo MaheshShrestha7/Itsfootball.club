@@ -13,8 +13,16 @@ export const newsPath = (clubSlug: string, articleSlug: string) => `/${clubSlug}
  *  20261117_match_slugs.sql has given it one, else its id. An id link still works: it redirects to the slug. */
 export const matchPath = (clubSlug: string, m: { id: string; slug?: string | null }) => `/${clubSlug}/match/${m.slug || m.id}`;
 
-/** The match a /match/{param} URL names: by id, current slug, or a slug it had before a reschedule */
-export function matchForParam<T extends { id: string; slug?: string | null; previous_slugs?: string[] | null }>(
+/** An event's own page: its readable slug ('hnfc-cup-2026', migration 20261203_event_tournament_slugs.sql), else its id */
+export const eventPath = (clubSlug: string, e: { id: string; slug?: string | null }) => `/${clubSlug}/events/${e.slug || e.id}`;
+
+/** A club cup's own page. Before that migration tournaments.slug is the app's own unique-ish value, never a
+ *  URL, so it's only used once previous_slugs is there too (the trigger owns slug from then on). */
+export const tournamentPath = (clubSlug: string, t: { id: string; slug?: string | null; previous_slugs?: string[] | null }) =>
+  `/${clubSlug}/tournaments/${t.previous_slugs && t.slug ? t.slug : t.id}`;
+
+/** The match, event or cup a /{section}/{param} URL names: by id, current slug, or a slug it had before a rename */
+export function findByParam<T extends { id: string; slug?: string | null; previous_slugs?: string[] | null }>(
   matches: T[],
   param: string
 ): T | undefined {

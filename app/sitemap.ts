@@ -3,7 +3,7 @@ import { SITE_URL } from '@/lib/seo';
 import { listSitemapData } from '@/lib/supabase/club-lookup';
 import { FORMAT_PAGES } from '@/lib/tool-pages';
 import { GUIDES, GUIDES_LAST_UPDATED, guideUpdated } from '@/lib/guides';
-import { matchPath, newsPath } from '@/lib/slugs';
+import { eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
 import { writeupKinds, writeupPath } from '@/lib/tournament-writeups';
 import type { Match } from '@/lib/supabase/types';
 import { CHECKED_COMPETITORS } from '@/lib/competitors';
@@ -104,7 +104,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!slug) continue;
     const future = e.start_time ? Date.parse(e.start_time) > now : true;
     entries.push({
-      url: url(`/${slug}/events/${e.id}`),
+      url: url(eventPath(slug, e)),
       // Marking it Completed adds the cup write-up: a fresh date so search engines come back for it
       lastModified: date(e.completed_at || e.created_at),
       changeFrequency: future ? 'weekly' : 'yearly',
@@ -128,7 +128,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!slug) continue;
     const running = !t.status || !['completed', 'archived', 'cancelled'].includes(t.status);
     entries.push({
-      url: url(`/${slug}/tournaments/${t.id}`),
+      url: url(tournamentPath(slug, t)),
       lastModified: date(t.updated_at),
       changeFrequency: running ? 'daily' : 'monthly',
       priority: running ? 0.7 : 0.5,

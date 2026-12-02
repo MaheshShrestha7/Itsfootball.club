@@ -36,7 +36,7 @@ import { Match, ClubEvent, EventCategory, NewsArticle, Tournament, isPlayerMembe
 import LiveMinute from '@/components/LiveMinute';
 import { defaultSeasonLabel } from '@/lib/season';
 import { clubTeamsOf, defaultTeamOf, juniorMemberIds, publicScoreHidden, teamLabel, teamMemberIds, teamOfMatch, withTeamSide } from '@/lib/teams';
-import { SITE_URL, matchPath, newsPath } from '@/lib/slugs';
+import { SITE_URL, eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
 import { HOME_NEWS_COUNT, newestFirst } from '@/lib/news';
 import { POSITION_NAMES, initialsOf } from '@/lib/positions';
 import { type PositionGroup, type StatKey, hasSeasonStats, inPositionGroup, rankPlaces, rankPlayers, rankView } from '@/lib/top-players';
@@ -345,7 +345,7 @@ export default function ClubPublicPage({
         title: t.name,
         subtitle: metaParts.join(' · '),
         ctaLabel: tLive > 0 ? 'Follow live' : 'View tournament',
-        ctaLink: `/${club.slug}/tournaments/${t.id}`,
+        ctaLink: tournamentPath(club.slug, t),
         targetTournament: t,
         ...overrides,
       };
@@ -389,7 +389,7 @@ export default function ClubPublicPage({
             title: item.title || t.name,
             bgImage: flyerImg || (club.slider_images && club.slider_images[0]) || club.banner_url || '',
             bgIsFlyer: Boolean(flyerImg),
-            ctaLink: item.cta_link || `/${club.slug}/tournaments/${t.id}`,
+            ctaLink: item.cta_link || tournamentPath(club.slug, t),
           })];
         }
         // Custom image / promo banner: the one slide whose wording the admin types in
@@ -694,12 +694,12 @@ export default function ClubPublicPage({
                 )}
                 {currentSlide.category === 'event' && heroEvent && (
                   <>
-                    <Link href={`/${club.slug}/events/${heroEvent.id}`} className="btn btn-primary">{(heroEvent.ticket_price_cents ?? 0) > 0 ? 'Get tickets' : 'Event details'}</Link>
+                    <Link href={eventPath(club.slug, heroEvent)} className="btn btn-primary">{(heroEvent.ticket_price_cents ?? 0) > 0 ? 'Get tickets' : 'Event details'}</Link>
                     <Link href={`/${club.slug}/calendar`} className="btn btn-secondary">Club calendar</Link>
                   </>
                 )}
                 {currentSlide.category === 'tournament' && heroTournament && (
-                  <Link href={currentSlide.ctaLink || `/${club.slug}/tournaments/${heroTournament.id}`} className="btn btn-primary">
+                  <Link href={currentSlide.ctaLink || tournamentPath(club.slug, heroTournament)} className="btn btn-primary">
                     {currentSlide.ctaLabel || 'View tournament'}
                   </Link>
                 )}
@@ -814,7 +814,7 @@ export default function ClubPublicPage({
 
               {/* The headline already names the event: the side shows what it doesn't (the flyer, or how long to go and where) */}
               {currentSlide.category === 'event' && heroEvent && (heroEvent.flyer_url ? (
-                <Link href={`/${club.slug}/events/${heroEvent.id}`} className="glass-panel glass-panel-interactive club-hero-flyer" aria-label={`${heroEvent.title} flyer`}>
+                <Link href={eventPath(club.slug, heroEvent)} className="glass-panel glass-panel-interactive club-hero-flyer" aria-label={`${heroEvent.title} flyer`}>
                   <div aria-hidden style={{ position: 'absolute', inset: '-20px', backgroundImage: `url(${JSON.stringify(heroEvent.flyer_url)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(20px)', opacity: 0.45 }} />
                   <img src={heroEvent.flyer_url} alt="" decoding="async" />
                 </Link>
@@ -832,7 +832,7 @@ export default function ClubPublicPage({
                 heroTournament.banner_url ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     <Link
-                      href={currentSlide.ctaLink || `/${club.slug}/tournaments/${heroTournament.id}`}
+                      href={currentSlide.ctaLink || tournamentPath(club.slug, heroTournament)}
                       className="glass-panel glass-panel-interactive club-hero-flyer"
                       aria-label={`${heroTournament.name} poster`}
                     >
@@ -1153,7 +1153,7 @@ export default function ClubPublicPage({
           {/* A cup or match-day event with no fixtures entered yet: say so, rather than "nothing coming up" */}
           {nextFootballEvent && (
             <Link
-              href={`/${club.slug}/events/${nextFootballEvent.id}`}
+              href={eventPath(club.slug, nextFootballEvent)}
               className="glass-panel glass-panel-interactive fx-next"
             >
               <span>
@@ -1346,7 +1346,7 @@ export default function ClubPublicPage({
             {upcomingEvents.map(evt => (
               <Link
                 key={evt.id}
-                href={`/${club.slug}/events/${evt.id}`}
+                href={eventPath(club.slug, evt)}
                 className="glass-panel glass-panel-interactive"
                 style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', color: 'inherit' }}
               >

@@ -1,7 +1,7 @@
 // Self-check for club custom domain parsing and platform-host detection.
 // Run: npx esbuild lib/slugs.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { authReturnTarget, authReturnUrl, clubSlugFromPath, isPlatformHost, matchForParam, matchPath, normalizeDomain, oldAddressRedirect, safeNextPath } from './slugs';
+import { authReturnTarget, authReturnUrl, clubSlugFromPath, isPlatformHost, eventPath, findByParam, tournamentPath, matchPath, normalizeDomain, oldAddressRedirect, safeNextPath } from './slugs';
 
 // Club pages, platform pages, and public tournament pages (which load their tournament-only club)
 assert.equal(clubSlugFromPath('/ancc/match/123'), 'ancc');
@@ -52,11 +52,11 @@ const fixture = { id: '7f1c2e9a-0b1d-4c5e-8f00-1234567890ab', slug: 'riverside-f
 assert.equal(matchPath('ancc', fixture), '/ancc/match/riverside-fc-vs-parramatta-city-2026-10-16');
 assert.equal(matchPath('ancc', { id: fixture.id }), `/ancc/match/${fixture.id}`);
 assert.equal(matchPath('ancc', { id: fixture.id, slug: null }), `/ancc/match/${fixture.id}`);
-assert.equal(matchForParam([fixture], fixture.id), fixture);
-assert.equal(matchForParam([fixture], 'Riverside-FC-vs-Parramatta-City-2026-10-16'), fixture);
-assert.equal(matchForParam([fixture], 'riverside-fc-vs-parramatta-city-2026-10-09'), fixture);
-assert.equal(matchForParam([fixture], 'riverside-fc-vs-parramatta-city-2026-10-23'), undefined);
-assert.equal(matchForParam([{ id: 'a' }], '%E0%A4%A'), undefined);
+assert.equal(findByParam([fixture], fixture.id), fixture);
+assert.equal(findByParam([fixture], 'Riverside-FC-vs-Parramatta-City-2026-10-16'), fixture);
+assert.equal(findByParam([fixture], 'riverside-fc-vs-parramatta-city-2026-10-09'), fixture);
+assert.equal(findByParam([fixture], 'riverside-fc-vs-parramatta-city-2026-10-23'), undefined);
+assert.equal(findByParam([{ id: 'a' }], '%E0%A4%A'), undefined);
 
 // Old club addresses move to the same page at the current one
 assert.equal(oldAddressRedirect('westvale', 'westvale-fc', '/westvale/fixtures', '?tab=results'), '/westvale-fc/fixtures?tab=results');
@@ -64,3 +64,11 @@ assert.equal(oldAddressRedirect('westvale', 'westvale-fc', '/westvale', ''), '/w
 assert.equal(oldAddressRedirect('Westvale', 'westvale', '/Westvale/news', ''), null);
 assert.equal(oldAddressRedirect('westvale', null, '/westvale', ''), null);
 assert.equal(oldAddressRedirect('westvale', 'westvale-fc', '', ''), '/westvale-fc');
+
+// Event and cup pages: the readable slug once the migration has made one, else the id
+assert.equal(eventPath('hnfc', { id: 'e1', slug: 'hnfc-cup-2026' }), '/hnfc/events/hnfc-cup-2026');
+assert.equal(eventPath('hnfc', { id: 'e1' }), '/hnfc/events/e1');
+// Before the migration a tournament's slug is the app's own ("hnfc-cup-4821"), never a URL
+assert.equal(tournamentPath('hnfc', { id: 't1', slug: 'hnfc-cup-4821' }), '/hnfc/tournaments/t1');
+assert.equal(tournamentPath('hnfc', { id: 't1', slug: 'hnfc-cup', previous_slugs: [] }), '/hnfc/tournaments/hnfc-cup');
+assert.equal(findByParam([{ id: 't1', slug: 'hnfc-cup', previous_slugs: ['hnfc-cup-4821'] }], 'hnfc-cup-4821')?.id, 't1');

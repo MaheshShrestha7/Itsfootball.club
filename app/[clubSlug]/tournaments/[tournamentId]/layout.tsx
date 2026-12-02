@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { findTournamentById } from '@/lib/supabase/club-lookup';
+import { findClubTournament } from '@/lib/supabase/club-lookup';
+import { tournamentPath } from '@/lib/slugs';
 import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata({
@@ -8,10 +9,10 @@ export async function generateMetadata({
   params: Promise<{ clubSlug: string; tournamentId: string }>;
 }): Promise<Metadata> {
   const { clubSlug, tournamentId } = await params;
-  const tournament = await findTournamentById(tournamentId);
+  const tournament = await findClubTournament(clubSlug, tournamentId);
 
   return clubPageMetadata(clubSlug, club => {
-    const path = `/${club.slug}/tournaments/${tournamentId}`;
+    const path = tournament ? tournamentPath(club.slug, tournament) : `/${club.slug}/tournaments/${tournamentId}`;
     if (!tournament || tournament.club_id !== club.id) {
       return pageMetadata({
         title: fitTitle('Tournament not found', clubName(club)),

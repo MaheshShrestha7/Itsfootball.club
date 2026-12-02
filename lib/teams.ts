@@ -65,6 +65,7 @@ export function teamSlug(name: string): string {
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
+    .replace(/\+/g, ' plus ') // "40+" reads as 40-plus, not a bare "40"
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 120) || 'team';

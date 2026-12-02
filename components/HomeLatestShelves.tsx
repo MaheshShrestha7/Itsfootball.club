@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Calendar, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import { DEFAULT_BANNER, DEFAULT_CREST } from '@/lib/crest';
-import { matchPath, newsPath } from '@/lib/slugs';
+import { eventPath, matchPath, newsPath } from '@/lib/slugs';
 import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 
 export interface ShelfClub {
@@ -216,7 +216,7 @@ export default function HomeLatestShelves({
               }
 
               const { item, club } = entry;
-              const href = item.kind === 'match' ? matchPath(club.slug, item) : `/${club.slug}/events/${item.id}`;
+              const href = item.kind === 'match' ? matchPath(club.slug, item) : eventPath(club.slug, item);
               const where = item.kind === 'match' ? item.venue : item.location;
               return (
                 <Link key={`u-${item.kind}-${item.id}`} href={href} className="lp-shelf-card lp-fx-card is-upcoming">

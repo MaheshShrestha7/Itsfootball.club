@@ -4,6 +4,7 @@ import React, { useState, use } from 'react';
 import LocalTime from '@/components/LocalTime';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
+import { eventPath, findByParam, tournamentPath } from '@/lib/slugs';
 import ContactModal from '@/components/ContactModal';
 import { DATE_LOCALE, clubTimeZone } from '@/lib/dates';
 import EventTickets from '@/components/EventTickets';
@@ -39,7 +40,7 @@ export default function EventDetailsPage({
   const { clubs, selectClubBySlug, events, sponsors, tournaments, matches, matchEvents, clubTeams, gallery, isHydrated, syncStatus } = useClub();
   const router = useRouter();
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
-  const event = events.find(e => e.id === resolvedParams.eventId && e.club_id === club?.id);
+  const event = club ? findByParam(events.filter(e => e.club_id === club.id), resolvedParams.eventId) : undefined;
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const { hasClubAdminAccess } = useAuth();
   // Read once: whether the event is still ahead decides the countdown and calendar buttons
@@ -197,7 +198,7 @@ export default function EventDetailsPage({
                   <MapPin size={14} aria-hidden="true" /> Directions
                 </a>
               )}
-              {over && writeups.length === 0 && <ShareLinkButton url={`/${club.slug}/events/${event.id}`} title={event.title} campaign={`event/${event.title}`} />}
+              {over && writeups.length === 0 && <ShareLinkButton url={eventPath(club.slug, event)} title={event.title} campaign={`event/${event.title}`} />}
               <button type="button" onClick={() => setContactModalOpen(true)} className="btn btn-secondary btn-sm">
                 <MessageCircle size={14} aria-hidden="true" /> Ask about this event
               </button>
@@ -219,7 +220,7 @@ export default function EventDetailsPage({
                   crestUrl={club.logo_url || undefined}
                   tags={['Cup Report', ...(team ? [team] : [])]}
                   publishedAt={event.completed_at || undefined}
-                  shareUrl={`/${club.slug}/events/${event.id}`}
+                  shareUrl={eventPath(club.slug, event)}
                   note={event.writeup_note?.trim() || undefined}
                   factsTitle="Cup facts"
                   facts={[]}
@@ -247,7 +248,7 @@ export default function EventDetailsPage({
                 <section className="glass-panel evp-box" aria-labelledby="event-draw">
                   <h2 id="event-draw">The draw</h2>
                   <div className="ht-ages">
-                    {cups.map(t => <Link key={t.id} className="ht-age" href={`/${club.slug}/tournaments/${t.id}`}>{t.age_group ? `${t.name} (${t.age_group})` : t.name}</Link>)}
+                    {cups.map(t => <Link key={t.id} className="ht-age" href={tournamentPath(club.slug, t)}>{t.age_group ? `${t.name} (${t.age_group})` : t.name}</Link>)}
                   </div>
                 </section>
               )}

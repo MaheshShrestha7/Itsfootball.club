@@ -340,6 +340,9 @@ export interface ClubEvent {
   id: string;
   club_id: string;
   title: string;
+  /** Readable address, set by the database (migration 20261203_event_tournament_slugs.sql); never sent by the app */
+  slug?: string | null;
+  previous_slugs?: string[];
   description: string;
   category: EventCategory;
   season?: string;
@@ -850,7 +853,9 @@ export interface Tournament {
   id: string;
   club_id: string;
   name: string;
+  /** Set by the database once migration 20261203_event_tournament_slugs.sql runs (what the app sends is replaced) */
   slug: string;
+  previous_slugs?: string[];
   season: string;
   format: TournamentFormat;
   status: TournamentStatus;

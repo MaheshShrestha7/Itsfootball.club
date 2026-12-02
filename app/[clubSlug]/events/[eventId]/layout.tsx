@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { eventHasResults, findEventById } from '@/lib/supabase/club-lookup';
+import { eventHasResults, findClubEvent } from '@/lib/supabase/club-lookup';
+import { eventPath } from '@/lib/slugs';
 import { DATE_LOCALE, clubTimeZone } from '@/lib/dates';
 import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
 
@@ -9,12 +10,12 @@ export async function generateMetadata({
   params: Promise<{ clubSlug: string; eventId: string }>;
 }): Promise<Metadata> {
   const { clubSlug, eventId } = await params;
-  const event = await findEventById(eventId);
+  const event = await findClubEvent(clubSlug, eventId);
   // A completed event with scored games carries the cup write-up
-  const report = !!event?.completed_at && await eventHasResults(eventId);
+  const report = !!event?.completed_at && await eventHasResults(event.id);
 
   return clubPageMetadata(clubSlug, club => {
-    const path = `/${club.slug}/events/${eventId}`;
+    const path = event ? eventPath(club.slug, event) : `/${club.slug}/events/${eventId}`;
     // Not found, or a private event the public can't read
     if (!event || event.club_id !== club.id) {
       return pageMetadata({

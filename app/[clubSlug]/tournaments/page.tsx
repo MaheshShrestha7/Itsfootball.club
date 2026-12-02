@@ -10,6 +10,7 @@ import { isPastTournament } from '@/lib/club-lists';
 import { useUrlTab } from '@/lib/use-url-tab';
 import type { Tournament } from '@/lib/supabase/types';
 import ClubSubPage, { EmptyState, ListSkeleton, UpcomingPastTabs } from '@/components/ClubSubPage';
+import { tournamentPath } from '@/lib/slugs';
 
 const VIEWS = ['upcoming', 'past'] as const;
 const FORMAT: Record<string, string> = { knockout: 'Knockout', league: 'League (round robin)' };
@@ -39,7 +40,7 @@ export default function PublicTournamentsPage({ params }: { params: Promise<{ cl
     const done = isPastTournament(t);
     const start = parseTournamentDate(t.start_date);
     return (
-      <Link key={t.id} href={`/${club.slug}/tournaments/${t.id}`} className="glass-panel glass-panel-interactive club-tourn-card">
+      <Link key={t.id} href={tournamentPath(club.slug, t)} className="glass-panel glass-panel-interactive club-tourn-card">
         <div className="club-tourn-banner" style={{ backgroundImage: t.banner_url ? `url(${t.banner_url})` : undefined }}>
           <span className={`badge ${live ? 'badge-live' : ''}`} style={live ? undefined : { background: 'rgba(0,0,0,0.45)', color: '#fff' }}>
             {live ? <><span className="pulse-dot" /> Live</> : done ? 'Finished' : 'Upcoming'}

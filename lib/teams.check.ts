@@ -35,6 +35,7 @@ for (const name of ['First Team', 'U10 Lions!', '  Réserves  ', '---', 'Girls U
 assert.equal(teamSlug('U10 Lions!'), 'u10-lions');
 assert.equal(teamSlug('Réserves'), 'reserves');
 assert.equal(teamSlug('!!!'), 'team');
+assert.equal(teamSlug('40+'), '40-plus');
 assert.equal(uniqueTeamSlug('U10', [{ id: 'a', slug: 'u10' }]), 'u10-2');
 assert.equal(uniqueTeamSlug('U10', [{ id: 'a', slug: 'u10' }, { id: 'b', slug: 'u10-2' }]), 'u10-3');
 assert.equal(uniqueTeamSlug('U10', [{ id: 'a', slug: 'u10' }], 'a'), 'u10'); // its own slug is fine
