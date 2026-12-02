@@ -108,9 +108,14 @@ export async function drawFixturesPoster(
   const list = [...games].sort((a, b) => posterOrder(a.match, b.match)).slice(0, POSTER_MAX_GAMES);
   const look: CardLook = { ...POSTER_STYLES[opts.style || 'classic'].look };
   const club_ = posterColors(club, opts.style);
-  const primary = hex(opts.colors?.primary, club_.primary);
-  const secondary = hex(opts.colors?.secondary, club_.secondary);
-  const ink = hex(opts.colors?.accent, opts.colors?.primary ? posterColors({ ...club, primary_color: primary }, opts.style).accent : club_.accent);
+  const primary = hex(opts.sectionConfig?.colors?.primary || opts.colors?.primary, club_.primary);
+  const secondary = hex(opts.sectionConfig?.colors?.secondary || opts.colors?.secondary, club_.secondary);
+  const ink = hex(
+    opts.sectionConfig?.colors?.accent || opts.colors?.accent,
+    (opts.sectionConfig?.colors?.primary || opts.colors?.primary)
+      ? posterColors({ ...club, primary_color: primary }, opts.style).accent
+      : club_.accent,
+  );
   if (look.shade === 'duo') look.second = secondary;
 
   const [clubCrest, crests] = await Promise.all([

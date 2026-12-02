@@ -588,6 +588,7 @@ export default function TournamentGraphicModal({
                 onReset={resetSectionConfig}
                 sponsors={graphicSponsors}
                 supportsQr
+                clubColors={{ primary: club.primary_color, secondary: club.secondary_color, accent: club.accent_color }}
                 defaultTab="top"
               />
             </div>

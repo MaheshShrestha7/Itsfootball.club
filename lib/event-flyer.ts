@@ -10,6 +10,7 @@ import {
   fitCanvasText,
   legacySponsorsToGraphic,
   mergeGraphicConfig,
+  resolveGraphicColors,
   setTracking,
   type DeepPartial,
   type GraphicSectionConfig,
@@ -77,7 +78,12 @@ export async function drawEventFlyer(
   club: Pick<Club, 'name' | 'logo_url' | 'primary_color'>,
   opts: FlyerOptions,
 ): Promise<Blob> {
-  const primary = hex(club.primary_color, '#2563EB');
+  const resolvedColors = resolveGraphicColors(opts.sectionConfig?.colors, {
+    primary: club.primary_color || '#2563EB',
+    secondary: (club as { secondary_color?: string | null }).secondary_color || '#0F172A',
+    accent: (club as { accent_color?: string | null }).accent_color || '#F59E0B',
+  });
+  const primary = hex(resolvedColors.primary, '#2563EB');
   const photoImg = opts.photo ? await loadImage(opts.photo) : null;
   const sponsors: GraphicSponsor[] = opts.graphicSponsors ?? legacySponsorsToGraphic(opts.sponsors);
 
@@ -104,7 +110,12 @@ export async function drawEventFlyer(
   );
 
   // Light print/editorial theme for the body & footer, with deep tinted band for the header
-  const baseLight = createGraphicTheme({ mode: 'light', primary });
+  const baseLight = createGraphicTheme({
+    mode: 'light',
+    primary,
+    secondary: resolvedColors.secondary,
+    accent: opts.sectionConfig?.colors?.accent ? resolvedColors.accent : primary,
+  });
   const headerTheme = {
     ...baseLight,
     // Header sits on a deep club-colour/photo band so ink is crisp white

@@ -192,6 +192,7 @@ export default function EventFlyerMaker({ club, event, price, canSaveFlyer, onSa
               onReset={resetSectionConfig}
               sponsors={graphicSponsors}
               supportsQr
+              clubColors={{ primary: club.primary_color, secondary: (club as { secondary_color?: string | null }).secondary_color, accent: (club as { accent_color?: string | null }).accent_color }}
               defaultTab="content"
               contentControls={
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

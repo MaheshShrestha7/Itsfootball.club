@@ -71,8 +71,9 @@ export default function SponsorThanksPoster({ club, onClose }: {
     else rows.push({ tier: s.tier, list: [s] });
   }
 
+  const posterAccent = sectionConfig.colors?.primary || sectionConfig.colors?.accent || accent;
   return (
-    <PrintablePoster accent={accent} zoom={ZOOM} onClose={onClose}
+    <PrintablePoster accent={posterAccent} zoom={ZOOM} onClose={onClose}
       onPrint={sponsors?.length ? () => countPosterPrint(club.id, 'thanks_poster') : undefined}
       controls={
         <div style={{ marginTop: '0.75rem' }}>
@@ -82,6 +83,7 @@ export default function SponsorThanksPoster({ club, onClose }: {
             onReset={resetSectionConfig}
             sponsors={graphicSponsors}
             supportsQr
+            clubColors={{ primary: club.primary_color, secondary: (club as { secondary_color?: string | null }).secondary_color, accent: (club as { accent_color?: string | null }).accent_color }}
             collapsible
             defaultOpen={false}
             defaultTab="top"

@@ -84,7 +84,17 @@ export interface FooterSectionConfig {
   showTopAccent: boolean;
 }
 
+export interface GraphicColorOverrides {
+  /** Hex override for Primary graphic color (empty string = club default) */
+  primary: string;
+  /** Hex override for Secondary graphic color (empty string = club default) */
+  secondary: string;
+  /** Hex override for Accent graphic color (empty string = club default) */
+  accent: string;
+}
+
 export interface GraphicSectionConfig {
+  colors: GraphicColorOverrides;
   header: HeaderSectionConfig;
   content: ContentSectionConfig;
   footer: FooterSectionConfig;
@@ -107,8 +117,33 @@ export const DEFAULT_VISIBLE_TIERS: Record<SponsorTierLevel, boolean> = {
   partner: true,
 };
 
+function cleanHexColor(v: string | null | undefined, fallback: string): string {
+  const s = (v || '').trim();
+  return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(s) ? s : fallback;
+}
+
+/** Resolves effective Primary, Secondary, and Accent colors, falling back to the club's default colors. */
+export function resolveGraphicColors(
+  overrides: Partial<GraphicColorOverrides> | undefined,
+  clubDefaults: { primary?: string | null; secondary?: string | null; accent?: string | null },
+): { primary: string; secondary: string; accent: string } {
+  const defaultPrimary = cleanHexColor(clubDefaults.primary, '#10B981');
+  const defaultSecondary = cleanHexColor(clubDefaults.secondary, '#0F172A');
+  const defaultAccent = cleanHexColor(clubDefaults.accent, '#F59E0B');
+  return {
+    primary: cleanHexColor(overrides?.primary, defaultPrimary),
+    secondary: cleanHexColor(overrides?.secondary, defaultSecondary),
+    accent: cleanHexColor(overrides?.accent, defaultAccent),
+  };
+}
+
 export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfig>): GraphicSectionConfig {
   const base: GraphicSectionConfig = {
+    colors: {
+      primary: '',
+      secondary: '',
+      accent: '',
+    },
     header: {
       enabled: true,
       showLogo: true,
@@ -175,6 +210,10 @@ export function mergeGraphicConfig(
 ): GraphicSectionConfig {
   if (!patch) return base;
   return {
+    colors: {
+      ...base.colors,
+      ...(patch.colors ?? {}),
+    },
     header: {
       ...base.header,
       ...(patch.header ?? {}),

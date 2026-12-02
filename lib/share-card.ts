@@ -22,6 +22,7 @@ import {
   loadGraphicFonts,
   loadGraphicSponsors,
   mergeGraphicConfig,
+  resolveGraphicColors,
   wordmarkWidth,
   type DeepPartial,
   type GraphicSectionConfig,
@@ -664,12 +665,21 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
   await Promise.all([`900 100px ${heading}`, `800 40px ${heading}`, `700 30px ${body}`, `600 30px ${body}`]
     .map(f => document.fonts?.load(f).catch(() => null)));
 
-  const primary = hex(club.primary_color, '#10B981');
-  const secondary = hex(club.secondary_color, primary);
+  const resolvedColors = resolveGraphicColors(opts.sectionConfig?.colors, {
+    primary: club.primary_color,
+    secondary: club.secondary_color || club.primary_color,
+    accent: (club as { accent_color?: string | null }).accent_color,
+  });
+  const primary = hex(resolvedColors.primary, '#10B981');
+  const secondary = hex(resolvedColors.secondary, primary);
   // The club colour, lifted until it reads on the dark card. On a background in the club colour itself
   // it is lifted most of the way to white, so the accent words still stand out
   const lifted = readableClubInk(primary, 'dark');
-  const ink = opts.look?.shade === 'club' || opts.look?.shade === 'duo' ? mixWhite(lifted, 0.6) : lifted;
+  const ink = opts.sectionConfig?.colors?.accent
+    ? resolvedColors.accent
+    : opts.look?.shade === 'club' || opts.look?.shade === 'duo'
+      ? mixWhite(lifted, 0.6)
+      : lifted;
   const clubCrest = await crest(club.logo_url);
   const [backgroundPhoto, motmPhoto] = await Promise.all([
     opts.background?.src ? loadImage(opts.background.src) : Promise.resolve(null),

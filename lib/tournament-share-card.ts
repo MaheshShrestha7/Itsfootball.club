@@ -30,6 +30,7 @@ import {
   loadGraphicFonts,
   loadGraphicSponsors,
   mergeGraphicConfig,
+  resolveGraphicColors,
   tournamentSponsorsToGraphic,
   type DeepPartial,
   type GraphicSectionConfig,
@@ -790,9 +791,22 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const clubPrimary = hex(club.primary_color, '#1D4ED8');
-  const clubSecondary = hex(club.secondary_color, '#0F172A');
+  const resolvedColors = resolveGraphicColors(sectionConfig?.colors, {
+    primary: club.primary_color || '#1D4ED8',
+    secondary: club.secondary_color || '#0F172A',
+    accent: club.accent_color || '#F59E0B',
+  });
+  const clubPrimary = hex(resolvedColors.primary, '#1D4ED8');
+  const clubSecondary = hex(resolvedColors.secondary, '#0F172A');
   const T = tokensFor(style, clubPrimary);
+  if (sectionConfig?.colors?.accent) {
+    T.accent = resolvedColors.accent;
+    T.tagBg = resolvedColors.accent;
+    T.scoreBg = resolvedColors.accent;
+  }
+  if (sectionConfig?.colors?.secondary) {
+    T.accent2 = clubSecondary;
+  }
 
   const activeSponsors = inOrder(sponsors).filter(s => s.is_active !== false);
   const graphicSponsors = tournamentSponsorsToGraphic(activeSponsors);

@@ -58,8 +58,9 @@ export default function CheckinPoster({ club, title, details, checkinUrl, eventI
   const qrValue = checkinUrl && withSponsors ? posterQrLink(window.location.origin, club.id, 'checkin_posters', { eventId, checkinUrl })
     : checkinUrl && tagLink(checkinUrl, 'qr', 'poster', 'checkin-poster');
 
+  const posterAccent = sectionConfig.colors?.primary || sectionConfig.colors?.accent || accent;
   return (
-    <PrintablePoster accent={accent} zoom={ZOOM} onClose={onClose}
+    <PrintablePoster accent={posterAccent} zoom={ZOOM} onClose={onClose}
       onPrint={withSponsors ? () => countPosterPrint(club.id, 'checkin_posters', eventId) : undefined}
       controls={
         <div style={{ marginTop: '0.75rem' }}>
@@ -68,6 +69,7 @@ export default function CheckinPoster({ club, title, details, checkinUrl, eventI
             onChange={setSectionConfig}
             onReset={resetSectionConfig}
             sponsors={graphicSponsors}
+            clubColors={{ primary: club.primary_color, secondary: (club as { secondary_color?: string | null }).secondary_color, accent: (club as { accent_color?: string | null }).accent_color }}
             collapsible
             defaultOpen={false}
             defaultTab="bottom"
