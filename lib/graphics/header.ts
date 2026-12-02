@@ -32,6 +32,7 @@ export function measureHeader(
   W: number,
   H: number,
   scale: number,
+  maxTotalH?: number,
 ): HeaderMetrics {
   if (!config.enabled) {
     return {
@@ -50,7 +51,7 @@ export function measureHeader(
 
   const isStory = H / W >= 1.65;
   const isSquare = Math.abs(W - H) < 40;
-  const topPad = Math.round((isStory ? 56 : isSquare ? 28 : 38) * scale);
+  let topPad = Math.round((isStory ? 56 : isSquare ? 28 : 38) * scale);
   const logoSz = Math.round(LOGO_PX[config.logoSize] * scale);
   const hasMasthead = config.showLogo || config.showClubName || (config.showTag && Boolean(config.tagOverride || data.tag));
   const mastheadH = hasMasthead ? Math.max(logoSz, Math.round(54 * scale)) : 0;
@@ -61,17 +62,17 @@ export function measureHeader(
   const targetLogoArea = (W * H) * (coverPct / 100);
   const aspect = 2.25;
   const maxLogoH = Math.round(H * (isSquare ? 0.105 : isStory ? 0.145 : 0.155));
-  const mainLogoH = hasMainSponsor
+  let mainLogoH = hasMainSponsor
     ? Math.round(Math.min(maxLogoH, Math.max(48 * scale, Math.sqrt(targetLogoArea / aspect))))
     : 0;
-  const mainLogoW = hasMainSponsor
+  let mainLogoW = hasMainSponsor
     ? Math.round(Math.min(W - Math.round(112 * scale), mainLogoH * aspect))
     : 0;
 
   const showMainName = config.mainSponsorStyle !== 'logo-only';
   const nameLineH = showMainName ? Math.round(26 * scale) : 0;
   const presentsLineH = config.mainSponsorStyle === 'presents' ? Math.round(22 * scale) : 0;
-  const mainSponsorH = hasMainSponsor ? mainLogoH + nameLineH + presentsLineH + Math.round(8 * scale) : 0;
+  let mainSponsorH = hasMainSponsor ? mainLogoH + nameLineH + presentsLineH + Math.round(8 * scale) : 0;
 
   const titleText = (config.titleOverride || data.title || '').trim();
   const subtitleText = (data.subtitle || '').trim();
@@ -80,7 +81,7 @@ export function measureHeader(
 
   let titleBlockH = 0;
   if (hasTitle) {
-    const approxLines = titleText.length > 18 ? 2 : 1;
+    const approxLines = titleText.length > 15 ? 2 : 1;
     titleBlockH += Math.round((approxLines === 2 ? (isSquare ? 116 : 136) : 74) * scale);
   }
   if (hasSubtitle) {
@@ -88,13 +89,28 @@ export function measureHeader(
   }
 
   const metaH = config.showSubtitle && data.meta?.length ? Math.round(32 * scale) : 0;
-  const dividerGap = config.showDivider ? Math.round(20 * scale) : Math.round(12 * scale);
+  let dividerGap = config.showDivider ? Math.round(20 * scale) : Math.round(12 * scale);
 
-  const sectionGaps =
+  let sectionGaps =
     (mastheadH && (mainSponsorH || titleBlockH || metaH) ? Math.round(18 * scale) : 0) +
     (mainSponsorH && (titleBlockH || metaH) ? Math.round(12 * scale) : 0);
 
-  const totalH = topPad + mastheadH + mainSponsorH + titleBlockH + metaH + sectionGaps + dividerGap;
+  let totalH = topPad + mastheadH + mainSponsorH + titleBlockH + metaH + sectionGaps + dividerGap;
+
+  // Compact gracefully if caller enforces a tight maxTotalH (e.g. 1:1 square with high bottom sponsors %)
+  if (maxTotalH !== undefined && totalH > maxTotalH) {
+    const ratio = Math.max(0.68, maxTotalH / totalH);
+    topPad = Math.max(Math.round(14 * scale), Math.round(topPad * ratio));
+    if (hasMainSponsor) {
+      mainLogoH = Math.max(Math.round(38 * scale), Math.round(mainLogoH * ratio));
+      mainLogoW = Math.round(Math.min(W - Math.round(112 * scale), mainLogoH * aspect));
+      mainSponsorH = mainLogoH + nameLineH + presentsLineH + Math.round(6 * scale);
+    }
+    titleBlockH = Math.round(titleBlockH * ratio);
+    sectionGaps = Math.round(sectionGaps * ratio);
+    dividerGap = Math.max(Math.round(8 * scale), Math.round(dividerGap * ratio));
+    totalH = topPad + mastheadH + mainSponsorH + titleBlockH + metaH + sectionGaps + dividerGap;
+  }
 
   return {
     enabled: true,
@@ -407,7 +423,10 @@ function drawMainSponsorLockup(
 
     // Sponsor name centered directly underneath its logo
     if (showName && it.img && it.sponsor.name) {
-      const nameMaxW = Math.min(availW, Math.max(it.tileW, Math.round(280 * scale)));
+      const nameMaxW =
+        sponsors.length > 1
+          ? Math.min(availW, it.tileW + Math.round(gap * 0.4))
+          : Math.min(availW, Math.max(it.tileW, Math.round(280 * scale)));
       const namePx = fitCanvasText(
         ctx,
         it.sponsor.name,

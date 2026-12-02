@@ -348,31 +348,42 @@ export function layoutTieredSponsors(
     };
   });
 
-  // Scale rows smoothly to respect the allocated maxHeight budget (compress down to 0.35 for compact 10%,
+  // Scale rows smoothly to respect the allocated maxHeight budget (compress cleanly even for 12 sponsors at 10%,
   // or expand gently up to 1.55x when user allocates >24% cover area while keeping clean tile proportions).
   const rawBodyH =
     balancedRows.reduce((sum, r) => sum + r.rowH, 0) + Math.max(0, balancedRows.length - 1) * gapY;
-  const availBodyH = Math.max(44 * scale, maxHeight - headingH);
+  const availBodyH = Math.max(24 * scale, maxHeight - headingH);
   const compression =
     rawBodyH > availBodyH
-      ? Math.max(0.35, availBodyH / rawBodyH)
+      ? Math.max(0.18, availBodyH / rawBodyH)
       : coverPct > 24 && rawBodyH > 0
         ? Math.min(1.55, availBodyH / rawBodyH)
         : 1;
 
+  const finalGapY = Math.max(
+    Math.round(4 * scale),
+    Math.min(Math.round(gapY * Math.min(1.25, compression)), Math.floor(availBodyH * 0.08)),
+  );
+  const perRowCap = Math.max(
+    18 * scale,
+    Math.floor((availBodyH - Math.max(0, balancedRows.length - 1) * finalGapY) / Math.max(1, balancedRows.length)),
+  );
+  const minTileH = Math.min(Math.round(28 * scale), Math.floor(perRowCap));
+
   const rows: SponsorLayoutRow[] = balancedRows.map(r => {
     const items = r.items.map(it => {
       const maxProportionalH = Math.round(it.tileW * 0.92);
+      const rawScaledH = Math.floor(it.tileH * compression);
       const nextTileH = Math.min(
-        compression > 1 ? maxProportionalH : Number.POSITIVE_INFINITY,
-        Math.max(Math.round(28 * scale), Math.round(it.tileH * compression)),
+        compression > 1 ? maxProportionalH : Math.floor(perRowCap),
+        Math.max(minTileH, rawScaledH),
       );
       const ratio = it.tileH > 0 ? nextTileH / it.tileH : compression;
       return {
         ...it,
         tileH: nextTileH,
-        logoH: Math.max(Math.round(18 * scale), Math.round(it.logoH * ratio)),
-        fontSize: Math.max(Math.round(8.5 * scale), Math.round(it.fontSize * Math.min(1.25, ratio))),
+        logoH: Math.max(Math.round(14 * scale), Math.round(it.logoH * ratio)),
+        fontSize: Math.max(Math.round(7.5 * scale), Math.round(it.fontSize * Math.min(1.25, ratio))),
       };
     });
     return {
@@ -381,7 +392,6 @@ export function layoutTieredSponsors(
     };
   });
 
-  const finalGapY = Math.max(Math.round(6 * scale), Math.round(gapY * Math.min(1.25, compression)));
   const totalH =
     headingH +
     rows.reduce((sum, r) => sum + r.rowH, 0) +

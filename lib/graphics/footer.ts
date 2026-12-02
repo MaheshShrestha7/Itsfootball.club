@@ -36,6 +36,7 @@ export function measureFooter(
   H: number,
   pad: number,
   scale: number,
+  maxTotalH?: number,
 ): FooterMetrics {
   if (!config.enabled) {
     return {
@@ -53,26 +54,37 @@ export function measureFooter(
   const contentW = W - pad * 2;
   const qrMetrics = measureQrBlock(config, scale, hasQr);
 
-  // Sponsors use 100% of full width, with configurable vertical cover % (10%–55%, default 24%)
   const isStory = H / W >= 1.65;
-  const coverPct = Math.max(10, Math.min(55, config.sponsorsCoverPct ?? 24));
-  const maxSponsorH = Math.round(H * (coverPct / 100));
+  const brandMinH = Math.round((config.brandStyle === 'compact' ? 28 : 34) * scale);
+  const bottomStripH = qrMetrics.enabled ? Math.max(qrMetrics.totalH, brandMinH) : brandMinH;
+  const bottomPad = Math.round((isStory ? 18 : 12) * scale);
+  const hasCandidateSponsors = config.showSponsors && footerSponsors.length > 0;
+  const estTopPad = hasCandidateSponsors ? Math.round(14 * scale) : Math.round(10 * scale);
+  const estStripGap = hasCandidateSponsors ? Math.round(12 * scale) : 0;
+  const chromeH = estTopPad + estStripGap + bottomStripH + bottomPad;
 
-  const sponsorPlan = config.showSponsors
-    ? layoutTieredSponsors(footerSponsors, {
-        availWidth: contentW,
-        maxHeight: maxSponsorH,
-        scale,
-        config,
-      })
-    : { rows: [], headingH: 0, gapX: 0, gapY: 0, totalH: 0, compression: 1 };
+  // Sponsors use 100% of full width, with configurable vertical cover % (10%–55%, default 24%),
+  // strictly capped so footer totalH never exceeds maxTotalH negotiated by computeGraphicLayout.
+  const coverPct = Math.max(10, Math.min(55, config.sponsorsCoverPct ?? 24));
+  const requestedSponsorH = Math.max(40 * scale, Math.round(H * (coverPct / 100)) - estTopPad - estStripGap);
+  const maxSponsorH =
+    maxTotalH !== undefined
+      ? Math.max(0, Math.min(requestedSponsorH, Math.floor(maxTotalH - chromeH)))
+      : requestedSponsorH;
+
+  const sponsorPlan =
+    hasCandidateSponsors && maxSponsorH > 40 * scale
+      ? layoutTieredSponsors(footerSponsors, {
+          availWidth: contentW,
+          maxHeight: maxSponsorH,
+          scale,
+          config,
+        })
+      : { rows: [], headingH: 0, gapX: 0, gapY: 0, totalH: 0, compression: 1 };
 
   const sponsorsH = sponsorPlan.rows.length > 0 ? sponsorPlan.totalH : 0;
   const topPad = sponsorsH > 0 ? Math.round(14 * scale) : Math.round(10 * scale);
-  const brandMinH = Math.round((config.brandStyle === 'compact' ? 28 : 34) * scale);
-  const bottomStripH = qrMetrics.enabled ? Math.max(qrMetrics.totalH, brandMinH) : brandMinH;
   const stripGap = sponsorsH > 0 ? Math.round(12 * scale) : 0;
-  const bottomPad = Math.round((isStory ? 18 : 12) * scale);
 
   const totalH = topPad + sponsorsH + stripGap + bottomStripH + bottomPad;
 
@@ -147,11 +159,11 @@ export function drawFooter(
       loadedSponsors,
       true,
     );
-    curY += metrics.sponsorsH + Math.round(16 * scale);
+    curY += metrics.sponsorsH + Math.round(12 * scale);
 
     // Subtle hairline separating sponsors area from bottom corner strip
     ctx.fillStyle = theme.divider;
-    ctx.fillRect(pad, curY - Math.round(8 * scale), contentW, Math.max(1, Math.round(1 * scale)));
+    ctx.fillRect(pad, curY - Math.round(6 * scale), contentW, Math.max(1, Math.round(1 * scale)));
   }
 
   // 2. Bottom Corner Strip: QR docked in bottom-right (or bottom-left) + itsfootball.club branding
@@ -171,22 +183,44 @@ export function drawFooter(
     const brandAreaW = Math.max(120, contentW - metrics.qrMetrics.totalW - Math.round(24 * scale));
     const alignRight = !qrRight;
 
-    const wmH = Math.round((config.brandStyle === 'compact' ? 20 : 25) * scale);
+    const wmH = Math.min(Math.round(metrics.bottomStripH * 0.56), Math.round((config.brandStyle === 'compact' ? 18 : 22) * scale));
     const wmW = wordmarkWidth(wmH);
+    const canStack = metrics.bottomStripH >= Math.round(52 * scale);
 
-    if (linkText) {
-      // Stack vector wordmark cleanly above the club link (or icon + link)
+    if (linkText && canStack) {
+      // Generous strip height: stack vector wordmark cleanly above the club link
       const wmX = alignRight ? brandAreaX + brandAreaW - wmW : brandAreaX;
-      drawBrandWordmark(ctx, wmX, stripMidY - wmH - Math.round(3 * scale), wmH, markMode, { alpha: 0.94 });
+      drawBrandWordmark(ctx, wmX, stripMidY - wmH - Math.round(2 * scale), wmH, markMode, { alpha: 0.94 });
       ctx.fillStyle = theme.footerMuted;
-      ctx.font = `600 ${Math.round(18 * scale)}px ${fonts.body}`;
+      ctx.font = `600 ${Math.round(16 * scale)}px ${fonts.body}`;
       ctx.textAlign = alignRight ? 'right' : 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(
         ellipsizeCanvasText(ctx, linkText, brandAreaW),
         alignRight ? brandAreaX + brandAreaW : brandAreaX,
-        stripMidY + Math.round(6 * scale),
+        stripMidY + Math.round(4 * scale),
       );
+    } else if (linkText) {
+      // Compact <2% strip: render wordmark + club link inline on 1 row so nothing ever clips vertically
+      const sepGap = Math.round(10 * scale);
+      const linkPx = Math.min(Math.round(metrics.bottomStripH * 0.44), Math.round(16 * scale));
+      ctx.fillStyle = theme.footerMuted;
+      ctx.font = `600 ${linkPx}px ${fonts.body}`;
+      const availLinkW = Math.max(60, brandAreaW - wmW - sepGap);
+      const cleanLink = ellipsizeCanvasText(ctx, `·  ${linkText}`, availLinkW);
+      if (alignRight) {
+        const linkW = ctx.measureText(cleanLink).width;
+        const wmX = Math.max(brandAreaX, brandAreaX + brandAreaW - linkW - sepGap - wmW);
+        drawBrandWordmark(ctx, wmX, stripMidY - wmH / 2, wmH, markMode, { alpha: 0.94 });
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cleanLink, brandAreaX + brandAreaW, stripMidY);
+      } else {
+        drawBrandWordmark(ctx, brandAreaX, stripMidY - wmH / 2, wmH, markMode, { alpha: 0.94 });
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cleanLink, brandAreaX + wmW + sepGap, stripMidY);
+      }
     } else {
       const wmX = alignRight ? brandAreaX + brandAreaW - wmW : brandAreaX;
       drawBrandWordmark(ctx, wmX, stripMidY - wmH / 2, wmH, markMode, { alpha: 0.92 });

@@ -450,6 +450,26 @@ export async function drawBirthdayCard(
   const footerY = h - (modularLayout.footerMetrics.enabled ? modularLayout.footerMetrics.totalH + 10 : 48);
   const photoOpts = { zoom: options.zoom, focusX: options.focusX, focusY: options.focusY, cutout: options.cutout };
 
+  // When modular Top Header is enabled on editorial styles 01-07 (style !== 'crest-halo'),
+  // clip & map the style body cleanly into modularLayout.contentRect (skipping the built-in top masthead)
+  // so there is zero doubling of club logos/titles and zero collision with the Bottom Sponsors section.
+  const useModularBodyClip = style !== 'crest-halo' && resolvedConfig.header.enabled;
+  if (useModularBodyClip) {
+    ctx.fillStyle = palette.deep;
+    ctx.fillRect(0, 0, w, h);
+    const dst = modularLayout.contentRect;
+    const srcTop = isSt ? 150 : 126;
+    const srcH = Math.max(240, footerY - srcTop);
+    const fitK = Math.min(1, dst.h / srcH);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, dst.y, w, dst.h);
+    ctx.clip();
+    ctx.translate(w / 2, dst.y + Math.max(0, (dst.h - srcH * fitK) / 2));
+    ctx.scale(fitK, fitK);
+    ctx.translate(-w / 2, -srcTop);
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
   // 01 // UCL NIGHTS
   // ───────────────────────────────────────────────────────────────────────────
@@ -1182,6 +1202,10 @@ export async function drawBirthdayCard(
     ctx.fillText(roleLine, w / 2, footerY - 24, w - 160);
 
     drawFilmGrain(ctx, w, h, 0.05);
+  }
+
+  if (useModularBodyClip) {
+    ctx.restore();
   }
 
   const modularTheme = createGraphicTheme({

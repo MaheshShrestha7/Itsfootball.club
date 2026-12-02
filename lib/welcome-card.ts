@@ -528,6 +528,25 @@ export async function drawWelcomeCard(
   const badgeCorner = numStr ? `NO. ${numStr}` : (member.roleLabel || 'MEMBER').toUpperCase();
   const photoOpts = { zoom: options.zoom, focusX: options.focusX, focusY: options.focusY, cutout: options.cutout };
 
+  // When modular Top Header is enabled on editorial styles 01-07, clip & map the style body
+  // cleanly into modularLayout.contentRect (skipping the built-in top club bar) to prevent doubling.
+  const useModularBodyClip = resolvedConfig.header.enabled;
+  if (useModularBodyClip) {
+    ctx.fillStyle = palette.deep;
+    ctx.fillRect(0, 0, w, h);
+    const dst = modularLayout.contentRect;
+    const srcTop = isSt ? 150 : 126;
+    const srcH = Math.max(240, footerY - srcTop);
+    const fitK = Math.min(1, dst.h / srcH);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, dst.y, w, dst.h);
+    ctx.clip();
+    ctx.translate(w / 2, dst.y + Math.max(0, (dst.h - srcH * fitK) / 2));
+    ctx.scale(fitK, fitK);
+    ctx.translate(-w / 2, -srcTop);
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
   // 01 // SIGNING NIGHT
   // ───────────────────────────────────────────────────────────────────────────
@@ -1100,6 +1119,10 @@ export async function drawWelcomeCard(
 
     drawTieredSponsorFooter(ctx, w, footerY, 76, spBlock, spLabelH, spMaxTileW - 10, club.name, false);
     drawFilmGrain(ctx, w, h, 0.045);
+  }
+
+  if (useModularBodyClip) {
+    ctx.restore();
   }
 
   const modularTheme = createGraphicTheme({

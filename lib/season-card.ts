@@ -119,12 +119,17 @@ export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardForma
       const hasCup = Boolean(i.card.cup);
       const hasAward = Boolean(i.card.award);
 
-      // Compute balanced heights so everything fits inside rect cleanly
-      const cupH = hasCup ? (story ? 136 : 112) : 0;
-      const awardH = hasAward ? (i.card.awardSub ? 110 : 68) : 0;
-      const extraH = (hasCup ? cupH + 24 : 0) + (hasAward ? awardH + 16 : 0);
-      const availForGrid = Math.max(180, rect.h - extraH);
-      const th = Math.min(story ? 220 : 176, Math.floor((availForGrid - gap * (figRows - 1)) / figRows));
+      // Compute balanced heights so everything fits inside rect cleanly even at high bottom sponsor %
+      const baseCupH = hasCup ? (story ? 136 : 112) : 0;
+      const baseAwardH = hasAward ? (i.card.awardSub ? 110 : 68) : 0;
+      const baseExtraH = (hasCup ? baseCupH + 24 : 0) + (hasAward ? baseAwardH + 16 : 0);
+      const minGridH = figRows * 92 + (figRows - 1) * gap;
+      const fitScale = minGridH + baseExtraH > rect.h ? Math.max(0.55, rect.h / (minGridH + baseExtraH)) : 1;
+      const cupH = Math.round(baseCupH * fitScale);
+      const awardH = Math.round(baseAwardH * fitScale);
+      const extraH = (hasCup ? cupH + Math.round(24 * fitScale) : 0) + (hasAward ? awardH + Math.round(16 * fitScale) : 0);
+      const availForGrid = Math.max(80, rect.h - extraH);
+      const th = Math.max(56, Math.min(story ? 220 : 176, Math.floor((availForGrid - gap * (figRows - 1)) / figRows)));
       const tw = (rect.w - gap) / 2;
 
       const totalBlockH = figRows * th + (figRows - 1) * gap + extraH;

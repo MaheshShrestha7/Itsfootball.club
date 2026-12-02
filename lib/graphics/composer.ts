@@ -58,18 +58,48 @@ export function computeGraphicLayout(opts: {
   const { main: mainSponsors, footer: footerSponsors } = resolveMainAndFooterSponsors(allSponsors, opts.config);
   const hasQr = Boolean(opts.footer.qr?.canvas || opts.footer.qr?.dataUrl);
 
-  const headerMetrics = measureHeader(opts.header, mainSponsors, opts.config.header, W, H, scale);
-  const footerMetrics = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale);
-
+  const isSquare = Math.abs(W - H) < 40;
+  const isStory = H / W >= 1.65;
   const densityPad = Math.round(24 * scale * CONTENT_PAD_MULT[opts.config.content.density]);
-  const topY = headerMetrics.totalH + (headerMetrics.enabled ? densityPad : pad);
-  const bottomY = H - footerMetrics.totalH - (footerMetrics.enabled ? densityPad : pad);
+  const minContentH = Math.round((isSquare ? 300 : isStory ? 480 : 360) * scale);
+
+  let headerMetrics = measureHeader(opts.header, mainSponsors, opts.config.header, W, H, scale);
+  let footerMetrics = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale);
+
+  const topGap = headerMetrics.enabled ? densityPad : pad;
+  const bottomGap = footerMetrics.enabled ? densityPad : pad;
+  const maxCombinedHF = Math.max(0, H - topGap - bottomGap - minContentH);
+
+  // Negotiate vertical budget whenever header + footer + minContent exceeds canvas height
+  if (headerMetrics.totalH + footerMetrics.totalH > maxCombinedHF) {
+    if (headerMetrics.enabled && footerMetrics.enabled) {
+      // Allow header up to 42% of available H-F budget (or its natural height if smaller) so footer stays generous
+      const maxHeaderBudget = Math.max(
+        Math.round(140 * scale),
+        Math.min(headerMetrics.totalH, Math.round(maxCombinedHF * (isSquare ? 0.50 : 0.46))),
+      );
+      if (headerMetrics.totalH > maxHeaderBudget) {
+        headerMetrics = measureHeader(opts.header, mainSponsors, opts.config.header, W, H, scale, maxHeaderBudget);
+      }
+      const remainingForFooter = Math.max(0, maxCombinedHF - headerMetrics.totalH);
+      if (footerMetrics.totalH > remainingForFooter) {
+        footerMetrics = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale, remainingForFooter);
+      }
+    } else if (footerMetrics.enabled) {
+      footerMetrics = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale, maxCombinedHF);
+    } else if (headerMetrics.enabled) {
+      headerMetrics = measureHeader(opts.header, mainSponsors, opts.config.header, W, H, scale, maxCombinedHF);
+    }
+  }
+
+  const topY = headerMetrics.totalH + topGap;
+  const bottomY = H - footerMetrics.totalH - bottomGap;
 
   const contentRect: ContentRect = {
     x: pad,
     y: topY,
     w: W - pad * 2,
-    h: Math.max(120 * scale, bottomY - topY),
+    h: Math.max(0, bottomY - topY),
   };
 
   return {
@@ -185,8 +215,11 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
     loadedSponsors,
   );
 
-  // 2. Content Section (Body)
+  // 2. Content Section (Body) — strictly clipped to contentRect so it can never bleed into Header or Footer
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, layout.contentRect.y, layout.W, layout.contentRect.h);
+  ctx.clip();
   await opts.renderContent(ctx, layout.contentRect, {
     W: layout.W,
     H: layout.H,
