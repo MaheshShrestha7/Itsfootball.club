@@ -9,15 +9,16 @@ import { useClub } from '@/lib/club-context';
 import MatchReport from '@/components/MatchReport';
 import { PageSkeleton } from '@/components/Skeleton';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
-import { WRITEUP_LABELS, isWriteupKind, tournamentWriteup, writeupSourceFor, writeupTime } from '@/lib/tournament-writeups';
+import { WRITEUP_LABELS, isWriteupKind, tournamentWriteup, writeupPath, writeupSourceFor, writeupTime } from '@/lib/tournament-writeups';
+import { findByParam, tournamentPath } from '@/lib/slugs';
 
 export default function TournamentWriteupPage({ params }: { params: Promise<{ clubSlug: string; tournamentId: string; kind: string }> }) {
   const { clubSlug, tournamentId, kind } = use(params);
   const { clubs, selectClubBySlug, tournaments, tournamentParticipants, matches, matchEvents, getTournamentStandings, isHydrated } = useClub();
   const club = selectClubBySlug(clubSlug) || clubs[0];
-  const tournament = tournaments.find(t => t.id === tournamentId && t.club_id === club?.id);
+  const tournament = findByParam(tournaments.filter(t => t.club_id === club?.id), tournamentId);
   const { sponsors } = useTournamentSponsors(tournament?.id);
-  const back = `/${club?.slug || clubSlug}/tournaments/${tournamentId}`;
+  const back = tournament ? tournamentPath(club.slug, tournament) : `/${club?.slug || clubSlug}/tournaments/${tournamentId}`;
 
   const src = tournament && writeupSourceFor({ clubSlug: club.slug, tournament, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings, sponsors });
   const writeup = src && isWriteupKind(kind) ? tournamentWriteup(kind, src) : null;
@@ -38,7 +39,7 @@ export default function TournamentWriteupPage({ params }: { params: Promise<{ cl
             crestUrl={club.logo_url || undefined}
             tags={[WRITEUP_LABELS[writeup.kind], tournament.name]}
             publishedAt={writeupTime(writeup.kind, src.matches) || undefined}
-            shareUrl={`/${club.slug}/tournaments/${tournament.id}/news/${writeup.kind}`}
+            shareUrl={writeupPath(club.slug, tournament, writeup.kind)}
             factsTitle={writeup.kind === 'round-up' ? 'Tournament facts' : 'Facts'}
             facts={writeup.facts}
             source="Written from the results, goals and cards logged on the day."

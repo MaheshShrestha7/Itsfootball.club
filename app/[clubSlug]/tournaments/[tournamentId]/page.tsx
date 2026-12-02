@@ -118,7 +118,7 @@ export default function PublicTournamentDetailPage({
   const showName = (n: string) => (tournament.is_junior ? juniorPublicName(n) : n);
   const linkedEvent = tournament.event_id ? events.find(e => e.id === tournament.event_id) : undefined;
   const openTeamRow = teamId ? participants.find(p => p.id === teamId) : undefined;
-  const writeups = tournamentWriteups(club.slug, tournament.id, writeupSourceFor({
+  const writeups = tournamentWriteups(club.slug, tournament, writeupSourceFor({
     clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors,
   }));
 

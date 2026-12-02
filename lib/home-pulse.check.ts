@@ -22,7 +22,7 @@ const items = buildHomePulse({
     { id: 'c-event', name: 'Dashain Cup', slug: 'dashain-cup', logo_url: '/dc.png', created_at: '2026-11-28T11:00:00Z', config: { kind: 'event' } },
   ],
   tournaments: [
-    { id: 't1', club_id: 'c1', name: 'Autumn Cup', status: 'completed', created_at: '2026-11-20T00:00:00Z' },
+    { id: 't1', slug: 'autumn-cup', previous_slugs: [], club_id: 'c1', name: 'Autumn Cup', status: 'completed', created_at: '2026-11-20T00:00:00Z' },
     { id: 't2', club_id: 'c-event', name: 'Dashain Cup 2026', status: 'upcoming', created_at: '2026-11-27T10:00:00Z' },
   ],
   finals: [
@@ -33,7 +33,7 @@ const items = buildHomePulse({
     },
   ],
   events: [
-    { id: 'e1', club_id: 'c1', title: 'Presentation Night', created_at: '2026-11-26T10:00:00Z' },
+    { id: 'e1', slug: 'presentation-night', club_id: 'c1', title: 'Presentation Night', created_at: '2026-11-26T10:00:00Z' },
   ],
   news: [
     { id: 'n1', club_id: 'c1', title: 'Pre-season training dates', slug: 'pre-season', published_at: '2026-11-25T10:00:00Z' },
@@ -49,6 +49,9 @@ assert.equal(items[0].kind, 'winner');
 assert.equal(items[0].text, 'Marrickville Utd crowned Autumn Cup winners');
 assert.equal(items[0].clubLogo, '/hfc.png');
 assert.ok(!items.some(i => i.id === 'tournament-t1'));
+// Cups and events link to their readable address, not the id
+assert.equal(items[0].href, '/himalayan-fc/tournaments/autumn-cup');
+assert.equal(items.find(i => i.kind === 'event')?.href, '/himalayan-fc/events/presentation-night');
 
 // Event-only club's tournament links to /tournaments/{slug} and keeps its logo
 const dashain = items.find(i => i.id === 'tournament-t2');

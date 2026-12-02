@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { computeStandings } from './tournament-engine';
-import { tournamentWriteup, writeupKinds } from './tournament-writeups';
+import { tournamentWriteup, writeupKinds, writeupPath } from './tournament-writeups';
 import { tournamentStats } from './tournament-stats';
 import type { Match, MatchEvent, TournamentParticipant } from './supabase/types';
 
@@ -76,5 +76,9 @@ assert.equal(st.mostGoals, null); // the 3-0 is also the most goals in a game
 assert.deepEqual(st.unbeaten.sort(), ['Pokhara City', 'Sherpa FC']);
 assert.equal(st.fastest?.minute, 4);
 assert.equal(st.cleanSheets?.teams.join(), 'Sherpa FC');
+
+// Write-ups sit under the cup's readable address once it has one (id before the slug migration)
+assert.equal(writeupPath('ancc', { id: 't1', slug: 'dashain-cup-2026', previous_slugs: [] }, 'final'), '/ancc/tournaments/dashain-cup-2026/news/final');
+assert.equal(writeupPath('ancc', { id: 't1' }, 'final'), '/ancc/tournaments/t1/news/final');
 
 console.log('tournament-writeups ok');

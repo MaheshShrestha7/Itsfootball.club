@@ -40,7 +40,7 @@ export default function GalleryPage({ params }: { params: Promise<{ clubSlug: st
       ) : undefined}
     >
         {!album ? (
-          !isHydrated ? (
+          !isHydrated && albums.length === 0 && videos.length === 0 ? (
             <ListSkeleton rows={2} height={200} label="Loading the gallery" />
           ) : albums.length === 0 && videos.length === 0 ? (
             <EmptyState title="No photos or videos yet">Check back after the next matchday.</EmptyState>

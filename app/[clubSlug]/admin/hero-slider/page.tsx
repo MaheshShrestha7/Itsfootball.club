@@ -3,6 +3,7 @@
 import React, { useState, useEffect, use, useMemo } from 'react';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
+import { tournamentPath } from '@/lib/slugs';
 import { HeroSliderPinnedItem, HeroPinType, ClubEvent, Match, NewsArticle, Tournament } from '@/lib/supabase/types';
 import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
 import {
@@ -230,7 +231,7 @@ export default function AdminHeroSliderPage({
       badge: `TOURNAMENT${t.season ? ` • ${t.season}` : ''}`,
       image_url: t.banner_url || '',
       cta_label: 'Open tournament hub',
-      cta_link: `/${club.slug}/tournaments/${t.id}`,
+      cta_link: tournamentPath(club.slug, t),
       is_active: true,
       order: 1,
     };

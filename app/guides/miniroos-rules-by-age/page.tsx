@@ -12,7 +12,7 @@ const [SUBS_9, SUBS_7] = PLAYING_TIME_FORMAT_PAGES;
 
 export const metadata = pageMetadata({
   title: 'MiniRoos Rules by Age: Players, Subs, Match & Pitch Size',
-  description: 'Football Australia MiniRoos formats for U6 to U11: 4-a-side, 7-a-side and 9-a-side, subs, half lengths, pitch, ball and goal sizes, with official sources.',
+  description: 'Under 6–7 play 4v4, under 8–9 play 7v7, under 10–11 play 9v9. Subs, half lengths, pitch, ball and goal sizes for every MiniRoos age, with sources.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });

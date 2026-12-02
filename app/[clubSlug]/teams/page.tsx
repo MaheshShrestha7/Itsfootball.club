@@ -65,7 +65,7 @@ export default function TeamsPage({ params }: { params: Promise<{ clubSlug: stri
 
   return (
     <ClubSubPage club={club} title="Our teams" intro={`${club.name} has ${teams.length} ${teams.length === 1 ? 'team' : 'teams'}.`}>
-      {!isHydrated ? (
+      {!isHydrated && teams.length === 0 ? (
         <ListSkeleton rows={3} height={130} label="Loading teams" />
       ) : teams.length === 0 ? (
         <EmptyState title="No teams listed yet" />

@@ -9,8 +9,8 @@ const PATH = '/guides/how-to-start-a-football-club-in-australia';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'How to Start a Football Club in Australia (Step by Step)',
-  description: 'Step-by-step guide to starting a community soccer club in Australia: incorporation, association affiliation, council pitch hire and your club website.',
+  title: 'How to Start a Football Club in Australia: 6 Steps',
+  description: 'Start 3 to 6 months out: form a committee, incorporate, join your local association, book council grounds, open a bank account, then open registrations.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });

@@ -9,8 +9,8 @@ const PATH = '/guides/football-club-committee-roles-and-responsibilities';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'Football Club Committee Roles and Responsibilities',
-  description: 'Core committee positions and duties for community soccer clubs: President, Secretary, Treasurer, Registrar, and Member Protection Officer (MPIO).',
+  title: 'Football Club Committee Roles: Who Does What (Australia)',
+  description: 'What the President, Secretary, Treasurer, Registrar and Member Protection Officer do at a community soccer club, plus the other jobs and your legal duties.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });
