@@ -1,21 +1,28 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Share2, X } from 'lucide-react';
 import { drawEventFlyer } from '@/lib/event-flyer';
 import { useGroundSponsors } from '@/components/GroundSponsors';
+import { GraphicSectionControls, useGraphicSectionConfig } from '@/components/graphics';
+import { legacySponsorsToGraphic, type GraphicSectionConfig } from '@/lib/graphics';
 import type { Club, ClubEvent } from '@/lib/supabase/types';
 import SocialPostButton, { type SocialPostProps } from './SocialPostButton';
 
 /** The event's own flyer when it has one, else a Post-size flyer drawn from the event */
-async function eventImage(event: ClubEvent, club: Pick<Club, 'name' | 'logo_url' | 'primary_color'>, sponsors: { src?: string; name: string }[]): Promise<Blob> {
+async function eventImage(
+  event: ClubEvent,
+  club: Pick<Club, 'name' | 'logo_url' | 'primary_color'>,
+  sponsors: { src?: string; name: string }[],
+  sectionConfig?: GraphicSectionConfig,
+): Promise<Blob> {
   if (event.flyer_url) {
     try {
       const res = await fetch(event.flyer_url, { mode: 'cors' });
       if (res.ok) return await res.blob();
     } catch { /* storage without CORS: draw one instead */ }
   }
-  return drawEventFlyer(event, club, { size: 'post', sponsors });
+  return drawEventFlyer(event, club, { size: 'post', sponsors, sectionConfig });
 }
 
 // "Share from my phone" for an event post in Admin > Social media: the flyer, the caption to edit and
@@ -38,6 +45,16 @@ export default function EventShareButton({ event, club, caption, onCaption, onSh
   const sponsorKey = JSON.stringify((sponsors || []).map(s => [s.logo_url || '', s.name]));
   const fileName = `${event.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event'}.${event.flyer_url ? 'jpg' : 'png'}`;
 
+  const { config: sectionConfig, setConfig: setSectionConfig, resetConfig: resetSectionConfig } = useGraphicSectionConfig(`event-share-${club.id}`, {
+    header: { logoFrame: 'tile', surface: 'tinted-band', showDivider: false, mainSponsorStyle: 'logo-and-name' },
+    footer: { sponsorsHeading: 'THIS EVENT IS SUPPORTED BY', sponsorStyle: 'logo-tile', showQr: false, surface: 'solid-bar' },
+  });
+
+  const graphicSponsors = useMemo(
+    () => legacySponsorsToGraphic((sponsors || []).map(s => ({ src: s.logo_url || undefined, name: s.name }))),
+    [sponsors],
+  );
+
   useEffect(() => {
     if (!open || sponsors === null) return; // waits for the sponsor list
     let url = '';
@@ -45,11 +62,11 @@ export default function EventShareButton({ event, club, caption, onCaption, onSh
     setError(null);
     setImage(null);
     const list = (JSON.parse(sponsorKey) as [string, string][]).map(([src, name]) => ({ src: src || undefined, name }));
-    eventImage(event, club, list)
+    eventImage(event, club, list, sectionConfig)
       .then(blob => { if (stale) return; url = URL.createObjectURL(blob); setImage({ blob, url }); })
       .catch(e => !stale && setError((e as Error).message));
     return () => { stale = true; if (url) URL.revokeObjectURL(url); };
-  }, [open, event, club, sponsorKey, sponsors]);
+  }, [open, event, club, sponsorKey, sponsors, sectionConfig]);
 
   const copyCaption = async () => {
     try {
@@ -97,6 +114,24 @@ export default function EventShareButton({ event, club, caption, onCaption, onSh
             : image ? <img src={image.url} alt={`Flyer: ${event.title}`} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             : <p className="text-note" role="status">Getting the flyer ready…</p>}
         </div>
+        {!event.flyer_url && (
+          <div style={{ marginTop: '0.75rem' }}>
+            <GraphicSectionControls
+              config={sectionConfig}
+              onChange={setSectionConfig}
+              onReset={resetSectionConfig}
+              sponsors={graphicSponsors}
+              clubColors={{
+                primary: club.primary_color,
+                secondary: (club as { secondary_color?: string | null }).secondary_color,
+                accent: (club as { accent_color?: string | null }).accent_color,
+              }}
+              collapsible
+              defaultOpen={false}
+              defaultTab="top"
+            />
+          </div>
+        )}
         <div style={{ marginTop: '0.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
             <label htmlFor={`event-caption-${event.id}`} style={{ fontSize: '0.85rem', fontWeight: 700 }}>Caption</label>

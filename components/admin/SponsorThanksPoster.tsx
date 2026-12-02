@@ -100,7 +100,7 @@ export default function SponsorThanksPoster({ club, onClose }: {
       <PosterHeader
         clubName={club.name}
         clubLogoUrl={club.logo_url}
-        accent={accent}
+        accent={posterAccent}
         title="Thank you to our sponsors"
         subtitle="Please support the local businesses who support our club."
         mainSponsors={mainSponsors}
@@ -130,7 +130,7 @@ export default function SponsorThanksPoster({ club, onClose }: {
 
       {/* 3. Bottom Section (Become a Sponsor QR + itsfootball.club branding) */}
       <PosterFooter
-        accent={accent}
+        accent={posterAccent}
         clubLink={shareLink(club)}
         config={sectionConfig.footer}
         qrSlot={

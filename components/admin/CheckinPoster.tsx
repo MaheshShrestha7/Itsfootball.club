@@ -92,7 +92,7 @@ export default function CheckinPoster({ club, title, details, checkinUrl, eventI
       <PosterHeader
         clubName={club.name}
         clubLogoUrl={club.logo_url}
-        accent={accent}
+        accent={posterAccent}
         tag="Check In Here"
         title={title}
         subtitle={details}
@@ -121,7 +121,7 @@ export default function CheckinPoster({ club, title, details, checkinUrl, eventI
       {/* 3. Bottom Section (Tiered Sponsors + itsfootball.club branding) */}
       <PosterFooter
         sponsors={footerSponsors}
-        accent={accent}
+        accent={posterAccent}
         config={sectionConfig.footer}
       />
     </PrintablePoster>

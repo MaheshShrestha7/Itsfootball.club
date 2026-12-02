@@ -56,7 +56,10 @@ export async function drawTeamCard(
     sectionConfig,
   );
 
-  const theme = createGraphicTheme({ mode: 'dark', primary: c, accent: c });
+  const primaryCol = config.colors.primary || c;
+  const secondaryCol = config.colors.secondary || '#070B12';
+  const accentCol = config.colors.accent || primaryCol;
+  const theme = createGraphicTheme({ mode: 'dark', primary: primaryCol, secondary: secondaryCol, accent: accentCol });
 
   await composeGraphic({
     canvas,
@@ -77,14 +80,14 @@ export async function drawTeamCard(
       clubName: host.name,
     },
     backdrop: (ctx, W, H) => {
-      ctx.fillStyle = '#070B12';
+      ctx.fillStyle = secondaryCol;
       ctx.fillRect(0, 0, W, H);
       const g = ctx.createRadialGradient(W / 2, 280, 40, W / 2, 280, 760);
-      g.addColorStop(0, `${c}55`);
-      g.addColorStop(1, '#070B1200');
+      g.addColorStop(0, `${primaryCol}55`);
+      g.addColorStop(1, `${secondaryCol}00`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = c;
+      ctx.fillStyle = accentCol;
       ctx.fillRect(0, 0, W, 12);
     },
     renderContent: (ctx, rect, { W, fonts }) => {
