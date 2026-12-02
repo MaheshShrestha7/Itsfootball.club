@@ -202,38 +202,46 @@ export async function drawFixturesPoster(
       ctx.textBaseline = 'middle';
 
       const places = posterPlaces(list.map(g => g.match));
-      const venueH = places.shared ? by(66, 54) : 0;
+      const n = Math.max(1, list.length);
+      const baseVenueH = places.shared ? by(66, 54) : 0;
+      const baseRowGap = by(18, 12);
+      const fullH = by(210, 162);
+      const venueH = places.shared ? Math.min(baseVenueH, Math.max(32, Math.round(rect.h * 0.1))) : 0;
       const listTop = rect.y;
       const listBottom = rect.y + rect.h - venueH;
-      const n = Math.max(1, list.length);
-      const rowGap = by(18, 12);
-      const fullH = by(210, 162);
-      const rowH = Math.min(fullH, (listBottom - listTop - rowGap * (n - 1)) / n);
-      const k = Math.max(0.75, rowH / fullH);
+      const rowGap = Math.max(6, Math.min(baseRowGap, Math.round(((listBottom - listTop) / n) * 0.12)));
+      const rowH = Math.max(32, Math.min(fullH, (listBottom - listTop - rowGap * (n - 1)) / n));
+      const k = Math.min(1, Math.max(0.28, rowH / fullH));
       let y = listTop + Math.max(0, (listBottom - listTop - (rowH * n + rowGap * (n - 1))) / 2);
   list.forEach(({ match: m, hideScore }, i) => {
-    roundRect(ctx, M, y, W - M * 2, rowH, 28 * k);
+    roundRect(ctx, M, y, W - M * 2, rowH, Math.max(10, 28 * k));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.lineWidth = 2;
     ctx.stroke();
-    const midY = y + rowH * 0.38;
-    const crestS = Math.min(110, rowH * 0.46);
-    drawContain(ctx, crests[i][0], M + 28 + crestS / 2, midY, crestS);
-    drawContain(ctx, crests[i][1], W - M - 28 - crestS / 2, midY, crestS);
+    const midY = y + rowH * 0.36;
+    const crestS = Math.min(110, rowH * 0.44);
+    drawContain(ctx, crests[i][0], M + 24 + crestS / 2, midY, crestS);
+    drawContain(ctx, crests[i][1], W - M - 24 - crestS / 2, midY, crestS);
+    const done = m.status === 'completed';
     const vsR = Math.min(44, rowH * 0.2);
-    const nameMax = (W - M * 2) / 2 - crestS - 28 - vsR - 40;
+    const sh = Math.min(72 * k, rowH * 0.5);
+    const sw = Math.min(150 * k, Math.max(sh * 1.9, 76));
+    const centerHalfW = done && !hideScore ? sw / 2 : vsR;
+    const nameMax = Math.max(48, (W - M * 2) / 2 - crestS - 24 - centerHalfW - 32);
     // The club's own side always on the left, home or away (as the club's posters read), the score in the same order
     const home = m.is_club_home ?? true;
     const sides: [string, number, CanvasTextAlign, boolean][] = [
-      [(home ? m.home_team_name : m.away_team_name) || '', M + 28 + crestS + 20, 'left', true],
-      [(home ? m.away_team_name : m.home_team_name) || '', W - M - 28 - crestS - 20, 'right', false],
+      [(home ? m.home_team_name : m.away_team_name) || '', M + 24 + crestS + 16, 'left', true],
+      [(home ? m.away_team_name : m.home_team_name) || '', W - M - 24 - crestS - 16, 'right', false],
     ];
+    const maxNamePx = Math.max(13, Math.min(Math.round(38 * k), Math.round(rowH * 0.28)));
+    const minNamePx = Math.max(11, Math.min(18, Math.round(rowH * 0.17)));
+    const maxLinesAllowed = rowH < 72 ? 1 : 2;
     for (const [name, x, align, us] of sides) {
       ctx.textAlign = align;
       ctx.fillStyle = us ? INK : 'rgba(248, 250, 252, 0.86)';
-      // The whole name, never cut: one line, else two, at the largest size that fits (three lines at the smallest)
       const weight = us ? 800 : 700;
       const words = name.split(/\s+/).filter(Boolean);
       const wrap = () => words.reduce<string[]>((lines, w) => {
@@ -242,58 +250,56 @@ export async function drawFixturesPoster(
         else lines.push(w);
         return lines;
       }, []);
-      let size = Math.round(38 * k);
+      let size = maxNamePx;
       let lines: string[] = [];
-      for (; size >= 18; size -= 2) {
+      for (; size >= minNamePx; size -= 2) {
         ctx.font = `${weight} ${size}px ${heading}`;
         lines = wrap();
-        if (lines.length <= 2 && lines.every(l => ctx.measureText(l).width <= nameMax)) break;
+        if (lines.length <= maxLinesAllowed && lines.every(l => ctx.measureText(l).width <= nameMax)) break;
       }
-      if (size < 18) {
-        size = 18;
+      if (size < minNamePx) {
+        size = minNamePx;
         ctx.font = `${weight} ${size}px ${heading}`;
-        lines = wrap().slice(0, 3);
+        lines = wrap().slice(0, maxLinesAllowed);
       }
-      // A single word too long even at the smallest size is the only thing still shortened
-      lines.forEach((line, n) => ctx.fillText(ellipsize(ctx, line, nameMax), x, midY + (n - (lines.length - 1) / 2) * size * 1.1));
+      lines.forEach((line, ln) => ctx.fillText(ellipsize(ctx, line, nameMax), x, midY + (ln - (lines.length - 1) / 2) * size * 1.08));
     }
     ctx.textAlign = 'center';
-    const done = m.status === 'completed';
     if (done && !hideScore) {
-      const sw = 150 * k;
-      const sh = 72 * k;
       roundRect(ctx, W / 2 - sw / 2, midY - sh / 2, sw, sh, sh / 2);
       ctx.fillStyle = INK;
       ctx.fill();
       ctx.fillStyle = BASE;
-      ctx.font = `900 ${Math.round(44 * k)}px ${heading}`;
+      ctx.font = `900 ${Math.max(14, Math.round(sh * 0.62))}px ${heading}`;
       const [ourGoals, theirGoals] = home ? [m.home_score, m.away_score] : [m.away_score, m.home_score];
-      ctx.fillText(`${ourGoals ?? 0} – ${theirGoals ?? 0}`, W / 2, midY + 2);
+      ctx.fillText(`${ourGoals ?? 0} – ${theirGoals ?? 0}`, W / 2, midY + 1);
     } else {
       ctx.beginPath();
       ctx.arc(W / 2, midY, vsR, 0, Math.PI * 2);
       ctx.fillStyle = rgba(primary, 0.35);
       ctx.fill();
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = Math.max(1.5, 3 * k);
       ctx.stroke();
       ctx.fillStyle = INK;
-      ctx.font = `900 ${Math.round(vsR * 0.8)}px ${heading}`;
+      ctx.font = `900 ${Math.max(10, Math.round(vsR * 0.8))}px ${heading}`;
       ctx.fillText(done ? 'FT' : 'VS', W / 2, midY + 1);
     }
     const { day, time } = kickoff(m);
     const state = done ? 'FULL TIME' : m.status === 'postponed' ? 'POSTPONED' : m.status === 'cancelled' ? 'CANCELLED' : time;
     const meta = [day, state, places.rows[i]].filter(Boolean).join('  ·  ').toUpperCase();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = Math.max(1, Math.round(2 * k));
     ctx.beginPath();
-    ctx.moveTo(M + 28, y + rowH * 0.7);
-    ctx.lineTo(W - M - 28, y + rowH * 0.7);
+    ctx.moveTo(M + 24, y + rowH * 0.68);
+    ctx.lineTo(W - M - 24, y + rowH * 0.68);
     ctx.stroke();
     ctx.fillStyle = MUTED;
-    spaced(ctx, 2);
-    fit(ctx, meta, 700, Math.round(25 * k), W - M * 2 - 60, body, 18);
-    ctx.fillText(ellipsize(ctx, meta, W - M * 2 - 60), W / 2, y + rowH * 0.85);
+    spaced(ctx, Math.max(0.5, 2 * k));
+    const metaMaxPx = Math.max(11, Math.min(Math.round(25 * k), Math.round(rowH * 0.2)));
+    const metaMinPx = Math.max(10, Math.min(18, Math.round(rowH * 0.14)));
+    fit(ctx, meta, 700, metaMaxPx, W - M * 2 - 56, body, metaMinPx);
+    ctx.fillText(ellipsize(ctx, meta, W - M * 2 - 56), W / 2, y + rowH * 0.84);
     spaced(ctx, 0);
     y += rowH + rowGap;
   });

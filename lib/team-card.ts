@@ -92,24 +92,55 @@ export async function drawTeamCard(
     },
     renderContent: (ctx, rect, { W, fonts }) => {
       const topScorers = s.scorers.slice(0, 3);
-      const crestSize = Math.min(220, Math.round(rect.h * 0.28));
-      let y = rect.y + Math.round(rect.h * 0.04);
+      const hasFinish = Boolean(s.finish);
+      const naturalH =
+        200 + // crest
+        32 + // gap
+        72 + // name
+        16 + // gap
+        (hasFinish ? 56 : 0) +
+        144 + // stat boxes
+        (topScorers.length ? 28 + 26 + topScorers.length * 42 : 12);
+      const k = Math.min(1, Math.max(0.42, (rect.h - 12) / naturalH));
+
+      const crestSize = Math.round(200 * k);
+      const gap1 = Math.max(8, Math.round(32 * k));
+      const nameMaxPx = Math.max(26, Math.round(72 * k));
+      const nameMinPx = Math.max(18, Math.round(34 * k));
+      const gap2 = Math.max(6, Math.round(16 * k));
+      const finishPx = Math.max(18, Math.round(42 * k));
+      const finishStep = hasFinish ? Math.round(56 * k) : 0;
+      const boxH = Math.max(54, Math.min(154, Math.round(144 * k)));
+      const scorersGap = Math.max(10, Math.round(28 * k));
+      const scorersHeadPx = Math.max(13, Math.round(24 * k));
+      const scorerRowPx = Math.max(16, Math.round(32 * k));
+      const scorerRowStep = Math.max(20, Math.round(42 * k));
+
+      const actualH =
+        crestSize +
+        gap1 +
+        nameMaxPx +
+        gap2 +
+        finishStep +
+        boxH +
+        (topScorers.length ? scorersGap + Math.round(26 * k) + topScorers.length * scorerRowStep : 0);
+      let y = rect.y + Math.max(4, Math.round((rect.h - actualH) / 2));
 
       drawImageContain(ctx, teamImg, W / 2, y + crestSize / 2, crestSize);
-      y += crestSize + 36;
+      y += crestSize + gap1;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#F8FAFC';
-      const nameSz = fitCanvasText(ctx, team.name.toUpperCase(), 900, 72, rect.w - 40, fonts.heading, 34);
-      ctx.fillText(ellipsizeCanvasText(ctx, team.name.toUpperCase(), rect.w - 40), W / 2, y + nameSz * 0.8);
-      y += nameSz + 18;
+      const nameSz = fitCanvasText(ctx, team.name.toUpperCase(), 900, nameMaxPx, rect.w - 40, fonts.heading, nameMinPx);
+      ctx.fillText(ellipsizeCanvasText(ctx, team.name.toUpperCase(), rect.w - 40), W / 2, y + nameSz * 0.82);
+      y += nameSz + gap2;
 
-      if (s.finish) {
-        ctx.font = `800 44px ${fonts.heading}`;
+      if (hasFinish && s.finish) {
         ctx.fillStyle = c;
-        ctx.fillText(s.finish, W / 2, y + 36);
-        y += 62;
+        const finSz = fitCanvasText(ctx, s.finish, 800, finishPx, rect.w - 40, fonts.heading, Math.max(15, Math.round(finishPx * 0.65)));
+        ctx.fillText(ellipsizeCanvasText(ctx, s.finish, rect.w - 40), W / 2, y + finSz * 0.85);
+        y += finishStep;
       }
 
       // Played / Won / Drawn / Lost / GF / GA
@@ -121,31 +152,32 @@ export async function drawTeamCard(
         ['GF', `${s.goalsFor}`],
         ['GA', `${s.goalsAgainst}`],
       ];
-      const boxH = Math.min(154, Math.round((rect.y + rect.h - y - (topScorers.length ? 160 : 20)) * 0.85));
       const cell = rect.w / stats.length;
-      stats.forEach(([k, v], i) => {
+      const boxRadius = Math.max(10, Math.round(20 * k));
+      stats.forEach(([label, v], i) => {
         const cx = rect.x + cell * i + cell / 2;
-        drawRoundRect(ctx, rect.x + cell * i + 6, y, cell - 12, boxH, 20);
+        drawRoundRect(ctx, rect.x + cell * i + 6, y, cell - 12, boxH, boxRadius);
         ctx.fillStyle = 'rgba(248,250,252,0.06)';
         ctx.fill();
         ctx.fillStyle = '#F8FAFC';
-        ctx.font = `900 ${Math.min(64, Math.round(boxH * 0.44))}px ${fonts.heading}`;
+        ctx.font = `900 ${Math.max(18, Math.min(64, Math.round(boxH * 0.44)))}px ${fonts.heading}`;
         ctx.fillText(v, cx, y + boxH * 0.56);
         ctx.fillStyle = 'rgba(248,250,252,0.48)';
-        ctx.font = `700 ${Math.min(26, Math.round(boxH * 0.19))}px ${fonts.body}`;
-        ctx.fillText(k, cx, y + boxH * 0.84);
+        ctx.font = `700 ${Math.max(11, Math.min(26, Math.round(boxH * 0.2)))}px ${fonts.body}`;
+        ctx.fillText(label, cx, y + boxH * 0.84);
       });
-      y += boxH + 34;
+      y += boxH + scorersGap;
 
-      if (topScorers.length && y + 80 <= rect.y + rect.h) {
+      if (topScorers.length && y + scorersHeadPx + scorerRowStep <= rect.y + rect.h) {
         ctx.fillStyle = 'rgba(248,250,252,0.45)';
-        ctx.font = `800 24px ${fonts.body}`;
-        ctx.fillText('GOALS', W / 2, y + 18);
+        ctx.font = `800 ${scorersHeadPx}px ${fonts.body}`;
+        ctx.fillText('GOALS', W / 2, y + scorersHeadPx * 0.8);
         ctx.fillStyle = '#F8FAFC';
-        ctx.font = `700 34px ${fonts.body}`;
+        ctx.font = `700 ${scorerRowPx}px ${fonts.body}`;
+        const listStart = y + Math.round(scorersHeadPx * 1.15) + scorerRowPx * 0.9;
         topScorers.forEach((p, idx) => {
-          const sy = y + 62 + idx * 44;
-          if (sy <= rect.y + rect.h) {
+          const sy = listStart + idx * scorerRowStep;
+          if (sy <= rect.y + rect.h - 4) {
             ctx.fillText(ellipsizeCanvasText(ctx, `${showName(p.name)}  ${p.goals}`, rect.w - 40), W / 2, sy);
           }
         });

@@ -327,7 +327,7 @@ function wrapTwo(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   ctx.font = `${weight} ${size}px ${family}`;
   if (ctx.measureText(text).width <= maxWidth || !text.includes(' ')) {
     fit(ctx, text, weight, size, maxWidth, family);
-    ctx.fillText(text, x, y);
+    ctx.fillText(ellipsize(ctx, text, maxWidth), x, y);
     return;
   }
   const words = text.split(' ');
@@ -342,8 +342,8 @@ function wrapTwo(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   const lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
   const s = Math.min(...lines.map(l => fit(ctx, l, weight, Math.round(size * 0.86), maxWidth, family)));
   ctx.font = `${weight} ${s}px ${family}`;
-  ctx.fillText(lines[0], x, y - s * 0.55);
-  ctx.fillText(lines[1], x, y + s * 0.55);
+  ctx.fillText(ellipsize(ctx, lines[0], maxWidth), x, y - s * 0.55);
+  ctx.fillText(ellipsize(ctx, lines[1], maxWidth), x, y + s * 0.55);
 }
 
 export function drawContain(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, cx: number, cy: number, box: number) {
@@ -711,7 +711,10 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, W, H);
   }
-  if (motmPhoto && !cutout) {
+  // Modular 3-section setup flag (computed early so MOTM photo/cutout scales & clips inside ContentRect)
+  const useModular = Boolean(opts.sectionConfig || opts.graphicSponsors || opts.qr);
+  const drawMotmCover = () => {
+    if (!motmPhoto || cutout) return;
     drawCover(ctx, motmPhoto, 0, 0, W, motmPhotoH, opts.motm?.focusY ?? 0.3, opts.motm?.zoom, opts.motm?.focusX);
     const fade = ctx.createLinearGradient(0, 0, 0, motmPhotoH);
     fade.addColorStop(0, 'rgba(7, 11, 18, 0.75)');
@@ -722,29 +725,9 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     ctx.fillRect(0, 0, W, motmPhotoH);
     ctx.fillStyle = BASE;
     ctx.fillRect(0, motmPhotoH - 1, W, H - motmPhotoH + 1);
-  }
-  const glow = ctx.createRadialGradient(W * 0.3, -H * 0.05, 0, W * 0.3, -H * 0.05, H * 0.75);
-  glow.addColorStop(0, rgba(primary, overPhoto ? 0.55 : 0.75));
-  glow.addColorStop(0.45, rgba(primary, overPhoto ? 0.14 : 0.22));
-  glow.addColorStop(1, rgba(primary, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-  const low = ctx.createRadialGradient(W, H, 0, W, H, H * 0.55);
-  low.addColorStop(0, rgba(secondary === primary ? primary : secondary, 0.22));
-  low.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = low;
-  ctx.fillRect(0, 0, W, H);
-  if (!overPhoto) {
-    paintPattern(ctx, W, H, primary, look);
-    if (clubCrest) {
-      ctx.save();
-      ctx.globalAlpha = 0.07;
-      ctx.filter = 'grayscale(1) brightness(1.8)';
-      drawContain(ctx, clubCrest, W / 2, H * 0.56, story ? 1100 : 900);
-      ctx.restore();
-    }
-  }
-  if (motmPhoto && cutout) {
+  };
+  const drawMotmCutout = () => {
+    if (!motmPhoto || !cutout) return;
     // The cut-out player, standing on the headline with a glow of the club colour behind them,
     // fading out at the bottom so the headline reads over their kit
     const top = by(330, 170, 130);
@@ -780,7 +763,30 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
       ctx.drawImage(player, (W - pw) / 2 + dx, bottom + dy - ph);
       ctx.restore();
     }
+  };
+  if (!useModular) drawMotmCover();
+  const glow = ctx.createRadialGradient(W * 0.3, -H * 0.05, 0, W * 0.3, -H * 0.05, H * 0.75);
+  glow.addColorStop(0, rgba(primary, overPhoto ? 0.55 : 0.75));
+  glow.addColorStop(0.45, rgba(primary, overPhoto ? 0.14 : 0.22));
+  glow.addColorStop(1, rgba(primary, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  const low = ctx.createRadialGradient(W, H, 0, W, H, H * 0.55);
+  low.addColorStop(0, rgba(secondary === primary ? primary : secondary, 0.22));
+  low.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = low;
+  ctx.fillRect(0, 0, W, H);
+  if (!overPhoto) {
+    paintPattern(ctx, W, H, primary, look);
+    if (clubCrest) {
+      ctx.save();
+      ctx.globalAlpha = 0.07;
+      ctx.filter = 'grayscale(1) brightness(1.8)';
+      drawContain(ctx, clubCrest, W / 2, H * 0.56, story ? 1100 : 900);
+      ctx.restore();
+    }
   }
+  if (!useModular) drawMotmCutout();
   // What the frosted panels blur, when there's a photo
   let backdrop: HTMLCanvasElement | undefined;
   if (overPhoto) {
@@ -794,8 +800,6 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
   ctx.textBaseline = 'middle';
   const M = 72; // side margin
 
-  // Modular 3-section setup (used whenever sectionConfig or graphicSponsors/qr is provided)
-  const useModular = Boolean(opts.sectionConfig || opts.graphicSponsors || opts.qr);
   const allGraphicSponsors: GraphicSponsor[] = opts.graphicSponsors
     ?? [
       ...(opts.motmSponsor ? [{ id: 'motm-sponsor', name: opts.motmSponsor.name, logoUrl: opts.motmSponsor.src, tier: 'platinum' as const, placement: 'main' as const }] : []),
@@ -940,6 +944,8 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     ctx.translate(W / 2, offsetY);
     ctx.scale(fitK, fitK);
     ctx.translate(-W / 2, -srcTop);
+    drawMotmCover();
+    drawMotmCutout();
   }
 
   const scored = kind === 'score' && !opts.hideScore && ['completed', 'live', 'halftime'].includes(match.status);
@@ -1001,7 +1007,7 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     // On the list the subs simply carry on down it, after the starters; on the pitch they get a panel of their own
     const subs = kind === 'lineup-list' ? [] : (opts.subs || []).filter(s => s.name.trim());
     const listSubs = kind === 'lineup-list' ? (opts.subs || []).filter(s => s.name.trim()) : [];
-    const sponsorImgs = await loadSponsors(opts.sponsors, MAX_SPONSORS);
+    const sponsorImgs = modularLayout ? [] : await loadSponsors(opts.sponsors, MAX_SPONSORS);
     // Smaller tiles as the rows add up, so the pitch or list keeps its room
     const sponsorLabelH = by(40, 34, 34);
     const sponsorsLaid = sponsorBlock(sponsorImgs, sponsorLabelH, by(144, 102, 102), by(368, 266, 266));
@@ -1345,7 +1351,8 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
     if (motmSponsor) {
       // "SUPPORTED BY" and the sponsor's logo on a white tile, in one glass pill under the result
       const pillH = by(84, 66, 64);
-      const pillY = by(1600, 1236, 984) - pillH / 2;
+      const maxPillY = H - by(275, 105, 72) - pillH - 8;
+      const pillY = Math.min(by(1600, 1236, 984) - pillH / 2, maxPillY);
       const tileH = pillH - 20;
       const tileW = by(250, 210, 200);
       ctx.font = `700 ${by(22, 19, 19)}px ${body}`;
@@ -1371,8 +1378,8 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
   } else {
     const [homeCrest, awayCrest] = await Promise.all([crest(match.home_team_logo), crest(match.away_team_logo)]);
     // The club's sponsors (its own match graphics): a glass strip above the watermark. Not on the
-    // square card, nor with a Player of the Match row, which leave no room for it
-    const clubSponsors = square || (scored && opts.motm?.name) ? [] : await loadSponsors(opts.sponsors, MAX_SPONSORS);
+    // square card, nor with a Player of the Match row, nor when the modular footer already renders sponsors
+    const clubSponsors = modularLayout || square || (scored && opts.motm?.name) ? [] : await loadSponsors(opts.sponsors, MAX_SPONSORS);
     const stripLabelH = by(36, 32, 0);
     const stripLaid = sponsorBlock(clubSponsors, stripLabelH, by(114, 92, 0), by(328, 252, 0));
     const stripH = clubSponsors.length ? by(22, 18, 0) + stripLaid.height + by(18, 14, 0) : 0;

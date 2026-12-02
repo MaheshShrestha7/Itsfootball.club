@@ -188,29 +188,60 @@ export async function drawEventFlyer(
         });
       }
 
-      let top = rect.y + Math.round(12 * u);
-      const rowGap = Math.round((post ? 24 : 42) * u);
+      const baseRowGap = (post ? 24 : 42) * u;
+      const baseRowsH = rows.reduce(
+        (acc, r, idx) =>
+          acc +
+          34 * k * u +
+          48 * k * u +
+          10 * u +
+          (r.note ? 26 * k * u + 10 * u : 0) +
+          (idx < rows.length - 1 ? baseRowGap : 0),
+        12 * u,
+      );
+      const s = baseRowsH > rect.h - 12 * u ? Math.max(0.55, (rect.h - 12 * u) / baseRowsH) : 1;
+      const ks = k * s;
+
+      let top = rect.y + Math.round(12 * u * s);
+      const rowGap = Math.round(baseRowGap * s);
 
       for (const row of rows) {
-        if (top + 80 * u > rect.y + rect.h) break;
+        const estRowH = Math.round(34 * ks * u) + Math.round(48 * ks * u) + Math.round(10 * u * s) + (row.note ? Math.round(26 * ks * u) + Math.round(10 * u * s) : 0);
+        if (top + estRowH > rect.y + rect.h + 4) break;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = MUTED;
-        ctx.font = `800 ${Math.round(24 * k * u)}px ${fonts.body}`;
-        setTracking(ctx, 5 * u);
+        ctx.font = `800 ${Math.max(12, Math.round(24 * ks * u))}px ${fonts.body}`;
+        setTracking(ctx, 5 * u * s);
         ctx.fillText(row.label.toUpperCase(), rect.x, top);
         setTracking(ctx, 0);
 
         ctx.fillStyle = INK;
-        const valSize = fitCanvasText(ctx, row.value, 800, Math.round(48 * k * u), rect.w, fonts.heading, Math.round(26 * u));
-        ctx.fillText(ellipsizeCanvasText(ctx, row.value, rect.w), rect.x, top + Math.round(34 * k * u));
-        top += Math.round(34 * k * u) + valSize + Math.round(10 * u);
+        const valSize = fitCanvasText(
+          ctx,
+          row.value,
+          800,
+          Math.max(18, Math.round(48 * ks * u)),
+          rect.w,
+          fonts.heading,
+          Math.max(14, Math.round(26 * u * s)),
+        );
+        ctx.fillText(ellipsizeCanvasText(ctx, row.value, rect.w), rect.x, top + Math.round(34 * ks * u));
+        top += Math.round(34 * ks * u) + valSize + Math.round(10 * u * s);
 
-        if (row.note) {
+        if (row.note && top + Math.round(20 * ks * u) <= rect.y + rect.h) {
           ctx.fillStyle = MUTED;
-          const noteSize = fitCanvasText(ctx, row.note, 500, Math.round(26 * k * u), rect.w, fonts.body, Math.round(16 * u));
+          const noteSize = fitCanvasText(
+            ctx,
+            row.note,
+            500,
+            Math.max(12, Math.round(26 * ks * u)),
+            rect.w,
+            fonts.body,
+            Math.max(11, Math.round(16 * u * s)),
+          );
           ctx.fillText(ellipsizeCanvasText(ctx, row.note, rect.w), rect.x, top);
-          top += noteSize + Math.round(10 * u);
+          top += noteSize + Math.round(10 * u * s);
         }
         top += rowGap;
       }
@@ -218,28 +249,28 @@ export async function drawEventFlyer(
       // Event description inside remaining ContentRect space
       const about = (event.description || '').replace(/\s+/g, ' ').trim();
       const remainingH = rect.y + rect.h - top;
-      if (about && remainingH > 90 * u) {
+      const descPad = Math.round(24 * u * s);
+      const descFontSize = Math.max(15, Math.round(32 * ks * u));
+      const descLineH = Math.round(descFontSize * 1.45);
+      if (about && remainingH >= descPad * 2 + descLineH) {
         // Subtle editorial card for description
-        const pad = Math.round(28 * u);
-        const fontSize = Math.round(32 * k * u);
-        const lineH = Math.round(fontSize * 1.45);
-        ctx.font = `500 ${fontSize}px ${fonts.body}`;
+        ctx.font = `500 ${descFontSize}px ${fonts.body}`;
         const lines: string[] = [];
         for (const word of about.split(' ')) {
           const last = lines[lines.length - 1];
-          if (last !== undefined && ctx.measureText(`${last} ${word}`).width <= rect.w - pad * 2) {
+          if (last !== undefined && ctx.measureText(`${last} ${word}`).width <= rect.w - descPad * 2) {
             lines[lines.length - 1] = `${last} ${word}`;
           } else {
             lines.push(word);
           }
         }
-        const maxLines = Math.max(1, Math.floor((remainingH - pad * 2) / lineH));
+        const maxLines = Math.max(1, Math.floor((remainingH - descPad * 2) / descLineH));
         const shown = lines.slice(0, maxLines);
         if (lines.length > maxLines && shown.length) {
-          shown[shown.length - 1] = ellipsizeCanvasText(ctx, `${shown[shown.length - 1]}…`, rect.w - pad * 2);
+          shown[shown.length - 1] = ellipsizeCanvasText(ctx, `${shown[shown.length - 1]}…`, rect.w - descPad * 2);
         }
-        const boxH = shown.length * lineH + pad * 2;
-        drawRoundRect(ctx, rect.x, top, rect.w, boxH, Math.round(20 * u));
+        const boxH = Math.min(remainingH, shown.length * descLineH + descPad * 2);
+        drawRoundRect(ctx, rect.x, top, rect.w, boxH, Math.round(20 * u * s));
         ctx.fillStyle = '#F8FAFC';
         ctx.fill();
         ctx.strokeStyle = '#E2E8F0';
@@ -250,7 +281,7 @@ export async function drawEventFlyer(
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         shown.forEach((line, idx) => {
-          ctx.fillText(line, rect.x + pad, top + pad + idx * lineH);
+          ctx.fillText(line, rect.x + descPad, top + descPad + idx * descLineH);
         });
       }
     },
