@@ -93,6 +93,9 @@ assert.ok(Array.isArray(liveMatchEvent.organizer['@type']) && liveMatchEvent.org
 const standaloneMatch = matchSchema(mockClub, mockLiveMatch) as { '@context': string; '@graph': any[] };
 const standaloneEvent = standaloneMatch['@graph'][0];
 assert.equal(standaloneEvent['@type'], 'SportsEvent');
+// Google validates every nested SportsEvent: a bare competition one (no date or place) is flagged as an error
+assert.equal(standaloneEvent.superEvent, undefined, 'No bare superEvent for the competition');
+assert.ok(standaloneEvent.description.includes('Premier League'), 'Competition stays in the description');
 assert.ok(standaloneEvent.description.includes('LIVE:'));
 assert.ok(standaloneEvent.endDate, 'SportsEvent must have endDate');
 assert.ok(new Date(standaloneEvent.endDate).getTime() > new Date(standaloneEvent.startDate).getTime(), 'endDate must be after startDate');

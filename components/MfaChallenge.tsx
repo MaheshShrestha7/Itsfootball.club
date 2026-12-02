@@ -79,7 +79,8 @@ export default function MfaChallenge() {
   return (
     <dialog ref={ref} className="confirm-dialog glass-panel" aria-labelledby="mfa-challenge-title"
       onCancel={e => { e.preventDefault(); later(); }}>
-      <form onSubmit={verify}>
+      {/* Only filled once a code is needed: a closed dialog's text still sits in every page's HTML for search engines */}
+      {factorId && <form onSubmit={verify}>
         <div className="row row-loose" style={{ alignItems: 'flex-start' }}>
           <span className="confirm-dialog-icon" aria-hidden="true"><ShieldCheck size={20} /></span>
           <div className="min-w-0">
@@ -107,7 +108,7 @@ export default function MfaChallenge() {
             {busy ? 'Checking…' : 'Continue'}
           </button>
         </div>
-      </form>
+      </form>}
     </dialog>
   );
 }
