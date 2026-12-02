@@ -418,7 +418,6 @@ export function matchNode(club: ClubMetadataRow, match: MatchMetadataRow, ground
     competitor: [home, away],
     organizer: clubRef(club),
     image: absUrl(club.banner_url) || absUrl(club.logo_url),
-    superEvent: match.competition ? { '@type': 'SportsEvent', name: match.competition } : undefined,
   };
 }
 
