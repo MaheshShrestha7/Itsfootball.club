@@ -32,7 +32,7 @@ import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import FairPlayTable from '@/components/tournament/FairPlayTable';
 import { topScorers } from '@/lib/tournament-stats';
 import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
-import { SITE_URL } from '@/lib/slugs';
+import { SITE_URL, tournamentPath } from '@/lib/slugs';
 import '@/components/tournament/hosted.css';
 
 // Inline and on the app's own tokens, not the admin's classes: this screen also shows on
@@ -138,7 +138,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
 
   // A public tournament (/tournaments/{slug}/manage) has no club site: its links go to the tournament page
   const isEvent = isEventClub(club);
-  const publicHref = isEvent ? tournamentPagePath(club.slug) : `/${club.slug}/tournaments/${tournament.id}`;
+  const publicHref = isEvent ? tournamentPagePath(club.slug) : tournamentPath(club.slug, tournament);
 
   const participants = tournamentParticipants.filter(p => p.tournament_id === tournament.id);
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
@@ -343,7 +343,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                                 badge: `TOURNAMENT${tournament.season ? ` • ${tournament.season}` : ''}`,
                                 image_url: tournament.banner_url || '',
                                 cta_label: 'Open tournament hub',
-                                cta_link: `/${club.slug}/tournaments/${tournament.id}`,
+                                cta_link: tournamentPath(club.slug, tournament),
                                 is_active: true,
                                 order: 1,
                               },

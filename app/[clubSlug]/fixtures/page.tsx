@@ -120,7 +120,7 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
         </div>
       )}
 
-      {!isHydrated ? (
+      {!isHydrated && upcoming.length + pastAll.length === 0 ? (
         <ListSkeleton label="Loading fixtures" />
       ) : list.length === 0 ? (
         view === 'upcoming' ? (

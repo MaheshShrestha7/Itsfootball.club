@@ -39,7 +39,7 @@ export default function ClubSquadPage({ params }: { params: Promise<{ clubSlug: 
           </p>
         )}
 
-        {!isHydrated ? (
+        {!isHydrated && groups.length === 0 ? (
           <ListSkeleton rows={4} height={64} label="Loading the squad" />
         ) : groups.length === 0 ? (
           <EmptyState title="No players listed yet" />

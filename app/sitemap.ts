@@ -136,7 +136,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Its write-ups, once their games are played (lib/tournament-writeups.ts)
     const games = matches.filter(m => m.tournament_id === t.id) as Pick<Match, 'status' | 'tournament_stage' | 'match_date'>[];
     for (const kind of writeupKinds(games)) {
-      entries.push({ url: url(writeupPath(slug, t.id, kind)), lastModified: date(...games.map(m => m.match_date)), changeFrequency: 'monthly', priority: 0.5 });
+      entries.push({ url: url(writeupPath(slug, t, kind)), lastModified: date(...games.map(m => m.match_date)), changeFrequency: 'monthly', priority: 0.5 });
     }
   }
 

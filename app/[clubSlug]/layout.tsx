@@ -38,7 +38,9 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
  */
 async function checkSubPage(clubSlug: string, pathname: string): Promise<'missing' | { moveTo: string } | null> {
   const [, , section, id, ...rest] = pathname.split('/');
-  if (!id || rest.length) return null;
+  // A cup's write-ups (/tournaments/{cup}/news/{kind}) move with their cup
+  const writeup = section === 'tournaments' && rest.length === 2 && rest[0] === 'news';
+  if (!id || (rest.length && !writeup)) return null;
   if (section === 'match') {
     const found = await resolveMatchParam(clubSlug, id);
     if (found === 'missing') return 'missing';
@@ -47,7 +49,7 @@ async function checkSubPage(clubSlug: string, pathname: string): Promise<'missin
   // Events and cups only move to their slug, never 404 here: a private event is hidden from this lookup
   if (section === 'events' || section === 'tournaments') {
     const found = await (section === 'events' ? resolveEventParam : resolveTournamentParam)(clubSlug, id);
-    return found && found !== 'missing' && found.slug && found.slug !== id ? { moveTo: `${section}/${found.slug}` } : null;
+    return found && found !== 'missing' && found.slug && found.slug !== id ? { moveTo: `${section}/${found.slug}${writeup ? `/${rest.join('/')}` : ''}` } : null;
   }
   if (section === 'news') return (await newsMissing(clubSlug, decodeSlugParam(id))) ? 'missing' : null;
   return null;

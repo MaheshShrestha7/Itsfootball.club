@@ -389,7 +389,8 @@ export default function ClubPublicPage({
             title: item.title || t.name,
             bgImage: flyerImg || (club.slider_images && club.slider_images[0]) || club.banner_url || '',
             bgIsFlyer: Boolean(flyerImg),
-            ctaLink: item.cta_link || tournamentPath(club.slug, t),
+            // The id link the admin saved by default gives way to the readable address
+            ctaLink: item.cta_link && !item.cta_link.endsWith(`/tournaments/${t.id}`) ? item.cta_link : tournamentPath(club.slug, t),
           })];
         }
         // Custom image / promo banner: the one slide whose wording the admin types in

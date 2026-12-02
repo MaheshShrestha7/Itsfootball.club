@@ -72,7 +72,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
         <UpcomingPastTabs view={view} onView={v => { setView(v); setShown(PAGE); }} upcoming={upcoming.length} past={past.length} />
       </div>
 
-      {!isHydrated ? (
+      {!isHydrated && upcoming.length + past.length === 0 ? (
         <ListSkeleton label="Loading events" height={88} />
       ) : list.length === 0 ? (
         view === 'upcoming' ? (

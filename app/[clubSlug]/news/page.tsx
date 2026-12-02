@@ -30,7 +30,7 @@ export default function ClubNewsPage({ params }: { params: Promise<{ clubSlug: s
   // The club's own articles, plus each finished match's report (its card opens the match page)
   const clubNews = useMemo(() => {
     // A hosted tournament's write-ups: group stage, semi-finals, final and round-up (each opens its own page)
-    const writeups = tournaments.filter(t => t.club_id === club.id).map(t => ({ t, list: tournamentWriteups(club.slug, t.id,
+    const writeups = tournaments.filter(t => t.club_id === club.id).map(t => ({ t, list: tournamentWriteups(club.slug, t,
       writeupSourceFor({ clubSlug: club.slug, tournament: t, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings })) }));
     // Once a tournament has write-ups they stand in for the guest teams' games, so a cup day doesn't fill the
     // list; the club's own teams' games keep their reports
@@ -71,7 +71,7 @@ export default function ClubNewsPage({ params }: { params: Promise<{ clubSlug: s
           </div>
         )}
 
-        {!isHydrated ? (
+        {!isHydrated && clubNews.length === 0 ? (
           <ListSkeleton rows={4} height={120} label="Loading news" />
         ) : filtered.length === 0 ? (
           <EmptyState title={tag === 'all' ? 'No news posted yet' : `No news tagged “${tag}”`}

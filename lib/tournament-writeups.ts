@@ -9,7 +9,7 @@
 // Referees aren't stored, so they're thanked without names.
 import { fairPlay } from './hosted-tournaments';
 import { formatClock } from './dates';
-import { matchPath } from './slugs';
+import { matchPath, tournamentPath } from './slugs';
 import { juniorPublicName } from './teams';
 import { topScorers, tournamentStats, winnerSide, namedScorer } from './tournament-stats';
 import type { Match, MatchEvent, Tournament, TournamentParticipant, TournamentStanding } from './supabase/types';
@@ -284,7 +284,8 @@ export function tournamentWriteup(kind: WriteupKind, s: WriteupSource): Writeup 
 }
 
 // ---- wiring for the pages ----------------------------------------------------------------------
-export const writeupPath = (clubSlug: string, tournamentId: string, kind: WriteupKind) => `/${clubSlug}/tournaments/${tournamentId}/news/${kind}`;
+type CupRef = Parameters<typeof tournamentPath>[1];
+export const writeupPath = (clubSlug: string, t: CupRef, kind: WriteupKind) => `${tournamentPath(clubSlug, t)}/news/${kind}`;
 
 /** The write-up source for one tournament, from the club's data */
 export function writeupSourceFor(s: {
@@ -308,15 +309,15 @@ export function writeupSourceFor(s: {
     matchHref: m => matchPath(s.clubSlug, m),
     teamHref: name => {
       const p = participants.find(x => x.name === name);
-      return p ? `/${s.clubSlug}/tournaments/${t.id}?team=${p.id}` : `/${s.clubSlug}/tournaments/${t.id}`;
+      return p ? `${tournamentPath(s.clubSlug, t)}?team=${p.id}` : tournamentPath(s.clubSlug, t);
     },
     showName: t.is_junior ? juniorPublicName : undefined,
   };
 }
 
 /** Every write-up a tournament has so far, newest first, with its link and date */
-export function tournamentWriteups(clubSlug: string, tournamentId: string, src: WriteupSource) {
+export function tournamentWriteups(clubSlug: string, tournament: CupRef, src: WriteupSource) {
   return writeupKinds(src.matches).reverse().map(kind => ({
-    kind, href: writeupPath(clubSlug, tournamentId, kind), at: writeupTime(kind, src.matches), writeup: tournamentWriteup(kind, src)!,
+    kind, href: writeupPath(clubSlug, tournament, kind), at: writeupTime(kind, src.matches), writeup: tournamentWriteup(kind, src)!,
   })).filter(x => x.writeup);
 }

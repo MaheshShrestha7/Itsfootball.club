@@ -69,7 +69,7 @@ export default function PublicTournamentsPage({ params }: { params: Promise<{ cl
       <div className="club-toolbar">
         <UpcomingPastTabs view={view} onView={setView} upcoming={upcoming.length} past={past.length} labels={['Live & upcoming', 'Past']} />
       </div>
-      {!isHydrated ? (
+      {!isHydrated && upcoming.length + past.length === 0 ? (
         <ListSkeleton rows={3} height={220} label="Loading tournaments" />
       ) : list.length === 0 ? (
         view === 'upcoming' ? (

@@ -484,20 +484,21 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
   | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; venue: string | null }
-  | { kind: 'event'; id: string; club_id: string; at: string; title: string; location: string | null };
+  | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null };
 
 /** Upcoming club games (not in-house or tournament) and public events across every club, soonest first */
 export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
+  const eventSlug = (await slugsReady('events')) ? 'slug,' : '';
   const [games, events] = await Promise.all([
     publicRows<{ id: string; club_id: string; slug?: string | null; match_date: string; home_team_name: string; away_team_name: string; venue: string | null }>(
       `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
-    publicRows<{ id: string; club_id: string; title: string; start_time: string; location: string | null }>(
-      `events?select=id,club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120),
+    publicRows<{ id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null }>(
+      `events?select=id,${eventSlug}club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120),
   ]);
   return [
     ...(games || []).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
-    ...(events || []).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, at: e.start_time, title: e.title, location: e.location })),
+    ...(events || []).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -507,17 +508,19 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
  */
 export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
   const now = localCutoffIso();
+  const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]);
+  const cupCols = cupSlug ? 'slug,previous_slugs,' : '';
   const [clubs, tournamentsWithPin, finals, events, news] = await Promise.all([
     publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
-    publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at,pin_to_home_slider&order=pin_to_home_slider.desc,created_at.desc.nullslast&limit=24', 120),
+    publicRows<PulseTournamentRow>(`tournaments?select=id,${cupCols}club_id,name,status,start_date,created_at,updated_at,pin_to_home_slider&order=pin_to_home_slider.desc,created_at.desc.nullslast&limit=24`, 120),
     publicRows<PulseFinalMatchRow>(
       'matches?select=id,club_id,tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side,match_date,updated_at&tournament_stage=eq.final&status=eq.completed&tournament_id=not.is.null&order=match_date.desc&limit=10',
       120
     ),
-    publicRows<PulseEventRow>('events?select=id,club_id,title,start_time,created_at&is_public=eq.true&order=created_at.desc.nullslast&limit=12', 120),
+    publicRows<PulseEventRow>(`events?select=id,${eventSlug ? 'slug,' : ''}club_id,title,start_time,created_at&is_public=eq.true&order=created_at.desc.nullslast&limit=12`, 120),
     publicRows<PulseNewsRow>(`news_articles?select=id,club_id,title,slug,published_at&published_at=lte.${now}&order=published_at.desc&limit=12`, 120),
   ]);
-  const tournaments = tournamentsWithPin ?? (await publicRows<PulseTournamentRow>('tournaments?select=id,club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24', 120)) ?? [];
+  const tournaments = tournamentsWithPin ?? (await publicRows<PulseTournamentRow>(`tournaments?select=id,${cupCols}club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24`, 120)) ?? [];
   return buildHomePulse({
     clubs: clubs || [],
     tournaments,

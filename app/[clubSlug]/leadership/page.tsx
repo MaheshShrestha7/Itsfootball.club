@@ -25,7 +25,7 @@ export default function LeadershipPage({ params }: { params: Promise<{ clubSlug:
       icon={<Award size={30} color="var(--club-primary)" aria-hidden="true" />}
       intro={`The executive committee running ${club.name}${season ? ` for the ${season} season` : ''}.`}
     >
-      {!isHydrated ? (
+      {!isHydrated && committee.length === 0 ? (
         <ListSkeleton rows={3} height={120} label="Loading the committee" />
       ) : committee.length === 0 ? (
         <EmptyState title="No committee listed yet">The club hasn&rsquo;t added its committee members yet.</EmptyState>

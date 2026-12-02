@@ -1,5 +1,5 @@
 import { isEventClub, isHiddenClub, tournamentPagePath } from './public-tournaments';
-import { newsPath } from './slugs';
+import { eventPath, newsPath, tournamentPath } from './slugs';
 
 export type HomePulseKind = 'club' | 'tournament' | 'winner' | 'event' | 'news';
 
@@ -31,6 +31,8 @@ export interface PulseClubRow {
 
 export interface PulseTournamentRow {
   id: string;
+  slug?: string | null;
+  previous_slugs?: string[] | null;
   club_id: string;
   name: string;
   status?: string | null;
@@ -57,6 +59,7 @@ export interface PulseFinalMatchRow {
 
 export interface PulseEventRow {
   id: string;
+  slug?: string | null;
   club_id: string;
   title: string;
   start_time?: string | null;
@@ -94,8 +97,8 @@ export function finalWinnerName(m: PulseFinalMatchRow): string | null {
   return null;
 }
 
-const tournamentHref = (club: PulseClubRow, tournamentId: string) =>
-  isEventClub(club) ? tournamentPagePath(club.slug) : `/${club.slug}/tournaments/${tournamentId}`;
+const tournamentHref = (club: PulseClubRow, t: PulseTournamentRow) =>
+  isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t);
 
 const clubDisplayName = (club: PulseClubRow) => club.short_name || club.name;
 
@@ -135,7 +138,7 @@ export function buildHomePulse({
       kind: 'winner',
       tag: 'Champion',
       text: `${winner} crowned ${tourney.name} winners`,
-      href: tournamentHref(club, tourney.id),
+      href: tournamentHref(club, tourney),
       at: f.updated_at || f.match_date,
       clubName: clubDisplayName(club),
       clubLogo: club.logo_url || null,
@@ -169,7 +172,7 @@ export function buildHomePulse({
       kind: 'tournament',
       tag: t.pin_to_home_slider ? 'Featured' : 'Tournament',
       text: `${t.name} ${verb}`,
-      href: tournamentHref(club, t.id),
+      href: tournamentHref(club, t),
       at: t.created_at || t.start_date || t.updated_at || '',
       clubName: clubDisplayName(club),
       clubLogo: club.logo_url || null,
@@ -186,7 +189,7 @@ export function buildHomePulse({
       kind: 'event',
       tag: 'Event',
       text: e.title,
-      href: `/${club.slug}/events/${e.id}`,
+      href: eventPath(club.slug, e),
       at: e.created_at || e.start_time || '',
       clubName: clubDisplayName(club),
       clubLogo: club.logo_url || null,
