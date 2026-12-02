@@ -201,12 +201,14 @@ export function resolveMainAndFooterSponsors(
   const excluded = new Set(config.footer.excludedSponsorIds);
 
   const footer = config.footer.enabled && config.footer.showSponsors
-    ? list.filter(s => {
-        if (config.footer.excludeMainSponsors && mainIds.has(s.id)) return false;
-        if (excluded.has(s.id)) return false;
-        const t = effectiveTierOf(s);
-        return config.footer.visibleTiers[t] !== false;
-      })
+    ? list
+        .filter(s => {
+          if (config.footer.excludeMainSponsors && mainIds.has(s.id)) return false;
+          if (excluded.has(s.id)) return false;
+          const t = mainIds.has(s.id) ? 'presenting' : effectiveTierOf(s);
+          return config.footer.visibleTiers[t] !== false;
+        })
+        .map(s => (mainIds.has(s.id) ? { ...s, tier: 'presenting' as const, sizeOverride: undefined } : s))
     : [];
 
   return { main, footer };
