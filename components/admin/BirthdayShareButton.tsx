@@ -396,6 +396,7 @@ export default function BirthdayShareButton({
               onChange={setSectionConfig}
               onReset={resetSectionConfig}
               sponsors={graphicSponsors}
+              clubColors={{ primary: club.primary_color, secondary: club.secondary_color, accent: (club as { accent_color?: string | null }).accent_color }}
               collapsible
               defaultOpen={false}
               defaultTab="bottom"

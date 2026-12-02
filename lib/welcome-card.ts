@@ -38,6 +38,7 @@ import {
   loadGraphicFonts,
   loadGraphicSponsors,
   mergeGraphicConfig,
+  resolveGraphicColors,
   type DeepPartial,
   type GraphicSectionConfig,
   type GraphicSponsor,
@@ -435,7 +436,15 @@ export async function drawWelcomeCard(
 ): Promise<Blob> {
   const format: CardFormat = options.format || 'post';
   const { w, h } = CARD_SIZES[format];
-  const palette = resolveWelcomePalette(club.primary_color, club.secondary_color, options.paletteMode || 'club', options.customColor);
+  const resolvedColors = resolveGraphicColors(options.sectionConfig?.colors, {
+    primary: club.primary_color,
+    secondary: club.secondary_color,
+    accent: (club as { accent_color?: string | null }).accent_color,
+  });
+  const rawPalette = resolveWelcomePalette(resolvedColors.primary, resolvedColors.secondary, options.paletteMode || 'club', options.customColor);
+  const palette = options.sectionConfig?.colors?.accent
+    ? { ...rawPalette, accent: resolvedColors.accent }
+    : rawPalette;
   const [photo, crest, loadedSponsors] = await Promise.all([
     loadImage(member.photoUrl),
     loadImage(club.logo_url || DEFAULT_CREST),

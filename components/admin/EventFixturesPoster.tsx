@@ -161,6 +161,7 @@ export default function EventFixturesPoster({ club, event, games, clubTeams, onC
           onChange={setSectionConfig}
           onReset={resetSectionConfig}
           sponsors={graphicSponsors}
+          clubColors={{ primary: club.primary_color, secondary: club.secondary_color, accent: club.accent_color }}
           collapsible
           defaultOpen={false}
           defaultTab="bottom"

@@ -755,7 +755,10 @@ export async function drawPlayerCard(
     opts.sectionConfig,
   );
 
-  const theme = createGraphicTheme({ mode: 'dark', primary: d.colour || st.edge, accent: st.edge });
+  const resolvedPrimary = config.colors.primary || d.colour || st.edge;
+  const resolvedSecondary = config.colors.secondary || '#070A0F';
+  const resolvedAccent = config.colors.accent || st.edge;
+  const theme = createGraphicTheme({ mode: 'dark', primary: resolvedPrimary, secondary: resolvedSecondary, accent: resolvedAccent });
 
   return composeGraphic({
     format: size,
@@ -775,11 +778,12 @@ export async function drawPlayerCard(
       clubName: d.club.trim() || undefined,
     },
     backdrop: (ctx, bw, bh) => {
-      ctx.fillStyle = '#070A0F';
+      ctx.fillStyle = resolvedSecondary;
       ctx.fillRect(0, 0, bw, bh);
       const glow = ctx.createRadialGradient(bw / 2, bh * 0.45, 0, bw / 2, bh * 0.45, Math.max(bw, bh) * 0.6);
-      glow.addColorStop(0, `${st.edge}66`);
-      glow.addColorStop(1, `${st.edge}00`);
+      const glowCol = config.colors.primary || config.colors.accent || st.edge;
+      glow.addColorStop(0, `${glowCol}66`);
+      glow.addColorStop(1, `${glowCol}00`);
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, bw, bh);
       ctx.save();

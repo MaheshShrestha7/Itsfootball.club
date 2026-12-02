@@ -264,6 +264,7 @@ export default function MatchShareButton({ match, club, hideScore = false, event
             onReset={resetSectionConfig}
             sponsors={graphicSponsors}
             supportsQr
+            clubColors={{ primary: club.primary_color, secondary: club.secondary_color, accent: club.accent_color }}
             collapsible
             defaultOpen={false}
             defaultTab="bottom"

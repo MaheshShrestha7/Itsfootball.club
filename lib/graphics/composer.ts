@@ -1,9 +1,9 @@
 import { corsCopy } from '@/lib/image-color';
-import { defaultGraphicConfig, mergeGraphicConfig, type DeepPartial, type GraphicSectionConfig } from './config';
+import { defaultGraphicConfig, mergeGraphicConfig, resolveGraphicColors, type DeepPartial, type GraphicSectionConfig } from './config';
 import { drawFooter, measureFooter, type FooterMetrics } from './footer';
 import { drawHeader, measureHeader, type HeaderMetrics } from './header';
 import { loadGraphicSponsors, resolveMainAndFooterSponsors } from './sponsors';
-import { loadGraphicFonts } from './theme';
+import { createGraphicTheme, loadGraphicFonts } from './theme';
 import {
   GRAPHIC_SIZES,
   type ContentRect,
@@ -151,6 +151,21 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
         : Promise.resolve(null),
   ]);
 
+  const hasColorOverride = Boolean(config.colors.primary || config.colors.secondary || config.colors.accent);
+  const effectiveTheme = hasColorOverride
+    ? {
+        ...opts.theme,
+        ...createGraphicTheme({
+          mode: opts.theme.mode,
+          ...resolveGraphicColors(config.colors, {
+            primary: opts.theme.primary,
+            secondary: opts.theme.secondary,
+            accent: opts.theme.accent,
+          }),
+        }),
+      }
+    : opts.theme;
+
   // 0. Full-bleed backdrop
   await opts.backdrop(ctx, layout.W, layout.H, layout);
 
@@ -164,7 +179,7 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
     layout.W,
     layout.pad,
     layout.scale,
-    opts.theme,
+    effectiveTheme,
     fonts,
     clubImg,
     loadedSponsors,
@@ -176,7 +191,7 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
     W: layout.W,
     H: layout.H,
     scale: layout.scale,
-    theme: opts.theme,
+    theme: effectiveTheme,
     fonts,
     config,
   });
@@ -192,7 +207,7 @@ export async function composeGraphic(opts: ComposeGraphicOptions): Promise<Blob>
     layout.H,
     layout.pad,
     layout.scale,
-    opts.theme,
+    effectiveTheme,
     fonts,
     loadedSponsors,
     opts.footer.qr?.canvas ?? qrImg,

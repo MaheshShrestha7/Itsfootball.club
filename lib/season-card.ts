@@ -44,8 +44,6 @@ const deep = (c: string, k: number) => {
 
 export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardFormat): Promise<Blob> {
   const story = format === 'story';
-  const primary = hex(i.club.primary_color || undefined, '#10B981');
-  const secondary = hex(i.club.secondary_color || undefined, '#0F172A');
   const sponsors = i.graphicSponsors ?? legacySponsorsToGraphic(i.sponsors);
 
   const config = mergeGraphicConfig(
@@ -65,11 +63,15 @@ export async function drawSeasonCard(i: SeasonCardInput, format: SeasonCardForma
     i.sectionConfig,
   );
 
+  const primary = hex(config.colors.primary || i.club.primary_color || undefined, '#10B981');
+  const secondary = hex(config.colors.secondary || i.club.secondary_color || undefined, '#0F172A');
+  const accent = hex(config.colors.accent || undefined, mixWhite(primary, 0.72));
+
   const theme = createGraphicTheme({
     mode: 'dark',
     primary,
     secondary,
-    accent: mixWhite(primary, 0.72),
+    accent,
   });
 
   return composeGraphic({

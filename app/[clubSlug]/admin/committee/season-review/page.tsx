@@ -256,6 +256,7 @@ export default function SeasonReviewPage({ params }: { params: Promise<{ clubSlu
                   onChange={setSectionConfig}
                   onReset={resetSectionConfig}
                   sponsors={seasonGraphicSponsors}
+                  clubColors={{ primary: club.primary_color, secondary: club.secondary_color, accent: club.accent_color }}
                   collapsible
                   defaultOpen={false}
                   defaultTab="bottom"

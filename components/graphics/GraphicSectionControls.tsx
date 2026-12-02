@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RotateCcw, SlidersHorizontal, LayoutTemplate, PanelTop, PanelBottom } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal, LayoutTemplate, PanelTop, PanelBottom, Palette } from 'lucide-react';
 import {
+  resolveGraphicColors,
   resolveMainAndFooterSponsors,
   type ContentAlignOption,
   type ContentDensityOption,
@@ -20,6 +21,12 @@ export interface GraphicSectionControlsProps {
   onReset?: () => void;
   sponsors?: GraphicSponsor[];
   supportsQr?: boolean;
+  /** Default club colors shown as the starting swatches for Primary, Secondary, and Accent */
+  clubColors?: {
+    primary?: string | null;
+    secondary?: string | null;
+    accent?: string | null;
+  };
   /** Generator-specific controls rendered inside the Content (Body) tab */
   contentControls?: React.ReactNode;
   /** Which tab is open initially (default: 'content') */
@@ -35,6 +42,7 @@ export function GraphicSectionControls({
   onReset,
   sponsors = [],
   supportsQr = false,
+  clubColors,
   contentControls,
   defaultTab = 'content',
   collapsible = false,
@@ -44,6 +52,27 @@ export function GraphicSectionControls({
   const [open, setOpen] = useState(defaultOpen);
 
   const { main, footer } = resolveMainAndFooterSponsors(sponsors, config);
+  const resolvedColors = resolveGraphicColors(config.colors, clubColors ?? {});
+  const hasCustomColors = Boolean(config.colors?.primary || config.colors?.secondary || config.colors?.accent);
+
+  const updateColor = (key: 'primary' | 'secondary' | 'accent', val: string) => {
+    onChange({
+      ...config,
+      colors: {
+        primary: config.colors?.primary ?? '',
+        secondary: config.colors?.secondary ?? '',
+        accent: config.colors?.accent ?? '',
+        [key]: val,
+      },
+    });
+  };
+
+  const resetColors = () => {
+    onChange({
+      ...config,
+      colors: { primary: '', secondary: '', accent: '' },
+    });
+  };
 
   const topBadge = !config.header.enabled
     ? 'Off'
@@ -140,6 +169,100 @@ export function GraphicSectionControls({
 
       {open && (
         <>
+          {/* Whole-Graphic Colors (Primary, Secondary, Accent — defaults to club colors) */}
+          <div
+            style={{
+              padding: '0.6rem 0.75rem 0',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.35rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Palette size={12} aria-hidden="true" />
+                <span>Graphic Colors</span>
+              </span>
+              {hasCustomColors && (
+                <button
+                  type="button"
+                  onClick={resetColors}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--club-primary, var(--c-green, #10B981))',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Use club colors
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.35rem' }}>
+              {(
+                [
+                  { key: 'primary', label: 'Primary', value: resolvedColors.primary },
+                  { key: 'secondary', label: 'Secondary', value: resolvedColors.secondary },
+                  { key: 'accent', label: 'Accent', value: resolvedColors.accent },
+                ] as const
+              ).map(c => (
+                <label
+                  key={c.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.32rem 0.45rem',
+                    borderRadius: 8,
+                    border: '1px solid var(--border-subtle, rgba(15, 23, 42, 0.12))',
+                    background: 'var(--bg-surface, transparent)',
+                    cursor: 'pointer',
+                    minWidth: 0,
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={c.value}
+                    onChange={e => updateColor(c.key, e.target.value)}
+                    aria-label={`${c.label} graphic color`}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      padding: 0,
+                      border: 'none',
+                      borderRadius: 5,
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.15 }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {c.label}
+                    </span>
+                    <span style={{ fontSize: '0.62rem', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                      {c.value.toUpperCase()}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
           {/* 3-Section Segmented Tabs */}
           <div style={{ padding: '0.6rem 0.75rem 0' }}>
             <div
