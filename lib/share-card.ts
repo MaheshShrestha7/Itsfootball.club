@@ -846,7 +846,11 @@ export async function drawMatchCard(match: Match, club: Club, kind: CardKind, li
   const [modularFonts, modularLoadedSponsors, modularQrImg] = modularLayout
     ? await Promise.all([
         loadGraphicFonts(),
-        loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+        loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16, {
+          removeLogoBg: modularConfig?.footer.removeLogoBg,
+          logoBgTolerance: modularConfig?.footer.logoBgTolerance,
+          logoBgRemoveInterior: modularConfig?.footer.logoBgRemoveInterior,
+        }),
         opts.qr?.canvas ? Promise.resolve(null) : opts.qr?.dataUrl ? loadImage(opts.qr.dataUrl) : Promise.resolve(null),
       ])
     : [null, null, null];

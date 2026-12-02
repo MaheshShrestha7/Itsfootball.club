@@ -489,7 +489,11 @@ export async function drawWelcomeCard(
   const modularLayout = computeGraphicLayout({ format, config: resolvedConfig, header: headerData, footer: footerData });
   const [modularFonts, modularLoadedSponsors] = await Promise.all([
     loadGraphicFonts(),
-    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16),
+    loadGraphicSponsors([...modularLayout.mainSponsors, ...modularLayout.footerSponsors], 16, {
+      removeLogoBg: resolvedConfig.footer.removeLogoBg,
+      logoBgTolerance: resolvedConfig.footer.logoBgTolerance,
+      logoBgRemoveInterior: resolvedConfig.footer.logoBgRemoveInterior,
+    }),
   ]);
 
   const spLabelH = 44;

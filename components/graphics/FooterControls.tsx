@@ -10,6 +10,7 @@ import type {
   LogoSizeOption,
   QrPositionOption,
   SponsorDensityOption,
+  SponsorLogoBlendStyle,
   SponsorTierLevel,
   TierCurveOption,
 } from '@/lib/graphics';
@@ -190,6 +191,73 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
                     <Toggle label="Tier labels" checked={value.showTierLabels} onChange={showTierLabels => patch({ showTierLabels })} />
                     <Toggle label="Tier rails" checked={value.showTierRails} onChange={showTierRails => patch({ showTierRails })} />
                     <Toggle label="Skip main sponsor" checked={value.excludeMainSponsors} onChange={excludeMainSponsors => patch({ excludeMainSponsors })} />
+                  </div>
+
+                  {/* Logo background removal & blending */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem',
+                      padding: '0.55rem 0.65rem',
+                      borderRadius: 10,
+                      background: 'var(--bg-pitch, rgba(15, 23, 42, 0.04))',
+                      border: '1px solid var(--border-subtle, rgba(148, 163, 184, 0.18))',
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                      <Toggle
+                        label="Remove logo background"
+                        checked={Boolean(value.removeLogoBg)}
+                        onChange={removeLogoBg => patch({ removeLogoBg })}
+                      />
+                      <Toggle
+                        label="Blend sponsor logos"
+                        checked={Boolean(value.blendSponsorLogos)}
+                        onChange={blendSponsorLogos => patch({ blendSponsorLogos })}
+                      />
+                    </div>
+
+                    {value.removeLogoBg && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                            Background removal sensitivity
+                          </span>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
+                            {Math.round(value.logoBgTolerance ?? 34)}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={75}
+                          step={1}
+                          value={value.logoBgTolerance ?? 34}
+                          onChange={e => patch({ logoBgTolerance: Number(e.target.value) })}
+                          aria-label="Sponsor logo background removal sensitivity"
+                          style={{ width: '100%', accentColor: 'var(--club-primary, var(--c-green, #10B981))', cursor: 'pointer' }}
+                        />
+                        <Toggle
+                          label="Also remove enclosed background (inside O, A, P)"
+                          checked={value.logoBgRemoveInterior !== false}
+                          onChange={logoBgRemoveInterior => patch({ logoBgRemoveInterior })}
+                        />
+                      </div>
+                    )}
+
+                    {value.blendSponsorLogos && (
+                      <Segmented<SponsorLogoBlendStyle>
+                        label="Logo blend style"
+                        value={value.sponsorLogoBlendStyle ?? 'soft-glass'}
+                        options={[
+                          { id: 'soft-glass', label: 'Soft Glass' },
+                          { id: 'seamless', label: 'Seamless' },
+                          { id: 'monochrome', label: 'Monochrome' },
+                        ]}
+                        onChange={sponsorLogoBlendStyle => patch({ sponsorLogoBlendStyle })}
+                      />
+                    )}
                   </div>
 
                   <SponsorPicker
