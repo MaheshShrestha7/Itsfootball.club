@@ -40,6 +40,7 @@ import type { Club, Match, Tournament, TournamentParticipant, TournamentStanding
 
 export type TournamentGraphicTemplate =
   | 'promo'
+  | 'team'
   | 'groups'
   | 'schedule'
   | 'standings'
@@ -62,6 +63,7 @@ export type TournamentBroadcastStyle =
   | 'europa'
   | 'worldcup'
   | PosterStyle
+  | 'fewafc'
   | 'heritage'
   | 'editorial'
   | 'photo';
@@ -85,7 +87,8 @@ export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
   { id: 'bundesliga', group: 'pro', label: 'Bundesliga Steel', desc: 'Crimson · Meisterschale Steel', swatch: 'linear-gradient(135deg,#d20515,#272a32)' },
   { id: 'europa', group: 'pro', label: 'Europa Kinetic', desc: 'Obsidian · Laser Orange', swatch: 'linear-gradient(135deg,#09090b,#ff6900)' },
   { id: 'worldcup', group: 'pro', label: 'Championship Gold', desc: 'Velvet Emerald · Metallic Gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
-  // Club & Matchday Classics (existing app POSTER_STYLES + Editorial + Photo)
+  // Club & Matchday Classics (FEWA FC + existing app POSTER_STYLES + Editorial + Photo)
+  { id: 'fewafc', group: 'club', label: 'FEWA FC Template', desc: 'Taal Barahi Cup · Night Stadium & Gold', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
   { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch · Dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
   { id: 'club', group: 'club', label: 'Club colour', desc: 'Club primary · Dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
   { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club gradient · Gloss shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
@@ -100,6 +103,7 @@ export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
 
 export const TOURNAMENT_TEMPLATES: { id: TournamentGraphicTemplate; label: string; desc: string; tag: string }[] = [
   { id: 'promo', label: 'Announcement', desc: 'Teams crest grid', tag: 'SAVE THE DATE' },
+  { id: 'team', label: 'Participating Team', desc: 'Team spotlight & framed photo', tag: 'PARTICIPATING TEAM' },
   { id: 'groups', label: 'Official Draw', desc: 'Group A / B pots', tag: 'OFFICIAL DRAW' },
   { id: 'schedule', label: 'Matchday', desc: 'Broadcast strips', tag: 'MATCHDAY SCHEDULE' },
   { id: 'standings', label: 'Table', desc: 'Points & qual. line', tag: 'GROUP TABLE' },
@@ -142,6 +146,31 @@ export interface TournamentGraphicOptions {
   spotlightSponsorId?: string;
   /** Optional custom shout-out message for the Sponsor Spotlight graphic type */
   spotlightMessage?: string;
+  /** Featured participant ID for the Participating Team graphic type */
+  featuredTeamId?: string;
+  /** Optional custom team name override for the Participating Team graphic type */
+  featuredTeamName?: string;
+  /** Optional eyebrow heading for the Participating Team graphic type (defaults to 'PARTICIPATING TEAM') */
+  featuredTeamEyebrow?: string;
+  /** Optional team photo URL/blob for the Participating Team framed photo */
+  featuredTeamPhotoSrc?: string;
+  /** Editable overrides for the FEWA FC Template top emblem & date/venue pill */
+  fewaHostClub?: string;
+  fewaPresents?: string;
+  fewaEdition?: string;
+  fewaPrefix?: string;
+  fewaTitle?: string;
+  fewaRibbon?: string;
+  fewaDateLine1?: string;
+  fewaDateLine2?: string;
+  fewaVenue?: string;
+  fewaAddress?: string;
+  /** Toggle & optional custom image for top-left badge in FEWA FC Template (defaults to true / club crest) */
+  fewaShowLeftBadge?: boolean;
+  fewaLeftBadgeSrc?: string;
+  /** Toggle & optional custom image for top-right ANFA/partner badge in FEWA FC Template (defaults to true) */
+  fewaShowAnfaBadge?: boolean;
+  fewaRightBadgeSrc?: string;
   /** Detailed per-section configuration for Top (Header), Content, and Bottom (Footer) */
   sectionConfig?: DeepPartial<GraphicSectionConfig>;
   /** Club domain/link shown in Bottom Section signature bar */
@@ -264,6 +293,13 @@ function tokensFor(style: TournamentBroadcastStyle, clubPrimary: string): ThemeT
         scoreBg: '#10B981', scoreInk: '#042F2E', footBg: 'rgba(5,8,14,0.86)', footInk: '#FFFFFF',
         tagBg: '#10B981', tagInk: '#042F2E', divider: 'rgba(255,255,255,0.14)',
       };
+    case 'fewafc':
+      return {
+        ink: '#FFFFFF', muted: 'rgba(254,243,199,0.85)', accent: '#F3C95D', accent2: '#D4A537',
+        stripBg: 'rgba(6,12,20,0.82)', stripBorder: 'rgba(212,165,55,0.55)', stripInk: '#FFFFFF', stripMuted: 'rgba(243,201,93,0.82)',
+        scoreBg: '#E5B94E', scoreInk: '#090D12', footBg: 'rgba(5,9,15,0.90)', footInk: '#FFFFFF',
+        tagBg: '#E5B94E', tagInk: '#090D12', divider: 'rgba(212,165,55,0.35)',
+      };
     case 'heritage':
       return {
         ink: '#FFFFFF', muted: 'rgba(226,232,240,0.82)', accent: '#F59E0B', accent2: '#60A5FA',
@@ -280,6 +316,475 @@ function tokensFor(style: TournamentBroadcastStyle, clubPrimary: string): ThemeT
         tagBg: '#F59E0B', tagInk: '#0F172A', divider: 'rgba(255,255,255,0.14)',
       };
   }
+}
+
+const FEWA_BG_URL = '/images/templates/fewa-fc-bg.jpg';
+const FEWA_EMBLEM_URL = '/images/templates/fewa-fc-emblem.png';
+const FEWA_CREST_URL = '/images/templates/fewa-fc-crest.png';
+const FEWA_ANFA_URL = '/images/templates/fewa-fc-anfa.png';
+const FEWA_SLAB_FALLBACK = '"Alfa Slab One", "Rockwell Extra Bold", "Rockwell", "Clarendon", Georgia, serif';
+
+async function loadFewaSlabFont(): Promise<string> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return FEWA_SLAB_FALLBACK;
+  const varVal = getComputedStyle(document.documentElement).getPropertyValue('--font-alfa-slab').trim();
+  const stack = varVal ? `${varVal}, ${FEWA_SLAB_FALLBACK}` : FEWA_SLAB_FALLBACK;
+  await Promise.all(
+    [`400 64px ${stack}`, `400 40px ${stack}`, `400 24px ${stack}`].map(f =>
+      document.fonts?.load(f).catch(() => null),
+    ),
+  );
+  return stack;
+}
+
+function goldLinearGrad(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#FFF2B2');
+  g.addColorStop(0.28, '#F4C95D');
+  g.addColorStop(0.55, '#D49A2A');
+  g.addColorStop(0.82, '#F7D97E');
+  g.addColorStop(1, '#9E6B13');
+  return g;
+}
+
+function drawFewaCalendarIcon(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.save();
+  ctx.strokeStyle = '#F3C95D';
+  ctx.fillStyle = '#F3C95D';
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, x, y + s * 0.14, s, s * 0.84, s * 0.14);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.38);
+  ctx.lineTo(x + s, y + s * 0.38);
+  ctx.stroke();
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(x + s * 0.28, y);
+  ctx.lineTo(x + s * 0.28, y + s * 0.22);
+  ctx.moveTo(x + s * 0.72, y);
+  ctx.lineTo(x + s * 0.72, y + s * 0.22);
+  ctx.stroke();
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      ctx.fillRect(x + s * (0.18 + c * 0.24), y + s * (0.50 + r * 0.20), s * 0.14, s * 0.12);
+    }
+  }
+  ctx.restore();
+}
+
+function drawFewaPinIcon(ctx: CanvasRenderingContext2D, cx: number, topY: number, s: number) {
+  ctx.save();
+  ctx.fillStyle = '#F3C95D';
+  const r = s * 0.38;
+  ctx.beginPath();
+  ctx.arc(cx, topY + r, r, Math.PI, 0, false);
+  ctx.quadraticCurveTo(cx + r, topY + s * 0.68, cx, topY + s);
+  ctx.quadraticCurveTo(cx - r, topY + s * 0.68, cx - r, topY + r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#090D12';
+  ctx.beginPath();
+  ctx.arc(cx, topY + r, r * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws the FEWA FC Template Top Section:
+ * Host club crest (left), editable gold host club title + PRESENTS (center),
+ * optional right partner/ANFA badge, and the exact blank tournament emblem with
+ * live-editable edition, prefix, stacked title, and gold ribbon text.
+ */
+function drawFewaTopSection(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  format: TournamentGraphicFormat,
+  slabFont: string,
+  opts: {
+    hostClub: string;
+    presents: string;
+    edition: string;
+    prefix: string;
+    title: string;
+    ribbon: string;
+    showCrest: boolean;
+    showRightBadge: boolean;
+    crestImg: HTMLImageElement | null;
+    emblemImg: HTMLImageElement | null;
+    anfaImg: HTMLImageElement | null;
+  },
+): number {
+  const isSquare = format === 'square';
+  const isStory = format === 'story';
+  const padX = 52;
+  const topY = isStory ? 52 : isSquare ? 20 : 26;
+
+  // Left: Host club crest
+  const crestSz = isSquare ? 116 : isStory ? 164 : 140;
+  if (opts.showCrest && opts.crestImg) {
+    drawContain(ctx, opts.crestImg, padX + crestSz / 2, topY + crestSz / 2, crestSz);
+  }
+
+  // Right: Optional ANFA / Partner badge
+  if (opts.showRightBadge && opts.anfaImg) {
+    const badgeSz = isSquare ? 110 : isStory ? 152 : 130;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 16;
+    drawContain(ctx, opts.anfaImg, W - padX - badgeSz / 2, topY + 6 + badgeSz / 2, badgeSz);
+    ctx.restore();
+  }
+
+  // Center: Metallic gold slab-serif Host Club Name + PRESENTS
+  const hostY = topY + (isSquare ? 30 : isStory ? 44 : 36);
+  const hostText = (opts.hostClub || 'FEWA FOOTBALL CLUB').trim().toUpperCase();
+  ctx.save();
+  let hostPx = isSquare ? 34 : isStory ? 48 : 42;
+  ctx.font = `400 ${hostPx}px ${slabFont}`;
+  const maxHostW = W - (padX + crestSz + 26) * 2;
+  while (ctx.measureText(hostText).width > maxHostW && hostPx > 20) {
+    hostPx -= 2;
+    ctx.font = `400 ${hostPx}px ${slabFont}`;
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = goldLinearGrad(ctx, W / 2, hostY - 20, W / 2, hostY + 20);
+  ctx.fillText(hostText, W / 2, hostY);
+
+  const presY = hostY + (isSquare ? 30 : 38);
+  const rawPresents = (opts.presents || 'PRESENTS').trim().toUpperCase();
+  if (rawPresents) {
+    const spaced = rawPresents.split('').join(' ');
+    ctx.font = `700 ${isSquare ? 17 : 21}px ${BODY_FONT}`;
+    ctx.fillStyle = '#F8FAFC';
+    const presW = ctx.measureText(spaced).width;
+    ctx.fillText(spaced, W / 2, presY);
+    const lineSpan = Math.min(130, (maxHostW - presW - 28) / 2);
+    if (lineSpan > 16) {
+      ctx.strokeStyle = '#E5B94E';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - presW / 2 - 14 - lineSpan, presY);
+      ctx.lineTo(W / 2 - presW / 2 - 14, presY);
+      ctx.moveTo(W / 2 + presW / 2 + 14, presY);
+      ctx.lineTo(W / 2 + presW / 2 + 14 + lineSpan, presY);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // Centerpiece blank emblem artwork + live-editable slab-serif text
+  const embTop = presY + (isSquare ? 10 : isStory ? 22 : 14);
+  const embH = isSquare ? 286 : isStory ? 490 : 388;
+  const embW = embH;
+  const embX = (W - embW) / 2;
+
+  if (opts.emblemImg) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(opts.emblemImg, embX, embTop, embW, embH);
+    ctx.restore();
+  }
+
+  // 1. Editable Edition on Trophy Cup (e.g., "7TH" with superscript ordinal)
+  const ed = (opts.edition || '').trim().toUpperCase();
+  if (ed) {
+    const cupCy = embTop + embH * 0.135;
+    const m = ed.match(/^(\d+)(ST|ND|RD|TH)$/);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 8;
+    ctx.textBaseline = 'middle';
+    if (m) {
+      const numPx = Math.round(embH * 0.115);
+      const supPx = Math.round(embH * 0.058);
+      ctx.font = `400 ${numPx}px ${slabFont}`;
+      const numW = ctx.measureText(m[1]).width;
+      ctx.font = `400 ${supPx}px ${slabFont}`;
+      const supW = ctx.measureText(m[2]).width;
+      const totalW = numW + supW + 2;
+      const sx = W / 2 - totalW / 2;
+
+      ctx.textAlign = 'left';
+      ctx.font = `400 ${numPx}px ${slabFont}`;
+      ctx.lineWidth = Math.max(4, Math.round(embH * 0.015));
+      ctx.strokeStyle = '#991B1B';
+      ctx.strokeText(m[1], sx, cupCy + embH * 0.008);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(m[1], sx, cupCy + embH * 0.008);
+
+      ctx.font = `400 ${supPx}px ${slabFont}`;
+      ctx.lineWidth = Math.max(3, Math.round(embH * 0.011));
+      ctx.strokeText(m[2], sx + numW + 2, cupCy - embH * 0.022);
+      ctx.fillText(m[2], sx + numW + 2, cupCy - embH * 0.022);
+    } else {
+      const px = Math.round(embH * 0.088);
+      ctx.font = `400 ${px}px ${slabFont}`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = Math.max(4, Math.round(embH * 0.014));
+      ctx.strokeStyle = '#991B1B';
+      ctx.strokeText(ed, W / 2, cupCy, embW * 0.28);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(ed, W / 2, cupCy, embW * 0.28);
+    }
+    ctx.restore();
+  }
+
+  // 2. Editable Title Sponsor / Prefix inside top of blue shield (e.g., "GRACE")
+  const shieldInnerW = embW * 0.66;
+  let curY = embTop + embH * 0.295;
+  const prefix = (opts.prefix || '').trim().toUpperCase();
+  if (prefix) {
+    let prefPx = Math.round(embH * 0.098);
+    ctx.save();
+    ctx.font = `400 ${prefPx}px ${slabFont}`;
+    while (ctx.measureText(prefix).width > shieldInnerW && prefPx > 16) {
+      prefPx -= 2;
+      ctx.font = `400 ${prefPx}px ${slabFont}`;
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = Math.max(3, Math.round(embH * 0.012));
+    ctx.strokeStyle = '#07142B';
+    ctx.strokeText(prefix, W / 2, curY);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(prefix, W / 2, curY);
+    ctx.restore();
+    curY += prefPx * 1.05;
+  } else {
+    curY += embH * 0.04;
+  }
+
+  // 3. Editable Stacked Metallic Gold Tournament Title (e.g., "TAAL / BARAHI / CUP")
+  const titleWords = (opts.title || 'TOURNAMENT CUP').trim().toUpperCase().split(/\s+/).filter(Boolean);
+  const titleLines =
+    titleWords.length <= 3
+      ? titleWords
+      : [
+          titleWords.slice(0, Math.ceil(titleWords.length / 3)).join(' '),
+          titleWords.slice(Math.ceil(titleWords.length / 3), Math.ceil((titleWords.length * 2) / 3)).join(' '),
+          titleWords.slice(Math.ceil((titleWords.length * 2) / 3)).join(' '),
+        ].filter(Boolean);
+  const titleBottomY = embTop + embH * 0.67;
+  const titleAvailH = Math.max(40, titleBottomY - curY);
+  const lineStep = titleAvailH / Math.max(1, titleLines.length);
+  const baseTitlePx = Math.min(Math.round(lineStep * 0.92), Math.round(embH * 0.125));
+
+  titleLines.forEach((line, idx) => {
+    let px = baseTitlePx;
+    ctx.save();
+    ctx.font = `400 ${px}px ${slabFont}`;
+    while (ctx.measureText(line).width > shieldInnerW && px > 16) {
+      px -= 2;
+      ctx.font = `400 ${px}px ${slabFont}`;
+    }
+    const ly = curY + idx * lineStep + lineStep * 0.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Extruded dark shadow matching reference poster
+    ctx.fillStyle = '#1A0E02';
+    ctx.fillText(line, W / 2 + 2, ly + 4);
+    ctx.lineWidth = Math.max(3.5, Math.round(embH * 0.013));
+    ctx.strokeStyle = '#3B2104';
+    ctx.strokeText(line, W / 2, ly);
+    ctx.fillStyle = goldLinearGrad(ctx, W / 2, ly - px * 0.5, W / 2, ly + px * 0.5);
+    ctx.fillText(line, W / 2, ly);
+    ctx.restore();
+  });
+
+  // 4. Editable Gold Ribbon Subtitle (e.g., "9A SIDE FOOTBALL / TOURNAMENT")
+  const ribbonText = (opts.ribbon || '').trim().toUpperCase();
+  if (ribbonText) {
+    const rWords = ribbonText.split(/\s+/);
+    let r1 = ribbonText;
+    let r2 = '';
+    if (rWords.length >= 3) {
+      const splitIdx = Math.ceil(rWords.length * 0.65);
+      r1 = rWords.slice(0, splitIdx).join(' ');
+      r2 = rWords.slice(splitIdx).join(' ');
+    }
+    const ribCy = embTop + embH * 0.90;
+    const ribMaxW = embW * 0.60;
+    ctx.save();
+    ctx.fillStyle = '#0A111F';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (r2) {
+      const px = Math.max(12, Math.round(embH * 0.044));
+      ctx.font = `400 ${px}px ${slabFont}`;
+      ctx.fillText(r1, W / 2, ribCy - px * 0.56, ribMaxW);
+      ctx.fillText(r2, W / 2, ribCy + px * 0.56, ribMaxW);
+    } else {
+      const px = Math.max(13, Math.round(embH * 0.052));
+      ctx.font = `400 ${px}px ${slabFont}`;
+      ctx.fillText(r1, W / 2, ribCy, ribMaxW);
+    }
+    ctx.restore();
+  }
+
+  return embTop + embH + 8;
+}
+
+/**
+ * Draws the gold-bordered dark-glass Date/Time & Location pill anchored at the
+ * bottom of the Content Section for the FEWA FC Template.
+ */
+function drawFewaDateVenuePill(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  contentBottom: number,
+  padX: number,
+  format: TournamentGraphicFormat,
+  info: { day: string; date: string; venue: string; address: string },
+): number {
+  if (!info.day && !info.date && !info.venue && !info.address) return 0;
+  const isSquare = format === 'square';
+  const isStory = format === 'story';
+  const pillW = Math.min(W - padX * 2, W - 136);
+  const pillH = isSquare ? 68 : isStory ? 100 : 82;
+  const pillX = (W - pillW) / 2;
+  const pillY = contentBottom - pillH;
+
+  ctx.save();
+  roundRect(ctx, pillX, pillY, pillW, pillH, pillH * 0.25);
+  ctx.fillStyle = 'rgba(6, 10, 14, 0.82)';
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#D4A537';
+  ctx.stroke();
+
+  const hasDate = Boolean(info.day || info.date);
+  const hasVenue = Boolean(info.venue || info.address);
+  const iconS = isSquare ? 32 : isStory ? 46 : 40;
+
+  if (hasDate && hasVenue) {
+    const midX = pillX + pillW * 0.46;
+    ctx.strokeStyle = 'rgba(212, 165, 55, 0.7)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(midX, pillY + 13);
+    ctx.lineTo(midX, pillY + pillH - 13);
+    ctx.stroke();
+
+    drawFewaCalendarIcon(ctx, pillX + 26, pillY + (pillH - iconS) / 2, iconS);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const dx = pillX + 26 + iconS + 16;
+    const dMaxW = midX - dx - 12;
+    if (info.day && info.date) {
+      ctx.font = `700 ${isSquare ? 17 : isStory ? 25 : 21}px ${BODY_FONT}`;
+      ctx.fillText(info.day.toUpperCase(), dx, pillY + pillH * 0.34, dMaxW);
+      ctx.font = `800 ${isSquare ? 18 : isStory ? 26 : 23}px ${BODY_FONT}`;
+      ctx.fillText(info.date.toUpperCase(), dx, pillY + pillH * 0.68, dMaxW);
+    } else {
+      ctx.font = `800 ${isSquare ? 19 : isStory ? 27 : 23}px ${BODY_FONT}`;
+      ctx.fillText((info.date || info.day).toUpperCase(), dx, pillY + pillH * 0.50, dMaxW);
+    }
+
+    drawFewaPinIcon(ctx, midX + 36, pillY + (pillH - iconS) / 2, iconS);
+    const vx = midX + 66;
+    const vMaxW = (pillX + pillW - 20) - vx;
+    if (info.venue && info.address) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `800 ${isSquare ? 21 : isStory ? 29 : 26}px ${BODY_FONT}`;
+      ctx.fillText(info.venue, vx, pillY + pillH * 0.35, vMaxW);
+      ctx.fillStyle = '#F3C95D';
+      ctx.font = `600 ${isSquare ? 14 : isStory ? 18 : 16}px ${BODY_FONT}`;
+      ctx.fillText(info.address, vx, pillY + pillH * 0.70, vMaxW);
+    } else {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `800 ${isSquare ? 21 : isStory ? 29 : 26}px ${BODY_FONT}`;
+      ctx.fillText(info.venue || info.address, vx, pillY + pillH * 0.50, vMaxW);
+    }
+  } else if (hasDate) {
+    drawFewaCalendarIcon(ctx, pillX + 32, pillY + (pillH - iconS) / 2, iconS);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${isSquare ? 20 : isStory ? 28 : 24}px ${BODY_FONT}`;
+    ctx.fillText([info.day, info.date].filter(Boolean).join(' · ').toUpperCase(), pillX + 32 + iconS + 18, pillY + pillH / 2, pillW - iconS - 72);
+  } else {
+    drawFewaPinIcon(ctx, pillX + 44, pillY + (pillH - iconS) / 2, iconS);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${isSquare ? 21 : isStory ? 29 : 26}px ${BODY_FONT}`;
+    ctx.fillText([info.venue, info.address].filter(Boolean).join(' · '), pillX + 74, pillY + pillH / 2, pillW - 96);
+  }
+
+  ctx.restore();
+  return pillH;
+}
+
+function drawGoldFramedTeamPhoto(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  img: HTMLImageElement | null,
+  fallbackTeamName: string,
+  fallbackCrest: HTMLImageElement | null,
+  accentColor: string,
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.75)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = goldLinearGrad(ctx, x, y, x + w, y + h);
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+
+  const frameThick = Math.max(7, Math.round(Math.min(w, h) * 0.024));
+  ctx.fillStyle = '#2B1B05';
+  ctx.fillRect(x + frameThick, y + frameThick, w - frameThick * 2, h - frameThick * 2);
+
+  const matOffset = frameThick + 3;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(x + matOffset, y + matOffset, w - matOffset * 2, h - matOffset * 2);
+
+  const photoInset = matOffset + 6;
+  const px = x + photoInset;
+  const py = y + photoInset;
+  const pw = w - photoInset * 2;
+  const ph = h - photoInset * 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(px, py, pw, ph);
+  ctx.clip();
+  if (img) {
+    drawCover(ctx, img, px, py, pw, ph, 0.5, 1, 0.5);
+  } else {
+    const bg = ctx.createLinearGradient(px, py, px, py + ph);
+    bg.addColorStop(0, '#0D2247');
+    bg.addColorStop(1, '#071124');
+    ctx.fillStyle = bg;
+    ctx.fillRect(px, py, pw, ph);
+    if (fallbackCrest) {
+      const orbR = Math.min(pw, ph) * 0.28;
+      drawBadgeOrb(ctx, fallbackCrest, px + pw / 2, py + ph * 0.44, orbR, fallbackTeamName, accentColor, '#F3C95D');
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.font = `700 ${Math.max(16, Math.round(ph * 0.08))}px ${BODY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('UPLOAD TEAM PHOTO TO FEATURE HERE', px + pw / 2, py + ph * 0.84, pw - 40);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.font = `700 ${Math.max(18, Math.round(ph * 0.10))}px ${BODY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('UPLOAD TEAM PHOTO', px + pw / 2, py + ph / 2);
+    }
+  }
+  ctx.restore();
 }
 
 function paintBroadcastBackdrop(
@@ -779,6 +1284,24 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     schedulePage = 0,
     spotlightSponsorId,
     spotlightMessage,
+    featuredTeamId,
+    featuredTeamName,
+    featuredTeamEyebrow,
+    featuredTeamPhotoSrc,
+    fewaHostClub,
+    fewaPresents,
+    fewaEdition,
+    fewaPrefix,
+    fewaTitle,
+    fewaRibbon,
+    fewaDateLine1,
+    fewaDateLine2,
+    fewaVenue,
+    fewaAddress,
+    fewaShowLeftBadge = true,
+    fewaLeftBadgeSrc,
+    fewaShowAnfaBadge = true,
+    fewaRightBadgeSrc,
     sectionConfig,
     clubLink,
   } = opts;
@@ -924,12 +1447,37 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const teamCrestMap = new Map<string, HTMLImageElement | null>();
   const sponsorImgMap = new Map<string, HTMLImageElement | null>();
 
-  const [fonts, clubImg, photoImg, qrImg, loadedGraphicSponsors] = await Promise.all([
+  const isFewa = style === 'fewafc';
+  const [
+    fonts,
+    slabFont,
+    clubImg,
+    photoImg,
+    teamPhotoImg,
+    fewaBgImg,
+    fewaEmblemImg,
+    fewaCrestImg,
+    fewaAnfaImg,
+    fewaCustomLeftImg,
+    fewaCustomRightImg,
+    qrImg,
+    loadedGraphicSponsors,
+  ] = await Promise.all([
     loadGraphicFonts(),
+    isFewa || template === 'team' ? loadFewaSlabFont() : Promise.resolve(FEWA_SLAB_FALLBACK),
     crest(club.logo_url),
     style === 'photo' && (photoSrc || tournament.banner_url)
       ? loadImage(photoSrc || tournament.banner_url || '')
       : Promise.resolve(null),
+    template === 'team' && featuredTeamPhotoSrc
+      ? loadImage(featuredTeamPhotoSrc)
+      : Promise.resolve(null),
+    isFewa ? loadImage(FEWA_BG_URL) : Promise.resolve(null),
+    isFewa ? loadImage(FEWA_EMBLEM_URL) : Promise.resolve(null),
+    isFewa && fewaShowLeftBadge && !fewaLeftBadgeSrc ? loadImage(FEWA_CREST_URL) : Promise.resolve(null),
+    isFewa && fewaShowAnfaBadge && !fewaRightBadgeSrc ? loadImage(FEWA_ANFA_URL) : Promise.resolve(null),
+    isFewa && fewaShowLeftBadge && fewaLeftBadgeSrc ? loadImage(fewaLeftBadgeSrc) : Promise.resolve(null),
+    isFewa && fewaShowAnfaBadge && fewaRightBadgeSrc ? loadImage(fewaRightBadgeSrc) : Promise.resolve(null),
     resolvedConfig.footer.showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
     loadGraphicSponsors(
       template === 'sponsors' || template === 'spotlight'
@@ -958,29 +1506,103 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const yearText = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
 
   // 0. Full-Bleed Backdrop
-  paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
+  if (isFewa) {
+    ctx.fillStyle = '#05070B';
+    ctx.fillRect(0, 0, W, H);
+    if (fewaBgImg) {
+      drawCover(ctx, fewaBgImg, 0, 0, W, H, 0.5, 1, 0.5);
+    }
+    const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.22);
+    topFade.addColorStop(0, 'rgba(0,0,0,0.45)');
+    topFade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topFade;
+    ctx.fillRect(0, 0, W, H * 0.22);
+  } else {
+    paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
+  }
 
-  // 1. Top Section (Modular Header)
-  drawHeader(
-    ctx,
-    headerData,
-    layout.mainSponsors,
-    resolvedConfig.header,
-    layout.headerMetrics,
-    layout.W,
-    layout.pad,
-    layout.scale,
-    graphicTheme,
-    fonts,
-    clubImg,
-    loadedGraphicSponsors,
-  );
+  // 1. Top Section (Modular Header or FEWA FC Template Emblem Header)
+  const PAD = layout.pad;
+  let bodyTop = layout.contentRect.y;
+  let bodyBottom = layout.contentRect.y + layout.contentRect.h;
+
+  if (isFewa) {
+    const titleSp = titleSponsor(sponsors);
+    const editionMatch = (tournament.name || '').trim().match(/^(\d+(?:st|nd|rd|th))\s+(.+)$/i);
+    const defaultEdition = editionMatch ? editionMatch[1].toUpperCase() : '';
+    const defaultTitle = editionMatch ? editionMatch[2] : tournament.name;
+    const defaultPrefix = titleSp?.name || '';
+    const defaultRibbon =
+      tournament.format === 'knockout'
+        ? 'KNOCKOUT FOOTBALL TOURNAMENT'
+        : tournament.format === 'league'
+          ? 'LEAGUE FOOTBALL TOURNAMENT'
+          : 'FOOTBALL TOURNAMENT';
+
+    const fewaHeaderH =
+      resolvedConfig.header.enabled !== false
+        ? drawFewaTopSection(ctx, W, format, slabFont, {
+            hostClub: fewaHostClub !== undefined ? fewaHostClub : club.name,
+            presents: fewaPresents !== undefined ? fewaPresents : 'PRESENTS',
+            edition: fewaEdition !== undefined ? fewaEdition : defaultEdition,
+            prefix: fewaPrefix !== undefined ? fewaPrefix : defaultPrefix,
+            title: fewaTitle !== undefined ? fewaTitle : defaultTitle,
+            ribbon: fewaRibbon !== undefined ? fewaRibbon : defaultRibbon,
+            showCrest: fewaShowLeftBadge && resolvedConfig.header.showLogo !== false,
+            showRightBadge: fewaShowAnfaBadge,
+            crestImg: fewaCustomLeftImg || clubImg || fewaCrestImg,
+            emblemImg: fewaEmblemImg,
+            anfaImg: fewaCustomRightImg || fewaAnfaImg,
+          })
+        : 0;
+
+    const topGap = fewaHeaderH > 0 ? 12 : 44;
+    const bottomGap = layout.footerMetrics.enabled ? 16 : 32;
+    bodyTop = fewaHeaderH + topGap;
+    bodyBottom = H - layout.footerMetrics.totalH - bottomGap;
+
+    // Anchor Date/Time & Location pill at the bottom of the Content Section
+    if (resolvedConfig.header.showSubtitle !== false) {
+      const defaultDay = validDate
+        ? validDate.toLocaleDateString(DATE_LOCALE, { weekday: 'long' }).toUpperCase()
+        : '';
+      const defaultFullDate = validDate
+        ? validDate.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()
+        : '';
+      const rawVenue = (tournament.venue || club.stadium_name || '').trim();
+      const venueParts = rawVenue.includes(',')
+        ? [rawVenue.split(',')[0].trim(), `(${rawVenue.split(',').slice(1).join(',').trim()})`]
+        : [rawVenue, ''];
+
+      const pillH = drawFewaDateVenuePill(ctx, W, bodyBottom, PAD, format, {
+        day: fewaDateLine1 !== undefined ? fewaDateLine1 : defaultDay,
+        date: fewaDateLine2 !== undefined ? fewaDateLine2 : defaultFullDate,
+        venue: fewaVenue !== undefined ? fewaVenue : venueParts[0],
+        address: fewaAddress !== undefined ? fewaAddress : venueParts[1],
+      });
+      if (pillH > 0) {
+        bodyBottom -= pillH + (format === 'square' ? 12 : format === 'story' ? 22 : 14);
+      }
+    }
+  } else {
+    drawHeader(
+      ctx,
+      headerData,
+      layout.mainSponsors,
+      resolvedConfig.header,
+      layout.headerMetrics,
+      layout.W,
+      layout.pad,
+      layout.scale,
+      graphicTheme,
+      fonts,
+      clubImg,
+      loadedGraphicSponsors,
+    );
+  }
 
   // 2. Content Section Bounds (Guaranteed non-overlapping ContentRect)
-  const PAD = layout.pad;
-  const bodyTop = layout.contentRect.y;
-  const bodyBottom = layout.contentRect.y + layout.contentRect.h;
-  const bodyH = layout.contentRect.h;
+  const bodyH = Math.max(120, bodyBottom - bodyTop);
 
   // 4. Template-specific Broadcast Data Zone (strictly clipped to ContentRect)
   const teamByName = (name: string) =>
@@ -1957,6 +2579,70 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         ctx.fillText(ellipsize(ctx, cleanWeb, textMaxW), W / 2, ty);
       }
     }
+  } else if (template === 'team') {
+    // Participating Team Spotlight + Gold-Framed Team Photo inside ContentRect
+    const selectedParticipant =
+      participants.find(p => p.id === featuredTeamId) ?? participants[0] ?? null;
+    const teamDisplayName =
+      (featuredTeamName || '').trim() || selectedParticipant?.name || club.name || 'PARTICIPATING TEAM';
+    const eyebrowText = (featuredTeamEyebrow || 'PARTICIPATING TEAM').trim().toUpperCase();
+    const compact = bodyH < 390;
+    const isLight = style === 'editorial';
+    const contentW = W - PAD * 2;
+
+    // Gold slab-serif eyebrow
+    const eyePx = compact ? 30 : format === 'story' ? 50 : 42;
+    const eyeY = bodyTop + eyePx * 0.55;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (!isLight) {
+      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+      ctx.shadowBlur = 12;
+    }
+    ctx.font = `400 ${eyePx}px ${slabFont}`;
+    ctx.fillStyle = isLight ? clubPrimary : goldLinearGrad(ctx, W / 2, eyeY - eyePx * 0.5, W / 2, eyeY + eyePx * 0.5);
+    ctx.fillText(eyebrowText, W / 2, eyeY, contentW);
+
+    // Bold slab-serif Team Name
+    let teamPx = compact ? 40 : format === 'story' ? 66 : 54;
+    ctx.font = `400 ${teamPx}px ${slabFont}`;
+    const upperTeam = teamDisplayName.toUpperCase();
+    while (ctx.measureText(upperTeam).width > contentW && teamPx > 24) {
+      teamPx -= 2;
+      ctx.font = `400 ${teamPx}px ${slabFont}`;
+    }
+    const teamY = eyeY + eyePx * 0.55 + teamPx * 0.58;
+    if (!isLight) {
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+      ctx.strokeText(upperTeam, W / 2, teamY);
+    }
+    ctx.fillStyle = T.ink;
+    ctx.fillText(upperTeam, W / 2, teamY);
+    ctx.restore();
+
+    // Gold-framed team photo cleanly fitting remaining ContentRect
+    const frameTop = teamY + teamPx * 0.55 + (compact ? 10 : 16);
+    const availPhotoH = Math.max(100, bodyBottom - frameTop);
+    const maxPhotoW = contentW - 24;
+    const idealH = Math.min(availPhotoH, Math.round(maxPhotoW * 0.66));
+    const photoW = Math.min(maxPhotoW, Math.round(idealH * 1.65));
+    const photoX = (W - photoW) / 2;
+    const photoY = frameTop + Math.max(0, (availPhotoH - idealH) / 2);
+
+    const fallbackCrest = selectedParticipant ? (teamCrestMap.get(selectedParticipant.id) ?? null) : clubImg;
+    drawGoldFramedTeamPhoto(
+      ctx,
+      photoX,
+      photoY,
+      photoW,
+      idealH,
+      teamPhotoImg,
+      teamDisplayName,
+      fallbackCrest,
+      hex(selectedParticipant?.color, clubPrimary),
+    );
   }
 
   ctx.restore();

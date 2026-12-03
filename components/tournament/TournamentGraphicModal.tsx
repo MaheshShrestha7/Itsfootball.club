@@ -90,9 +90,62 @@ export default function TournamentGraphicModal({
   const [spotlightSponsorId, setSpotlightSponsorId] = useState<string>(() => activeTournamentSponsors[0]?.id || '');
   const [spotlightMessage, setSpotlightMessage] = useState<string>('');
 
+  // Participating Team graphic type state
+  const [featuredTeamId, setFeaturedTeamId] = useState<string>(() => participants[0]?.id || '');
+  const [featuredTeamName, setFeaturedTeamName] = useState<string>('');
+  const [featuredTeamEyebrow, setFeaturedTeamEyebrow] = useState<string>('PARTICIPATING TEAM');
+  const [featuredTeamPhotoSrc, setFeaturedTeamPhotoSrc] = useState<string | undefined>(undefined);
+
+  // FEWA FC Template editable text defaults (derived from club, tournament & title sponsor)
+  const fewaDefaults = useMemo(() => {
+    const titleSp = titleSponsor(sponsors);
+    const editionMatch = (tournament.name || '').trim().match(/^(\d+(?:st|nd|rd|th))\s+(.+)$/i);
+    const parsedDate = tournament.start_date ? new Date(tournament.start_date) : null;
+    const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+    const rawVenue = (tournament.venue || club.stadium_name || '').trim();
+    const hasComma = rawVenue.includes(',');
+    return {
+      hostClub: club.name || 'FEWA FOOTBALL CLUB',
+      presents: 'PRESENTS',
+      edition: editionMatch ? editionMatch[1].toUpperCase() : '',
+      prefix: titleSp?.name || '',
+      title: editionMatch ? editionMatch[2] : tournament.name || '',
+      ribbon:
+        tournament.format === 'knockout'
+          ? 'KNOCKOUT FOOTBALL TOURNAMENT'
+          : 'FOOTBALL TOURNAMENT',
+      day: validDate ? validDate.toLocaleDateString('en-GB', { weekday: 'long' }).toUpperCase() : '',
+      date: validDate
+        ? validDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()
+        : '',
+      venue: hasComma ? rawVenue.split(',')[0].trim() : rawVenue,
+      address: hasComma ? `(${rawVenue.split(',').slice(1).join(',').trim()})` : '',
+    };
+  }, [club.name, club.stadium_name, sponsors, tournament.format, tournament.name, tournament.start_date, tournament.venue]);
+
+  const [fewaHostClub, setFewaHostClub] = useState<string>(fewaDefaults.hostClub);
+  const [fewaPresents, setFewaPresents] = useState<string>(fewaDefaults.presents);
+  const [fewaEdition, setFewaEdition] = useState<string>(fewaDefaults.edition);
+  const [fewaPrefix, setFewaPrefix] = useState<string>(fewaDefaults.prefix);
+  const [fewaTitle, setFewaTitle] = useState<string>(fewaDefaults.title);
+  const [fewaRibbon, setFewaRibbon] = useState<string>(fewaDefaults.ribbon);
+  const [fewaDateLine1, setFewaDateLine1] = useState<string>(fewaDefaults.day);
+  const [fewaDateLine2, setFewaDateLine2] = useState<string>(fewaDefaults.date);
+  const [fewaVenue, setFewaVenue] = useState<string>(fewaDefaults.venue);
+  const [fewaAddress, setFewaAddress] = useState<string>(fewaDefaults.address);
+  const [fewaShowLeftBadge, setFewaShowLeftBadge] = useState<boolean>(true);
+  const [fewaLeftBadgeSrc, setFewaLeftBadgeSrc] = useState<string | undefined>(undefined);
+  const [fewaShowAnfaBadge, setFewaShowAnfaBadge] = useState<boolean>(true);
+  const [fewaRightBadgeSrc, setFewaRightBadgeSrc] = useState<string | undefined>(undefined);
+
   const featuredSponsor = useMemo(
     () => activeTournamentSponsors.find(s => s.id === spotlightSponsorId) ?? activeTournamentSponsors[0] ?? null,
     [activeTournamentSponsors, spotlightSponsorId],
+  );
+
+  const featuredParticipant = useMemo(
+    () => participants.find(p => p.id === featuredTeamId) ?? participants[0] ?? null,
+    [participants, featuredTeamId],
   );
 
   const qrValue = useMemo(() => {
@@ -117,7 +170,7 @@ export default function TournamentGraphicModal({
 
   useEffect(() => {
     setSocialResult(null);
-  }, [template, format, style, spotlightSponsorId]);
+  }, [template, format, style, spotlightSponsorId, featuredTeamId]);
 
   const qrHostRef = useRef<HTMLDivElement>(null);
 
@@ -181,6 +234,24 @@ export default function TournamentGraphicModal({
           schedulePage: safeSchedulePage,
           spotlightSponsorId: featuredSponsor?.id,
           spotlightMessage,
+          featuredTeamId: featuredParticipant?.id,
+          featuredTeamName,
+          featuredTeamEyebrow,
+          featuredTeamPhotoSrc,
+          fewaHostClub,
+          fewaPresents,
+          fewaEdition,
+          fewaPrefix,
+          fewaTitle,
+          fewaRibbon,
+          fewaDateLine1,
+          fewaDateLine2,
+          fewaVenue,
+          fewaAddress,
+          fewaShowLeftBadge,
+          fewaLeftBadgeSrc,
+          fewaShowAnfaBadge,
+          fewaRightBadgeSrc,
           sectionConfig,
           clubLink: shareLink(club),
         });
@@ -220,6 +291,24 @@ export default function TournamentGraphicModal({
     safeSchedulePage,
     featuredSponsor?.id,
     spotlightMessage,
+    featuredParticipant?.id,
+    featuredTeamName,
+    featuredTeamEyebrow,
+    featuredTeamPhotoSrc,
+    fewaHostClub,
+    fewaPresents,
+    fewaEdition,
+    fewaPrefix,
+    fewaTitle,
+    fewaRibbon,
+    fewaDateLine1,
+    fewaDateLine2,
+    fewaVenue,
+    fewaAddress,
+    fewaShowLeftBadge,
+    fewaLeftBadgeSrc,
+    fewaShowAnfaBadge,
+    fewaRightBadgeSrc,
     qrValue,
   ]);
 
@@ -252,6 +341,17 @@ export default function TournamentGraphicModal({
   };
 
   const buildCaption = () => {
+    if (template === 'team') {
+      const teamLabel = featuredTeamName.trim() || featuredParticipant?.name || club.name;
+      const eyebrow = featuredTeamEyebrow.trim() || 'Participating Team';
+      return [
+        `⚽ ${eyebrow}: ${teamLabel}`,
+        `${tournament.name} — hosted by ${club.name}`,
+        '',
+        `Follow live scores, tables & fixtures:`,
+        publicUrl,
+      ].join('\n');
+    }
     if (template === 'spotlight' && featuredSponsor) {
       const shout = spotlightMessage.trim() || `Thank you to ${featuredSponsor.name} for supporting ${tournament.name}!`;
       const webLine = featuredSponsor.website_url?.trim()
@@ -341,10 +441,54 @@ export default function TournamentGraphicModal({
     flash('Applied custom background photo');
   };
 
+  const handleTeamPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setFeaturedTeamPhotoSrc(prev => {
+      if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return url;
+    });
+    flash('Applied team photo');
+  };
+
+  const handleFewaLeftBadgeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setFewaLeftBadgeSrc(prev => {
+      if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return url;
+    });
+    setFewaShowLeftBadge(true);
+    flash('Applied top-left badge');
+  };
+
+  const handleFewaRightBadgeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setFewaRightBadgeSrc(prev => {
+      if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return url;
+    });
+    setFewaShowAnfaBadge(true);
+    flash('Applied top-right badge');
+  };
+
   const proStyles = TOURNAMENT_BROADCAST_STYLES.filter(s => s.group === 'pro');
   const clubStyles = TOURNAMENT_BROADCAST_STYLES.filter(s => s.group === 'club');
   const activeStyleMeta = TOURNAMENT_BROADCAST_STYLES.find(s => s.id === style);
   const dim = CARD_SIZES[format];
+
+  const compactInputStyle: React.CSSProperties = {
+    width: '100%',
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    fontSize: '0.82rem',
+    padding: '0.42rem 0.6rem',
+  };
 
   return (
     <div className="tp-qr-backdrop" role="dialog" aria-modal="true" aria-label="Shareable tournament graphic studio" onClick={onClose}>
@@ -399,6 +543,114 @@ export default function TournamentGraphicModal({
               </div>
             </div>
 
+            {style === 'fewafc' && (
+              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'rgba(212, 165, 55, 0.06)' }}>
+                <summary className="tg-sec-lbl" style={{ cursor: 'pointer', marginBottom: 0 }}>
+                  FEWA FC Template Text &amp; Badges
+                </summary>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.6rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-host">Host Club</label>
+                      <input id="tg-fewa-host" type="text" className="form-input" value={fewaHostClub} onChange={e => setFewaHostClub(e.target.value)} style={compactInputStyle} />
+                    </div>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-presents">Sub-header</label>
+                      <input id="tg-fewa-presents" type="text" className="form-input" value={fewaPresents} onChange={e => setFewaPresents(e.target.value)} placeholder="PRESENTS" style={compactInputStyle} />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '0.7fr 1.3fr', gap: '0.45rem' }}>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-edition">Trophy Edition</label>
+                      <input id="tg-fewa-edition" type="text" className="form-input" value={fewaEdition} onChange={e => setFewaEdition(e.target.value)} placeholder="e.g. 7TH" style={compactInputStyle} />
+                    </div>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-prefix">Title Sponsor / Prefix</label>
+                      <input id="tg-fewa-prefix" type="text" className="form-input" value={fewaPrefix} onChange={e => setFewaPrefix(e.target.value)} placeholder="e.g. GRACE" style={compactInputStyle} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-fewa-title">Shield Title</label>
+                    <input id="tg-fewa-title" type="text" className="form-input" value={fewaTitle} onChange={e => setFewaTitle(e.target.value)} placeholder="TAAL BARAHI CUP" style={compactInputStyle} />
+                  </div>
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-fewa-ribbon">Gold Ribbon Subtitle</label>
+                    <input id="tg-fewa-ribbon" type="text" className="form-input" value={fewaRibbon} onChange={e => setFewaRibbon(e.target.value)} placeholder="9A SIDE FOOTBALL TOURNAMENT" style={compactInputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.15fr', gap: '0.45rem' }}>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-day">Day</label>
+                      <input id="tg-fewa-day" type="text" className="form-input" value={fewaDateLine1} onChange={e => setFewaDateLine1(e.target.value)} placeholder="SUNDAY" style={compactInputStyle} />
+                    </div>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-date">Date</label>
+                      <input id="tg-fewa-date" type="text" className="form-input" value={fewaDateLine2} onChange={e => setFewaDateLine2(e.target.value)} placeholder="13 DECEMBER 2026" style={compactInputStyle} />
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-venue">Venue</label>
+                      <input id="tg-fewa-venue" type="text" className="form-input" value={fewaVenue} onChange={e => setFewaVenue(e.target.value)} placeholder="Rydalmere Park" style={compactInputStyle} />
+                    </div>
+                    <div>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-addr">Address</label>
+                      <input id="tg-fewa-addr" type="text" className="form-input" value={fewaAddress} onChange={e => setFewaAddress(e.target.value)} placeholder="(35 South St, Rydalmere)" style={compactInputStyle} />
+                    </div>
+                  </div>
+
+                  {/* Top-Left Badge (FEWA FC / Club) — toggleable & uploadable */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color)' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={fewaShowLeftBadge}
+                        onChange={e => setFewaShowLeftBadge(e.target.checked)}
+                      />
+                      <span>Show top-left badge (FEWA FC / Club)</span>
+                    </label>
+                    {fewaShowLeftBadge && (
+                      <div className="tg-pill-row">
+                        <label className="tg-pill" style={{ cursor: 'pointer' }}>
+                          <Upload size={12} aria-hidden="true" /> {fewaLeftBadgeSrc ? 'Change left badge' : 'Upload left badge'}
+                          <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFewaLeftBadgeUpload} />
+                        </label>
+                        {fewaLeftBadgeSrc && (
+                          <button type="button" className="tg-pill" onClick={() => setFewaLeftBadgeSrc(undefined)}>
+                            Reset default
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Top-Right Badge (ANFA / Partner) — toggleable & uploadable */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color)' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={fewaShowAnfaBadge}
+                        onChange={e => setFewaShowAnfaBadge(e.target.checked)}
+                      />
+                      <span>Show top-right badge (ANFA / Partner)</span>
+                    </label>
+                    {fewaShowAnfaBadge && (
+                      <div className="tg-pill-row">
+                        <label className="tg-pill" style={{ cursor: 'pointer' }}>
+                          <Upload size={12} aria-hidden="true" /> {fewaRightBadgeSrc ? 'Change right badge' : 'Upload right badge'}
+                          <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFewaRightBadgeUpload} />
+                        </label>
+                        {fewaRightBadgeSrc && (
+                          <button type="button" className="tg-pill" onClick={() => setFewaRightBadgeSrc(undefined)}>
+                            Reset default
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </details>
+            )}
+
             <div>
               <label className="tg-sec-lbl" htmlFor="tg-template-select">
                 2. Graphic Type ({TOURNAMENT_TEMPLATES.length})
@@ -416,6 +668,74 @@ export default function TournamentGraphicModal({
                 ))}
               </select>
             </div>
+
+            {template === 'team' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {participants.length > 0 && (
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-team-select">
+                      Participating Team ({participants.length})
+                    </label>
+                    <select
+                      id="tg-team-select"
+                      className="tg-select"
+                      value={featuredParticipant?.id || ''}
+                      onChange={e => {
+                        setFeaturedTeamId(e.target.value);
+                        setFeaturedTeamName('');
+                      }}
+                    >
+                      {participants.map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}{p.group ? ` (Group ${p.group})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-team-eyebrow">Eyebrow Label</label>
+                    <input
+                      id="tg-team-eyebrow"
+                      type="text"
+                      className="form-input"
+                      value={featuredTeamEyebrow}
+                      onChange={e => setFeaturedTeamEyebrow(e.target.value)}
+                      placeholder="PARTICIPATING TEAM"
+                      style={compactInputStyle}
+                    />
+                  </div>
+                  <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-team-name">Team Name Override</label>
+                    <input
+                      id="tg-team-name"
+                      type="text"
+                      className="form-input"
+                      value={featuredTeamName}
+                      onChange={e => setFeaturedTeamName(e.target.value)}
+                      placeholder={featuredParticipant?.name || club.name}
+                      style={compactInputStyle}
+                    />
+                  </div>
+                </div>
+                <div className="tg-pill-row">
+                  <label className="tg-pill" style={{ cursor: 'pointer' }}>
+                    <Upload size={12} aria-hidden="true" /> {featuredTeamPhotoSrc ? 'Change team photo' : 'Upload team photo'}
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleTeamPhotoUpload} />
+                  </label>
+                  {featuredTeamPhotoSrc && (
+                    <button
+                      type="button"
+                      className="tg-pill"
+                      onClick={() => setFeaturedTeamPhotoSrc(undefined)}
+                    >
+                      Clear photo
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {template === 'spotlight' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
