@@ -107,6 +107,19 @@ export function sponsorGroups(list: TournamentSponsor[], withHidden = false): { 
   });
 }
 
+/** The public list in bands of one logo size, biggest first, so many one-sponsor categories share a grid.
+ *  A band whose sponsors all share a category is titled by it; a mixed band has no title and each
+ *  logo carries its own category (always the host's words or a preset name, never one made up). */
+export function sponsorBands(list: TournamentSponsor[]): { size: LogoSize; title: string | null; category: string | null; sponsors: TournamentSponsor[] }[] {
+  const groups = sponsorGroups(list);
+  const flat = groups.flatMap(g => g.sponsors);
+  return LOGO_SIZES.map(z => flat.filter(s => sponsorSize(s) === z.key)).filter(b => b.length).map(sponsors => {
+    const cats = new Set(sponsors.map(s => s.category));
+    const g = cats.size === 1 ? groups.find(x => x.category === sponsors[0].category)! : null;
+    return { size: sponsorSize(sponsors[0]), title: g ? g.title : null, category: g?.category ?? null, sponsors };
+  });
+}
+
 /** The strip under the header: the sponsors placed there, biggest logo size first, then the host's order */
 export const headerSponsors = (list: TournamentSponsor[]) => {
   const big = (s: TournamentSponsor) => LOGO_SIZES.findIndex(z => z.key === sponsorSize(s));

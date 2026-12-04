@@ -10,8 +10,8 @@ import { useAuth } from '@/lib/auth-context';
 import { GOAL_RIBBON_MS, GOAL_SEQUENCE_MS, GOAL_STINGER_MS, GoalSponsorRibbon, GoalSponsorStinger, Lamps, type StingerPhase, useGoalSequence, useKickoffParts } from '@/components/StadiumBoard';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import SponsorMarquee from '@/components/SponsorMarquee';
-import { isSponsorOnSite, topTierSponsors } from '@/lib/sponsors';
-import { sponsorSize, titleSponsor } from '@/lib/tournament-sponsors';
+import { isSponsorOnSite, sponsorLabel, topTierSponsors } from '@/lib/sponsors';
+import { categoryLabel, sponsorSize, titleSponsor } from '@/lib/tournament-sponsors';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { isSupabaseConfigured, getSupabaseClient } from '@/lib/supabase/client';
 import { isPlayerMember, type PitchPosition } from '@/lib/supabase/types';
@@ -208,25 +208,26 @@ export default function MatchCenterPage({
       });
     if (activeCup.length > 0) {
       return {
-        label: 'Cup partners',
+        label: 'Tournament sponsors',
         items: activeCup.map(s => ({
           id: s.id,
           name: s.name,
           logoUrl: s.logo_url || undefined,
           websiteUrl: s.website_url || undefined,
-          tier: s.placement === 'title' ? 'Official Partner' : sponsorSize(s) === 'platinum' ? 'Platinum' : sponsorSize(s) === 'gold' ? 'Gold' : undefined,
+          // Only words the host typed or picked in admin: the category ("Gold", "Cafe partner")
+          tier: categoryLabel(s.category),
         })),
       };
     }
     if (matchSponsors.length > 0) {
       return {
-        label: 'Club partners',
+        label: 'Club sponsors',
         items: matchSponsors.map(s => ({
           id: s.id,
           name: s.name,
           logoUrl: s.logo_url || undefined,
           websiteUrl: s.website_url || undefined,
-          tier: s.label?.trim() || (s.tier === 'platinum' ? 'Principal' : s.tier === 'gold' ? 'Gold' : undefined),
+          tier: sponsorLabel(s),
         })),
       };
     }

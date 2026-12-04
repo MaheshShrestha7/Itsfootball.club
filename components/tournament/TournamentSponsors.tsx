@@ -8,7 +8,7 @@ import ImageUploadZone from '@/components/ImageUploadZone';
 import { confirmAction } from '@/components/ConfirmDialog';
 import {
   SPONSOR_CATEGORIES, TournamentSponsor, SponsorPlacement, PLACEMENT_LABEL, categoryLabel, defaultPlacement, headerSponsors, inOrder, isPresetCategory,
-  moveSponsor, normaliseWebsite, sponsorGroups, titleSponsor, LOGO_SIZES, LogoSize, categorySize, sponsorSize, sizeLabel, logoSpan,
+  moveSponsor, normaliseWebsite, sponsorGroups, sponsorBands, titleSponsor, LOGO_SIZES, LogoSize, categorySize, sponsorSize, sizeLabel,
   sponsorAgeGroups, showsInAgeGroup,
 } from '@/lib/tournament-sponsors';
 import { ageGroupLabel } from '@/lib/hosted-tournaments';
@@ -17,7 +17,7 @@ import type { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import '@/components/tournament/hosted.css';
 
 /** Logo height inside the tile, per size: the list, and the header strip */
-const LIST_LOGO: Record<LogoSize, number> = { platinum: 96, gold: 68, silver: 50, bronze: 40, small: 32 };
+const LIST_LOGO: Record<LogoSize, number> = { platinum: 96, gold: 68, silver: 54, bronze: 46, small: 42 };
 const STRIP_LOGO: Record<LogoSize, number> = { platinum: 40, gold: 32, silver: 28, bronze: 28, small: 28 };
 
 /** A category's icon: a gem for Platinum, a medal for Gold, Silver and Bronze, otherwise by kind */
@@ -66,34 +66,32 @@ export function TournamentSponsorStrip({ sponsors }: { sponsors: TournamentSpons
   );
 }
 
-/** Every sponsor, grouped by category, highest first. Each size is a set share of the row
- *  (Platinum half, Gold a third ...), so higher categories get more room however many there are. */
+/** Every sponsor in one tight grid per logo size, biggest first (Platinum, Gold ... own categories).
+ *  A band of one category gets that category as its heading; a mixed band puts each sponsor's
+ *  category under its logo, so twelve one-sponsor categories no longer make twelve rows. */
 export function TournamentSponsorList({ sponsors }: { sponsors: TournamentSponsor[] }) {
-  const groups = sponsorGroups(sponsors);
-  if (!groups.length) return null;
+  const bands = sponsorBands(sponsors);
+  if (!bands.length) return null;
   return (
     <aside aria-labelledby="ts-list-title" className="glass-panel ts-list">
       <h2 id="ts-list-title" className="ts-list-title">Tournament sponsors</h2>
-      {groups.map(g => (
-        <section key={g.category} className="ts-group" data-size={g.size} aria-label={g.title}>
-          <h3><CategoryIcon category={g.category} />{g.title}</h3>
-          <div className="ts-group-logos">
-            {g.sponsors.map(s => {
-              const size = sponsorSize(s);
-              const span = logoSpan(size, g.size);
-              const style = { '--span': span.desk, '--span-phone': span.phone } as React.CSSProperties;
-              // Platinum-size logos have room for the name and website underneath
-              return size === 'platinum' ? (
-                <div key={s.id} className="ts-big" style={style}>
-                  <Tile s={s} height={LIST_LOGO[size]} />
+      {bands.map(b => (
+        <section key={b.size} className="ts-band" data-size={b.size} aria-label={b.title || undefined}>
+          {b.title && b.category && <h3><CategoryIcon category={b.category} />{b.title}</h3>}
+          <ul className="ts-band-logos" role="list">
+            {b.sponsors.map(s => (
+              <li key={s.id} className={b.size === 'platinum' ? 'ts-big' : 'ts-cell'}>
+                <Tile s={s} height={LIST_LOGO[b.size]} />
+                {/* Platinum-size logos have room for the name and website underneath */}
+                {b.size === 'platinum' ? (
                   <div className="ts-big-cap">
                     <span className="ts-big-name">{s.name}</span>
                     {s.website_url && <a className="ts-big-site" href={s.website_url} target="_blank" rel="noopener noreferrer sponsored">{s.website_url.replace(/^https?:\/\//, '').replace(/\/$/, '')}<ExternalLink size={13} aria-hidden="true" /></a>}
                   </div>
-                </div>
-              ) : <Tile key={s.id} s={s} height={LIST_LOGO[size]} style={style} />;
-            })}
-          </div>
+                ) : !b.title && <span className="ts-cap">{categoryLabel(s.category)}</span>}
+              </li>
+            ))}
+          </ul>
         </section>
       ))}
     </aside>

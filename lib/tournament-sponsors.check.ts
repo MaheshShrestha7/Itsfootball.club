@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sponsorGroups, sponsorSize, logoSpan, headerSponsors, titleSponsor, moveSponsor, normaliseWebsite, defaultPlacement, categoryLabel, sponsorAgeGroups, showsInAgeGroup, TournamentSponsor } from './tournament-sponsors';
+import { sponsorGroups, sponsorBands, sponsorSize, logoSpan, headerSponsors, titleSponsor, moveSponsor, normaliseWebsite, defaultPlacement, categoryLabel, sponsorAgeGroups, showsInAgeGroup, TournamentSponsor } from './tournament-sponsors';
 
 const s = (id: string, category: string, display_order: number, placement: 'title' | 'header' | 'list' = 'list', is_active = true): TournamentSponsor =>
   ({ id, tournament_id: 't', name: id, category, placement, display_order, is_active });
@@ -32,6 +32,13 @@ const withTitle = [...list, s('main', 'platinum', 9, 'title')];
 assert.equal(titleSponsor(withTitle)!.id, 'main');
 assert.ok(!headerSponsors(withTitle).some(x => x.id === 'main'), 'the main sponsor is not repeated in the strip');
 assert.ok(sponsorGroups(withTitle)[0].sponsors.some(x => x.id === 'main'), 'but it is in the list');
+const own = [s('cafe', 'Cafe partner', 0), s('acc', 'Accounting partner', 1), s('p', 'platinum', 2), s('g1', 'gold', 3), s('g2', 'gold', 4), { ...s('big', 'Event partner', 5), logo_size: 'gold' as const }];
+const bands = sponsorBands(own);
+assert.deepEqual(bands.map(b => b.size), ['platinum', 'gold', 'small'], 'one band per size, biggest first');
+assert.deepEqual(bands.map(b => b.title), ['Platinum', null, null], 'mixed bands have no title');
+assert.deepEqual(bands[1].sponsors.map(x => x.id), ['g1', 'g2', 'big'], 'category order kept inside a band');
+assert.deepEqual(bands[2].sponsors.map(x => x.id), ['acc', 'cafe'], 'own categories share one band');
+assert.deepEqual(sponsorBands([s('g1', 'gold', 0), s('g2', 'gold', 1)]).map(b => b.title), ['Gold']);
 // Age groups: the first age group is 'root', the others 'u11' and 'u13'
 const ag = (tournament_id: string, age_group_ids?: string[] | null) => ({ tournament_id, age_group_ids });
 assert.equal(sponsorAgeGroups(ag('root', null), 'root'), 'all', 'on the first age group with no list: every age group');
