@@ -259,9 +259,13 @@ export default function AdminMatchCenterControllerPage({
   // (else a goal by them shows as "not linked to a player" when the stats are saved)
   for (const pos of [...(match?.home_lineup_coords || []), ...(match?.away_lineup_coords || [])]) if (pos.member_id) attendingIds.add(pos.member_id);
   const loggedNames = new Set(events.flatMap(e => [e.player_name, e.assist_player_name]).filter(Boolean).map(n => String(n).toLowerCase()));
+  // Saved stats count everyone the club put in its line-up: a member placed there whose club role
+  // isn't "Player", or who isn't on this fixture's team list, would otherwise get no appearance
+  const lineupIds = new Set(((lineupSide === 'home' ? match?.home_lineup_coords : match?.away_lineup_coords) || []).map(p => p.member_id));
+  const statsPlayers = [...squadPlayers, ...members.filter(m => m.club_id === club.id && lineupIds.has(m.id) && !squadPlayers.some(p => p.id === m.id))];
   const attendingSquadPlayers = matchAvailabilities.length > 0
-    ? squadPlayers.filter(p => attendingIds.has(p.id) || loggedNames.has(p.full_name.toLowerCase()))
-    : squadPlayers;
+    ? statsPlayers.filter(p => attendingIds.has(p.id) || loggedNames.has(p.full_name.toLowerCase()))
+    : statsPlayers;
 
   // Active Admin Sub-Tab
   const [adminTab, setAdminTab] = useState<'events' | 'tactics' | 'clock'>('events');
@@ -1684,7 +1688,7 @@ export default function AdminMatchCenterControllerPage({
         <StatsFixModal
           key={match.id}
           match={match}
-          players={squadPlayers}
+          players={statsPlayers}
           onClose={() => setIsFixModalOpen(false)}
           onFixed={msg => showFeedback(msg)}
         />
