@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Plus, Pencil, Trash2, Link2, Copy, Check, Mail, Users, CreditCard, ClipboardCheck, Send, AlertTriangle, Info, X, RefreshCw, Shirt, Search, Unlink, Loader2,
+  Plus, Pencil, Trash2, Link2, Copy, Check, Mail, Users, CreditCard, ClipboardCheck, Send, AlertTriangle, Info, X, RefreshCw, Shirt, Search, Unlink, Loader2, Layers, Lock,
 } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { DEFAULT_CREST, crestOnError } from '@/lib/crest';
@@ -15,9 +15,9 @@ import { confirmAction } from '@/components/ConfirmDialog';
 import ImageUploadZone from '@/components/ImageUploadZone';
 import PopupPanel from '@/components/PopupPanel';
 import { GROUP_LETTERS, effectiveGroupRules } from '@/lib/tournament-engine';
-import { ENTRY_POSITIONS, kitClashes, money, parseEntry, parsePlayers, parseTeamList, shortCode, kickoffLabel, type EntryPlayer } from '@/lib/hosted-tournaments';
-import { useTournamentEntries } from '@/lib/use-tournament-entries';
-import { findClubs, removeLink, saveLink, useTournamentLinks, type FoundClub, type LinkPick, type TournamentLink } from '@/lib/tournament-links';
+import { clubKey, ENTRY_POSITIONS, kitClashes, money, parseEntry, parsePlayers, parseTeamList, shortCode, kickoffLabel, ageGroupFamily, ageGroupLabel, alsoInAgeGroups, nameForAgeGroup, teamForAgeGroup, type EntryPlayer } from '@/lib/hosted-tournaments';
+import { addEntry, useTournamentEntries } from '@/lib/use-tournament-entries';
+import { clubById, findClubs, removeLink, saveLink, useTournamentLinks, type FoundClub, type LinkPick, type TournamentLink } from '@/lib/tournament-links';
 import { ourSide } from '@/lib/friendlies';
 import type { Club, Match, Tournament, TournamentEntry, TournamentParticipant } from '@/lib/supabase/types';
 import '@/components/tournament/hosted.css';
@@ -51,7 +51,12 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
   /** Redo the draw keeping the groups set here */
   onRedraw: () => void;
 }) {
-  const { addTournamentParticipant, updateTournamentParticipant, deleteTournamentParticipant, deleteMatch, saveTournament, saveNow } = useClub();
+  const { addTournamentParticipant, updateTournamentParticipant, deleteTournamentParticipant, deleteMatch, saveTournament, saveNow, tournaments, tournamentParticipants } = useClub();
+  // The tournament's other age groups (each its own tournament): a club can be in several
+  const family = useMemo(() => (isEvent ? [] : ageGroupFamily(tournaments, tournament)), [isEvent, tournaments, tournament]);
+  const otherAgeGroups = family.filter(t => t.id !== tournament.id)
+    .map(t => ({ tournament: t, taken: tournamentParticipants.filter(p => p.tournament_id === t.id).map(p => p.name.toLowerCase()) }));
+  const [copyOpen, setCopyOpen] = useState(false);
   const hosted = useTournamentEntries(tournament.id, !isEvent);
   const linking = useTournamentLinks(isEvent ? undefined : tournament.id);
   const [editing, setEditing] = useState<TournamentParticipant | 'new' | null>(null);
@@ -194,6 +199,11 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
               )}
             </>
           )}
+          {otherAgeGroups.length > 0 && (
+            <button type="button" className="btn btn-sm btn-secondary" style={btn} onClick={() => setCopyOpen(true)}>
+              <Copy size={14} aria-hidden="true" /><span>Copy from another age group</span>
+            </button>
+          )}
           <button type="button" className="btn btn-sm btn-secondary" style={btn} onClick={() => setBulkOpen(true)}>
             <Users size={14} aria-hidden="true" /><span>Add several clubs</span>
           </button>
@@ -277,6 +287,14 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
                           <div className="ht-sub">
                             {linkOf ? <><Link2 size={12} aria-hidden="true" className="ht-inline-icon" />Linked to {linkOf.linked?.name || 'a club on itsfootball.club'}</> : guest ? 'Guest club' : 'Our team'}{staff ? `. ${staff}` : ''}
                           </div>
+                          {family.length > 1 && (() => {
+                            const also = alsoInAgeGroups(p, family, tournamentParticipants);
+                            return also.length > 0 && (
+                              <div className="ht-also">Also in {also.map(t => (
+                                <Link key={t.id} href={`/${club.slug}/admin/tournaments/${t.id}`}>{ageGroupLabel(t)}</Link>
+                              ))}</div>
+                            );
+                          })()}
                           {linkOf && <span className="ht-state" data-tone={LINK_STATUS[linkOf.status].tone}>{linkOf.status === 'pending' ? `Waiting for ${linkOf.linked?.name || 'them'} to accept` : LINK_STATUS[linkOf.status].label}</span>}
                           {guest && !isEvent && (e?.contact_name || e?.contact_email || e?.contact_phone) && (
                             <div className="ht-sub">Contact: {[e?.contact_name, e?.contact_email, e?.contact_phone].filter(Boolean).join(', ')}</div>
@@ -393,10 +411,22 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
           taken={participants.filter(p => editing === 'new' || p.id !== editing.id).map(p => p.name.toLowerCase())}
           canLink={linking.ready}
           link={editing === 'new' ? undefined : linking.linkOf(editing.id)}
+          otherAgeGroups={editing === 'new' && !isEvent ? otherAgeGroups : []}
           onClose={() => setEditing(null)}
-          onSave={async (fields, contact, pick) => {
+          onSave={async (fields, contact, pick, also = []) => {
             if (editing === 'new') {
               const created = addTournamentParticipant({ tournament_id: tournament.id, team_type: 'external', ...fields });
+              // The same club in the other age groups it was ticked for: its own team, entry link and link there
+              const extra = also.map(a => ({ a, team: addTournamentParticipant({ tournament_id: a.tournamentId, team_type: 'external', ...fields, name: a.name, short_name: shortCode(a.name).slice(0, 16).toUpperCase() }) }));
+              if (extra.length) {
+                saveAfterTeam(async () => {
+                  for (const { a, team } of extra) {
+                    const err = (pick ? await saveLink(team.id, { ...pick, team_id: a.teamId }) : null)
+                      || (Object.values(contact).some(Boolean) ? await addEntry(team.id, a.tournamentId, contact) : null);
+                    if (err) onFeedback('error', `Added ${a.name} to the ${a.label}, but not all its details: ${err}. Open Edit there to check.`);
+                  }
+                });
+              }
               if (pick) {
                 saveAfterTeam(async () => {
                   const err = await saveLink(created.id, pick);
@@ -410,7 +440,8 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
                   if (err) onFeedback('error', `Contact not saved: ${err}. Open Edit to add it again.`);
                 });
               }
-              onFeedback('success', `Added ${fields.name}${pick ? `, linked to ${pick.club_name}. They get an invitation to accept` : ''}. Generate the tiesheet again to put them in the draw.`);
+              const where = also.length ? ` to the ${[ageGroupLabel(tournament), ...also.map(a => a.label)].join(', ').replace(/, ([^,]*)$/, ' and $1')}` : '';
+              onFeedback('success', `Added ${fields.name}${where}${pick ? `, linked to ${pick.club_name}. They get an invitation to accept` : ''}. Generate the tiesheet again to put them in the draw.`);
             } else {
               updateTournamentParticipant(editing.id, fields);
               if (pick !== undefined) {
@@ -425,6 +456,29 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
               onFeedback('success', `Saved ${fields.name}.`);
             }
             setEditing(null);
+          }}
+        />
+      )}
+
+      {copyOpen && (
+        <CopyFromAgeGroup
+          target={tournament}
+          others={otherAgeGroups.map(o => o.tournament)}
+          participants={tournamentParticipants}
+          onClose={() => setCopyOpen(false)}
+          onCopy={items => {
+            const created = items.map(item => ({ item, team: addTournamentParticipant({ tournament_id: tournament.id, team_type: 'external', ...item.fields }) }));
+            saveAfterTeam(async () => {
+              for (const { item, team } of created) {
+                const err = (item.link ? await saveLink(team.id, item.link) : null)
+                  || (Object.values(item.contact).some(Boolean) ? await hosted.saveEntry(team.id, item.contact) : null);
+                if (err) onFeedback('error', `Copied ${item.fields.name}, but not all its details: ${err}. Open Edit to check.`);
+              }
+              linking.reload();
+            });
+            setCopyOpen(false);
+            const linked = items.filter(i => i.link).length;
+            onFeedback('success', `Copied ${items.length} club${items.length === 1 ? '' : 's'}${linked ? `. ${linked === 1 ? 'The linked club gets' : `${linked} linked clubs get`} an invitation to accept` : ''}. Generate the tiesheet again to put them in the draw.`);
           }}
         />
       )}
@@ -499,7 +553,12 @@ function Shell({ label, onClose, children, wide }: { label: string; onClose: () 
 }
 
 /** Add or edit one team. Also used by the tournament setup form, before the tournament exists (no tournament: no contact box) */
-export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canLink, link, onClose, onSave }: {
+/** Another age group the new club can be entered in too, with the team names already in it */
+export interface OtherAgeGroup { tournament: Tournament; taken: string[] }
+/** The same club entered in another age group: its own team, with this name (and that club's team, when linked) */
+export interface AlsoEntry { tournamentId: string; label: string; name: string; teamId: string | null }
+
+export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canLink, link, otherAgeGroups = [], onClose, onSave }: {
   club: Club;
   tournament?: Tournament;
   team: Pick<TournamentParticipant, 'name' | 'short_name' | 'logo_url' | 'color' | 'secondary_color' | 'manager_name' | 'coach_name' | 'team_type'> | null;
@@ -510,12 +569,16 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
   canLink?: boolean;
   /** This team's link to a club on the platform, when editing one */
   link?: TournamentLink;
+  /** A new club in a tournament with several age groups: the other age groups it can go in too */
+  otherAgeGroups?: OtherAgeGroup[];
   onClose: () => void;
-  /** pick: the club it's linked to (undefined: no change, null: unlink) */
-  onSave: (fields: TeamFields, contact: ContactFields, pick?: LinkPick | null) => void;
+  /** pick: the club it's linked to (undefined: no change, null: unlink); also: the other age groups it goes in */
+  onSave: (fields: TeamFields, contact: ContactFields, pick?: LinkPick | null, also?: AlsoEntry[]) => void;
 }) {
   // A new team is only in the fixtures once the draw is made again
-  const drawn = useClub().matches.some(m => m.tournament_id === tournament?.id);
+  const { matches } = useClub();
+  const drawn = matches.some(m => m.tournament_id === tournament?.id);
+  const hereLabel = tournament ? ageGroupLabel(tournament) : '';
   const [name, setName] = useState(team?.name ?? '');
   const [code, setCode] = useState(team?.short_name ?? '');
   const [logo, setLogo] = useState(team?.logo_url && team.logo_url !== DEFAULT_CREST ? team.logo_url : '');
@@ -537,9 +600,13 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
   const [show, setShow] = useState(link?.show_on_linked_site ?? true);
   const [unlink, setUnlink] = useState(false);
   const [changeLook, setChangeLook] = useState(false);
-  const pickClub = (c: FoundClub, tId = c.teams[0]?.id || '') => {
+  // Other age groups ticked for a new club, and which of a linked club's teams plays in each
+  const [alsoTicked, setAlsoTicked] = useState<string[]>([]);
+  const [alsoTeam, setAlsoTeam] = useState<Record<string, string>>({});
+  const pickClub = (c: FoundClub, tId = (otherAgeGroups.length ? teamForAgeGroup(c.teams, hereLabel)?.id : c.teams[0]?.id) || '') => {
     const t = c.teams.find(x => x.id === tId);
     const n = ourSide(c.name, c.teams.length > 1 ? t?.name : null);
+    if (c.id !== found?.id) setAlsoTeam({});
     setFound(c); setTeamId(tId);
     // An existing team keeps its name, so its fixtures don't change
     if (!team) { setName(n); setCode(shortCode(n)); }
@@ -549,6 +616,16 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
   };
   // Adding a team, or editing a guest team that isn't linked yet
   const finding = mode === 'find' && (!team || (guest && !link));
+  const linkedClub = finding ? found : null;
+  // The other age groups, each with the team name it would get there
+  const others = team ? [] : otherAgeGroups.map(o => {
+    const label = ageGroupLabel(o.tournament);
+    const teamIdThere = linkedClub ? (alsoTeam[o.tournament.id] ?? teamForAgeGroup(linkedClub.teams, label)?.id ?? '') : '';
+    const t = linkedClub?.teams.find(x => x.id === teamIdThere);
+    const nameThere = linkedClub ? ourSide(linkedClub.name, linkedClub.teams.length > 1 ? t?.name : null) : nameForAgeGroup(name.trim().replace(/\s+/g, ' '), label);
+    return { ...o, label, teamIdThere, nameThere, ticked: alsoTicked.includes(o.tournament.id), drawn: matches.some(m => m.tournament_id === o.tournament.id) };
+  });
+  const ticked = others.filter(o => o.ticked);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -557,6 +634,8 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
     if (taken.includes(n.toLowerCase())) return setError(`"${n}" is already in this tournament. Team names must be unique.`);
     if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) return setError('That email address doesn\'t look right.');
     if (finding && !found) return setError('Pick a club from the search, or use Type it in.');
+    const clash = ticked.find(o => !o.nameThere || o.taken.includes(o.nameThere.toLowerCase()));
+    if (clash) return setError(`"${clash.nameThere || n}" is already in the ${clash.label}. Untick it, or change the name.`);
     const pick = finding && found ? { club_id: found.id, club_name: found.name, team_id: teamId || null, show }
       : link ? (unlink ? null : { club_id: link.linked_club_id, club_name: link.linked?.name || '', team_id: link.linked_team_id, show })
       : undefined;
@@ -564,6 +643,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
       { name: n, short_name: (code.trim() || shortCode(n)).slice(0, 16).toUpperCase(), logo_url: logo || DEFAULT_CREST, color: c1, secondary_color: c2, manager_name: manager.trim() || null, coach_name: coach.trim() || null },
       { contact_name: contactName.trim() || null, contact_email: contactEmail.trim().toLowerCase() || null, contact_phone: contactPhone.trim() || null, assistant_name: assistant.trim() || null, first_aid_name: firstAid.trim() || null },
       pick,
+      ticked.map(o => ({ tournamentId: o.tournament.id, label: o.label, name: o.nameThere, teamId: o.teamIdThere || null })),
     );
   };
 
@@ -625,7 +705,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
         {team && name.trim() !== team.name && (
           <p className="ht-hint"><AlertTriangle size={14} aria-hidden="true" /> The new name also shows on {team.name}&rsquo;s fixtures.</p>
         )}
-        {finding && found && found.teams.length > 1 && (
+        {finding && found && found.teams.length > 1 && !others.length && (
           <div className="form-group">
             <label className="form-label" htmlFor="ht-which">Which of their teams</label>
             <select id="ht-which" className="form-input" value={teamId} onChange={e => pickClub(found, e.target.value)}>
@@ -643,6 +723,39 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
             <input id="ht-code" className="form-input" value={code} onChange={e => setCode(e.target.value)} placeholder={shortCode(name || 'Bayside United')} maxLength={16} />
           </div>
         </div>
+
+        {others.length > 0 && (
+          <fieldset className="ht-fieldset ht-agp">
+            <legend><Layers size={14} aria-hidden="true" /> Age groups <small>{linkedClub && linkedClub.teams.length > 1 ? 'Which of their teams plays in each' : 'Each one gets its own team, draw and entry link'}</small></legend>
+            <div className="ht-agp-row is-on">
+              <input type="checkbox" className="ht-check" checked disabled aria-label={`${hereLabel}, the age group you are in`} />
+              <span className="ht-agp-name">{hereLabel}<span className="ht-sub"><Lock size={12} aria-hidden="true" className="ht-inline-icon" />You&rsquo;re here</span></span>
+              {linkedClub && linkedClub.teams.length > 1 && (
+                <select className="form-input" aria-label={`${linkedClub.name} team for the ${hereLabel}`} value={teamId} onChange={e => pickClub(linkedClub, e.target.value)}>
+                  {linkedClub.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              )}
+            </div>
+            {others.map(o => (
+              <div key={o.tournament.id} className={`ht-agp-row${o.ticked ? ' is-on' : ''}`}>
+                <input id={`ht-agp-${o.tournament.id}`} type="checkbox" className="ht-check" checked={o.ticked}
+                  onChange={e => setAlsoTicked(list => (e.target.checked ? [...list, o.tournament.id] : list.filter(x => x !== o.tournament.id)))} />
+                <label htmlFor={`ht-agp-${o.tournament.id}`} className="ht-agp-name">{o.label}
+                  {o.ticked && (!linkedClub || linkedClub.teams.length <= 1) && o.nameThere && <span className="ht-sub">As {o.nameThere}</span>}
+                </label>
+                {linkedClub && linkedClub.teams.length > 1 && (
+                  <select className="form-input" aria-label={`${linkedClub.name} team for the ${o.label}`} disabled={!o.ticked} value={o.teamIdThere}
+                    onChange={e => setAlsoTeam(m => ({ ...m, [o.tournament.id]: e.target.value }))}>
+                    {linkedClub.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                )}
+              </div>
+            ))}
+            {ticked.some(o => o.drawn) && (
+              <p className="ht-hint"><RefreshCw size={14} aria-hidden="true" /> The {ticked.filter(o => o.drawn).map(o => o.label).join(' and ')} draw is already made. Redo it there to put them in.</p>
+            )}
+          </fieldset>
+        )}
 
         {(!found || changeLook) && (<>
         <ImageUploadZone clubId={club.id} folder="tournaments" aspectRatio="1:1" label="Crest" recommendedText="Square PNG with a see-through background looks best"
@@ -709,13 +822,15 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
             </span>
           </label>
         )}
-        {finding && found && <p className="ht-hint"><Mail size={14} aria-hidden="true" /> <span>{found.name}&rsquo;s admins get an invitation on their dashboard to accept or decline.</span></p>}
+        {finding && found && <p className="ht-hint"><Mail size={14} aria-hidden="true" /> <span>{found.name}&rsquo;s admins get {ticked.length ? 'one invitation for all its age groups' : 'an invitation'} on their dashboard to accept or decline.</span></p>}
         </>)}
         {!team && tournament && drawn && <p className="ht-hint"><RefreshCw size={14} aria-hidden="true" /> Generate the tiesheet again afterwards to put them in the draw.</p>}
         {error && <p role="alert" className="ht-error">{error}</p>}
         <div className="ht-foot">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={finding && !found}>{team ? 'Save team' : found ? 'Link club' : 'Add club'}</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={finding && !found}>
+            {team ? 'Save team' : ticked.length ? `${found ? 'Link to' : 'Add to'} ${ticked.length + 1} age groups` : found ? 'Link club' : 'Add club'}
+          </button>
         </div>
       </form>
     </Shell>
@@ -766,6 +881,99 @@ function ClubSearch({ hostClubId, taken, onPick }: { hostClubId: string; taken: 
         </ul>
       )}
     </div>
+  );
+}
+
+/** One club to copy into this age group: its team, private contact and club link */
+interface CopyItem { fields: TeamFields; contact: Partial<ContactFields>; link: { club_id: string; club_name: string; team_id: string | null; show: boolean } | null }
+
+/** Copy guest clubs from another age group: crest, colours, staff, contact and club link come along; players don't */
+function CopyFromAgeGroup({ target, others, participants, onClose, onCopy }: {
+  target: Tournament;
+  others: Tournament[];
+  /** Every team in every age group */
+  participants: TournamentParticipant[];
+  onClose: () => void;
+  onCopy: (items: CopyItem[]) => void;
+}) {
+  const [srcId, setSrcId] = useState(others[0]?.id || '');
+  const src = participants.filter(p => p.tournament_id === srcId && p.team_type === 'external');
+  const here = participants.filter(p => p.tournament_id === target.id);
+  const hereKeys = new Set(here.map(p => clubKey(p.name)));
+  const entries = useTournamentEntries(srcId, !!srcId).entries;
+  const links = useTournamentLinks(srcId).links;
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = ageGroupLabel(target);
+  const picked = src.filter(p => !hereKeys.has(clubKey(p.name)) && !unticked.includes(p.id));
+
+  const copy = async () => {
+    setBusy(true);
+    setError(null);
+    const taken = new Set(here.map(p => p.name.toLowerCase()));
+    const items: CopyItem[] = [];
+    const skipped: string[] = [];
+    for (const p of picked) {
+      const l = links.find(x => x.participant_id === p.id);
+      // A linked club plays its own team of this age (U13s), when it has one
+      const c = l ? await clubById(l.linked_club_id) : null;
+      const t = c ? teamForAgeGroup(c.teams, label) : undefined;
+      const name = c && c.teams.length > 1 && t ? ourSide(c.name, t.name) : nameForAgeGroup(p.name, label);
+      if (taken.has(name.toLowerCase())) { skipped.push(name); continue; }
+      taken.add(name.toLowerCase());
+      const e = entries.find(x => x.participant_id === p.id);
+      items.push({
+        fields: { name, short_name: name === p.name ? p.short_name : shortCode(name).slice(0, 16).toUpperCase(), logo_url: p.logo_url, color: p.color, secondary_color: p.secondary_color, manager_name: p.manager_name ?? null, coach_name: p.coach_name ?? null },
+        contact: e ? { contact_name: e.contact_name, contact_email: e.contact_email, contact_phone: e.contact_phone, assistant_name: e.assistant_name, first_aid_name: e.first_aid_name } : {},
+        link: l ? { club_id: l.linked_club_id, club_name: l.linked?.name || c?.name || '', team_id: t?.id ?? l.linked_team_id, show: l.show_on_linked_site } : null,
+      });
+    }
+    setBusy(false);
+    if (skipped.length && !items.length) return setError(`${skipped.join(', ')} ${skipped.length === 1 ? 'is' : 'are'} already in the ${label}.`);
+    onCopy(items);
+  };
+
+  return (
+    <Shell label={`Copy clubs into the ${label}`} onClose={onClose} wide>
+      <div className="ht-form">
+        {others.length > 1 && (
+          <nav className="ht-ages" aria-label="Copy from" style={{ margin: 0 }}>
+            {others.map(t => (
+              <button key={t.id} type="button" className="ht-age" aria-current={t.id === srcId ? 'page' : undefined} onClick={() => { setSrcId(t.id); setUnticked([]); }}>{ageGroupLabel(t)}</button>
+            ))}
+          </nav>
+        )}
+        {src.length === 0 ? <p className="ht-hint">No guest clubs in the {ageGroupLabel(others.find(t => t.id === srcId) || target)} yet.</p> : (
+          <ul className="ht-copy-list">
+            {src.map(p => {
+              const inAlready = hereKeys.has(clubKey(p.name));
+              const l = links.find(x => x.participant_id === p.id);
+              const on = !inAlready && !unticked.includes(p.id);
+              return (
+                <li key={p.id} data-off={inAlready || undefined}>
+                  <input id={`ht-cp-${p.id}`} type="checkbox" className="ht-check" checked={on || inAlready} disabled={inAlready}
+                    onChange={e => setUnticked(u => (e.target.checked ? u.filter(x => x !== p.id) : [...u, p.id]))} />
+                  <Crest team={p} size={32} />
+                  <label htmlFor={`ht-cp-${p.id}`} className="min-w-0">
+                    <span className="ht-name">{p.name}</span>
+                    <span className="ht-sub">{inAlready ? `Already in the ${label}` : l ? `Linked to ${l.linked?.name || 'a club on itsfootball.club'}` : 'Guest club'}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="ht-hint"><Info size={14} aria-hidden="true" /> <span>Crest, colours, staff and contact come along, and each gets its own entry link. Players don&rsquo;t: the club enters this age group&rsquo;s squad.</span></p>
+        {error && <p role="alert" className="ht-error">{error}</p>}
+        <div className="ht-foot">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!picked.length || busy} onClick={copy}>
+            {busy ? 'Copying…' : `Copy ${picked.length || ''} club${picked.length === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      </div>
+    </Shell>
   );
 }
 
