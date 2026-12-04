@@ -75,7 +75,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
                 {groups.map(({ g, list }) => (
                   <div key={g}>
                     <h4>Group {g} <span>{list.length} teams</span></h4>
-                    <CrestList teams={list} onTeam={onTeam} />
+                    <CrestList teams={list} onTeam={onTeam} max={groups.length > 2 ? 2 : 3} />
                   </div>
                 ))}
               </div>
@@ -263,13 +263,17 @@ function Contact({ tournament: t, host }: { tournament: Tournament; host: Host }
 const sortName = (n: string) => n.replace(/^the\s+/i, '');
 const byName = (a: TournamentParticipant, b: TournamentParticipant) => sortName(a.name).localeCompare(sortName(b.name));
 
-function CrestList({ teams, onTeam }: { teams: TournamentParticipant[]; onTeam: (id: string) => void }) {
+// Columns that split the teams into even rows (9 teams: 5 + 4, never 7 + 2); the short row sits centred
+const evenCols = (n: number, max: number) => Math.ceil(n / Math.ceil(n / max));
+
+function CrestList({ teams, onTeam, max = 6 }: { teams: TournamentParticipant[]; onTeam: (id: string) => void; max?: number }) {
+  const n = teams.length;
   return (
-    <ul className="tp-ov-crests">
+    <ul className="tp-ov-crests" style={{ '--cd': evenCols(n, max), '--cp': evenCols(n, 3) } as React.CSSProperties}>
       {[...teams].sort(byName).map(t => (
         <li key={t.id}>
           <button type="button" onClick={() => onTeam(t.id)}>
-            <span className="tp-ov-plate"><TeamCrest team={t} size={34} /></span>
+            <span className="tp-ov-plate"><TeamCrest team={t} size={48} /></span>
             <span className="tp-ov-name">{t.name}{t.team_type === 'internal' && <small>Host club</small>}</span>
           </button>
         </li>
