@@ -109,6 +109,18 @@ export default function FinancePage({ params }: { params: Promise<{ clubSlug: st
   const seasonPayments = inSeason(countedPayments);
   const seasonExpenses = inSeason(countedExpenses);
 
+  // From the fee request Text popup. Same write as the Settings tab: admins may only write these columns, so no upsert.
+  const saveBank = async (text: string) => {
+    const values = { bank_details: text, updated_at: new Date().toISOString() };
+    const { error } = settings
+      ? await db!.from('club_payment_settings').update(values).eq('club_id', club.id)
+      : await db!.from('club_payment_settings').insert({ club_id: club.id, currency, ...values });
+    if (error) { flash('error', `Bank details weren't saved: ${error.message}`); return false; }
+    flash('ok', 'Bank details saved in Finance settings.');
+    await load();
+    return true;
+  };
+
   const exportCsv = () => {
     const rows: (string | number | null | undefined)[][] = [
       ['Type', 'Date', 'Season', 'Category', 'Description', 'Party', 'Method', 'Status', 'Amount', 'Currency', 'Reference'],
@@ -183,7 +195,8 @@ export default function FinancePage({ params }: { params: Promise<{ clubSlug: st
       {tab === 'expenses' && <ExpensesTab {...shared} expenses={seasonExpenses} members={members.filter(m => m.club_id === club.id)} />}
       {/* By the season each request was raised in: people paying either side of a season's end are still one request */}
       {tab === 'requests' && <FeeRequestsTab {...shared} payments={inSeason(payments)} onCheckReceipts={() => setTab('income')}
-        canPayOnline={!!settings?.stripe_charges_enabled || !!settings?.bank_details?.trim()} />}
+        canPayOnline={!!settings?.stripe_charges_enabled || !!settings?.bank_details?.trim()}
+        bankDetails={settings?.bank_details || ''} saveBank={saveBank} />}
       {tab === 'claims' && <ExpenseClaimsTab club={club} flash={flash} load={load} />}
       {tab === 'settings' && <SettingsTab {...shared} settings={settings} plans={plans} />}
     </div>

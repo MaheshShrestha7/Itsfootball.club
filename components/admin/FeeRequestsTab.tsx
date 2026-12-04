@@ -1,17 +1,19 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Bell, CheckCircle2, ChevronDown, ChevronRight, Copy, FileText, Plus, Send, Undo2, UserX, XCircle } from 'lucide-react';
+import { Bell, CheckCircle2, ChevronDown, ChevronRight, Copy, FileText, MessageSquare, Plus, Send, Smartphone, Undo2, UserX, XCircle } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE } from '@/lib/dates';
 import { canReopenFee, feeRequestGroups, FEE_CATEGORIES, matchesSearch, type FeeRequestGroup } from '@/lib/fee-requests';
-import { formatMoney, parseMoneyToCents } from '@/lib/finance';
+import { textTarget, type TextTarget } from '@/lib/fee-text';
+import { formatMoney, parseMoneyToCents, paymentReference } from '@/lib/finance';
 import { siteToday } from '@/lib/member-prices';
 import { openReceipt } from '@/lib/receipts';
 import { getAccessToken } from '@/lib/supabase/client';
 import type { Payment } from '@/lib/supabase/types';
-import { clubTeamsOf, teamMemberIds } from '@/lib/teams';
+import { clubTeamsOf, isJuniorMember, teamMemberIds } from '@/lib/teams';
 import { confirmAction } from '@/components/ConfirmDialog';
+import FeeTextDialog, { type TextRow } from '@/components/admin/FeeTextDialog';
 
 interface Props {
   club: { id: string; slug: string; name: string };
@@ -24,8 +26,12 @@ interface Props {
   canPayOnline: boolean;
   /** Open the Income tab, where bank transfer receipts are verified */
   onCheckReceipts: () => void;
+  /** Finance > Settings bank details (may include a PayID), offered in texts */
+  bankDetails: string;
+  saveBank: (text: string) => Promise<boolean>;
 }
 
+const dayDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const inAWeek = () => {
@@ -44,6 +50,12 @@ async function post(url: string, body: unknown) {
   return { ok: !!res?.ok, json };
 }
 
+// When this device last opened Messages for a bill. shortcut: per browser only, so another admin's
+// phone won't show it; store it server-side if clubs share the texting.
+const TEXTED_KEY = 'fee-texted';
+const readTexted = (): Record<string, string> => { try { if (typeof window === 'undefined') return {}; return JSON.parse(localStorage.getItem(TEXTED_KEY) || '{}'); } catch { return {}; } };
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' });
+
 /** What happened to the emails, in a sentence */
 function emailSummary(json: { emailed?: number; notEmailed?: number; alreadySent?: number; error?: string }, verb: string) {
   const parts = [`${verb} ${plural(json.emailed || 0, 'person', 'people')} by email.`];
@@ -52,7 +64,7 @@ function emailSummary(json: { emailed?: number; notEmailed?: number; alreadySent
   return json.error && !json.emailed ? `Saved. ${json.error}` : parts.join(' ');
 }
 
-export default function FeeRequestsTab({ club, currency, money, load, flash, payments, canPayOnline, onCheckReceipts }: Props) {
+export default function FeeRequestsTab({ club, currency, money, load, flash, payments, canPayOnline, onCheckReceipts, bankDetails, saveBank }: Props) {
   const { members, clubTeams, clubTeamMembers } = useClub();
   const today = siteToday();
   const groups = useMemo(() => feeRequestGroups(payments, today), [payments, today]);
@@ -67,6 +79,38 @@ export default function FeeRequestsTab({ club, currency, money, load, flash, pay
     .sort((a, b) => a.full_name.localeCompare(b.full_name)), [members, club.id]);
   const teams = clubTeamsOf(clubTeams, club.id);
   const nameOf = (p: Payment) => members.find(m => m.id === p.member_id)?.full_name || p.payer_name || 'Former member';
+
+  const [texted, setTexted] = useState<Record<string, string>>(readTexted);
+  const [texting, setTexting] = useState<{ group: FeeRequestGroup; rows: TextRow[]; skipped: { name: string; why: string }[] } | null>(null);
+  const textedToday = (p: Payment) => !!texted[p.id] && new Date(texted[p.id]).toDateString() === new Date().toDateString();
+  const markTexted = (id: string) => setTexted(prev => {
+    const next = { ...prev, [id]: new Date().toISOString() };
+    try { localStorage.setItem(TEXTED_KEY, JSON.stringify(next)); } catch { /* private window: just not remembered */ }
+    return next;
+  });
+  /** Who a bill's text goes to: a junior's parent or guardian, else the member, else nobody */
+  const targetOf = (p: Payment): TextTarget | null => {
+    const m = members.find(x => x.id === p.member_id);
+    if (!m) return null;
+    const junior = isJuniorMember(m, clubTeams, clubTeamMembers) || !!(m.guardian_email?.trim() || m.guardian_name?.trim());
+    return textTarget(m, junior);
+  };
+  const textRow = (p: Payment, target: TextTarget): TextRow => ({
+    paymentId: p.id, name: nameOf(p), target, link: `${window.location.origin}/${club.slug}/pay/${p.id}`, reference: paymentReference(p.id),
+  });
+  const textOne = (g: FeeRequestGroup, p: Payment, target: TextTarget) => setTexting({ group: g, rows: [textRow(p, target)], skipped: [] });
+  const textAll = (g: FeeRequestGroup) => {
+    const rows: TextRow[] = [];
+    const skipped: { name: string; why: string }[] = [];
+    for (const p of g.rows.filter(r => r.status === 'pending').sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
+      const target = targetOf(p);
+      if (!target) skipped.push({ name: nameOf(p), why: 'no mobile number' });
+      else if (textedToday(p)) skipped.push({ name: nameOf(p), why: 'texted today' });
+      else rows.push(textRow(p, target));
+    }
+    if (!rows.length) return flash('error', skipped.length ? 'Everyone unpaid has either no mobile number in People or was texted today.' : 'Nobody to text.');
+    setTexting({ group: g, rows, skipped });
+  };
 
   const settle = async (body: Record<string, string>, done: string) => {
     setBusy(true);
@@ -152,6 +196,11 @@ export default function FeeRequestsTab({ club, currency, money, load, flash, pay
                     <Bell size={14} aria-hidden="true" /> Remind {plural(g.unpaidCount, 'person', 'people')}
                   </button>
                 )}
+                {g.unpaidCount > 0 && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => textAll(g)}>
+                    <MessageSquare size={14} aria-hidden="true" /> Text {g.unpaidCount} unpaid
+                  </button>
+                )}
                 {g.toCheckCount > 0 && (
                   <button data-view-ok type="button" className="btn btn-secondary btn-sm" onClick={onCheckReceipts}>
                     <FileText size={14} aria-hidden="true" /> {plural(g.toCheckCount, 'receipt')} to check
@@ -174,14 +223,25 @@ export default function FeeRequestsTab({ club, currency, money, load, flash, pay
                     {shown.length === 0 && <tr><td colSpan={3}>Nobody matches that search.</td></tr>}
                     {[...shown]
                       .sort((a, b) => Number(a.status === 'paid') - Number(b.status === 'paid') || nameOf(a).localeCompare(nameOf(b)))
-                      .map(p => (
+                      .map(p => {
+                        const target = p.status === 'pending' ? targetOf(p) : null;
+                        return (
                         <tr key={p.id}>
-                          <td className="is-strong">{nameOf(p)}{p.payer_email ? <small>{p.payer_email}</small> : <small style={{ color: 'var(--color-warn)' }}>No email: copy the link</small>}</td>
+                          <td className="is-strong">{nameOf(p)}{p.payer_email ? <small>{p.payer_email}</small> : <small style={{ color: 'var(--color-warn)' }}>No email: copy the link</small>}
+                            {p.status === 'pending' && (target
+                              ? <small><Smartphone size={12} aria-hidden="true" style={{ verticalAlign: '-1px' }} /> {target.childName ? 'Parent ' : ''}{target.shown}{texted[p.id] && textedToday(p) ? `, texted today ${timeOf(texted[p.id])}` : ''}</small>
+                              : <small style={{ color: 'var(--color-warn)' }}><Smartphone size={12} aria-hidden="true" style={{ verticalAlign: '-1px' }} /> No mobile number. Add one in People</small>)}
+                          </td>
                           <td><StatusPill p={p} today={today} /></td>
                           <td className="is-actions">
                             {p.receipt_key && <button data-view-ok type="button" className="btn btn-secondary btn-sm" onClick={() => openReceipt('payment', p.id)} aria-label={`View receipt from ${nameOf(p)}`}><FileText size={14} aria-hidden="true" /></button>}
                             {p.status === 'pending' && (
                               <>
+                                {target && (
+                                  <button type="button" className={`btn btn-sm ${textedToday(p) ? 'btn-secondary' : 'btn-primary'}`} onClick={() => textOne(g, p, target)}>
+                                    <MessageSquare size={14} aria-hidden="true" /> {textedToday(p) ? 'Text again' : target.childName ? 'Text parent' : 'Text'}
+                                  </button>
+                                )}
                                 <button data-view-ok type="button" className="btn btn-secondary btn-sm" onClick={() => copyLink(p)}><Copy size={14} aria-hidden="true" /> Copy link</button>
                                 <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => settle({ paymentId: p.id, action: 'cash' }, `${nameOf(p)} marked as paid in cash.`)}><CheckCircle2 size={14} aria-hidden="true" /> Paid in cash</button>
                                 <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => settle({ paymentId: p.id, action: 'excuse' }, `${nameOf(p)} excused.`)}><UserX size={14} aria-hidden="true" /> Excuse</button>
@@ -192,7 +252,8 @@ export default function FeeRequestsTab({ club, currency, money, load, flash, pay
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -200,6 +261,11 @@ export default function FeeRequestsTab({ club, currency, money, load, flash, pay
           </section>
         );
       })}
+      {texting && (
+        <FeeTextDialog clubName={club.name} title={texting.group.title} amount={formatMoney(texting.group.amountCents, texting.group.currency)}
+          due={texting.group.dueOn ? dayDate(texting.group.dueOn) : 'soon'} rows={texting.rows} skipped={texting.skipped}
+          bankDetails={bankDetails} saveBank={saveBank} onTexted={markTexted} onClose={() => setTexting(null)} />
+      )}
       {groups.length > 0 && <p className="admin-table-foot">Paid so far: {money(groups.reduce((n, g) => n + g.paidCents, 0))}. Card payments and checked transfers mark themselves as paid.</p>}
     </div>
   );
