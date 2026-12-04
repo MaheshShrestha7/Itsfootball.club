@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { findClubTournament } from '@/lib/supabase/club-lookup';
-import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
 import { WRITEUP_LABELS, isWriteupKind } from '@/lib/tournament-writeups';
 import { tournamentPath } from '@/lib/slugs';
 
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
         'Results, goalscorers and who goes through.',
       ),
       path,
-      ...(tournament.banner_url ? { image: tournament.banner_url, imageIsSquare: false } : clubImage(club)),
+      ...ogCard(club.slug, 'tournament', tournament.id),
     });
   });
 }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { eventHasResults, findClubEvent } from '@/lib/supabase/club-lookup';
 import { eventPath } from '@/lib/slugs';
 import { DATE_LOCALE, clubTimeZone } from '@/lib/dates';
-import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
 
 export async function generateMetadata({
   params,
@@ -43,7 +43,7 @@ export async function generateMetadata({
       ),
       path,
       type: 'article',
-      ...(event.flyer_url ? { image: event.flyer_url, imageIsSquare: false } : clubImage(club)),
+      ...ogCard(club.slug, 'event', event.id),
     });
   });
 }

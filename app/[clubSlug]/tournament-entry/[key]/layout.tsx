@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, clubName, clubPageMetadata, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubImage, clubName, clubPageMetadata, fitTitle, pageMetadata } from '@/lib/seo';
 
 // A guest club's private team entry link: kept out of search results
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
@@ -9,6 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
       title: fitTitle('Enter your team', clubName(club), SITE_NAME),
       description: `Add your team's crest, colours, staff and players for a ${club.name} tournament.`,
       path: `/${club.slug}`,
+      ...clubImage(club),
       noIndex: true,
     })
   );

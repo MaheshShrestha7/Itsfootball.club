@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        // Link preview cards: chat apps and social sites that obey robots.txt must be able to fetch them
+        allow: ['/', '/api/og'],
         disallow: [
           '/admin$',   // platform admin
           '/admin/',

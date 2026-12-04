@@ -121,11 +121,20 @@ export function clubPageTitle(club: ClubMetadataRow): string {
 /** Club name plus its short name as the fallback when the title runs long */
 export const clubName = (club: ClubMetadataRow): [string, string] => [club.name, club.short_name || club.name];
 
-/** The club's preview image: its banner if it has one (wide), else its crest (square), else the site card */
-export function clubImage(club: ClubMetadataRow): { image: string | null; imageIsSquare: boolean } {
-  if (club.banner_url) return { image: club.banner_url, imageIsSquare: false };
-  if (club.logo_url) return { image: club.logo_url, imageIsSquare: true };
-  return { image: null, imageIsSquare: false };
+export type OgCardKind = 'club' | 'match' | 'player' | 'event' | 'news' | 'tournament' | 'private';
+
+/** A link preview card drawn from the database by app/api/og (1200x630). `id` is the page's URL param;
+ *  `v` only changes the URL so chat apps fetch a new card when it changes (a live score). */
+export function ogCard(clubSlug: string, kind: OgCardKind, id?: string | null, v?: string | null): { image: string; imageIsSquare: false } {
+  const q = new URLSearchParams({ c: clubSlug, k: kind });
+  if (id) q.set('id', id);
+  if (v) q.set('v', v);
+  return { image: `/api/og?${q}`, imageIsSquare: false };
+}
+
+/** The club's preview image: its link preview card (crest, name and banner photo in the club colour) */
+export function clubImage(club: ClubMetadataRow): { image: string; imageIsSquare: boolean } {
+  return ogCard(club.slug, 'club');
 }
 
 /** generateMetadata body for a page under /[clubSlug]: looks the club up and hands it to `build`. */
@@ -141,21 +150,18 @@ export async function clubPageMetadata(
 }
 
 /** Admin screens: unique tab titles, never indexed. `task` completes "... for <club>", e.g. "Manage the squad". */
-export function adminMetadata(label: string, section: string, task = `Manage ${label.toLowerCase()}`) {
+// label and task named each screen in shared links; links now show only the club, so they are kept for the callers only
+export function adminMetadata(_label: string, section: string, _task?: string) {
   return async ({ params }: { params: Promise<{ clubSlug: string; [key: string]: string }> }): Promise<Metadata> => {
     const resolved = await params;
     const path = section.replace(/\[(\w+)\]/g, (_, key) => resolved[key] || key);
     return clubPageMetadata(resolved.clubSlug, club =>
       pageMetadata({
-        title: fitTitle(/admin/i.test(label) ? label : `${label} Admin`, clubName(club), SITE_NAME),
-        description: fitDescription(
-          `${task} for ${club.name} in the club admin console on ${SITE_NAME}.`,
-          'Sign in as a club admin to make changes, then publish them to your public club website instantly.',
-          'Sign in as a club admin to continue.',
-          'Sign in to continue.'
-        ),
+        // Shared admin links say nothing about the screen: just the club, on its members' area card
+        title: fitTitle(clubName(club)),
+        description: fitDescription(`Members' area of ${club.name} on ${SITE_NAME}. Sign in to see this page.`),
         path: `/${club.slug}/admin${path ? `/${path}` : ''}`,
-        ...clubImage(club),
+        ...ogCard(club.slug, 'private'),
         noIndex: true,
       })
     );

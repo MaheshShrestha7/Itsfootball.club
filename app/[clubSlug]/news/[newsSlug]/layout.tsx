@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { findNewsBySlug } from '@/lib/supabase/club-lookup';
-import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
 import { decodeSlugParam, newsPath } from '@/lib/slugs';
 import { articleText } from '@/lib/article-text';
 
@@ -33,7 +33,7 @@ export async function generateMetadata({
       ),
       path,
       type: 'article',
-      ...(article.cover_image_url ? { image: article.cover_image_url, imageIsSquare: false } : clubImage(club)),
+      ...ogCard(club.slug, 'news', article.slug),
     });
   });
 }

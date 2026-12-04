@@ -23,6 +23,8 @@ export interface ClubMetadataRow {
   motto: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  /** The club colour (hex), for its link preview card */
+  primary_color?: string | null;
   slug: string;
   previous_slugs: string[] | null;
   stadium_name: string | null;
@@ -42,7 +44,7 @@ async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
 
   try {
     const res = await fetch(
-      `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
+      `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
       {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
         next: { revalidate: 30 },
@@ -568,22 +570,39 @@ export interface TeamMetadataRow {
   logo_url: string | null;
 }
 
-/** The name for a player page's title: only for someone who has a public page (publicPlayerIds in
- *  lib/teams.ts). club_members_public works out is_junior in the database and holds approved members only,
+export interface PublicPlayerRow {
+  id: string;
+  full_name: string;
+  photo_url?: string | null;
+  player_position?: string | null;
+  jersey_number?: number | null;
+}
+
+/** A player with a public page (publicPlayerIds in lib/teams.ts), for the player page's title and link
+ *  preview card. club_members_public works out is_junior in the database and holds approved members only,
  *  so anything but a clear "not a junior" (a failed lookup, an older view) stays unnamed. */
-export async function findPublicPlayerName(clubId: string, playerId: string): Promise<string | null> {
+export async function findPublicPlayer(clubId: string, playerId: string): Promise<PublicPlayerRow | null> {
   if (!UUID.test(clubId) || !UUID.test(playerId)) return null;
   const scope = `club_id=eq.${clubId}`;
   const [members, rows] = await Promise.all([
-    publicRows<{ id: string; full_name: string; role: ClubMember['role']; roles?: ClubMember['roles']; is_junior?: boolean }>(
-      `club_members_public?select=id,full_name,role,roles,is_junior&id=eq.${playerId}&${scope}&limit=1`),
+    publicRows<PublicPlayerRow & { role: ClubMember['role']; roles?: ClubMember['roles']; is_junior?: boolean }>(
+      `club_members_public?select=id,full_name,role,roles,is_junior,photo_url,player_position,jersey_number&id=eq.${playerId}&${scope}&limit=1`),
     publicRows<Pick<ClubTeamMember, 'member_id' | 'team_role'>>(
       `club_team_members_public?select=member_id,team_role&member_id=eq.${playerId}&${scope}`),
   ]);
   const member = members?.[0];
   if (!member || member.is_junior !== false || !rows) return null;
-  return squadPlayerIds([member], rows).has(member.id) ? member.full_name : null;
+  if (!squadPlayerIds([member], rows).has(member.id)) return null;
+  const { id, full_name, photo_url, player_position, jersey_number } = member;
+  return { id, full_name, photo_url, player_position, jersey_number };
 }
+
+/** The name for a player page's title: only for someone who has a public page (findPublicPlayer) */
+export const findPublicPlayerName = async (clubId: string, playerId: string) =>
+  (await findPublicPlayer(clubId, playerId))?.full_name ?? null;
+
+/** Rows of a public table or view by a PostgREST query, for the link preview cards (app/api/og) */
+export const publicQuery = <T>(path: string, revalidate = 60) => publicRows<T>(path, revalidate);
 
 /** One active club team by its slug, for the team page's metadata */
 export async function findTeamBySlug(clubId: string, slug: string): Promise<TeamMetadataRow | null> {
