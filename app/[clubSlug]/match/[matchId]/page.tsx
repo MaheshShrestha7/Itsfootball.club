@@ -703,7 +703,7 @@ export default function MatchCenterPage({
                 ) : scoreHidden ? (
                   <span className="stb-word">vs</span>
                 ) : (
-                  <span className="stb-lamps" style={{ viewTransitionName: 'match-score' }}>
+                  <span className={`stb-lamps${`${match.home_score ?? 0}${match.away_score ?? 0}`.length > 2 ? ' is-wide' : ''}`} style={{ viewTransitionName: 'match-score' }}>
                     <Lamps text={String(match.home_score ?? 0)} hot={settling === 'home'} />
                     <Lamps text="-" />
                     <Lamps text={String(match.away_score ?? 0)} hot={settling === 'away'} />
