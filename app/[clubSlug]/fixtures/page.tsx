@@ -6,13 +6,12 @@ import { useClub } from '@/lib/club-context';
 import { clubTeamsOf, publicScoreHidden, teamLabel, teamOfMatch } from '@/lib/teams';
 import { clubPlaysIn, clubResult, kickoff, publicFixtures } from '@/lib/fixtures';
 import { groupByMonth, isPastFixture, seasonOfMatch, seasonOptions } from '@/lib/club-lists';
-import { useUrlParam, useUrlTab } from '@/lib/use-url-tab';
+import { useUrlParam } from '@/lib/use-url-tab';
 import { SITE_URL } from '@/lib/slugs';
 import FixtureRow from '@/components/FixtureRow';
 import { useLinkedGames, type LinkedGame } from '@/lib/tournament-links';
 import ClubSubPage, { EmptyState, ListSkeleton, MonthGroup, UpcomingPastTabs } from '@/components/ClubSubPage';
 
-const VIEWS = ['upcoming', 'past'] as const;
 const PAGE = 40;
 /** The URL value for games with no season */
 const NO_SEASON = 'none';
@@ -24,7 +23,7 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
   const { clubs, selectClubBySlug, matches, clubTeams, tournamentParticipants, getActiveSeason, seasons, isHydrated } = useClub();
   const club = selectClubBySlug(clubSlug) || clubs[0];
   const teams = clubTeamsOf(clubTeams, club.id);
-  const [view, setView] = useUrlTab(VIEWS, 'view');
+  const [viewParam, setView] = useUrlParam('view');
   const [teamSlug, setTeamSlug] = useUrlParam('team');
   const [seasonParam, setSeason] = useUrlParam('season');
   const [shown, setShown] = useState(PAGE);
@@ -42,6 +41,8 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
     .filter(m => !isPastFixture(m) && ['upcoming', 'live', 'halftime', 'postponed'].includes(m.status))
     .sort((a, b) => kickoff(a) - kickoff(b));
   const pastAll = clubMatches.filter(m => isPastFixture(m)).sort((a, b) => kickoff(b) - kickoff(a));
+  // No ?view: open on the past list when nothing is coming up, so visitors and Google see games, not an empty tab
+  const view = viewParam === 'upcoming' || viewParam === 'past' ? viewParam : upcoming.length || !pastAll.length ? 'upcoming' : 'past';
 
   // Seasons with past games, newest first; the club's current one is the default when it has games
   const seasonKey = (m: (typeof matches)[number]) => seasonOfMatch(m, clubSeasons) || NO_SEASON;

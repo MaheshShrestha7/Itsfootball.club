@@ -7,7 +7,7 @@ import { useClub } from '@/lib/club-context';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { formatMoney } from '@/lib/finance';
 import { groupByMonth, isPastEvent } from '@/lib/club-lists';
-import { useUrlTab } from '@/lib/use-url-tab';
+import { useUrlParam } from '@/lib/use-url-tab';
 import type { ClubEvent } from '@/lib/supabase/types';
 import LocalTime from '@/components/LocalTime';
 import MyTickets from '@/components/MyTickets';
@@ -16,7 +16,6 @@ import { eventPath } from '@/lib/slugs';
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
 const CATEGORY: Record<string, string> = { social: 'Social', training: 'Training', agm: 'AGM', trial: 'Trials', tournament: 'Tournament', match: 'Matchday' };
-const VIEWS = ['upcoming', 'past'] as const;
 const PAGE = 20;
 
 /** /club/events: Upcoming (prices, tickets) | Past (what the club has run), ?view=past in the URL */
@@ -24,7 +23,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
   const { clubSlug } = use(params);
   const { clubs, selectClubBySlug, events, isHydrated } = useClub();
   const club = selectClubBySlug(clubSlug) || clubs[0];
-  const [view, setView] = useUrlTab(VIEWS, 'view');
+  const [viewParam, setView] = useUrlParam('view');
   const [shown, setShown] = useState(PAGE);
   const [currency, setCurrency] = useState('AUD');
   useEffect(() => {
@@ -35,6 +34,8 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
   const clubEvents = events.filter(e => e.club_id === club.id && e.is_public);
   const upcoming = clubEvents.filter(e => !isPastEvent(e)).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const past = clubEvents.filter(e => isPastEvent(e)).sort((a, b) => b.start_time.localeCompare(a.start_time));
+  // No ?view: open on the past list when nothing is coming up, so visitors and Google see games, not an empty tab
+  const view = viewParam === 'upcoming' || viewParam === 'past' ? viewParam : upcoming.length || !past.length ? 'upcoming' : 'past';
   const list = view === 'upcoming' ? upcoming : past.slice(0, shown);
 
   const card = (e: ClubEvent) => {

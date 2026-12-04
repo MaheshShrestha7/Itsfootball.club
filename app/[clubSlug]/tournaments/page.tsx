@@ -7,12 +7,11 @@ import LocalTime from '@/components/LocalTime';
 import { useClub } from '@/lib/club-context';
 import { parseTournamentDate } from '@/lib/tournament-engine';
 import { isPastTournament } from '@/lib/club-lists';
-import { useUrlTab } from '@/lib/use-url-tab';
+import { useUrlParam } from '@/lib/use-url-tab';
 import type { Tournament } from '@/lib/supabase/types';
 import ClubSubPage, { EmptyState, ListSkeleton, UpcomingPastTabs } from '@/components/ClubSubPage';
 import { tournamentPath } from '@/lib/slugs';
 
-const VIEWS = ['upcoming', 'past'] as const;
 const FORMAT: Record<string, string> = { knockout: 'Knockout', league: 'League (round robin)' };
 const startOf = (t: Pick<Tournament, 'start_date'>) => parseTournamentDate(t.start_date)?.getTime() ?? 0;
 
@@ -21,7 +20,7 @@ export default function PublicTournamentsPage({ params }: { params: Promise<{ cl
   const { clubSlug } = use(params);
   const { clubs, selectClubBySlug, tournaments, tournamentParticipants, matches, isHydrated } = useClub();
   const club = selectClubBySlug(clubSlug) || clubs[0];
-  const [view, setView] = useUrlTab(VIEWS, 'view');
+  const [viewParam, setView] = useUrlParam('view');
 
   // Age groups open from their tournament's page
   const clubTournaments = tournaments.filter(t => t.club_id === club.id && !t.parent_id);
@@ -29,6 +28,8 @@ export default function PublicTournamentsPage({ params }: { params: Promise<{ cl
   const upcoming = clubTournaments.filter(t => !isPastTournament(t))
     .sort((a, b) => Number(b.status === 'ongoing') - Number(a.status === 'ongoing') || startOf(a) - startOf(b));
   const past = clubTournaments.filter(t => isPastTournament(t)).sort((a, b) => startOf(b) - startOf(a));
+  // No ?view: open on the past list when nothing is coming up, so visitors and Google see games, not an empty tab
+  const view = viewParam === 'upcoming' || viewParam === 'past' ? viewParam : upcoming.length || !past.length ? 'upcoming' : 'past';
   const list = view === 'upcoming' ? upcoming : past;
 
   const card = (t: Tournament) => {
