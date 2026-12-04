@@ -513,7 +513,7 @@ export default function TournamentGraphicModal({
           <div className="tg-controls">
             <div>
               <label className="tg-sec-lbl" htmlFor="tg-style-select">
-                1. Broadcast &amp; Club Style ({TOURNAMENT_BROADCAST_STYLES.length})
+                1. Broadcast and club style ({TOURNAMENT_BROADCAST_STYLES.length})
               </label>
               <div className="tg-select-wrap">
                 {activeStyleMeta && (
@@ -528,14 +528,14 @@ export default function TournamentGraphicModal({
                   <optgroup label="Pro Broadcast">
                     {proStyles.map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.label} — {s.desc}
+                        {s.label}: {s.desc}
                       </option>
                     ))}
                   </optgroup>
                   <optgroup label="Club & Matchday Classics">
                     {clubStyles.map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.label} — {s.desc}
+                        {s.label}: {s.desc}
                       </option>
                     ))}
                   </optgroup>
@@ -546,12 +546,12 @@ export default function TournamentGraphicModal({
             {style === 'fewafc' && (
               <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'rgba(212, 165, 55, 0.06)' }}>
                 <summary className="tg-sec-lbl" style={{ cursor: 'pointer', marginBottom: 0 }}>
-                  FEWA FC Template Text &amp; Badges
+                  FEWA FC template text and badges
                 </summary>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.6rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
                     <div>
-                      <label className="tg-sec-lbl" htmlFor="tg-fewa-host">Host Club</label>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-host">Host club</label>
                       <input id="tg-fewa-host" type="text" className="form-input" value={fewaHostClub} onChange={e => setFewaHostClub(e.target.value)} style={compactInputStyle} />
                     </div>
                     <div>
@@ -561,20 +561,20 @@ export default function TournamentGraphicModal({
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '0.7fr 1.3fr', gap: '0.45rem' }}>
                     <div>
-                      <label className="tg-sec-lbl" htmlFor="tg-fewa-edition">Trophy Edition</label>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-edition">Trophy edition</label>
                       <input id="tg-fewa-edition" type="text" className="form-input" value={fewaEdition} onChange={e => setFewaEdition(e.target.value)} placeholder="e.g. 7TH" style={compactInputStyle} />
                     </div>
                     <div>
-                      <label className="tg-sec-lbl" htmlFor="tg-fewa-prefix">Title Sponsor / Prefix</label>
+                      <label className="tg-sec-lbl" htmlFor="tg-fewa-prefix">Title sponsor or prefix</label>
                       <input id="tg-fewa-prefix" type="text" className="form-input" value={fewaPrefix} onChange={e => setFewaPrefix(e.target.value)} placeholder="e.g. GRACE" style={compactInputStyle} />
                     </div>
                   </div>
                   <div>
-                    <label className="tg-sec-lbl" htmlFor="tg-fewa-title">Shield Title</label>
+                    <label className="tg-sec-lbl" htmlFor="tg-fewa-title">Shield title</label>
                     <input id="tg-fewa-title" type="text" className="form-input" value={fewaTitle} onChange={e => setFewaTitle(e.target.value)} placeholder="TAAL BARAHI CUP" style={compactInputStyle} />
                   </div>
                   <div>
-                    <label className="tg-sec-lbl" htmlFor="tg-fewa-ribbon">Gold Ribbon Subtitle</label>
+                    <label className="tg-sec-lbl" htmlFor="tg-fewa-ribbon">Gold ribbon subtitle</label>
                     <input id="tg-fewa-ribbon" type="text" className="form-input" value={fewaRibbon} onChange={e => setFewaRibbon(e.target.value)} placeholder="9A SIDE FOOTBALL TOURNAMENT" style={compactInputStyle} />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.15fr', gap: '0.45rem' }}>
@@ -653,7 +653,7 @@ export default function TournamentGraphicModal({
 
             <div>
               <label className="tg-sec-lbl" htmlFor="tg-template-select">
-                2. Graphic Type ({TOURNAMENT_TEMPLATES.length})
+                2. Graphic type ({TOURNAMENT_TEMPLATES.length})
               </label>
               <select
                 id="tg-template-select"
@@ -674,7 +674,7 @@ export default function TournamentGraphicModal({
                 {participants.length > 0 && (
                   <div>
                     <label className="tg-sec-lbl" htmlFor="tg-team-select">
-                      Participating Team ({participants.length})
+                      Participating team ({participants.length})
                     </label>
                     <select
                       id="tg-team-select"
@@ -695,7 +695,7 @@ export default function TournamentGraphicModal({
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
                   <div>
-                    <label className="tg-sec-lbl" htmlFor="tg-team-eyebrow">Eyebrow Label</label>
+                    <label className="tg-sec-lbl" htmlFor="tg-team-eyebrow">Small line above the name</label>
                     <input
                       id="tg-team-eyebrow"
                       type="text"
@@ -707,7 +707,7 @@ export default function TournamentGraphicModal({
                     />
                   </div>
                   <div>
-                    <label className="tg-sec-lbl" htmlFor="tg-team-name">Team Name Override</label>
+                    <label className="tg-sec-lbl" htmlFor="tg-team-name">Team name override</label>
                     <input
                       id="tg-team-name"
                       type="text"
@@ -741,7 +741,7 @@ export default function TournamentGraphicModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                 <div>
                   <label className="tg-sec-lbl" htmlFor="tg-spotlight-sponsor">
-                    Featured Sponsor ({activeTournamentSponsors.length})
+                    Featured sponsor ({activeTournamentSponsors.length})
                   </label>
                   {activeTournamentSponsors.length > 0 ? (
                     <select
@@ -765,7 +765,7 @@ export default function TournamentGraphicModal({
                 {activeTournamentSponsors.length > 0 && (
                   <div>
                     <label className="tg-sec-lbl" htmlFor="tg-spotlight-msg">
-                      Shout-out Message (optional)
+                      Shout-out message (optional)
                     </label>
                     <input
                       id="tg-spotlight-msg"
@@ -783,7 +783,7 @@ export default function TournamentGraphicModal({
 
             {template === 'standings' && groups.length > 1 && (
               <div>
-                <label className="tg-sec-lbl" htmlFor="tg-group-select">Group Table</label>
+                <label className="tg-sec-lbl" htmlFor="tg-group-select">Group table</label>
                 <select
                   id="tg-group-select"
                   className="tg-select"
@@ -801,7 +801,7 @@ export default function TournamentGraphicModal({
               <div className="tg-select-row">
                 {(hasKnockoutMatches || schedulePitches.length > 0) && (
                   <div>
-                    <label className="tg-sec-lbl" htmlFor="tg-schedule-filter">Schedule Filter</label>
+                    <label className="tg-sec-lbl" htmlFor="tg-schedule-filter">Schedule filter</label>
                     <select
                       id="tg-schedule-filter"
                       className="tg-select"
@@ -866,7 +866,7 @@ export default function TournamentGraphicModal({
             </div>
 
             <div className="tg-photo-box">
-              <div className="tg-sec-lbl" style={{ marginBottom: 0 }}>Optional Background Photo</div>
+              <div className="tg-sec-lbl" style={{ marginBottom: 0 }}>Background photo (optional)</div>
               <div className="tg-pill-row">
                 {tournament.banner_url && (
                   <button
@@ -901,7 +901,7 @@ export default function TournamentGraphicModal({
             </div>
 
             <div>
-              <div className="tg-sec-lbl">4. Customise Sections</div>
+              <div className="tg-sec-lbl">4. Customise sections</div>
               <GraphicSectionControls
                 config={sectionConfig}
                 onChange={setSectionConfig}

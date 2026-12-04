@@ -17,7 +17,7 @@ import { juniorPublicName } from '@/lib/teams';
 import '@/components/tournament/hosted.css';
 
 const SLIDE_MS = 10000;
-const SLIDE_LABELS = ['On Pitch & Up Next', 'Tables & Bracket', 'Top Scorers & Partners'] as const;
+const SLIDE_LABELS = ['On pitch and up next', 'Tables and bracket', 'Top scorers and partners'] as const;
 
 /**
  * Clubhouse / Registration Tent TV Display Mode (/[clubSlug]/tournaments/[tournamentId]/board).
@@ -111,7 +111,7 @@ export default function TournamentTvBoardPage({
           <div>
             <h1 className="tvb-title">{tournament.name}</h1>
             <div className="tvb-sub">
-              {tournament.venue || club.name}{clock ? ` · ${clock}` : ''}
+              {tournament.venue || club.name}{clock ? `, ${clock}` : ''}
             </div>
           </div>
         </div>
@@ -120,7 +120,7 @@ export default function TournamentTvBoardPage({
           {liveMatches.length > 0 && (
             <span className="tvb-live-pill">
               <span className="tvb-live-dot" aria-hidden="true" />
-              {liveMatches.length} {liveMatches.length === 1 ? 'PITCH' : 'PITCHES'} LIVE
+              {liveMatches.length} {liveMatches.length === 1 ? 'pitch' : 'pitches'} live
             </span>
           )}
           <div className="tvb-dots" role="tablist" aria-label="Display slides">
@@ -150,16 +150,16 @@ export default function TournamentTvBoardPage({
       <main className="tvb-body">
         {slide === 0 && (
           <div className="tvb-slide">
-            <h2 className="tvb-slide-h">{liveMatches.length > 0 ? 'On Pitch Now' : 'Latest Results'}</h2>
+            <h2 className="tvb-slide-h">{liveMatches.length > 0 ? 'On pitch now' : 'Latest results'}</h2>
             <div className="tvb-match-grid">
               {(liveMatches.length > 0 ? liveMatches : recentDone).slice(0, 4).map(m => (
                 <div key={m.id} className={`tvb-match-card${m.status === 'live' || m.status === 'halftime' ? ' is-live' : ''}`}>
                   <div className="tvb-match-meta">
-                    <span>{m.pitch_label || 'Pitch TBC'}{m.tournament_group ? ` · ${m.tournament_group}` : ''}</span>
+                    <span>{m.pitch_label || 'Pitch TBC'}{m.tournament_group ? `, ${m.tournament_group}` : ''}</span>
                     {m.status === 'live' ? (
-                      <span className="tvb-live-text">● LIVE <LiveMinute match={m} />&apos;</span>
+                      <span className="tvb-live-text">Live <LiveMinute match={m} />&apos;</span>
                     ) : m.status === 'halftime' ? (
-                      <span className="tvb-live-text">HALF-TIME</span>
+                      <span className="tvb-live-text">Half time</span>
                     ) : (
                       <span>FT</span>
                     )}
@@ -184,7 +184,7 @@ export default function TournamentTvBoardPage({
 
             {nextMatches.length > 0 && (
               <div className="tvb-upnext">
-                <span className="tvb-upnext-kicker">Up Next</span>
+                <span className="tvb-upnext-kicker">Up next</span>
                 <div className="tvb-upnext-list">
                   {nextMatches.map(m => (
                     <div key={m.id} className="tvb-upnext-item">
@@ -201,13 +201,13 @@ export default function TournamentTvBoardPage({
 
         {slide === 1 && (
           <div className="tvb-slide">
-            <h2 className="tvb-slide-h">{tournament.format === 'knockout' ? 'Knockout Stage' : 'Standings'}</h2>
+            <h2 className="tvb-slide-h">{tournament.format === 'knockout' ? 'Knockout stage' : 'Standings'}</h2>
             {tournament.format === 'knockout' ? (
               <div className="tvb-match-grid">
                 {tourneyMatches.slice(0, 6).map(m => (
                   <div key={m.id} className="tvb-match-card">
                     <div className="tvb-match-meta">
-                      <span>{(m.tournament_stage || 'Match').replace(/_/g, ' ')}</span>
+                      <span>{(m.tournament_stage || 'match').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())}</span>
                       <span>{m.status === 'completed' ? 'FT' : fixtureWhenLabel(m) || 'TBC'}</span>
                     </div>
                     <div className="tvb-match-score">
@@ -276,7 +276,7 @@ export default function TournamentTvBoardPage({
 
             <div className="tvb-sponsor-hero">
               <span className="tvb-sponsor-kicker">
-                {mainSponsor ? 'Proudly Presented By' : `Hosted By ${club.name}`}
+                {mainSponsor ? 'Proudly presented by' : `Hosted by ${club.name}`}
               </span>
               {mainSponsor ? (
                 <>
