@@ -38,6 +38,7 @@ import { defaultSeasonLabel } from '@/lib/season';
 import { clubTeamsOf, defaultTeamOf, juniorMemberIds, publicScoreHidden, teamLabel, teamMemberIds, teamOfMatch, withTeamSide } from '@/lib/teams';
 import { SITE_URL, eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
 import { HOME_NEWS_COUNT, newestFirst } from '@/lib/news';
+import { useClubNewsFeed } from '@/lib/use-club-news-feed';
 import { POSITION_NAMES, initialsOf } from '@/lib/positions';
 import { type PositionGroup, type StatKey, hasSeasonStats, inPositionGroup, rankPlaces, rankPlayers, rankView } from '@/lib/top-players';
 import TopPlayerLeader from '@/components/TopPlayerLeader';
@@ -255,6 +256,9 @@ export default function ClubPublicPage({
   const clubSponsors = sponsors.filter(s => s.club_id === clubId && !s.event_id && isSponsorOnSite(s));
   const clubNews = newsOn ? newestFirst(news.filter(n => n.club_id === clubId)) : [];
   const featuredArticle = clubNews.find(n => n.is_featured) || clubNews[0] || null;
+  // Latest news also lists each finished game's report, like the News page (the hero keeps to posted articles)
+  const newsFeed = useClubNewsFeed(newsOn ? club : null);
+  const featuredItem = newsFeed.find(n => n.is_featured) || newsFeed[0] || null;
 
   // Squad filtering
   const filteredSquad = squadPlayers.filter(p => inPositionGroup(p.player_position, squadFilter));
@@ -1382,17 +1386,17 @@ export default function ClubPublicPage({
         <div className="container">
           <h2 style={{ fontSize: '2rem', fontWeight: 900, marginBottom: '1.5rem' }}>Latest news</h2>
 
-          {clubNews.length === 0 && <p className="fx-empty">No news yet.</p>}
+          {newsFeed.length === 0 && <p className="fx-empty">No news yet.</p>}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: '1.5rem',
           }}>
             {/* Featured Article */}
-            {featuredArticle && (
+            {featuredItem && (
               <Link
-                id={`news-${featuredArticle.slug}`}
-                href={newsPath(club.slug, featuredArticle.slug)}
+                id={featuredItem.slug ? `news-${featuredItem.slug}` : undefined}
+                href={featuredItem.href}
                 className="glass-panel glass-panel-interactive"
                 style={{
                   scrollMarginTop: '6rem',
@@ -1404,8 +1408,8 @@ export default function ClubPublicPage({
               >
                 <div style={{ height: '240px', position: 'relative' }}>
                   <CoverImage
-                    src={featuredArticle.cover_image_url}
-                    alt={featuredArticle.title}
+                    src={featuredItem.cover_image_url}
+                    alt={featuredItem.title}
                     crestUrl={club.logo_url}
                     style={{ width: '100%', height: '100%' }}
                   />
@@ -1413,17 +1417,17 @@ export default function ClubPublicPage({
 
                 <div style={{ padding: '1.5rem', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <div>
-                    {!!featuredArticle.tags?.length && <p className="text-meta" style={{ margin: '0 0 0.35rem' }}>{featuredArticle.tags.slice(0, 2).join(', ')}</p>}
+                    {!!featuredItem.tags?.length && <p className="text-meta" style={{ margin: '0 0 0.35rem' }}>{featuredItem.tags.slice(0, 2).join(', ')}</p>}
                     <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.6rem', lineHeight: 1.3 }}>
-                      {featuredArticle.title}
+                      {featuredItem.title}
                     </h3>
                     <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                      {featuredArticle.summary}
+                      {featuredItem.summary}
                     </p>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    <span>{featuredArticle.author_name ? `By ${featuredArticle.author_name}` : ''}</span>
+                    <span>{featuredItem.author_name ? `By ${featuredItem.author_name}` : ''}</span>
                     <span style={{ color: 'var(--club-ink)', fontWeight: 700 }}>Read article</span>
                   </div>
                 </div>
@@ -1432,11 +1436,11 @@ export default function ClubPublicPage({
 
             {/* News Feed */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {clubNews.filter(n => n.id !== featuredArticle?.id).slice(0, HOME_NEWS_COUNT).map(article => (
+              {newsFeed.filter(n => n.id !== featuredItem?.id).slice(0, HOME_NEWS_COUNT).map(article => (
                 <Link
                   key={article.id}
-                  id={`news-${article.slug}`}
-                  href={newsPath(club.slug, article.slug)}
+                  id={article.slug ? `news-${article.slug}` : undefined}
+                  href={article.href}
                   className="glass-panel glass-panel-interactive"
                   style={{
                     scrollMarginTop: '6rem',
@@ -1464,7 +1468,7 @@ export default function ClubPublicPage({
                   </div>
                 </Link>
               ))}
-              {clubNews.length > 0 && (
+              {newsFeed.length > 0 && (
                 <Link href={`/${club.slug}/news`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', color: 'var(--club-ink)', fontWeight: 700, fontSize: '0.875rem' }}>
                   All news
                 </Link>
