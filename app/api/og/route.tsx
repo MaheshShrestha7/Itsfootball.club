@@ -17,7 +17,7 @@ import { playerFigures } from '@/lib/top-players';
 import { tournamentMatchLabel } from '@/lib/tournament-engine';
 import { decodeSlugParam } from '@/lib/slugs';
 import { SITE_NAME } from '@/lib/seo';
-import { cardColors, fitSize, goalLine, ogDay, pickSeason, rgba, type GoalEvent } from '@/lib/og-card';
+import { cardColors, fitInBox, fitSize, foundedYear, goalLine, imageSize, ogDay, pickSeason, rgba, type GoalEvent } from '@/lib/og-card';
 
 // Link preview cards (Open Graph / Twitter image, 1200 x 630) for shared club links: built from the
 // database on request, so a card always shows what the page shows. lib/seo.ts ogCard() makes the URLs.
@@ -69,11 +69,23 @@ const IMAGE_TYPES: [string, (b: Uint8Array) => boolean][] = [
   ['image/webp', b => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50],
 ];
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CARD_BYTES = 580 * 1024;
 
 async function imageData(src: string | null | undefined, origin: string): Promise<string | null> {
+  return (await photoData(src, origin))?.src ?? null;
+}
+
+/** An image as a data URL with its size (for a photo shown whole), or null */
+async function photoData(src: string | null | undefined, origin: string): Promise<{ src: string; w: number; h: number } | null> {
   if (!src) return null;
-  if (src.startsWith('data:')) return /^data:image\/(png|jpeg|gif|webp);base64,/.test(src) ? src : null;
+  const sized = (data: string, bytes: Uint8Array) => {
+    const size = imageSize(bytes);
+    return size ? { src: data, ...size } : null;
+  };
+  if (src.startsWith('data:')) {
+    return /^data:image\/(png|jpeg|gif|webp);base64,/.test(src) ? sized(src, new Uint8Array(Buffer.from(src.slice(src.indexOf(',') + 1), 'base64'))) : null;
+  }
   try {
     const url = new URL(src, origin);
     if (url.protocol !== 'https:' && url.origin !== origin) return null;
@@ -82,7 +94,7 @@ async function imageData(src: string | null | undefined, origin: string): Promis
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > MAX_IMAGE_BYTES) return null;
     const type = IMAGE_TYPES.find(([, test]) => test(bytes))?.[0];
-    return type ? `data:${type};base64,${Buffer.from(bytes).toString('base64')}` : null;
+    return type ? sized(`data:${type};base64,${Buffer.from(bytes).toString('base64')}`, bytes) : null;
   } catch {
     return null;
   }
@@ -153,19 +165,58 @@ const head = (size: number, weight: 700 | 800 | 900 = 800) => ({ fontFamily: 'Ou
 // ---------- the cards ----------
 interface Base { club: ClubMetadataRow; c: Colors; crest: string | null; host: string }
 
-function ClubCard({ club, c, crest, host, photo, line }: Base & { photo: string | null; line: string }) {
+const PIN = 'M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z';
+const SHIELD = 'M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7z';
+
+function Fact({ icon, title, sub }: { icon: 'pin' | 'shield'; title: string; sub?: string | null }) {
   return (
-    <Frame c={c} photo={photo} photoFade>
-      {!photo && (
-        <div style={{ position: 'absolute', right: 110, top: 125, display: 'flex' }}>
+    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={PAPER} strokeWidth="2" style={{ marginTop: 4 }}>
+        <path d={icon === 'pin' ? PIN : SHIELD} />
+        {icon === 'pin' && <circle cx="12" cy="10" r="2.5" />}
+      </svg>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div style={{ ...head(32, 700), display: 'flex' }}>{title}</div>
+        {sub && <div style={{ fontSize: 22, color: MUTED, marginTop: 2, display: 'flex' }}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+// The photo's box on the right of the club card
+const BOX = { left: 620, top: 44, w: 536, h: 542 };
+
+/** Club home (and other public club pages): crest, name and the club's own facts on the left, its photo
+ *  whole in a frame on the right (big crest there when it has no photo) */
+function ClubCard({ club, c, crest, host, photo, ground, founded }: Base & {
+  photo: { src: string; w: number; h: number } | null; ground: { name: string; sub: string | null } | null; founded: number | null;
+}) {
+  const fit = photo && fitInBox(photo, BOX.w, BOX.h);
+  return (
+    <Frame c={c}>
+      <div style={{ position: 'absolute', left: 56, top: 56, width: 500, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
+          <Crest src={crest} name={club.name} size={132} c={c} />
+          <div style={{ ...head(fitSize(club.name, 64, 18)), display: 'flex', flex: 1 }}>{club.name}</div>
+        </div>
+        <div style={{ fontSize: 24, color: MUTED, marginTop: 14, display: 'flex' }}>Fixtures, results and live scores</div>
+        {(ground || founded) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 22, marginTop: 40, paddingTop: 30, borderTop: `1px solid ${LINE}` }}>
+            {ground && <Fact icon="pin" title={ground.name} sub={ground.sub} />}
+            {founded && <Fact icon="shield" title={`Since ${founded}`} />}
+          </div>
+        )}
+      </div>
+      {fit ? (
+        <img alt="" src={photo.src} width={fit.w} height={fit.h} style={{
+          position: 'absolute', left: BOX.left + (BOX.w - fit.w) / 2, top: BOX.top + (BOX.h - fit.h) / 2, width: fit.w, height: fit.h,
+          borderRadius: 24, border: `1px solid ${LINE}`, boxShadow: '0 24px 60px rgba(0,0,0,0.45)', objectFit: 'cover',
+        }} />
+      ) : (
+        <div style={{ position: 'absolute', left: BOX.left, top: BOX.top, width: BOX.w, height: BOX.h, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Crest src={crest} name={club.name} size={320} c={c} />
         </div>
       )}
-      <div style={{ ...glass, position: 'absolute', left: 56, top: 56, width: 640, padding: 36, flexDirection: 'column', gap: 22 }}>
-        {photo && <Crest src={crest} name={club.name} size={96} c={c} />}
-        <div style={{ ...head(fitSize(club.name, 76, 20)), display: 'flex' }}>{club.name}</div>
-        <div style={{ fontSize: 28, color: MUTED, display: 'flex' }}>{line}</div>
-      </div>
       <Foot host={host} />
     </Frame>
   );
@@ -357,7 +408,21 @@ export async function GET(request: NextRequest) {
   const maxAge = kind === 'match' && /^(live|halftime)/.test(q.get('v') || '') ? 60 : 3600;
 
   const render = async (): Promise<React.ReactElement> => {
-    const clubCard = async () => <ClubCard {...base} photo={await imageData(club.banner_url, origin)} line="Fixtures, results and live scores" />;
+    const clubCard = async () => {
+      // home_ground_id is asked on its own: it only exists once the grounds migration (20261109) has run
+      const [photo, joined, homeGround] = await Promise.all([
+        photoData(club.banner_url, origin),
+        publicQuery<{ created_at: string | null }>(`clubs?select=created_at&id=eq.${club.id}`, 3600),
+        publicQuery<{ home_ground_id: string | null }>(`clubs?select=home_ground_id&id=eq.${club.id}`, 600),
+      ]);
+      const groundId = homeGround?.[0]?.home_ground_id;
+      const listed = groundId && UUID_RE.test(groundId) ? (await publicQuery<{ name: string; suburb: string; state: string }>(`grounds?select=name,suburb,state&id=eq.${groundId}`, 600))?.[0] : null;
+      const typed = club.stadium_name?.trim();
+      const address = club.stadium_address?.trim();
+      const ground = listed ? { name: listed.name, sub: `${listed.suburb}, ${listed.state}` }
+        : typed ? { name: typed, sub: address ? (address.length > 34 ? `${address.slice(0, 33).trim()}…` : address) : null } : null;
+      return <ClubCard {...base} photo={photo} ground={ground} founded={foundedYear(club.founded_year, joined?.[0]?.created_at)} />;
+    };
     // A private club's pages are members only, whatever was shared
     if (kind === 'private' || isPrivateClub(club)) return <PrivateCard {...base} />;
 

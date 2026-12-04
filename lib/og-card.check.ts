@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { cardColors, fitSize, goalLine, ogDay, pickSeason, rgba } from './og-card';
+import { cardColors, fitInBox, fitSize, foundedYear, goalLine, imageSize, ogDay, pickSeason, rgba } from './og-card';
+import { readFileSync } from 'node:fs';
 
 assert.equal(rgba('#ff0000', 0.5), 'rgba(255, 0, 0, 0.5)');
 assert.equal(rgba('nope', 1), 'rgba(16, 185, 129, 1)');
@@ -25,4 +26,14 @@ assert.match(goalLine('abcdefg'.split('').map(n => ({ event_type: 'goal', player
 
 assert.equal(pickSeason([{ season: '2025/26', goals: 3 }, { season: '2026/27', appearances: 1 }, { season: '2027/28' }])?.season, '2026/27');
 assert.equal(pickSeason([]), null);
+const file = (f: string) => new Uint8Array(readFileSync(f));
+assert.deepEqual(imageSize(file('public/logo.png')), { w: 512, h: 512 });
+assert.deepEqual(imageSize(file('public/og-image.jpg')), { w: 1200, h: 630 });
+assert.deepEqual(imageSize(file('public/images/stadium_hero_bg.webp')), { w: 1376, h: 768 });
+assert.equal(imageSize(new Uint8Array([1, 2, 3])), null);
+assert.deepEqual(fitInBox({ w: 700, h: 328 }, 536, 542), { w: 536, h: 251 });
+assert.deepEqual(fitInBox({ w: 400, h: 400 }, 536, 542), { w: 536, h: 536 });
+assert.equal(foundedYear(1978, '2026-10-01T00:00:00Z'), 1978);
+assert.equal(foundedYear(2026, '2026-10-01T00:00:00Z'), null);
+assert.equal(foundedYear(2024, null), null);
 console.log('og-card checks passed');
