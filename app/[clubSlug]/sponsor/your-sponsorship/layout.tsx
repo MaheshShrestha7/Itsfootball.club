@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubName, clubPageMetadata, fitDescription, fitTitle, ogCard, pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
   const { clubSlug } = await params;
@@ -11,6 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
       title: fitTitle('Your Sponsorship', clubName(club), SITE_NAME),
       description: fitDescription(`Your ${club.name} sponsorship: logo, results and invoices.`),
       path: `/${club.slug}`,
+      ...ogCard(club.slug, 'private'),
       noIndex: true,
     }),
   }));

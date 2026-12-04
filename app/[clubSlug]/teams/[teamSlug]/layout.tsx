@@ -27,7 +27,7 @@ export async function generateMetadata({
         'Follow every game live on the club match centre.'
       ),
       path,
-      ...(team.logo_url ? { image: team.logo_url, imageIsSquare: true } : clubImage(club)),
+      ...clubImage(club),
     });
   });
 }

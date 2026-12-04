@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubName, clubPageMetadata, fitDescription, fitTitle, ogCard, pageMetadata } from '@/lib/seo';
 
 // Players respond through private links, so this page is kept out of search results
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
         'Respond now.'
       ),
       path: `/${club.slug}/availability`,
-      ...clubImage(club),
+      ...ogCard(club.slug, 'private'),
       noIndex: true,
     })
   );

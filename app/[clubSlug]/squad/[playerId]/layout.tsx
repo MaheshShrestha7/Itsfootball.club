@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
 import { findPublicPlayerName } from '@/lib/supabase/club-lookup';
 
 // Player pages hold little text of their own and name people: linked from the squad, kept out of search.
@@ -13,7 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
       description: fitDescription(`${name || `A ${club.name} player`}${name ? ` of ${club.name}` : ''}: position and this season's games, goals and assists.`, !name && 'Player profile.'),
       path: `/${club.slug}/squad/${playerId}`,
       noIndex: true,
-      ...clubImage(club),
+      // A player without a public page (a junior) gets the club's card: the card route checks the same rule
+      ...ogCard(club.slug, name ? 'player' : 'club', name ? playerId : null),
     });
   });
 }

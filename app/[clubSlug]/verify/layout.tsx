@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubName, clubPageMetadata, fitDescription, fitTitle, ogCard, pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
   const { clubSlug } = await params;
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
         'Verify now.'
       ),
       path: `/${club.slug}/verify`,
-      ...clubImage(club),
+      ...ogCard(club.slug, 'private'),
       noIndex: true,
     })
   );

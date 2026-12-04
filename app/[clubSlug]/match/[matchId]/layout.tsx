@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { findClubMatch, matchReportReady } from '@/lib/supabase/club-lookup';
 import { matchPath } from '@/lib/slugs';
-import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
 import { tournamentMatchLabel } from '@/lib/tournament-engine';
 import { clubTimeZone } from '@/lib/dates';
 
@@ -56,7 +56,7 @@ export async function generateMetadata({
         isLive ? 'Tune in now.' : played ? 'See the full report.' : 'Set a reminder now.'
       ),
       path,
-      ...clubImage(club),
+      ...ogCard(club.slug, 'match', match.id, match.score_hidden ? match.status : `${match.status}-${match.home_score}-${match.away_score}`),
       noIndex: thin,
     });
   });
