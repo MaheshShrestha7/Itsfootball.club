@@ -193,7 +193,7 @@ export default function ClubIdentitySection({
 
         <div className="cn-body">
           {bigGames > 0 && (
-            <div className="cn-lead" style={reveal(40)}>
+            <Link href={`/${slug}/fixtures?view=past`} className="cn-lead" style={reveal(40)}>
               <div className="cn-big">
                 <span className="cn-fig">
                   <AnimatedCounter value={bigGames} enabled={isInView} duration={850} />
@@ -235,7 +235,8 @@ export default function ClubIdentitySection({
                   All time: {n.allTimeGames} {plural(n.allTimeGames, 'game', 'games')}, {n.allTimeGoals} {plural(n.allTimeGoals, 'goal', 'goals')}
                 </div>
               )}
-            </div>
+              <span className="cn-go cn-lead-go">Results</span>
+            </Link>
           )}
 
           <div className="cn-right">
@@ -384,6 +385,9 @@ export default function ClubIdentitySection({
         :global(.cn-tile-sub) { font-size: 0.8rem; line-height: 1.35; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
         :global(.cn-go) { color: var(--club-ink); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
         :global(.cn-tile .cn-go) { margin-top: auto; padding-top: 0.4rem; }
+        /* The season record opens the club's results */
+        :global(a.cn-lead) { display: block; color: inherit; text-decoration: none; }
+        :global(.cn-lead-go) { display: inline-block; margin-top: 0.9rem; }
         .cn-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); }
         .cn-list li { border-bottom: 1px solid var(--border-subtle); }
         :global(.cn-row) {
@@ -407,7 +411,7 @@ export default function ClubIdentitySection({
         :global(.cn-t) { font-weight: 600; font-size: 0.95rem; line-height: 1.25; color: var(--text-primary); }
         @media (hover: hover) and (pointer: fine) {
           :global(a.cn-tile:hover) { border-color: rgba(var(--club-primary-rgb), 0.4); }
-          :global(a.cn-row:hover .cn-go), :global(a.cn-tile:hover .cn-go) { text-decoration: underline; }
+          :global(a.cn-row:hover .cn-go), :global(a.cn-tile:hover .cn-go), :global(a.cn-lead:hover .cn-go) { text-decoration: underline; }
         }
         @media (min-width: 900px) {
           .cn { padding: 3.5rem 0; }

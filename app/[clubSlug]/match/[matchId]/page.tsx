@@ -34,8 +34,7 @@ import {
   Wifi,
   Star,
   ArrowUp,
-  ArrowDown,
-  ArrowUpRight
+  ArrowDown
 } from 'lucide-react';
 import LiveMinute from '@/components/LiveMinute';
 import { compareEventMinute, eventMinuteLabel, halfMinutes, lengthLabel, validHalfMinutes } from '@/lib/match-length';
@@ -546,7 +545,7 @@ export default function MatchCenterPage({
             ? <><span className="team-name-full">{name}</span><span className="team-name-short">{side === 'home' ? homeShort : awayShort}</span></>
             : name}
         </span>
-        {clubPage && <span className="stb-club-link" aria-hidden="true">Club page <ArrowUpRight size={12} /></span>}
+        {clubPage && <span className="stb-club-link" aria-hidden="true">Club page</span>}
     </>);
     return clubPage
       ? <a href={clubPage} title={`${name}: club page`} {...teamProps}>{inner}</a>
@@ -703,7 +702,7 @@ export default function MatchCenterPage({
                 ) : scoreHidden ? (
                   <span className="stb-word">vs</span>
                 ) : (
-                  <span className="stb-lamps" style={{ viewTransitionName: 'match-score' }}>
+                  <span className={`stb-lamps${`${match.home_score ?? 0}${match.away_score ?? 0}`.length > 2 ? ' is-wide' : ''}`} style={{ viewTransitionName: 'match-score' }}>
                     <Lamps text={String(match.home_score ?? 0)} hot={settling === 'home'} />
                     <Lamps text="-" />
                     <Lamps text={String(match.away_score ?? 0)} hot={settling === 'away'} />
