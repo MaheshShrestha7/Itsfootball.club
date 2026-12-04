@@ -8,6 +8,17 @@ import { getAccessToken, getSupabaseClient } from '@/lib/supabase/client';
 import type { TournamentEntry, TournamentSquadPlayer } from '@/lib/supabase/types';
 import type { EntryPlayer } from '@/lib/hosted-tournaments';
 
+/** A new private entry row (with its own entry link) for a team of any age group; error message or null */
+export async function addEntry(participantId: string, tournamentId: string, fields: Partial<TournamentEntry>): Promise<string | null> {
+  const db = getSupabaseClient();
+  if (!db) return 'Not connected.';
+  const { error } = await db.from('tournament_entries').insert({
+    participant_id: participantId, tournament_id: tournamentId, club_id: '00000000-0000-0000-0000-000000000000',
+    entry_key: `te-${crypto.randomUUID().replace(/-/g, '')}`, ...fields,
+  });
+  return error ? error.message : null;
+}
+
 export function useTournamentEntries(tournamentId: string, enabled: boolean) {
   const [entries, setEntries] = useState<TournamentEntry[]>([]);
   const [squads, setSquads] = useState<TournamentSquadPlayer[]>([]);

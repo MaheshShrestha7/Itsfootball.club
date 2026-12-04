@@ -122,7 +122,7 @@ export function useTournamentLinks(tournamentId: string | undefined) {
 
 export interface LinkInvite {
   participant_id: string;
-  tournament: { id: string; name: string; slug: string; start_date: string | null; venue: string | null } | null;
+  tournament: { id: string; name: string; slug: string; start_date: string | null; venue: string | null; parent_id?: string | null; age_group?: string | null } | null;
   host: { name: string; slug: string; logo_url: string | null } | null;
   team: { name: string } | null;
   club_team: { name: string } | null;
@@ -135,7 +135,7 @@ export function useLinkInvites(clubId: string) {
     const db = getSupabaseClient();
     if (!db) return;
     const { data, error } = await db.from('tournament_club_links')
-      .select('participant_id, tournament:tournaments(id, name, slug, start_date, venue), host:clubs!host_club_id(name, slug, logo_url), team:tournament_participants(name), club_team:club_teams(name)')
+      .select('participant_id, tournament:tournaments(id, name, slug, start_date, venue, parent_id, age_group), host:clubs!host_club_id(name, slug, logo_url), team:tournament_participants(name), club_team:club_teams(name)')
       .eq('linked_club_id', clubId).eq('status', 'pending');
     if (!error) setInvites((data || []) as unknown as LinkInvite[]);
   }, [clubId]);
@@ -146,6 +146,17 @@ export function useLinkInvites(clubId: string) {
     return error ? error.message : null;
   }, []);
   return { invites, respond };
+}
+
+/** Invitations to one tournament, across its age groups: the club answers them once */
+export function groupInvites(invites: LinkInvite[]): LinkInvite[][] {
+  const groups = new Map<string, LinkInvite[]>();
+  for (const i of invites) {
+    const key = `${i.host?.slug ?? ''}|${i.tournament?.parent_id || i.tournament?.id || i.participant_id}`;
+    groups.set(key, [...(groups.get(key) || []), i]);
+  }
+  return [...groups.values()].map(g => [...g].sort((a, b) =>
+    (a.tournament?.age_group || '').localeCompare(b.tournament?.age_group || '', undefined, { numeric: true })));
 }
 
 export type LinkedGame = Match & { hostSlug: string };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sponsorGroups, sponsorBands, sponsorSize, logoSpan, headerSponsors, titleSponsor, moveSponsor, normaliseWebsite, defaultPlacement, categoryLabel, TournamentSponsor } from './tournament-sponsors';
+import { sponsorGroups, sponsorBands, sponsorSize, logoSpan, headerSponsors, titleSponsor, moveSponsor, normaliseWebsite, defaultPlacement, categoryLabel, sponsorAgeGroups, showsInAgeGroup, TournamentSponsor } from './tournament-sponsors';
 
 const s = (id: string, category: string, display_order: number, placement: 'title' | 'header' | 'list' = 'list', is_active = true): TournamentSponsor =>
   ({ id, tournament_id: 't', name: id, category, placement, display_order, is_active });
@@ -39,4 +39,16 @@ assert.deepEqual(bands.map(b => b.title), ['Platinum', null, null], 'mixed bands
 assert.deepEqual(bands[1].sponsors.map(x => x.id), ['g1', 'g2', 'big'], 'category order kept inside a band');
 assert.deepEqual(bands[2].sponsors.map(x => x.id), ['acc', 'cafe'], 'own categories share one band');
 assert.deepEqual(sponsorBands([s('g1', 'gold', 0), s('g2', 'gold', 1)]).map(b => b.title), ['Gold']);
+// Age groups: the first age group is 'root', the others 'u11' and 'u13'
+const ag = (tournament_id: string, age_group_ids?: string[] | null) => ({ tournament_id, age_group_ids });
+assert.equal(sponsorAgeGroups(ag('root', null), 'root'), 'all', 'on the first age group with no list: every age group');
+assert.equal(sponsorAgeGroups(ag('root'), 'root'), 'all', 'before the migration');
+assert.deepEqual(sponsorAgeGroups(ag('u11', null), 'root'), ['u11'], 'older sponsor on another age group: only that one');
+assert.deepEqual(sponsorAgeGroups(ag('root', ['u11', 'u13']), 'root'), ['u11', 'u13']);
+assert.equal(showsInAgeGroup(ag('root', null), 'u13', 'root'), true, 'all includes an age group added later');
+assert.equal(showsInAgeGroup(ag('root', ['u11']), 'u13', 'root'), false);
+assert.equal(showsInAgeGroup(ag('root', ['u11']), 'root', 'root'), false, 'picked away from the first age group');
+assert.equal(showsInAgeGroup(ag('u11', null), 'u11', 'root'), true);
+assert.equal(showsInAgeGroup(ag('u11', null), 'u13', 'root'), false);
+assert.equal(showsInAgeGroup(ag('t'), 't', 't'), true, 'a tournament with one age group');
 console.log('tournament-sponsors.check: ok');

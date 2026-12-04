@@ -19,6 +19,24 @@ export interface TournamentSponsor {
   is_active: boolean;
   /** The host's own logo size (migration 20261199); null or missing = the category's size */
   logo_size?: LogoSize | null;
+  /** Age groups it shows in (migration 20261205): null = every age group. Only on the first age group's rows. */
+  age_group_ids?: string[] | null;
+}
+
+/**
+ * The age groups a sponsor shows in, given the tournament's first age group (rootId): its own list,
+ * else every age group for a sponsor on the first one, else only the age group it was added to
+ * (sponsors added before migration 20261205).
+ */
+export function sponsorAgeGroups(s: Pick<TournamentSponsor, 'tournament_id' | 'age_group_ids'>, rootId: string): string[] | 'all' {
+  if (s.age_group_ids?.length) return s.age_group_ids;
+  return s.tournament_id === rootId ? 'all' : [s.tournament_id];
+}
+
+/** Whether a sponsor shows in one age group (ageGroupId) of the tournament whose first age group is rootId */
+export function showsInAgeGroup(s: Pick<TournamentSponsor, 'tournament_id' | 'age_group_ids'>, ageGroupId: string, rootId: string) {
+  const groups = sponsorAgeGroups(s, rootId);
+  return groups === 'all' || groups.includes(ageGroupId);
 }
 
 /** Logo sizes, biggest first. Each preset category has its own; every other category is small. */

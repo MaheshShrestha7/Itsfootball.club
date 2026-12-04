@@ -153,6 +153,44 @@ export const kickoffLabel = (m: Match) => fixtureWhenLabel(m).replace(' · ', ',
 export const ageGroupLabel = (t: Tournament) => t.age_group?.trim() || t.name;
 
 // ------------------------------------------------------------------------------
+// One club in several age groups: each age group has its own team row; these tie them together by name
+// ------------------------------------------------------------------------------
+
+// An age at the end of a name: "U11", "U-11", "Under 11s", "U11s"
+const AGE_TAIL = /\s*\b(u|under)\s*-?\s*(\d{1,2})s?\s*$/i;
+
+/** The age in an age group label or team name ("Under 11s" -> 11, "ANCC FC U12" -> 12), or null */
+export function ageNumber(text: string): number | null {
+  const m = text.match(/\b(?:u|under)\s*-?\s*(\d{1,2})s?\b/i) || text.match(/\b(\d{1,2})s?\b/);
+  return m ? Number(m[1]) : null;
+}
+
+/** A club's name without its age, for spotting the same club in other age groups ("Bayside United U11" -> "bayside united") */
+export const clubKey = (name: string) => name.replace(AGE_TAIL, '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** A team's name for another age group: "Bayside United U11" in the Under 13s is "Bayside United U13";
+ *  an age group label without an age drops it; a name without an age stays as it is */
+export function nameForAgeGroup(name: string, ageLabel: string): string {
+  const m = name.match(AGE_TAIL);
+  if (!m) return name;
+  const age = ageNumber(ageLabel);
+  const base = name.slice(0, m.index).trim();
+  return age == null ? base : `${base} ${m[1].length === 1 ? m[1] : 'U'}${age}`;
+}
+
+/** Of a club's teams, the one for an age group (same age in its name), else the first one */
+export function teamForAgeGroup<T extends { name: string }>(teams: T[], ageLabel: string): T | undefined {
+  const age = ageNumber(ageLabel);
+  return (age != null ? teams.find(t => ageNumber(t.name) === age) : undefined) ?? teams[0];
+}
+
+/** The other age groups a team's club is also in (same club name, ages aside), in age group order */
+export function alsoInAgeGroups(team: Pick<TournamentParticipant, 'name' | 'tournament_id'>, family: Tournament[], all: Pick<TournamentParticipant, 'name' | 'tournament_id'>[]): Tournament[] {
+  const key = clubKey(team.name);
+  return family.filter(t => t.id !== team.tournament_id && all.some(p => p.tournament_id === t.id && clubKey(p.name) === key));
+}
+
+// ------------------------------------------------------------------------------
 // A team's tournament, from the results and the events Match Centre logged
 // ------------------------------------------------------------------------------
 

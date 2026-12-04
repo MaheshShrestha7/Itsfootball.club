@@ -633,7 +633,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         <GuestTeamsPanel club={club} tournament={tournament} participants={participants} matches={tourneyMatches} isEvent={isEvent} onFeedback={showFeedback} onRedraw={() => handleGenerateTiesheet(false, true)} />
       )}
 
-      {activeTab === 'sponsors' && sponsorApi.ready && <TournamentSponsorsAdmin clubId={club.id} api={sponsorApi} />}
+      {activeTab === 'sponsors' && sponsorApi.ready && <TournamentSponsorsAdmin clubId={club.id} api={sponsorApi} ageGroups={family} currentId={tournament.id} />}
 
       {activeTab === 'fairplay' && hosted && (
         <FairPlayTable matches={tourneyMatches} events={matchEvents} participants={participants} />
