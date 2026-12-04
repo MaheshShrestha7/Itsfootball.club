@@ -53,6 +53,10 @@ assert.equal(turning.lead, 'ANCC and Marrickville were level at 1-1 at half-time
 const pool = { ...base, homeScore: 1, awayScore: 0, goals: [{ minute: 5, side: 'home' as const, player: 'Sam Oduya' }], record: { played: 9, won: 6, drawn: 1, lost: 2, goalsFor: 21, goalsAgainst: 12 }, next: { opponent: 'Leichhardt', when: 'at 3:00 pm on Saturday 29 November' } };
 assert.deepEqual(['a', 'b', 'c'].map(id => matchArticle({ ...pool, id })!.style), ['season', 'next', 'result']);
 assert.equal(matchArticle({ ...pool, id: 'c' })!.lead, 'ANCC won 1-0. Sam Oduya scored the only goal.');
+// The club's full name rides along once, beside the team's first mention; the headline stays short
+assert.equal(matchArticle({ ...pool, id: 'c', clubName: 'Austral Nepalese Community Club' })!.lead, 'ANCC (Austral Nepalese Community Club) won 1-0. Sam Oduya scored the only goal.');
+assert.equal(matchArticle({ ...pool, id: 'c', clubName: 'Austral Nepalese Community Club' })!.headline, matchArticle({ ...pool, id: 'c' })!.headline);
+assert.equal(matchArticle({ ...pool, id: 'c', clubName: 'ancc' })!.lead, 'ANCC won 1-0. Sam Oduya scored the only goal.');
 assert.equal(matchArticle({ ...pool, id: 'a' })!.headline, 'ANCC make it six wins from nine with 1-0 win over Marrickville');
 assert.equal(matchArticle({ ...pool, id: 'b' })!.lead, 'ANCC will play Leichhardt at 3:00 pm on Saturday 29 November after beating Marrickville 1-0.');
 // A loss never gets the "wins from" opening, and is written from our side
