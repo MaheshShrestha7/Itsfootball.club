@@ -15,6 +15,8 @@ interface TournamentStandingsTableProps {
   tieBreakers?: TieBreaker[] | null;
   /** Makes each team name a button that opens that team's games and results */
   onTeamClick?: (teamId: string) => void;
+  /** The visitor's followed team: its row is marked */
+  highlight?: string | null;
 }
 
 export default function TournamentStandingsTable({
@@ -24,6 +26,7 @@ export default function TournamentStandingsTable({
   showForm = true,
   tieBreakers,
   onTeamClick,
+  highlight,
 }: TournamentStandingsTableProps) {
   if (!standings || standings.length === 0) {
     return (
@@ -105,18 +108,19 @@ export default function TournamentStandingsTable({
             {standings.map((team, idx) => {
               const rank = idx + 1;
               const isAdvancing = advancingCount > 0 && rank <= advancingCount;
+              const mine = !!highlight && team.name === highlight;
 
               return (
                 <tr
                   key={team.team_id || team.name}
                   style={{
                     borderBottom: '1px solid rgba(var(--tint-rgb), 0.04)',
-                    background: 'transparent',
+                    background: mine ? 'rgba(var(--club-primary-rgb), 0.12)' : 'transparent',
                     transition: 'background 0.15s ease',
                   }}
                   onMouseEnter={e => (e.currentTarget.style.background = 'rgba(var(--tint-rgb), 0.04)')}
                   onMouseLeave={e =>
-                    (e.currentTarget.style.background = 'transparent')
+                    (e.currentTarget.style.background = mine ? 'rgba(var(--club-primary-rgb), 0.12)' : 'transparent')
                   }
                 >
                   {/* Position / Rank */}
@@ -138,7 +142,7 @@ export default function TournamentStandingsTable({
                       />
                       {onTeamClick ? (
                         <button type="button" className="ht-standing-team" onClick={() => onTeamClick(team.team_id)}>
-                          {team.name}<span aria-hidden="true" className="ht-standing-arrow">›</span>
+                          {team.name}{mine && <span className="ht-standing-yours"> (yours)</span>}<span aria-hidden="true" className="ht-standing-arrow">›</span>
                           <span className="sr-only">: games and results</span>
                         </button>
                       ) : (

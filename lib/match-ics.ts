@@ -7,6 +7,11 @@ export function downloadMatchIcs(clubName: string, clubSlug: string, match: Matc
   saveIcs(buildCalendar({ clubName, baseUrl: `${SITE_URL}/${clubSlug}`, matches: [match], events: [] }), match.slug || match.id);
 }
 
+/** Several games in one file, e.g. every game a followed team plays in a tournament */
+export function downloadMatchesIcs(clubName: string, clubSlug: string, matches: Match[], name: string): void {
+  saveIcs(buildCalendar({ clubName, baseUrl: `${SITE_URL}/${clubSlug}`, matches, events: [] }), name);
+}
+
 /** The same for a club event (social night, AGM, trial...) */
 export function downloadEventIcs(clubName: string, clubSlug: string, event: ClubEvent): void {
   saveIcs(buildCalendar({ clubName, baseUrl: `${SITE_URL}/${clubSlug}`, matches: [], events: [event] }), `event-${event.id.slice(0, 8)}`);

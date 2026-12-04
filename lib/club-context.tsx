@@ -3424,7 +3424,7 @@ export function ClubProvider({
     participants: TournamentParticipant[],
     options?: DrawOptions
   ) => {
-    // noDraw: only the teams are saved; the host makes the draw later (Generate tiesheet)
+    // noDraw: only the teams are saved; the host makes the draw later (Make the draw)
     const res = options?.noDraw
       ? { participants, matches: [] as Match[], tournamentUpdates: {} }
       : buildTiesheet(tournament, shuffleUnseeded(participants), options);

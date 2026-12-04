@@ -1587,6 +1587,7 @@ a.admin-tab { text-decoration: none; }
 .admin-tcard-next:hover { border-color: var(--color-muted); }
 .admin-tcard-foot { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--color-rule); }
 .admin-tcard-foot .btn { margin-left: auto; }
+.admin-tcard-foot .btn + .btn { margin-left: 0; }
 .admin-tcard-pub { display: inline-flex; white-space: nowrap; align-items: center; gap: 0.3rem; font-size: var(--text-xs); color: var(--color-ink-2); }
 .admin-tcard-more { position: relative; }
 .admin-tcard-more-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--color-rule); border-radius: 8px; background: transparent; color: var(--color-ink-2); cursor: pointer; }

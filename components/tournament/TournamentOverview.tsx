@@ -3,9 +3,9 @@
 // The public tournament page's Overview tab: one snapshot that follows the tournament. Before the first
 // kick-off it says when, how it works and who's playing; while games run, what's on, where we are and
 // the latest results; once the final is played, who won and how. Only what the host already stores.
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, BadgeDollarSign, Building2, ClipboardList, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
+import { Award, BadgeDollarSign, CalendarPlus, Building2, ClipboardList, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import EventCountdown from '@/components/EventCountdown';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
@@ -17,7 +17,9 @@ import { kickoffIso, latestFirst, soonestFirst } from '@/lib/fixtures';
 import { matchPath } from '@/lib/slugs';
 import { plainText } from '@/lib/match-report';
 import { tournamentStats } from '@/lib/tournament-stats';
-import { GROUP_LETTERS } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { useMyTeam } from '@/lib/use-my-team';
+import { downloadMatchesIcs } from '@/lib/match-ics';
 import { formatMoney } from '@/lib/finance';
 import { WRITEUP_LABELS, type tournamentWriteups } from '@/lib/tournament-writeups';
 import type { ClubMember, Match, MatchEvent, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
@@ -41,6 +43,8 @@ export default function TournamentOverview({ tournament, matches, events, partic
   onTab: (tab: 'standings' | 'fixtures' | 'stats' | 'news' | 'teams') => void;
 }) {
   const phase = tournamentPhase(tournament, matches);
+  const [myTeam, pickTeam] = useMyTeam(tournament.id, participants.map(p => p.name));
+  const mine = { tournament, matches, participants, standings, showName, clubSlug, hostName: host.name, myTeam, pickTeam };
   const ids = new Set(matches.map(m => m.id));
   const ev = events.filter(e => ids.has(e.match_id));
 
@@ -55,6 +59,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
     return (
       <div className="tp-ov">
         {firstAt && <EventCountdown startTime={firstAt} />}
+        <YourTeam {...mine} ask />
         <div className="tp-ov-pair">
           <section className="glass-panel tp-card tp-ov-how" aria-labelledby="tp-ov-how">
             <h3 id="tp-ov-how"><Info size={17} aria-hidden="true" />How it works</h3>
@@ -109,6 +114,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
     const latestWriteup = writeups[0];
     return (
       <div className="tp-ov">
+        <YourTeam {...mine} ask />
         <OnNowStrip matches={matches} clubSlug={clubSlug} showName={showName} />
         <section className="glass-panel tp-card tp-ov-stage" aria-labelledby="tp-ov-stage">
           <h3 id="tp-ov-stage"><Flag size={17} aria-hidden="true" />Where we are</h3>
@@ -152,7 +158,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
                   {t.title && <h4>{t.title}</h4>}
                   <ol>
                     {t.rows.map(r => (
-                      <li key={r.team_id}>
+                      <li key={r.team_id} className={r.name === myTeam ? 'is-mine' : undefined}>
                         <button type="button" onClick={() => onTeam(r.team_id)}>
                           <img src={r.logo_url || DEFAULT_CREST} alt="" width={22} height={22} loading="lazy" />
                           <span className="tp-ov-t">{r.name}</span>
@@ -182,6 +188,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
     <div className="tp-ov">
       <ChampionBanner tournament={tournament} matches={matches} events={ev} showName={showName}
         standingsLeader={tournament.format === 'league' ? standings()[0]?.name : undefined} />
+      <YourTeam {...mine} ask={false} />
       {third && <p className="tp-ov-third">Third place went to {showName(thirdWon ? third.home_team_name : third.away_team_name)}, who beat {showName(thirdWon ? third.away_team_name : third.home_team_name)} {Math.max(third.home_score, third.away_score)}–{Math.min(third.home_score, third.away_score)}{third.home_score === third.away_score ? ' on penalties' : ''}.</p>}
       <PlayerOfTournament tournament={tournament} members={members} />
       {roundUp && <WriteupRow w={roundUp} lead />}
@@ -206,6 +213,87 @@ export default function TournamentOverview({ tournament, matches, events, partic
       )}
       <Contact tournament={tournament} host={host} />
     </div>
+  );
+}
+
+const ordinal = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
+
+/**
+ * The visitor's own team at the top of the Overview: its next game, where it sits and its last result,
+ * with its games for their calendar. With no team picked, one line asks (saved on this phone only).
+ */
+function YourTeam({ tournament, matches, participants, standings, showName, clubSlug, hostName, myTeam, pickTeam, ask }: {
+  tournament: Tournament;
+  matches: Match[];
+  participants: TournamentParticipant[];
+  standings: (group?: string) => TournamentStanding[];
+  showName: (n: string) => string;
+  clubSlug: string;
+  hostName: string;
+  myTeam: string | null;
+  pickTeam: (name: string | null) => void;
+  ask: boolean;
+}) {
+  const [changing, setChanging] = useState(false);
+  const team = participants.find(p => p.name === myTeam);
+  if (participants.length < 2) return null;
+  if (!team || changing) {
+    if (!ask && !changing) return null;
+    const sorted = [...participants].sort((a, b) => a.name.localeCompare(b.name));
+    return (
+      <div className="glass-panel tp-card tp-yt-ask">
+        <p><label htmlFor="tp-yt-pick">Here for one team? Pick yours to see its next game first.</label><small>Saved on this phone only.</small></p>
+        <select id="tp-yt-pick" className="form-select" value={team?.name ?? ''} onChange={e => { pickTeam(e.target.value || null); setChanging(false); }}>
+          <option value="">Choose a team</option>
+          {sorted.map(p => <option key={p.id} value={p.name}>{showName(p.name)}</option>)}
+        </select>
+      </div>
+    );
+  }
+  const games = matches.filter(m => m.home_team_name === team.name || m.away_team_name === team.name);
+  const next = games.find(m => m.status === 'live' || m.status === 'halftime') || games.filter(m => m.status === 'upcoming').sort(soonestFirst)[0];
+  const last = games.filter(m => m.status === 'completed').sort(latestFirst)[0];
+  const against = (m: Match) => (m.home_team_name === team.name ? m.away_team_name : m.home_team_name);
+  const table = tournament.format === 'knockout' ? [] : standings(tournament.format === 'group_knockout' && team.group ? team.group : undefined);
+  const pos = table.findIndex(r => r.name === team.name);
+  const row = table[pos];
+  const where = row && row.played > 0
+    ? `${ordinal(pos + 1)} in ${tournament.format === 'group_knockout' && team.group && (tournament.group_count ?? 1) > 1 ? `Group ${team.group}` : 'the table'}, ${row.points} pt${row.points === 1 ? '' : 's'}`
+    : null;
+  const lastLine = last && (() => {
+    const ours = last.home_team_name === team.name ? last.home_score : last.away_score;
+    const theirs = last.home_team_name === team.name ? last.away_score : last.home_score;
+    return `Last: ${ours}–${theirs} v ${showName(against(last))}`;
+  })();
+  const toCome = games.filter(m => m.status === 'upcoming' && m.match_date);
+  return (
+    <section className="glass-panel tp-card tp-yt" aria-labelledby="tp-yt-name">
+      <span className="tp-yt-crest"><img src={team.logo_url || DEFAULT_CREST} alt="" width={42} height={42} loading="lazy" /></span>
+      <div className="tp-yt-main">
+        <h3 id="tp-yt-name">{showName(team.name)}<small>Your team</small></h3>
+        {next ? (
+          <p className="tp-yt-next">
+            {next.status === 'upcoming'
+              ? <>Next: <b>{fixtureWhenLabel(next)}</b> v {against(next) === 'TBD' ? 'opponent to be decided' : showName(against(next))}{next.pitch_label ? `, ${next.pitch_label}` : ''}</>
+              : <>On now v {showName(against(next))}: <b>{next.home_team_name === team.name ? next.home_score : next.away_score}–{next.home_team_name === team.name ? next.away_score : next.home_score}</b>{next.pitch_label ? `, ${next.pitch_label}` : ''}</>}
+          </p>
+        ) : <p className="tp-yt-next">{games.length ? 'No more games to play.' : 'Their games show here once the draw is made.'}</p>}
+        {(where || lastLine) && (
+          <p className="tp-yt-sub">
+            {where && <span>{where}{row.form.length > 0 && <span className="tp-yt-form" aria-label={`Form: ${row.form.join(' ')}`}>{row.form.slice(-5).map((f, i) => <i key={i} className={`is-${f.toLowerCase()}`} aria-hidden="true">{f}</i>)}</span>}</span>}
+            {lastLine && <span>{lastLine}</span>}
+          </p>
+        )}
+      </div>
+      <div className="tp-yt-acts">
+        {toCome.length > 0 && (
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => downloadMatchesIcs(hostName, clubSlug, toCome, `${team.name}-${tournament.name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}>
+            <CalendarPlus size={14} aria-hidden="true" /><span>Add {toCome.length === 1 ? 'the game' : 'games'} to my calendar</span>
+          </button>
+        )}
+        <button type="button" className="tp-yt-change" onClick={() => setChanging(true)}>Change team</button>
+      </div>
+    </section>
   );
 }
 

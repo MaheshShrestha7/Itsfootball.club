@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Match, TournamentParticipant } from '@/lib/supabase/types';
 import { Calendar, MapPin, Edit3, ArrowRight, Star } from 'lucide-react';
@@ -8,6 +8,7 @@ import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
 import { compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
 import { matchPath } from '@/lib/slugs';
+import { useMyTeam } from '@/lib/use-my-team';
 
 interface TournamentMatchesListProps {
   matches: Match[];
@@ -32,30 +33,10 @@ export default function TournamentMatchesList({
 }: TournamentMatchesListProps) {
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [myTeam, setMyTeam] = useState<string>('all');
-
-  // Persist the visitor's followed team per tournament so it's still pinned when they check back
-  const storageKey = tournamentId && !isAdmin ? `ifc_my_team_${tournamentId}` : null;
-  useEffect(() => {
-    if (!storageKey) return;
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved && participants.some(p => p.name === saved)) setMyTeam(saved);
-    } catch {
-      // Storage unavailable
-    }
-  }, [storageKey, participants]);
-
-  const pickTeam = (name: string) => {
-    setMyTeam(name);
-    if (!storageKey) return;
-    try {
-      if (name === 'all') window.localStorage.removeItem(storageKey);
-      else window.localStorage.setItem(storageKey, name);
-    } catch {
-      // Ignore storage errors
-    }
-  };
+  // The visitor's followed team, saved on this phone and shared with the Overview and Table
+  const [followed, follow] = useMyTeam(isAdmin ? undefined : tournamentId, participants.map(p => p.name));
+  const myTeam = followed ?? 'all';
+  const pickTeam = (name: string) => follow(name === 'all' ? null : name);
 
   // Extract available stages (in tournament order)
   const availableStages = Array.from(new Set([...matches].sort(compareTournamentMatches).map(m => m.tournament_stage || 'group')));

@@ -67,6 +67,8 @@ export default function TournamentFormModal({
   const [groupCount, setGroupCount] = useState(base?.group_count ?? 2);
   const [teamsAdvancing, setTeamsAdvancing] = useState(base?.teams_advancing_per_group ?? 2);
   const [hasThirdPlace, setHasThirdPlace] = useState(base?.has_third_place_match ?? true);
+  // Points for the group tables (a knockout has none)
+  const [points, setPoints] = useState({ win: base?.points_win ?? 3, draw: base?.points_draw ?? 1, loss: base?.points_loss ?? 0 });
   const [tieBreakers, setTieBreakers] = useState<TieBreaker[]>(tieBreakerOrder(base?.tie_breakers));
   // Hosted tournament settings (migration 20261180)
   const [ageGroup, setAgeGroup] = useState(tournament?.age_group ?? '');
@@ -174,7 +176,7 @@ export default function TournamentFormModal({
     const start = parseTournamentDate(startAt ? new Date(startAt).toISOString() : undefined);
     if (!start || teamCount < 2) return null;
     const draft = {
-      id: 'preview', club_id: club.id, name: name || 'Cup', slug: 'preview', season, format, status: 'draft', points_win: 3, points_draw: 1, points_loss: 0,
+      id: 'preview', club_id: club.id, name: name || 'Cup', slug: 'preview', season, format, status: 'draft', points_win: points.win, points_draw: points.draw, points_loss: points.loss,
       group_count: groupCount, teams_advancing_per_group: teamsAdvancing, has_third_place_match: format !== 'league' && hasThirdPlace,
       start_date: start.toISOString(), end_date: endAt ? new Date(endAt).toISOString() : undefined,
     } as Tournament;
@@ -307,14 +309,17 @@ export default function TournamentFormModal({
       ...(prizesReady ? prizeFields() : {}),
       // Migration 20261181; a knockout has no table to split
       ...(tieReady && format !== 'knockout' ? { tie_breakers: tieBreakers } : {}),
+      points_win: points.win,
+      points_draw: points.draw,
+      points_loss: points.loss,
     };
 
     if (!isEdit) {
       const slug = fields.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
       const created = createTournament(
-        { ...fields, club_id: club.id, slug: `${slug}-${Date.now().toString().slice(-4)}`, status: 'draft', points_win: 3, points_draw: 1, points_loss: 0 },
+        { ...fields, club_id: club.id, slug: `${slug}-${Date.now().toString().slice(-4)}`, status: 'draft' },
         participantInputs,
-        // The draw waits: clubs enter first, the host presses Generate tiesheet when the teams are in
+        // The draw waits: clubs enter first, the host presses Make the draw when the teams are in
         { noDraw: true }
       );
       const linkNote = Object.keys(picks).length ? await saveLinks(created.id) : '';
@@ -325,13 +330,13 @@ export default function TournamentFormModal({
       }
       onSaved(
         participantInputs.length >= 2
-          ? `✓ Created "${fields.name}" with ${participantInputs.length} teams.${emailNote} Open it and press Generate tiesheet when your teams are in.`
-          : `✓ Created "${fields.name}".${emailNote} Add at least 2 teams, then press Generate tiesheet.`
+          ? `✓ Created "${fields.name}" with ${participantInputs.length} teams.${emailNote} Open it and press Make the draw when your teams are in.`
+          : `✓ Created "${fields.name}".${emailNote} Add at least 2 teams, then press Make the draw.`
       );
       return;
     }
 
-    // Structure or team list changed -> the tiesheet has to be rebuilt
+    // Structure or team list changed -> the draw has to be made again
     const teamKey = (list: { name: string }[]) => list.map(p => p.name).sort().join('|');
     const structural =
       format !== tournament.format ||
@@ -343,7 +348,7 @@ export default function TournamentFormModal({
       return;
     }
     saveTournament(tournament.id, fields, structural ? participantInputs : undefined);
-    onSaved(structural ? `✓ Saved "${fields.name}" and regenerated the tiesheet.` : `✓ Saved "${fields.name}".`);
+    onSaved(structural ? `✓ Saved "${fields.name}" and made the draw again.` : `✓ Saved "${fields.name}".`);
   };
 
   const formatSummary =
@@ -395,7 +400,7 @@ export default function TournamentFormModal({
           <div className="row">
             <Trophy size={20} color="var(--c-green)" />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
-              {isEdit ? 'Edit Tournament' : ageGroupOf ? 'Add an age group' : 'Tournament Setup Wizard'}
+              {isEdit ? 'Edit tournament' : ageGroupOf ? 'Add an age group' : 'Set up a tournament'}
             </h3>
           </div>
           <button
@@ -613,7 +618,7 @@ export default function TournamentFormModal({
             <ImageUploadZone
               clubId={club.id}
               label="Tournament Cover Banner (16:9)"
-              recommendedText="Wide 16:9 banner for bracket, spectator tiesheet, and matchday programs"
+              recommendedText="Wide 16:9 banner for bracket, spectator fixtures, and matchday programs"
               currentImageUrl={bannerUrl}
               onUploadComplete={url => setBannerUrl(url)}
               folder="tournaments"
@@ -627,9 +632,9 @@ export default function TournamentFormModal({
             <div className="form-label" style={{ marginBottom: '0.5rem' }}>Tournament Format</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '0.65rem' }}>
               {[
-                { id: 'knockout', label: 'Knockout Bracket', desc: 'Single elimination with optional 3rd place' },
-                { id: 'group_knockout', label: 'Group Stage + KO', desc: 'World Cup / UCL: round-robin groups into knockout' },
-                { id: 'league', label: 'Round-Robin League', desc: 'All-play-all points table & standings' },
+                { id: 'knockout', label: 'Knockout', desc: 'Lose and you\'re out' },
+                { id: 'group_knockout', label: 'Groups, then knockout', desc: 'Round-robin groups, then the top teams play off' },
+                { id: 'league', label: 'League', desc: 'Everyone plays everyone' },
               ].map(f => (
                 <button
                   key={f.id}
@@ -667,13 +672,13 @@ export default function TournamentFormModal({
             >
               {format === 'group_knockout' && (
                 <>
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label htmlFor="tournamentformmodal-groups" className="form-label">Groups</label>
-                    <select id="tournamentformmodal-groups" className="form-select" value={groupCount} onChange={e => setGroupCount(parseInt(e.target.value, 10))}>
-                      {[1, 2, 3, 4, 6, 8].map(n => (
-                        <option key={n} value={n}>{n === 1 ? '1 Group (single pool)' : `${n} Groups (A–${'ABCDEFGH'[n - 1]})`}</option>
+                  <div className="form-group" style={{ margin: 0, gridColumn: '1 / -1' }} role="group" aria-labelledby="tournamentformmodal-groups">
+                    <span id="tournamentformmodal-groups" className="form-label">Groups</span>
+                    <div className="ht-seg-n">
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                        <button key={n} type="button" aria-pressed={groupCount === n} aria-label={n === 1 ? '1 group' : `${n} groups`} onClick={() => setGroupCount(n)}>{n}</button>
                       ))}
-                    </select>
+                    </div>
                   </div>
                   <div className="form-group" style={{ margin: 0 }}>
                     <label htmlFor="tournamentformmodal-groupcount-1-teams-advancing-to-knockout" className="form-label">
@@ -707,6 +712,22 @@ export default function TournamentFormModal({
                   {clamped && ` — adjusted to fit ${teamCount} teams.`}
                 </div>
               )}
+            </div>
+          )}
+
+          {format !== 'knockout' && (
+            <div className="form-group" role="group" aria-labelledby="tournamentformmodal-points" style={{ marginBottom: '1.25rem' }}>
+              <span id="tournamentformmodal-points" className="form-label">Points</span>
+              <div className="ht-pts">
+                {(['win', 'draw', 'loss'] as const).map(k => (
+                  <label key={k}>
+                    <span>{k === 'win' ? 'Win' : k === 'draw' ? 'Draw' : 'Loss'}</span>
+                    <input className="form-input" type="number" inputMode="numeric" min={0} max={9} value={points[k]}
+                      onChange={e => setPoints(p => ({ ...p, [k]: Math.max(0, Math.min(9, parseInt(e.target.value, 10) || 0)) }))} />
+                  </label>
+                ))}
+              </div>
+              <p className="ht-hint">Used for the group tables. Changing it after games are played updates the tables straight away.</p>
             </div>
           )}
 

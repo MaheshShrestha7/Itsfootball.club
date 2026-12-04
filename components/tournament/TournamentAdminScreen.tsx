@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
-import { Match } from '@/lib/supabase/types';
+import type { Match, TournamentParticipant } from '@/lib/supabase/types';
 import TournamentBracketView from '@/components/tournament/TournamentBracketView';
 import TournamentStandingsTable from '@/components/tournament/TournamentStandingsTable';
 import TournamentMatchesList from '@/components/tournament/TournamentMatchesList';
@@ -12,11 +12,13 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, Shuffle, RefreshCw, Plus, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
 import { confirmAction } from '@/components/ConfirmDialog';
+import { MakeDrawDialog, LateTeamDialog } from '@/components/tournament/DrawDialogs';
+import { drawChecks, scorerPool } from '@/lib/tournament-draw';
 import { DATE_LOCALE } from '@/lib/dates';
 import { isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { useTournamentEntries } from '@/lib/use-tournament-entries';
@@ -59,6 +61,10 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     news,
     events,
     updateMatch,
+    addMatch,
+    addMatchEvent,
+    internalTeams,
+    updateTournamentParticipant,
     generateTournamentTiesheet,
     updateTournamentMatchScore,
     getTournamentStandings,
@@ -105,6 +111,11 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamCode, setNewTeamCode] = useState('');
   const [editOpen, setEditOpen] = useState(false);
+  const [drawOpen, setDrawOpen] = useState(false);
+  // A team added after the draw, being put into a group with no results
+  const [lateTeam, setLateTeam] = useState<TournamentParticipant | null>(null);
+  // Live strip: after a quick goal, "Who scored?" for that game (the side that scored)
+  const [asking, setAsking] = useState<Record<string, 'home' | 'away'>>({});
   const showFeedback = (tone: 'success' | 'error', message: string) => {
     setFeedbackTone(tone);
     setFeedback(message);
@@ -118,7 +129,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   // Last group game at full time: ask straight away instead of waiting for the host to find the button
   useGroupStageFinishedPrompt(tournament, matches, koStartReady, startKnockout);
   // Guest clubs' entered players, offered for Player of the Tournament (hidden players left out)
-  const { squads: guestSquads } = useTournamentEntries(tournamentId, hosted && !isEventClub(club));
+  const { squads: guestSquads, entries: guestEntries, bills: guestBills, loaded: entriesLoaded } = useTournamentEntries(tournamentId, hosted && !isEventClub(club));
   const guestPlayers = guestSquads.filter(p => !p.hide_public).flatMap(p => {
     const team = tournamentParticipants.find(t => t.id === p.participant_id);
     return team ? [{ team: team.name, name: tournament?.is_junior || p.is_junior ? juniorPublicName(p.name) : p.name }] : [];
@@ -147,26 +158,54 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
 
   // Games under way or finished: once there are any, the draw buttons move into a menu
   const playedCount = tourneyMatches.filter(m => m.status !== 'upcoming').length;
+  const drawn = tourneyMatches.length > 0;
 
-  const handleGenerateTiesheet = async (shuffle = false, keepGroups = false) => {
-    if (participants.length < 2) {
-      setFeedbackTone('error');
-      setFeedback('Add at least 2 teams before generating a tiesheet.');
-      setTimeout(() => setFeedback(null), 3500);
-      return;
-    }
-    if (tourneyMatches.length > 0) {
-      const message = playedCount > 0
-        ? `All ${tourneyMatches.length} games are made again and the ${playedCount} result${playedCount === 1 ? '' : 's'} already in (scores, scorers and cards) are deleted. This can't be undone.`
-        : `The ${tourneyMatches.length} games are made again. No results are in yet.`;
-      if (!(await confirmAction({ title: playedCount > 0 ? `Delete ${playedCount} result${playedCount === 1 ? '' : 's'} and redo the draw?` : 'Redo the draw?', message, confirmLabel: playedCount > 0 ? 'Delete results and redo' : 'Redo the draw', danger: true }))) {
-        return;
-      }
-    }
-    const generated = generateTournamentTiesheet(tournament.id, { shuffle, keepGroups });
-    setFeedbackTone('success');
-    setFeedback(`Tiesheet generated: ${generated.length} tournament fixtures.`);
-    setTimeout(() => setFeedback(null), 3500);
+  // Make (or redo) the draw: the dialog shows what isn't ready yet and asks before deleting results
+  const openDraw = () => {
+    if (participants.length < 2) return showFeedback('error', 'Add at least 2 teams before making the draw.');
+    setDrawOpen(true);
+  };
+  const makeDraw = (keepGroups: boolean) => {
+    const generated = generateTournamentTiesheet(tournament.id, { keepGroups });
+    showFeedback('success', `Draw made: ${generated.length} game${generated.length === 1 ? '' : 's'}. They're on the Fixtures tab and the public page.`);
+  };
+  // Who can be named as a scorer, by team: guest clubs' entered players, the host's team roster
+  const scorers = scorerPool({
+    participants, squads: guestSquads, rosters: internalTeams,
+    members: members.filter(m => m.club_id === club.id), junior: !!tournament.is_junior,
+  });
+  const stopAsking = (id: string) => setAsking(prev => { const next = { ...prev }; delete next[id]; return next; });
+  const pens = (m: Match) => [m.home_penalty_score ?? undefined, m.away_penalty_score ?? undefined] as const;
+  // +1 saves the score straight away; then, when the team has players entered, ask who scored
+  const quickGoal = (m: Match, side: 'home' | 'away') => {
+    const h = (m.home_score ?? 0) + (side === 'home' ? 1 : 0), a = (m.away_score ?? 0) + (side === 'away' ? 1 : 0);
+    updateTournamentMatchScore(m.id, h, a, ...pens(m), 'live');
+    const team = side === 'home' ? m.home_team_name : m.away_team_name;
+    if (scorers[team]?.length) setAsking(prev => ({ ...prev, [m.id]: side }));
+    else showFeedback('success', `Goal ${team} (${h}–${a})`);
+  };
+  const nameGoal = (m: Match, side: 'home' | 'away', name: string, ownGoal: boolean) => {
+    const other = side === 'home' ? 'away' : 'home';
+    addMatchEvent({
+      match_id: m.id, club_id: m.club_id || club.id, minute: m.current_minute || 1,
+      event_type: ownGoal ? 'own_goal' : 'goal', team_side: ownGoal ? other : side, player_name: name,
+    });
+    // The goal is already in the score: addMatchEvent counts it again, so the score is put back as it is
+    updateTournamentMatchScore(m.id, m.home_score ?? 0, m.away_score ?? 0, ...pens(m), 'live');
+    stopAsking(m.id);
+    showFeedback('success', `${ownGoal ? 'Own goal' : `Goal: ${name}`} (${m.home_score ?? 0}–${m.away_score ?? 0})`);
+  };
+  const undoGoal = (m: Match, side: 'home' | 'away') => {
+    updateTournamentMatchScore(m.id, Math.max(0, (m.home_score ?? 0) - (side === 'home' ? 1 : 0)), Math.max(0, (m.away_score ?? 0) - (side === 'away' ? 1 : 0)), ...pens(m), 'live');
+    stopAsking(m.id);
+    showFeedback('success', 'Goal taken off.');
+  };
+  // A late team joins a group with no results: its own games are added, later games that day move back
+  const addLateTeam = (team: TournamentParticipant, group: string, plan: { added: Match[]; moved: { id: string; match_time: string }[] }) => {
+    if (group) updateTournamentParticipant(team.id, { group });
+    for (const game of plan.added) addMatch(game); // addMatch gives each its own id
+    for (const m of plan.moved) updateMatch(m.id, { match_time: m.match_time });
+    showFeedback('success', `${team.name} is in ${group ? `Group ${group}` : 'the league'} with ${plan.added.length} new game${plan.added.length === 1 ? '' : 's'}.`);
   };
 
   const handleAddGuestTeam = (e: React.FormEvent) => {
@@ -179,7 +218,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       return;
     }
 
-    addTournamentParticipant({
+    const created = addTournamentParticipant({
       tournament_id: tournament.id,
       team_type: 'external',
       name: newTeamName.trim(),
@@ -191,9 +230,12 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     setNewTeamName('');
     setNewTeamCode('');
     setAddTeamModalOpen(false);
-    setFeedbackTone('success');
-    setFeedback(`Added "${newTeamName.trim()}". Generate the tiesheet again to include them.`);
-    setTimeout(() => setFeedback(null), 4000);
+    showFeedback('success', `Added "${newTeamName.trim()}".`);
+    // After the draw: straight on to putting them in a group
+    if (tourneyMatches.length > 0) {
+      if (tournament.format === 'knockout') showFeedback('success', `Added "${newTeamName.trim()}". Redo the draw (in More) to put them in.`);
+      else setLateTeam(created);
+    }
   };
 
   const formatLabel =
@@ -270,57 +312,73 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {/* Four buttons at most: before the draw the setup ones, on the day the matchday ones; the rest under More */}
+        <div className="ht-head-acts" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', position: 'relative' }}>
           <Link href={publicHref} target="_blank" className="btn btn-sm btn-secondary" style={actionBtn}>
-            <span>{isEvent ? 'Public page' : 'Spectator hub'}</span>
+            <span>Public page</span>
             <ExternalLink size={13} aria-hidden="true" />
           </Link>
-          {!isEvent && (
-            <Link href={`/${club.slug}/tournaments/${tournament.id}/board`} target="_blank" className="btn btn-sm btn-secondary" style={actionBtn} title="Open Clubhouse TV Display Board">
-              <Tv size={14} aria-hidden="true" />
-              <span>TV board</span>
-            </Link>
-          )}
-          {!isEvent && (
-            <button type="button" onClick={() => setScorersOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Create matchday scoring links for referees or pitch marshalls">
-              <Radio size={14} aria-hidden="true" />
-              <span>Pitch scorers</span>
-            </button>
-          )}
-          <button type="button" onClick={() => setGraphicOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Create shareable broadcast graphics for Instagram, WhatsApp and Facebook">
-            <ImageIcon size={14} aria-hidden="true" />
-            <span>Share graphic</span>
-          </button>
-          {reviewsReady && !isEvent && tourneyMatches.some(m => m.status === 'completed') && (
-            <Link href={`/${club.slug}/admin/match-center/cup-review?tournament=${tournament.id}`} className="btn btn-sm btn-secondary" style={actionBtn} title="Every game's match review together (coaches and admins only)">
-              <NotebookPen size={14} aria-hidden="true" />
-              <span>Review</span>
-            </Link>
-          )}
-          <button type="button" onClick={() => setEditOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Edit name, dates, venue, cover, format and teams">
-            <Pencil size={14} aria-hidden="true" />
-            <span>Edit</span>
-          </button>
-          {playedCount === 0 && (
+          {drawn ? (
             <>
-              <button type="button" onClick={() => handleGenerateTiesheet(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Randomise the draw and make the fixtures again">
-                <Shuffle size={14} aria-hidden="true" />
-                <span>Shuffle draw</span>
+              {!isEvent && (
+                <button type="button" onClick={() => setScorersOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Scoring links for referees or pitch marshals">
+                  <Radio size={14} aria-hidden="true" />
+                  <span>Pitch scorers</span>
+                </button>
+              )}
+              <button type="button" onClick={() => setGraphicOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Graphics to share on Instagram, WhatsApp and Facebook">
+                <ImageIcon size={14} aria-hidden="true" />
+                <span>Share graphic</span>
               </button>
-              <button type="button" onClick={() => handleGenerateTiesheet(false)} className="btn btn-sm btn-primary" style={actionBtn}>
-                <RefreshCw size={14} aria-hidden="true" />
-                <span>Generate tiesheet</span>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => setEditOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Name, dates, venue, cover, format and teams">
+                <Pencil size={14} aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+              <button type="button" onClick={openDraw} className="btn btn-sm btn-primary" style={actionBtn}>
+                <Shuffle size={14} aria-hidden="true" />
+                <span>Make the draw</span>
               </button>
             </>
           )}
-          {/* The rarely used actions, out of the way */}
-          {(!isEvent || family.length > 0 || canAwardEarly || playedCount > 0) && (
-            <details className="ht-redo ht-more" ref={moreRef}>
-              <summary className="btn btn-sm btn-secondary" style={actionBtn}>
-                <MoreHorizontal size={14} aria-hidden="true" />
-                <span>More</span>
-              </summary>
-              <div className="ht-redo-menu">
+          <details className="ht-redo ht-more" ref={moreRef}>
+            <summary className="btn btn-sm btn-secondary" style={actionBtn}>
+              <MoreHorizontal size={14} aria-hidden="true" />
+              <span>More</span>
+            </summary>
+            <div className="ht-redo-menu">
+              {!isEvent && (
+                <Link href={`/${club.slug}/tournaments/${tournament.id}/board`} target="_blank" className="ht-more-item" style={{ textDecoration: 'none' }} onClick={fromMenu(() => {})}>
+                  <Tv size={14} aria-hidden="true" />
+                  <span>TV board<small>For the clubhouse screen</small></span>
+                </Link>
+              )}
+              {drawn && (
+                <button type="button" className="ht-more-item" onClick={fromMenu(() => setEditOpen(true))}>
+                  <Pencil size={14} aria-hidden="true" />
+                  <span>Edit tournament<small>Name, dates, venue, format and teams</small></span>
+                </button>
+              )}
+              {!drawn && !isEvent && (
+                <button type="button" className="ht-more-item" onClick={fromMenu(() => setScorersOpen(true))}>
+                  <Radio size={14} aria-hidden="true" />
+                  <span>Pitch scorers<small>Scoring links for referees or pitch marshals</small></span>
+                </button>
+              )}
+              {!drawn && (
+                <button type="button" className="ht-more-item" onClick={fromMenu(() => setGraphicOpen(true))}>
+                  <ImageIcon size={14} aria-hidden="true" />
+                  <span>Share graphic<small>For Instagram, WhatsApp and Facebook</small></span>
+                </button>
+              )}
+              {reviewsReady && !isEvent && tourneyMatches.some(m => m.status === 'completed') && (
+                <Link href={`/${club.slug}/admin/match-center/cup-review?tournament=${tournament.id}`} className="ht-more-item" style={{ textDecoration: 'none' }}>
+                  <NotebookPen size={14} aria-hidden="true" />
+                  <span>Match reviews<small>Every game&apos;s review together, coaches and admins only</small></span>
+                </Link>
+              )}
                 {!isEvent && (() => {
                   const pinnedToClubHero = (club.hero_pinned_items || []).some(
                     p => p.type === 'tournament' && p.target_id === tournament.id
@@ -385,17 +443,17 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                     <span>Award Player of the Tournament<small>Usually done after the final</small></span>
                   </button>
                 )}
-                {playedCount > 0 && (
+                {drawn && (
                   <>
                     <hr />
-                    <p>Redo the draw: {playedCount} game{playedCount === 1 ? ' has' : 's have'} started or finished, and redoing it deletes {playedCount === 1 ? 'its result' : 'their results'}.</p>
-                    <button type="button" onClick={fromMenu(() => handleGenerateTiesheet(false))} className="btn btn-sm btn-danger">Make the fixtures again</button>
-                    <button type="button" onClick={fromMenu(() => handleGenerateTiesheet(true))} className="btn btn-sm btn-danger">Shuffle and make them again</button>
+                    <button type="button" className="ht-more-item" data-tone="danger" onClick={fromMenu(openDraw)}>
+                      <RefreshCw size={14} aria-hidden="true" />
+                      <span>Redo the draw<small>{playedCount > 0 ? `${playedCount} game${playedCount === 1 ? ' has' : 's have'} started or finished. Redoing the draw deletes ${playedCount === 1 ? 'its result' : 'their results'}.` : 'No results yet. Every game is made again.'}</small></span>
+                    </button>
                   </>
                 )}
               </div>
             </details>
-          )}
         </div>
       </div>
 
@@ -459,7 +517,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
             {tourneyMatches
               .filter(m => m.status === 'live' || m.status === 'halftime')
               .map(m => (
-                <div key={m.id} className="ht-live-card">
+                <div key={m.id} className={`ht-live-card${asking[m.id] ? ' is-asking' : ''}`}>
                   <div className="ht-live-card-meta">
                     <span>{m.pitch_label || 'Pitch'}{m.tournament_group ? ` · ${m.tournament_group}` : ''}</span>
                     <span className="ht-live-pill">{m.status === 'halftime' ? 'HT' : 'LIVE'}</span>
@@ -474,10 +532,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                       type="button"
                       className="btn btn-sm btn-primary"
                       aria-label={`Goal for ${m.home_team_name}`}
-                      onClick={() => {
-                        updateTournamentMatchScore(m.id, (m.home_score ?? 0) + 1, m.away_score ?? 0, m.home_penalty_score ?? undefined, m.away_penalty_score ?? undefined, 'live');
-                        showFeedback('success', `Goal ${m.home_team_name} (${(m.home_score ?? 0) + 1}–${m.away_score ?? 0})`);
-                      }}
+                      onClick={() => quickGoal(m, 'home')}
                     >
                       +1 {shortOf(m.home_team_name)}
                     </button>
@@ -485,10 +540,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                       type="button"
                       className="btn btn-sm btn-secondary"
                       aria-label={`Goal for ${m.away_team_name}`}
-                      onClick={() => {
-                        updateTournamentMatchScore(m.id, m.home_score ?? 0, (m.away_score ?? 0) + 1, m.home_penalty_score ?? undefined, m.away_penalty_score ?? undefined, 'live');
-                        showFeedback('success', `Goal ${m.away_team_name} (${m.home_score ?? 0}–${(m.away_score ?? 0) + 1})`);
-                      }}
+                      onClick={() => quickGoal(m, 'away')}
                     >
                       +1 {shortOf(m.away_team_name)}
                     </button>
@@ -501,6 +553,28 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                       FT / More
                     </button>
                   </div>
+                  {asking[m.id] && (() => {
+                    const side = asking[m.id];
+                    const team = side === 'home' ? m.home_team_name : m.away_team_name;
+                    const other = side === 'home' ? m.away_team_name : m.home_team_name;
+                    return (
+                      <div className="ht-ws" role="group" aria-label={`Who scored for ${team}?`}>
+                        <p className="ht-ws-q">Goal for <b>{team}</b>, {m.home_score ?? 0}–{m.away_score ?? 0}. Who scored?</p>
+                        <div className="ht-ws-chips">
+                          {(scorers[team] || []).map(p => (
+                            <button key={`${p.number}-${p.name}`} type="button" className="ht-ws-chip" onClick={() => nameGoal(m, side, p.name, false)}>
+                              {p.number != null && <span className="n">{p.number}</span>}{p.name}
+                            </button>
+                          ))}
+                          <button type="button" className="ht-ws-chip is-og" onClick={() => nameGoal(m, side, '', true)}>Own goal by {other}</button>
+                        </div>
+                        <div className="ht-ws-foot">
+                          <button type="button" className="ht-ws-undo" onClick={() => undoGoal(m, side)}><Undo2 size={14} aria-hidden="true" />Undo goal</button>
+                          <button type="button" className="ht-ws-skip" onClick={() => stopAsking(m.id)}>Not sure</button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
           </div>
@@ -556,7 +630,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         })}
       </div>
 
-      {/* Tab 1: Bracket / Tiesheet */}
+      {/* Tab 1: Bracket */}
       {activeTab === 'bracket' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -634,7 +708,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
 
       {/* Tab 4: Teams & Roster */}
       {activeTab === 'teams' && hosted && (
-        <GuestTeamsPanel club={club} tournament={tournament} participants={participants} matches={tourneyMatches} isEvent={isEvent} onFeedback={showFeedback} onRedraw={() => handleGenerateTiesheet(false, true)} />
+        <GuestTeamsPanel club={club} tournament={tournament} participants={participants} matches={tourneyMatches} isEvent={isEvent} onFeedback={showFeedback} onRedraw={openDraw} onLateTeam={setLateTeam} />
       )}
 
       {activeTab === 'sponsors' && sponsorApi.ready && <TournamentSponsorsAdmin clubId={club.id} api={sponsorApi} ageGroups={family} currentId={tournament.id} />}
@@ -691,6 +765,29 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
             ))}
           </ul>
         </div>
+      )}
+
+      {drawOpen && (
+        <MakeDrawDialog
+          tournament={tournament}
+          participants={participants}
+          checks={drawChecks({ tournament, participants, entries: guestEntries, squads: guestSquads, bills: guestBills, loaded: hosted && !isEvent && entriesLoaded })}
+          games={tourneyMatches.length}
+          played={playedCount}
+          onClose={() => setDrawOpen(false)}
+          onDraw={makeDraw}
+          onTeams={() => setActiveTab('teams')}
+        />
+      )}
+      {lateTeam && (
+        <LateTeamDialog
+          tournament={tournament}
+          team={lateTeam}
+          matches={tourneyMatches}
+          participants={participants.some(p => p.id === lateTeam.id) ? participants : [...participants, lateTeam]}
+          onClose={() => setLateTeam(null)}
+          onAdd={(group, plan) => addLateTeam(lateTeam, group, plan)}
+        />
       )}
 
       {/* Quick Score Modal */}

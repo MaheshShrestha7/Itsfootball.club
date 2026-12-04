@@ -33,6 +33,7 @@ import { useTournamentLinks } from '@/lib/tournament-links';
 import { AgeGroupTabs, TeamDetail } from '@/components/tournament/HostedPublic';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
+import { useMyTeam } from '@/lib/use-my-team';
 import { GROUP_LETTERS, knockoutStarted, parseTournamentDate } from '@/lib/tournament-engine';
 
 export default function PublicTournamentDetailPage({
@@ -91,6 +92,8 @@ export default function PublicTournamentDetailPage({
   const { sponsors: tournamentSponsors } = useTournamentSponsors(tournament?.id);
   // Teams that are clubs on itsfootball.club and accepted: their page links to the club's own site
   const { linkOf } = useTournamentLinks(tournament?.id);
+  // The visitor's followed team (picked on Overview or Games): its row is marked in the tables
+  const [myTeam] = useMyTeam(tournament?.id, tournamentParticipants.filter(p => p.tournament_id === tournament?.id).map(p => p.name));
 
 
   if (!tournament) {
@@ -284,6 +287,7 @@ export default function PublicTournamentDetailPage({
                       groupTitle={tournament.group_count === 1 ? 'Group Stage Standings' : `Group ${groupLetter} Standings`}
                       advancingCount={tournament.teams_advancing_per_group ?? 2}
                       onTeamClick={showTeamGames}
+                      highlight={myTeam}
                     />
                   </div>
                 );
@@ -294,6 +298,7 @@ export default function PublicTournamentDetailPage({
                 groupTitle={`${tournament.name} Standings`}
                 advancingCount={0}
                 onTeamClick={showTeamGames}
+                highlight={myTeam}
               />
             )}
           </div>
