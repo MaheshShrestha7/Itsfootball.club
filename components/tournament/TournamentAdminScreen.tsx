@@ -531,30 +531,16 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                       <span>{shortOf(m.away_team_name)}</span><img src={m.away_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" />
                     </span>
                   </div>
+                  {/* Each +1 sits under its own team, the rest of the game's controls in the middle */}
                   <div className="ht-live-card-btns">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      aria-label={`Goal for ${m.home_team_name}`}
-                      onClick={() => quickGoal(m, 'home')}
-                    >
+                    <button type="button" className="btn btn-sm btn-primary" aria-label={`Goal for ${m.home_team_name}`} onClick={() => quickGoal(m, 'home')}>
                       +1 {shortOf(m.home_team_name)}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-secondary"
-                      aria-label={`Goal for ${m.away_team_name}`}
-                      onClick={() => quickGoal(m, 'away')}
-                    >
-                      +1 {shortOf(m.away_team_name)}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-secondary"
-                      onClick={() => setSelectedMatch(m)}
-                      title="Penalties, full-time or edit fixture"
-                    >
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelectedMatch(m)} title="Penalties, full-time or edit fixture">
                       FT / More
+                    </button>
+                    <button type="button" className="btn btn-sm btn-primary" aria-label={`Goal for ${m.away_team_name}`} onClick={() => quickGoal(m, 'away')}>
+                      +1 {shortOf(m.away_team_name)}
                     </button>
                   </div>
                   {asking[m.id] && (() => {
