@@ -168,3 +168,33 @@ export async function groundFixtures(ground: GroundRow, homeClubs: GroundClub[])
   const [named, linked] = await Promise.all([namedFixtures(ground, homeClubs), linkedFixtures(ground)]);
   return mergeFixtures(linked, named);
 }
+
+/**
+ * Fixtures at any of a council's grounds, newest first, in a few reads rather than three per ground:
+ * the same rules as groundFixtures (opted-in clubs only, no junior, hidden-score or internal games).
+ */
+export async function councilFixtures(grounds: GroundRow[], homeClubs: Map<string, GroundClub[]>, limit = 20): Promise<GroundFixture[]> {
+  if (!grounds.length) return [];
+  const nameById = new Map(grounds.map(g => [g.id, g.name]));
+  const homeOf = new Map(grounds.flatMap(g => (homeClubs.get(g.id) || []).map(c => [c.id, g] as const)));
+  const [linkedRows, homeRows] = await Promise.all([
+    rows<MatchRow & { ground_id: string }>(
+      `matches?select=${MATCH_COLUMNS},pitch_label,ground_id&ground_id=${uuidList(grounds.map(g => g.id))}&match_type=neq.internal&${dateWindow()}&order=match_date.desc&limit=200`
+    ),
+    homeOf.size
+      ? rows<MatchRow>(`matches?select=${MATCH_COLUMNS}&club_id=${uuidList([...homeOf.keys()])}&is_club_home=eq.true&match_type=neq.internal&${dateWindow()}&order=match_date.desc&limit=200`)
+      : Promise.resolve([]),
+  ]);
+  const linkedClubs = linkedRows.length
+    ? (await rows<GroundClub & { config: { kind?: string } | null }>(
+      `clubs?select=id,slug,name,short_name,logo_url,primary_color,config&id=${uuidList(linkedRows.map(m => m.club_id))}&is_active=eq.true&grounds_directory_listed=eq.true&limit=1000`
+    )).filter(isListedClub)
+    : [];
+  const named = homeRows.filter(m => venueMatchesGround(m.venue, homeOf.get(m.club_id)!.name));
+  const groundOf = new Map<string, string>([
+    ...named.map(m => [m.id, homeOf.get(m.club_id)!.name] as const),
+    ...linkedRows.map(m => [m.id, nameById.get(m.ground_id) || ''] as const),
+  ]);
+  const [linked, home] = await Promise.all([publicFixtures(linkedRows, linkedClubs), publicFixtures(named, grounds.flatMap(g => homeClubs.get(g.id) || []))]);
+  return mergeFixtures(linked, home, limit).map(f => ({ ...f, ground: groundOf.get(f.id) }));
+}

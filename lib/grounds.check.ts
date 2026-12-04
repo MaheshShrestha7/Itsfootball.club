@@ -2,7 +2,7 @@
 // Run: npx esbuild lib/grounds.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
 import { areaName, matchFromAttributes } from './council-lookup';
-import { COUNCILS } from './councils';
+import { COUNCILS, councilPath, councilPlace } from './councils';
 import {
   cleanGroundInput, cleanSuggestion, clubGroundFields, factCount, groundForMatch, groundPath, mergeFixtures, pitchAnchor, venueText, groundQuestions, groundSitemapEntries, groundSummary, isIndexableGround,
   parseLatLng, pitchSummary, slugify, venueMatchesGround, type GroundRow,
@@ -105,6 +105,12 @@ assert.equal(matchFromAttributes(undefined), null);
 // Every listed council has a unique 5-digit ABS code and an https link
 assert.equal(new Set(COUNCILS.map(c => c.lgaCode)).size, COUNCILS.length);
 assert.ok(COUNCILS.every(c => /^\d{5}$/.test(c.lgaCode) && c.url.startsWith('https://')));
+// Council pages: /ground-closures/{key}, named the way people search
+assert.equal(councilPath({ key: 'canterbury-bankstown' }), '/ground-closures/canterbury-bankstown');
+assert.equal(councilPlace({ key: 'canterbury-bankstown' }), 'Canterbury Bankstown');
+assert.equal(councilPlace({ key: 'ryde' }), 'Ryde');
+// A decision week is only drawn from what the council's own note says: Friday's call holds all weekend
+assert.ok(COUNCILS.filter(c => c.week).every(c => /weekend/.test(c.note)));
 
 // Phase 2: fixtures linked to a ground
 assert.equal(venueText('Craik Park', 'Pitch 2'), 'Craik Park, Pitch 2');

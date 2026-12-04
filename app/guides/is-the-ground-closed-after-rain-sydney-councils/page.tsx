@@ -4,7 +4,7 @@ import { linkStyle } from '@/components/ToolLandingPage';
 import { pageMetadata } from '@/lib/seo';
 import { SOURCES, guideByPath } from '@/lib/guides';
 import { LINEUP_TOOL, toolOgImage } from '@/lib/tool-pages';
-import { COUNCILS } from '@/lib/councils';
+import { COUNCILS, councilPath } from '@/lib/councils';
 
 const PATH = '/guides/is-the-ground-closed-after-rain-sydney-councils';
 const guide = guideByPath(PATH);
@@ -40,7 +40,7 @@ export default function GroundClosuresSydneyGuidePage() {
                 caption="Sydney council wet weather decision times and where they post closures"
                 head={['Council (LGA)', 'When they decide', 'Where they post it', 'Phone line']}
                 rows={COUNCILS.map(c => [
-                  c.name,
+                  <Link key={c.key} href={councilPath(c)} style={linkStyle}>{c.name}</Link>,
                   c.note.split(',')[0] || 'Weekday afternoons',
                   c.kind === 'status' ? 'Live status webpage' : 'Council sportsground portal',
                   c.phone ? `${c.phone.label}: ${c.phone.number}` : 'Online status page',

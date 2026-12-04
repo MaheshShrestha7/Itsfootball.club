@@ -9,6 +9,7 @@ import type { Match } from '@/lib/supabase/types';
 import { CHECKED_COMPETITORS } from '@/lib/competitors';
 import { MIN_INDEXABLE_TEAMS, isEventClub, isListedClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { groundSitemapEntries } from '@/lib/grounds';
+import { COUNCILS, councilPath } from '@/lib/councils';
 import { clubsWithHomeGrounds, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
 // Generated per request from live data. Not ISR: open-next.config.ts has no incremental cache store,
@@ -157,6 +158,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const g of groundSitemapEntries(grounds, groundUse(groundClubs).count)) {
     if (g.path === '/grounds' && entries.some(e => e.url === url('/grounds'))) continue;
     entries.push({ url: url(g.path), lastModified: date(g.lastModified) || staticDate, changeFrequency: 'weekly', priority: g.priority });
+  }
+  // Council wet weather pages: only councils with a ground in the directory (the rest are noindex)
+  for (const c of COUNCILS.filter(c => grounds.some(g => g.council_key === c.key))) {
+    entries.push({ url: url(councilPath(c)), changeFrequency: 'weekly', priority: 0.6 });
   }
 
   return entries;
