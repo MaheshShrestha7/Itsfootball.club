@@ -312,6 +312,10 @@ export interface Match {
   bench_member_ids?: string[];
   /** The other club's copy of the same friendly, kept in step by the database (migration 20261159; read only) */
   linked_match_id?: string | null;
+  /** The opponent's club on itsfootball.club, picked on the fixture form (migration 20261204; the picker hides until then) */
+  opponent_club_id?: string | null;
+  /** Which of the opponent club's teams is playing */
+  opponent_team_id?: string | null;
   /** Its readable URL (set by a database trigger; missing until migration 20261117_match_slugs.sql runs).
    *  Never written by the app, so not in TABLE_COLUMNS. */
   slug?: string | null;

@@ -41,3 +41,6 @@ export const useTournamentLengthReady = () => useColumnReady('tournaments', 'hal
 
 /** True once a tournament can keep its prizes and organiser contact (tournaments.prizes, migration 20261198) */
 export const useTournamentPrizesReady = () => useColumnReady('tournaments', 'prizes');
+
+/** True once a fixture's opponent can be linked to their club on itsfootball.club (matches.opponent_club_id, migration 20261204) */
+export const useOpponentClubReady = () => useColumnReady('matches', 'opponent_club_id');
