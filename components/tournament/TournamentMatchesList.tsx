@@ -92,10 +92,10 @@ export default function TournamentMatchesList({
       >
         <Calendar size={32} style={{ opacity: 0.4, margin: '0 auto 0.75rem auto' }} />
         <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)', fontWeight: 800 }}>
-          No Tournament Fixtures Scheduled
+          {isAdmin ? 'No games yet' : 'The games aren’t out yet'}
         </h3>
         <p style={{ margin: 0, fontSize: '0.85rem' }}>
-          Generate the tournament tiesheet to create round-by-round match fixtures.
+          {isAdmin ? 'Make the draw once your teams are in, and the games show here.' : 'They show here once the draw is made, with times and pitches.'}
         </p>
       </div>
     );

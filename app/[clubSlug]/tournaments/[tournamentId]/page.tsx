@@ -109,7 +109,8 @@ export default function PublicTournamentDetailPage({
 
   const participants = tournamentParticipants.filter(p => p.tournament_id === tournament.id);
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
-  const liveCount = tourneyMatches.filter(m => m.status === 'live').length;
+  // Half-time is still on: the LIVE badge shouldn't vanish for the break
+  const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
   const anyPlayed = tourneyMatches.some(m => m.status === 'completed' || m.status === 'live' || m.status === 'halftime');
   // The Table tab opens on the knockout bracket once the host has started the knockout games
   const table = tableView ?? (knockoutStarted(tournament, tourneyMatches) ? 'knockout' : 'groups');
@@ -214,10 +215,12 @@ export default function PublicTournamentDetailPage({
                   <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
                 </span>
                 {tournament.venue && (
-                  <span className="row row-tight">
-                    <MapPin size={13} />
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
+                    className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
+                    <MapPin size={13} aria-hidden="true" />
                     <span>{tournament.venue}</span>
-                  </span>
+                    <span className="tp-hero-dir">Directions</span>
+                  </a>
                 )}
                 {linkedEvent && (
                   <Link href={eventPath(club.slug, linkedEvent)} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>

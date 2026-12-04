@@ -197,13 +197,29 @@ export default function TournamentFormModal({
 
   /** After create: each guest's contact goes on its private entry (which makes its entry link);
    *  with sendInvites, the clubs with an email get their link straight away */
+  // The new teams save in the background: keep flushing until every named team is in the database
+  // (a fixed short wait missed them on slow phones, and their links and contacts silently didn't save)
+  const savedTeams = async (tournamentId: string, names: string[]) => {
+    const db = getSupabaseClient();
+    // Only teams still on the form: a key left from a renamed team would never turn up
+    const want = new Set(names.map(n => n.toLowerCase()).filter(n => externalTeams.some(t => t.name.toLowerCase() === n)));
+    let teams: { id: string; name: string }[] = [];
+    const deadline = Date.now() + 15000;
+    while (db && Date.now() < deadline) {
+      await saveNow();
+      const { data } = await db.from('tournament_participants').select('id, name').eq('tournament_id', tournamentId);
+      teams = data || [];
+      if ([...want].every(n => teams.some(t => t.name.toLowerCase() === n))) break;
+      await new Promise(resolve => setTimeout(resolve, 400));
+    }
+    return teams;
+  };
+
   // Links the guest clubs picked from the search, once their team rows exist
   const saveLinks = async (tournamentId: string): Promise<string> => {
     const db = getSupabaseClient();
     if (!db) return '';
-    await new Promise(resolve => setTimeout(resolve, 50));
-    await saveNow();
-    const { data: teams } = await db.from('tournament_participants').select('id, name').eq('tournament_id', tournamentId);
+    const teams = await savedTeams(tournamentId, Object.keys(picks));
     const todo = (teams || []).filter(t => picks[t.name.toLowerCase()]);
     const errors = (await Promise.all(todo.map(t => saveLink(t.id, picks[t.name.toLowerCase()])))).filter(Boolean);
     if (errors.length) return ' Some clubs didn\'t link: open Edit on the Teams tab to try again.';
@@ -216,9 +232,7 @@ export default function TournamentFormModal({
     setSending(true);
     try {
       // The new teams save in the background; their entries point at them, so they go first
-      await new Promise(resolve => setTimeout(resolve, 50));
-      await saveNow();
-      const { data: teams } = await db.from('tournament_participants').select('id, name').eq('tournament_id', tournamentId);
+      const teams = await savedTeams(tournamentId, Object.keys(contacts));
       const rows = (teams || []).flatMap(t => {
         const c = contacts[t.name.toLowerCase()];
         return c && Object.values(c).some(Boolean)

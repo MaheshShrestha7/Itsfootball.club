@@ -3582,13 +3582,16 @@ export function ClubProvider({
     // Safety net behind the screens' own lock: a knockout game can't start before the games that feed it
     const locked = matches.find(m => m.id === matchId);
     if (played && locked && knockoutLockReason(locked, tournaments.find(t => t.id === locked.tournament_id), matches, false)) return;
+    // A score saved mid-game keeps the half it's in (a quick goal in the first half used to jump to the
+    // second), and a half-time score stays at half-time
+    const inPlay = locked && ['first_half', 'halftime', 'second_half', 'extra_time', 'penalties'].includes(locked.period) ? locked.period : 'first_half';
     const updates: Partial<Match> = {
       home_score: played ? homeScore : 0,
       away_score: played ? awayScore : 0,
       home_penalty_score: played ? homePens : undefined,
       away_penalty_score: played ? awayPens : undefined,
-      status,
-      period: status === 'completed' ? (homePens !== undefined ? 'penalties' : 'full_time') : played ? 'second_half' : 'pre_match',
+      status: status === 'live' && locked?.status === 'halftime' ? 'halftime' : status,
+      period: status === 'completed' ? (homePens !== undefined ? 'penalties' : 'full_time') : played ? inPlay : 'pre_match',
     };
 
     setMatches(prevMatches => {
