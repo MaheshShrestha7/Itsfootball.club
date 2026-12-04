@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronUp, ChevronDown, Pencil, Trash2, Plus, X, ExternalLink, EyeOff, Gem, Award, Radio, Handshake, Tag, Maximize2, LucideIcon } from 'lucide-react';
+import { ChevronUp, ChevronDown, Pencil, Trash2, Plus, X, ExternalLink, EyeOff, Gem, Award, Radio, Handshake, Tag, Maximize2, Layers, LucideIcon } from 'lucide-react';
 import SponsorLogo from '@/components/SponsorLogo';
 import PopupPanel from '@/components/PopupPanel';
 import ImageUploadZone from '@/components/ImageUploadZone';
@@ -9,7 +9,10 @@ import { confirmAction } from '@/components/ConfirmDialog';
 import {
   SPONSOR_CATEGORIES, TournamentSponsor, SponsorPlacement, PLACEMENT_LABEL, categoryLabel, defaultPlacement, headerSponsors, inOrder, isPresetCategory,
   moveSponsor, normaliseWebsite, sponsorGroups, titleSponsor, LOGO_SIZES, LogoSize, categorySize, sponsorSize, sizeLabel, logoSpan,
+  sponsorAgeGroups, showsInAgeGroup,
 } from '@/lib/tournament-sponsors';
+import { ageGroupLabel } from '@/lib/hosted-tournaments';
+import type { Tournament } from '@/lib/supabase/types';
 import type { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import '@/components/tournament/hosted.css';
 
@@ -99,23 +102,43 @@ export function TournamentSponsorList({ sponsors }: { sponsors: TournamentSponso
 
 type Api = ReturnType<typeof useTournamentSponsors>;
 
-/** Admin: the tournament's Sponsors tab */
-export function TournamentSponsorsAdmin({ clubId, api }: { clubId: string; api: Api }) {
-  const { sponsors, save, remove, reorder, hasLogoSize } = api;
+/** Admin: the tournament's Sponsors tab. With several age groups (and migration 20261205) it is one
+ *  list for all of them, and each sponsor says which age groups it shows in. */
+export function TournamentSponsorsAdmin({ clubId, api, ageGroups = [], currentId }: {
+  clubId: string;
+  api: Api;
+  /** The tournament's age groups, the first one first (ageGroupFamily); empty or one = no age groups */
+  ageGroups?: Tournament[];
+  /** The age group open now */
+  currentId?: string;
+}) {
+  const { save, remove, reorder, hasLogoSize, rootId } = api;
+  const multi = api.hasAgeGroups && ageGroups.length > 1;
+  const sponsors = multi ? api.all : api.sponsors;
+  const here = ageGroups.find(t => t.id === currentId);
+  const shownHere = (s: TournamentSponsor) => !multi || !currentId || showsInAgeGroup(s, currentId, rootId);
+  const groupsLabel = (s: TournamentSponsor) => {
+    const ids = sponsorAgeGroups(s, rootId);
+    return ids === 'all' ? null : ageGroups.filter(t => ids.includes(t.id)).map(ageGroupLabel);
+  };
   const [editing, setEditing] = useState<TournamentSponsor | 'new' | null>(null);
   const ordered = inOrder(sponsors);
   // Grouped like the public list (hidden ones too); the arrows move a sponsor inside its category
   const groups = sponsorGroups(sponsors, true);
+  const cols = multi ? 7 : 6;
 
   const del = async (s: TournamentSponsor) => {
-    if (!(await confirmAction({ title: `Remove ${s.name}?`, message: 'They come off this tournament\'s page straight away.', confirmLabel: 'Remove sponsor', danger: true }))) return;
+    const where = multi ? 'every age group\'s page' : 'this tournament\'s page';
+    if (!(await confirmAction({ title: `Remove ${s.name}?`, message: `They come off ${where} straight away.`, confirmLabel: 'Remove sponsor', danger: true }))) return;
     await remove(s.id);
   };
 
   return (
     <div>
       <div className="ts-admin-head">
-        <p className="ht-lede">These show on this tournament&apos;s public page only, not with the club&apos;s sponsors. Logos are sized by category: Platinum biggest, then Gold, Silver and Bronze{hasLogoSize ? '. Change one sponsor\'s size with Edit' : ''}. The arrows set the order inside each category.</p>
+        <p className="ht-lede">{multi
+          ? <>One list for every age group{here ? <>: {sponsors.filter(shownHere).length} of {sponsors.length} show in the {ageGroupLabel(here)}</> : null}. Pick a sponsor&apos;s age groups with Edit.</>
+          : <>These show on this tournament&apos;s public page only, not with the club&apos;s sponsors.</>} Logos are sized by category: Platinum biggest, then Gold, Silver and Bronze{hasLogoSize ? '. Change one sponsor\'s size with Edit' : ''}. The arrows set the order inside each category.</p>
         <button type="button" className="btn btn-sm btn-primary ts-add" onClick={() => setEditing('new')}>
           <Plus size={14} aria-hidden="true" /><span>Add sponsor</span>
         </button>
@@ -127,12 +150,12 @@ export function TournamentSponsorsAdmin({ clubId, api }: { clubId: string; api: 
         <div className="ht-table-wrap">
           <table className="ht-table ts-admin-table">
             <caption className="sr-only">Tournament sponsors, in order</caption>
-            <thead><tr><th scope="col">Order</th><th scope="col">Sponsor</th><th scope="col">Category</th><th scope="col">Logo size</th><th scope="col">Shows in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Order</th><th scope="col">Sponsor</th><th scope="col">Category</th><th scope="col">Logo size</th>{multi && <th scope="col">Age groups</th>}<th scope="col">Shows in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             {groups.map(g => (
             <tbody key={g.category}>
-              <tr className="ts-group-row"><th scope="rowgroup" colSpan={6}>{categoryLabel(g.category)}</th></tr>
+              <tr className="ts-group-row"><th scope="rowgroup" colSpan={cols}>{categoryLabel(g.category)}</th></tr>
               {g.sponsors.map((s, i, list) => (
-                <tr key={s.id}>
+                <tr key={s.id} className={shownHere(s) ? undefined : 'ts-elsewhere'}>
                   <td data-label="Order">
                     <span className="ts-order">
                       <span className="ts-order-num">{i + 1}</span>
@@ -153,6 +176,13 @@ export function TournamentSponsorsAdmin({ clubId, api }: { clubId: string; api: 
                   <td data-label="Logo size">
                     <span className={`ts-size${s.logo_size ? ' is-set' : ''}`}><Maximize2 size={13} aria-hidden="true" />{sizeLabel(sponsorSize(s))}{s.logo_size ? ' (set)' : ''}</span>
                   </td>
+                  {multi && (
+                    <td data-label="Age groups">
+                      <span className="ts-ages">
+                        {groupsLabel(s)?.map(l => <span key={l} className="ht-state">{l}</span>) ?? <span className="ht-state ts-main">All age groups</span>}
+                      </span>
+                    </td>
+                  )}
                   <td data-label="Shows in">
                     {!s.is_active ? <span className="ht-sub ts-hidden"><EyeOff size={13} aria-hidden="true" />Hidden</span>
                       : s.placement === 'title' ? <span className="ht-state ts-main">Main sponsor (presents)</span>
@@ -172,19 +202,23 @@ export function TournamentSponsorsAdmin({ clubId, api }: { clubId: string; api: 
       )}
 
       {editing && (
-        <SponsorForm clubId={clubId} sponsor={editing === 'new' ? null : editing} currentTitle={titleSponsor(sponsors) || sponsors.find(s => s.placement === 'title')} nextOrder={ordered.length ? ordered[ordered.length - 1].display_order + 1 : 0}
-          hasLogoSize={hasLogoSize} onSave={(fields, id) => save(fields, id)} onClose={() => setEditing(null)} />
+        <SponsorForm clubId={clubId} sponsor={editing === 'new' ? null : editing} currentTitles={sponsors.filter(s => s.placement === 'title')} nextOrder={ordered.length ? ordered[ordered.length - 1].display_order + 1 : 0}
+          hasLogoSize={hasLogoSize} ageGroups={multi ? ageGroups : []} rootId={rootId} onSave={(fields, id) => save(fields, id)} onClose={() => setEditing(null)} />
       )}
     </div>
   );
 }
 
-function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, onSave, onClose }: {
+function SponsorForm({ clubId, sponsor, nextOrder, currentTitles, hasLogoSize, ageGroups, rootId, onSave, onClose }: {
   clubId: string;
   /** The logo_size column exists (migration 20261199) */
   hasLogoSize: boolean;
-  /** The tournament's main sponsor now, if any: picking another one moves it to the header strip */
-  currentTitle?: TournamentSponsor;
+  /** The tournament's main sponsor now (one per tournament, across its age groups; older ones may have
+   *  one per age group): picking another one moves them to the header strip */
+  currentTitles: TournamentSponsor[];
+  /** The tournament's age groups when there are several (migration 20261205), else empty */
+  ageGroups: Tournament[];
+  rootId: string;
   sponsor: TournamentSponsor | null;
   nextOrder: number;
   onSave: (fields: Partial<TournamentSponsor>, id?: string) => Promise<string | null>;
@@ -201,8 +235,14 @@ function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, on
   const [shown, setShown] = useState(sponsor?.is_active ?? true);
   // null = same as its category
   const [logoSize, setLogoSize] = useState<LogoSize | null>(sponsor?.logo_size ?? null);
+  // Age groups: null = all of them (new sponsors start there), else the picked ones
+  const startGroups = sponsor ? sponsorAgeGroups(sponsor, rootId) : 'all';
+  const [allGroups, setAllGroups] = useState(startGroups === 'all');
+  const [picked, setPicked] = useState<string[]>(startGroups === 'all' ? ageGroups.map(t => t.id) : startGroups);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const otherTitles = currentTitles.filter(t => t.id !== sponsor?.id);
+  const currentTitle = otherTitles[0];
 
   const pickCategory = (c: string) => {
     setCategory(c);
@@ -215,15 +255,20 @@ function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, on
     const cat = category === 'other' ? ownCategory.trim() : category;
     if (!name.trim()) return setError('Type the sponsor\'s name.');
     if (!cat) return setError('Type a category, for example Food partner.');
+    const groupIds = ageGroups.length ? ageGroups.map(t => t.id).filter(id => picked.includes(id)) : [];
+    if (ageGroups.length && !allGroups && !groupIds.length) return setError('Tick at least one age group, or pick All age groups.');
     setBusy(true);
     // One main sponsor per tournament (the database insists): the old one moves to the header strip first
-    if (placement === 'title' && currentTitle && currentTitle.id !== sponsor?.id) {
-      const moved = await onSave({ placement: 'header' }, currentTitle.id);
-      if (moved) { setBusy(false); return setError(`Couldn't move ${currentTitle.name}: ${moved}`); }
+    if (placement === 'title') {
+      for (const t of otherTitles) {
+        const moved = await onSave({ placement: 'header' }, t.id);
+        if (moved) { setBusy(false); return setError(`Couldn't move ${t.name}: ${moved}`); }
+      }
     }
     const err = await onSave({
       name: name.trim(), logo_url: logo || null, website_url: normaliseWebsite(website) || null, category: cat.slice(0, 40), placement, is_active: shown,
       ...(hasLogoSize ? { logo_size: logoSize } : {}),
+      ...(ageGroups.length ? { age_group_ids: allGroups ? null : groupIds } : {}),
       ...(sponsor ? {} : { display_order: nextOrder }),
     }, sponsor?.id);
     setBusy(false);
@@ -242,6 +287,29 @@ function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, on
             <label htmlFor="ts-name" className="form-label">Name *</label>
             <input id="ts-name" className="form-input" value={name} maxLength={120} required onChange={e => setName(e.target.value)} />
           </div>
+          {ageGroups.length > 0 && (
+            <fieldset className="ht-fx-status">
+              <legend className="form-label ts-legend"><Layers size={14} aria-hidden="true" />Age groups</legend>
+              <div className="ht-fx-seg ts-seg-wrap">
+                <button type="button" aria-pressed={allGroups} onClick={() => setAllGroups(true)}>All age groups</button>
+                <button type="button" aria-pressed={!allGroups} onClick={() => setAllGroups(false)}>Pick age groups</button>
+              </div>
+              {!allGroups && (
+                <div className="ts-age-picks">
+                  {ageGroups.map(t => (
+                    <label key={t.id} className="ts-age-pick">
+                      <input type="checkbox" className="ht-check" checked={picked.includes(t.id)}
+                        onChange={e => setPicked(p => (e.target.checked ? [...p, t.id] : p.filter(x => x !== t.id)))} />
+                      <span>{ageGroupLabel(t)}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="ht-hint">{allGroups
+                ? 'Shows in every age group, including any you add later.'
+                : 'Category, logo size and where it shows are the same in every age group it\'s in.'}</p>
+            </fieldset>
+          )}
           <ImageUploadZone clubId={clubId} folder="sponsors" aspectRatio="free" maxDimension={1600} label="Logo" recommendedText="High-res PNG or SVG with a transparent background looks sharpest"
             currentImageUrl={logo || undefined} onUploadComplete={setLogo} />
           <fieldset className="ht-fx-status">
@@ -291,7 +359,7 @@ function SponsorForm({ clubId, sponsor, nextOrder, currentTitle, hasLogoSize, on
             </div>
             <p className="ht-hint">
               {placement === 'title'
-                ? `Shown above the tournament name: "${name.trim() || 'Sponsor'} presents". A tournament has one main sponsor${currentTitle && currentTitle.id !== sponsor?.id ? `, so ${currentTitle.name} moves to the header strip` : ''}.`
+                ? `Shown above the tournament name: "${name.trim() || 'Sponsor'} presents". A tournament has one main sponsor${ageGroups.length ? ' across all its age groups' : ''}${currentTitle ? `, so ${currentTitle.name} moves to the header strip` : ''}.`
                 : 'Every sponsor is also in the list at the bottom of the page.'}
             </p>
           </fieldset>

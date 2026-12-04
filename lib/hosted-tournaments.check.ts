@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { colorsClash, entryOpen, fairPlay, kitClashes, packKickoffs, parseEntry, parsePlayers, parseTeamList, teamSummary } from './hosted-tournaments';
-import type { Match, MatchEvent, TournamentParticipant } from './supabase/types';
+import { ageNumber, alsoInAgeGroups, clubKey, nameForAgeGroup, teamForAgeGroup, colorsClash, entryOpen, fairPlay, kitClashes, packKickoffs, parseEntry, parsePlayers, parseTeamList, teamSummary } from './hosted-tournaments';
+import type { Match, MatchEvent, Tournament, TournamentParticipant } from './supabase/types';
 
 const m = (id: string, home: string, away: string, over: Partial<Match> = {}): Match => ({
   id, club_id: 'c1', tournament_id: 't1', home_team_name: home, away_team_name: away, is_club_home: true, match_date: '2026-11-21',
@@ -91,4 +91,30 @@ console.log('hosted-tournaments.check: ok');
   const list = parsePlayers('7 Sam Patel\nLeo Brooks, 10\n\nAri Haddad');
   assert.deepEqual(list.map(p => [p.shirt_number, p.name]), [[7, 'Sam Patel'], [10, 'Leo Brooks'], [null, 'Ari Haddad']]);
   assert.equal(list.every(p => p.position === null && !p.is_junior && !p.hide_public), true);
+// One club in several age groups
+assert.equal(ageNumber('Under 11s'), 11);
+assert.equal(ageNumber('ANCC FC U12'), 12);
+assert.equal(ageNumber('U-9'), 9);
+assert.equal(ageNumber('Open'), null);
+assert.equal(clubKey('Bayside United U11'), 'bayside united');
+assert.equal(clubKey('Bayside United under 13s'), 'bayside united');
+assert.equal(clubKey(' Sherpa  FC '), 'sherpa fc');
+assert.equal(clubKey('FC 1990'), 'fc 1990', 'a year is not an age');
+assert.equal(nameForAgeGroup('Bayside United U11', 'Under 13s'), 'Bayside United U13');
+assert.equal(nameForAgeGroup('Bayside United u11', 'Under 13s'), 'Bayside United u13', 'keeps a lower case u');
+assert.equal(nameForAgeGroup('Bayside United Under 11s', 'U13'), 'Bayside United U13');
+assert.equal(nameForAgeGroup('Bayside United U11', 'Girls'), 'Bayside United', 'no age in the label: drop it');
+assert.equal(nameForAgeGroup('Sherpa FC', 'Under 13s'), 'Sherpa FC');
+const teams = [{ name: 'ANCC FC U9' }, { name: 'ANCC FC U11' }, { name: 'ANCC FC U13' }];
+assert.equal(teamForAgeGroup(teams, 'Under 11s')?.name, 'ANCC FC U11');
+assert.equal(teamForAgeGroup(teams, 'Under 15s')?.name, 'ANCC FC U9', 'no team that age: the first');
+assert.equal(teamForAgeGroup([], 'Under 11s'), undefined);
+const fam = [{ id: 'u9', name: 'Cup', age_group: 'Under 9s' }, { id: 'u11', name: 'Cup', age_group: 'Under 11s' }, { id: 'u13', name: 'Cup', age_group: 'Under 13s' }] as Tournament[];
+const ps = [
+  { name: 'ANCC FC U13', tournament_id: 'u13' }, { name: 'ANCC FC U11', tournament_id: 'u11' }, { name: 'ancc fc u9', tournament_id: 'u9' },
+  { name: 'Sherpa FC', tournament_id: 'u13' }, { name: 'Himalayan United', tournament_id: 'u13' }, { name: 'Himalayan United', tournament_id: 'u11' },
+];
+assert.deepEqual(alsoInAgeGroups(ps[0], fam, ps).map(t => t.id), ['u9', 'u11']);
+assert.deepEqual(alsoInAgeGroups(ps[4], fam, ps).map(t => t.id), ['u11']);
+assert.deepEqual(alsoInAgeGroups(ps[3], fam, ps), [], 'only in one age group');
 }
