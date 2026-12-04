@@ -114,8 +114,8 @@ export default function TournamentMatchesList({
                 <span>
                   <Star size={11} aria-hidden="true" fill="currentColor" />{' '}
                   {nextForMyTeam.status === 'live' || nextForMyTeam.status === 'halftime'
-                    ? `On pitch now · ${myTeam}`
-                    : `Next up · ${myTeam}`}
+                    ? `On pitch now: ${myTeam}`
+                    : `Next up: ${myTeam}`}
                 </span>
                 {nextForMyTeam.pitch_label && <b>{nextForMyTeam.pitch_label}</b>}
               </div>
