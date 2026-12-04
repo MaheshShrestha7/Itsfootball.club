@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/supabase/service';
 import { durableRateLimit, getClientIp } from '@/lib/rate-limit';
 import { isUuid } from '@/lib/ids';
+import { scorerPool, type PoolPlayer } from '@/lib/tournament-draw';
+import type { TournamentParticipant, TournamentSquadPlayer } from '@/lib/supabase/types';
 
 const PRIVATE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 const BAD_LINK = 'This scorer link has expired or been revoked. Ask the tournament organiser for a new link.';
@@ -32,6 +34,31 @@ async function resolveLink(db: NonNullable<ReturnType<typeof getServiceClient>>,
   return row;
 }
 
+/** Who can be named as a scorer, by team name (guest clubs' entered players, the host team's roster) */
+async function loadPool(db: NonNullable<ReturnType<typeof getServiceClient>>, tournamentId: string, clubId: string): Promise<Record<string, PoolPlayer[]>> {
+  const [{ data: t }, { data: parts }, { data: squads }] = await Promise.all([
+    db.from('tournaments').select('is_junior').eq('id', tournamentId).maybeSingle(),
+    db.from('tournament_participants').select('id, name, team_type, internal_team_id').eq('tournament_id', tournamentId),
+    // Missing before migration 20261180: then nobody is offered and the scorer skips the question
+    db.from('tournament_squads').select('participant_id, name, shirt_number, is_junior, sort_order').eq('tournament_id', tournamentId),
+  ]);
+  const teams = (parts || []) as TournamentParticipant[];
+  const rosterIds = teams.filter(p => p.team_type === 'internal' && p.internal_team_id).map(p => p.internal_team_id!);
+  const [{ data: rosters }, { data: members }] = rosterIds.length
+    ? await Promise.all([
+      db.from('internal_teams').select('id, player_ids').in('id', rosterIds),
+      db.from('club_members').select('id, full_name, jersey_number, membership_status').eq('club_id', clubId),
+    ])
+    : [{ data: [] }, { data: [] }];
+  return scorerPool({
+    participants: teams,
+    squads: (squads || []) as TournamentSquadPlayer[],
+    rosters: (rosters || []) as { id: string; player_ids: string[] }[],
+    members: (members || []) as { id: string; full_name: string; jersey_number?: number | null; membership_status?: string | null }[],
+    junior: !!(t as { is_junior?: boolean } | null)?.is_junior,
+  });
+}
+
 export async function GET(req: NextRequest) {
   if (!(await durableRateLimit(`scorer-view:${getClientIp(req.headers)}`, 120, 10 * 60 * 1000))) {
     return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers: PRIVATE });
@@ -57,16 +84,21 @@ export async function GET(req: NextRequest) {
   const scopedMatches = (allMatches || []).filter(m =>
     !link.pitch_label || (m.pitch_label || '').toLowerCase() === link.pitch_label.toLowerCase()
   );
+  // Only the teams playing on this link's games
+  const playing = new Set(scopedMatches.flatMap(m => [m.home_team_name, m.away_team_name]));
+  const pool = await loadPool(db, link.tournament_id, link.club_id).catch(() => ({} as Record<string, PoolPlayer[]>));
+  const squads = Object.fromEntries(Object.entries(pool).filter(([team]) => playing.has(team)));
 
   return NextResponse.json({
     link: { label: link.label, pitch_label: link.pitch_label, expires_at: link.expires_at },
     tournament,
     club,
     matches: scopedMatches,
+    squads,
   }, { headers: PRIVATE });
 }
 
-type ScorerAction = 'kickoff' | 'goal' | 'undo_goal' | 'halftime' | 'resume' | 'fulltime';
+type ScorerAction = 'kickoff' | 'goal' | 'undo_goal' | 'name_goal' | 'halftime' | 'resume' | 'fulltime';
 
 export async function POST(req: NextRequest) {
   if (!(await durableRateLimit(`scorer-act:${getClientIp(req.headers)}`, 180, 10 * 60 * 1000))) {
@@ -82,7 +114,7 @@ export async function POST(req: NextRequest) {
   const matchId = typeof body?.matchId === 'string' ? body.matchId : '';
   const action = body?.action as ScorerAction;
   const side = body?.side === 'home' || body?.side === 'away' ? body.side : null;
-  if (!isUuid(matchId) || !['kickoff', 'goal', 'undo_goal', 'halftime', 'resume', 'fulltime'].includes(action)) {
+  if (!isUuid(matchId) || !['kickoff', 'goal', 'undo_goal', 'name_goal', 'halftime', 'resume', 'fulltime'].includes(action)) {
     return NextResponse.json({ error: 'Invalid match update.' }, { status: 400, headers: PRIVATE });
   }
 
@@ -96,6 +128,24 @@ export async function POST(req: NextRequest) {
   if (!match) return NextResponse.json({ error: 'Match not found in this tournament.' }, { status: 404, headers: PRIVATE });
   if (link.pitch_label && (match.pitch_label || '').toLowerCase() !== link.pitch_label.toLowerCase()) {
     return NextResponse.json({ error: `This link only scores ${link.pitch_label}.` }, { status: 403, headers: PRIVATE });
+  }
+
+  // Who scored the goal just logged: a player entered for that team, or an own goal by the other team
+  if (action === 'name_goal') {
+    const eventId = typeof body?.eventId === 'string' ? body.eventId : '';
+    if (!isUuid(eventId) || !side) return NextResponse.json({ error: 'Invalid goal.' }, { status: 400, headers: PRIVATE });
+    const ownGoal = body?.ownGoal === true;
+    const team = side === 'home' ? match.home_team_name : match.away_team_name;
+    const name = typeof body?.scorerName === 'string' ? body.scorerName.trim() : '';
+    if (!ownGoal) {
+      const pool = await loadPool(db, link.tournament_id, link.club_id);
+      if (!(pool[team] || []).some(p => p.name === name)) return NextResponse.json({ error: 'That player isn\'t in this team.' }, { status: 400, headers: PRIVATE });
+    }
+    const { error: nameErr } = await db.from('match_events')
+      .update(ownGoal ? { event_type: 'own_goal', team_side: side === 'home' ? 'away' : 'home', player_name: null } : { player_name: name })
+      .eq('id', eventId).eq('match_id', matchId).eq('event_type', 'goal').eq('team_side', side);
+    if (nameErr) return NextResponse.json({ error: 'Could not save the scorer.' }, { status: 500, headers: PRIVATE });
+    return NextResponse.json({ ok: true }, { headers: PRIVATE });
   }
 
   const nowIso = new Date().toISOString();
@@ -157,19 +207,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Could not save score update.' }, { status: 500, headers: PRIVATE });
   }
 
-  // Log a goal event when a scorer taps +1 Goal so live match timelines & Stadium Board stay in sync
+  // Log a goal event when a scorer taps +1 Goal so live match timelines & Stadium Board stay in sync;
+  // the scorer is named next (name_goal). There was a "notes" column here that doesn't exist, so no goal was ever logged.
+  let eventId: string | null = null;
   if (action === 'goal' && side) {
-    const scorerName = typeof body?.scorerName === 'string' ? body.scorerName.trim().slice(0, 60) : '';
-    await db.from('match_events').insert({
+    const { data: ev } = await db.from('match_events').insert({
       match_id: matchId,
       club_id: match.club_id,
       event_type: 'goal',
       team_side: side,
       minute: match.current_minute || 1,
-      player_name: scorerName || null,
-      notes: `Logged by ${link.label}`,
-    });
+      player_name: null,
+    }).select('id').single();
+    eventId = (ev as { id: string } | null)?.id ?? null;
+  }
+  // Undo takes the side's latest goal off the timeline too (an own goal by the other team counts for this side)
+  if (action === 'undo_goal' && side && (side === 'home' ? match.home_score : match.away_score) > 0) {
+    const other = side === 'home' ? 'away' : 'home';
+    const { data: last } = await db.from('match_events').select('id')
+      .eq('match_id', matchId)
+      .or(`and(event_type.in.(goal,penalty),team_side.eq.${side}),and(event_type.eq.own_goal,team_side.eq.${other})`)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (last) await db.from('match_events').delete().eq('id', (last as { id: string }).id);
   }
 
-  return NextResponse.json({ match: updated }, { headers: PRIVATE });
+  return NextResponse.json({ match: updated, eventId }, { headers: PRIVATE });
 }

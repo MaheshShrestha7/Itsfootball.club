@@ -25,6 +25,8 @@ interface ScorerPayload {
   tournament: { id: string; name: string; venue?: string | null };
   club: { id: string; name: string; slug: string; primary_color?: string | null };
   matches: ScorerMatch[];
+  /** Players who can be named as a scorer, by team name (missing on an older server) */
+  squads?: Record<string, { name: string; number: number | null }[]>;
 }
 
 /**
@@ -42,6 +44,8 @@ export default function PitchScorerPage({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // After a goal: who scored, for the goal just logged
+  const [who, setWho] = useState<{ matchId: string; side: 'home' | 'away'; eventId: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -70,13 +74,13 @@ export default function PitchScorerPage({
     return () => clearInterval(id);
   }, [load]);
 
-  const act = async (matchId: string, action: string, side?: 'home' | 'away') => {
+  const act = async (matchId: string, action: string, side?: 'home' | 'away', extra?: Record<string, unknown>) => {
     setBusy(true);
     try {
       const res = await fetch('/api/tournament-scorer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ k: scorerKey, matchId, action, side }),
+        body: JSON.stringify({ k: scorerKey, matchId, action, side, ...extra }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -84,11 +88,16 @@ export default function PitchScorerPage({
         setTimeout(() => setToast(null), 3500);
         return;
       }
-      setData(prev => prev ? {
-        ...prev,
-        matches: prev.matches.map(m => (m.id === matchId ? json.match : m)),
-      } : prev);
-      setToast('Synced');
+      if (json.match) {
+        setData(prev => prev ? {
+          ...prev,
+          matches: prev.matches.map(m => (m.id === matchId ? json.match : m)),
+        } : prev);
+      }
+      const team = json.match && side ? (side === 'home' ? json.match.home_team_name : json.match.away_team_name) : '';
+      if (action === 'goal' && side && json.eventId && data?.squads?.[team]?.length) setWho({ matchId, side, eventId: json.eventId });
+      else if (action !== 'name_goal') setWho(null);
+      setToast(action === 'goal' && json.match ? `Goal saved, ${json.match.home_score}–${json.match.away_score}` : action === 'name_goal' ? 'Scorer saved' : 'Synced');
       setTimeout(() => setToast(null), 1600);
     } catch {
       setToast('Network error — try again.');
@@ -169,7 +178,33 @@ export default function PitchScorerPage({
                 <Play size={18} aria-hidden="true" />
                 <span>Kick Off Match</span>
               </button>
-            ) : current.status !== 'completed' ? (
+            ) : who && who.matchId === current.id ? (() => {
+              const team = who.side === 'home' ? current.home_team_name : current.away_team_name;
+              const other = who.side === 'home' ? current.away_team_name : current.home_team_name;
+              const name = async (scorerName: string, ownGoal = false) => {
+                await act(current.id, 'name_goal', who.side, { eventId: who.eventId, scorerName, ownGoal });
+                setWho(null);
+              };
+              return (
+                <div className="ps-who" role="group" aria-labelledby="ps-who-title">
+                  <h2 id="ps-who-title">Who scored for {team}?<small>The goal is in. Tap the scorer, or Don&apos;t know.</small></h2>
+                  <div className="ps-who-grid">
+                    {(data.squads?.[team] || []).map(p => (
+                      <button key={`${p.number}-${p.name}`} type="button" disabled={busy} onClick={() => name(p.name)}>
+                        <b>{p.number ?? '–'}</b><span>{p.name}</span>
+                      </button>
+                    ))}
+                    <button type="button" disabled={busy} className="is-og" onClick={() => name('', true)}>Own goal by {other}</button>
+                  </div>
+                  <div className="ps-who-foot">
+                    <button type="button" disabled={busy} className="ps-btn-sm" onClick={() => act(current.id, 'undo_goal', who.side)}>
+                      <Undo2 size={13} aria-hidden="true" /> Undo goal
+                    </button>
+                    <button type="button" disabled={busy} className="ps-btn-sm" onClick={() => setWho(null)}>Don&apos;t know</button>
+                  </div>
+                </div>
+              );
+            })() : current.status !== 'completed' ? (
               <>
                 <div className="ps-goal-row">
                   <button type="button" disabled={busy} className="ps-btn ps-btn-home" onClick={() => act(current.id, 'goal', 'home')}>

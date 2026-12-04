@@ -448,6 +448,70 @@ function roundRobin(
 
 const roundRobinRounds = (teams: number) => (teams < 2 ? 0 : teams % 2 ? teams : teams - 1);
 
+/** Groups a late team can join: no game in them has started (a league is one group, letter '') */
+export function openGroups(tournament: Pick<Tournament, 'id' | 'format'>, matches: Match[], participants: TournamentParticipant[]): { group: string; teams: number; played: number }[] {
+  if (tournament.format === 'knockout') return [];
+  const own = matches.filter(m => m.tournament_id === tournament.id && (m.tournament_stage || 'group') === 'group');
+  const letters = tournament.format === 'league' ? [''] : [...new Set(participants.filter(p => p.group).map(p => p.group!))].sort();
+  return letters.map(g => ({
+    group: g,
+    teams: participants.filter(p => (g ? p.group === g : true)).length,
+    played: own.filter(m => (g ? m.tournament_group === `Group ${g}` : true) && m.status !== 'upcoming').length,
+  }));
+}
+
+/**
+ * A late entry joins one group (or the league) with no results yet: only its games against that group
+ * are made. They go one after another after the last group game, on the pitches in turn, and later games
+ * that day (the knockouts) move back to make room. Pure: the new games and the moved kick-offs.
+ */
+export function lateTeamGames(
+  tournament: Tournament,
+  matches: Match[],
+  participants: TournamentParticipant[],
+  team: TournamentParticipant,
+  group: string
+): { added: Match[]; moved: { id: string; match_time: string }[] } {
+  const own = matches.filter(m => m.tournament_id === tournament.id);
+  const label = group ? `Group ${group}` : undefined;
+  const groupGames = own.filter(m => (m.tournament_stage || 'group') === 'group');
+  const opponents = participants.filter(p => p.id !== team.id && (group ? p.group === group : true));
+  const slot = tournament.match_minutes || 0;
+  const lanes = Math.max(1, Math.floor(tournament.pitches || 1));
+  const timed = groupGames.filter(m => !isNaN(slotTime(m))).sort((a, b) => slotTime(a) - slotTime(b));
+  const last = timed[timed.length - 1] || groupGames[groupGames.length - 1];
+  const day = last?.match_date || tournament.start_date?.slice(0, 10);
+  const start = last?.match_time ? (slot ? addToTime(last.match_time.slice(0, 5), slot) : last.match_time.slice(0, 5)) : undefined;
+  const round0 = Math.max(0, ...groupGames.filter(m => (m.tournament_group || undefined) === label).map(m => m.tournament_round ?? 0));
+  let number = Math.max(0, ...own.map(m => m.tournament_match_number ?? 0));
+  // The late team plays every new game, so they can't share a slot
+  const added = opponents.map((opp, i) => {
+    const [home, away] = i % 2 ? [opp, team] : [team, opp];
+    return baseMatch(tournament, {
+      id: stableId(`match-tourn-${tournament.id}-late-${team.id}-${opp.id}`),
+      title: `${label || 'League'} • Round ${round0 + i + 1}`,
+      tournament_stage: 'group',
+      tournament_group: label,
+      tournament_round: round0 + i + 1,
+      tournament_match_number: ++number,
+      home_team_name: home.name,
+      away_team_name: away.name,
+      home_team_logo: home.logo_url || DEFAULT_CREST,
+      away_team_logo: away.logo_url || DEFAULT_CREST,
+      match_date: day,
+      ...(start ? { match_time: slot ? addToTime(start, i * slot) : start } : {}),
+      ...(lanes > 1 ? { pitch_label: `Pitch ${(i % lanes) + 1}` } : last?.pitch_label ? { pitch_label: last.pitch_label } : {}),
+    });
+  });
+  // Games still to play that day from the first new slot on move back by the new games' time
+  const from = start && day ? slotTime({ match_date: day, match_time: start }) : NaN;
+  const moved = slot && !isNaN(from)
+    ? own.filter(m => m.status === 'upcoming' && (m.tournament_stage || 'group') !== 'group' && m.match_date?.slice(0, 10) === day?.slice(0, 10) && slotTime(m) >= from)
+      .map(m => ({ id: m.id, match_time: addToTime(m.match_time!.slice(0, 5), added.length * slot) }))
+    : [];
+  return { added, moved };
+}
+
 /** Group count / advancing per group clamped to what the team count can actually support */
 export function effectiveGroupRules(tournament: Pick<Tournament, 'group_count' | 'teams_advancing_per_group'>, teamCount: number) {
   const groupCount = Math.max(1, Math.min(tournament.group_count ?? 1, Math.floor(teamCount / 2) || 1, GROUP_LETTERS.length));

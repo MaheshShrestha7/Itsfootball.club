@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useClub } from '@/lib/club-context';
 import { Tournament } from '@/lib/supabase/types';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
-import { Trophy, Plus, ArrowRight, Trash2, Pencil, CheckCircle2, ExternalLink, Calendar, ChevronRight, MoreHorizontal, Flag, Shuffle, Users, Radio, PenLine, ListOrdered, type LucideIcon } from 'lucide-react';
+import RunAgainDialog from '@/components/tournament/RunAgainDialog';
+import { Trophy, Plus, ArrowRight, Trash2, Pencil, CheckCircle2, ExternalLink, Calendar, ChevronRight, MoreHorizontal, Flag, Shuffle, Users, Radio, PenLine, ListOrdered, Copy, type LucideIcon } from 'lucide-react';
 import { parseTournamentDate, groupGamesLeft, knockoutStarted, knockoutLockReason } from '@/lib/tournament-engine';
 import { tournamentOver } from '@/lib/tournament-overview';
 import { kickoff } from '@/lib/fixtures';
@@ -63,6 +64,7 @@ export default function AdminTournamentsPage({
   useEffect(() => repairTournaments(club.id), [repairTournaments, club.id]);
 
   const [formTarget, setFormTarget] = useState<Tournament | 'new' | null>(null);
+  const [runAgain, setRunAgain] = useState<Tournament | null>(null);
   // The sides tab moved to its own page (Players and teams > In-house sides): old links go there
   const router = useRouter();
   useEffect(() => {
@@ -307,6 +309,9 @@ export default function AdminTournamentsPage({
                             <button type="button" role="menuitem" onClick={() => { setMenuFor(null); setFormTarget(tourn); }}>
                               <Pencil size={14} aria-hidden="true" />Edit name, date and photo
                             </button>
+                            <button type="button" role="menuitem" onClick={() => { setMenuFor(null); setRunAgain(tourn); }}>
+                              <Copy size={14} aria-hidden="true" />Run it again
+                            </button>
                             <button data-needs-full type="button" role="menuitem" className="is-danger"
                               onClick={() => { setMenuFor(null); handleDeleteTourn(tourn.id, tourn.name); }}>
                               <Trash2 size={14} aria-hidden="true" />Delete tournament
@@ -314,6 +319,12 @@ export default function AdminTournamentsPage({
                           </div>
                         )}
                       </div>
+                      {/* Once it's over, the next one is the likely job */}
+                      {(tourn.status === 'completed' || (ids.length === 1 && tournamentOver(tourn, tourneyMatches))) && (
+                        <button type="button" className="btn btn-sm btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }} onClick={() => setRunAgain(tourn)}>
+                          <Copy size={13} aria-hidden="true" /><span>Run it again</span>
+                        </button>
+                      )}
                       <Link href={`/${club.slug}/admin/tournaments/${tourn.id}`} className="btn btn-sm btn-primary">
                         <span>Manage tournament</span>
                         <ArrowRight size={13} aria-hidden="true" />
@@ -325,6 +336,20 @@ export default function AdminTournamentsPage({
             </div>
           )}
       </div>
+
+      {runAgain && (
+        <RunAgainDialog
+          tournament={runAgain}
+          ageGroups={familyIds(runAgain).length - 1}
+          onClose={() => setRunAgain(null)}
+          onDone={msg => {
+            setRunAgain(null);
+            setStatusFilter('ALL');
+            setFeedback(msg);
+            setTimeout(() => setFeedback(null), 6000);
+          }}
+        />
+      )}
 
       {formTarget && (
         <TournamentFormModal

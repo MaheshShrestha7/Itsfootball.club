@@ -40,7 +40,7 @@ function Crest({ team, size = 40 }: { team: Pick<TournamentParticipant, 'logo_ur
   );
 }
 
-export default function GuestTeamsPanel({ club, tournament, participants, matches, isEvent, onFeedback, onRedraw }: {
+export default function GuestTeamsPanel({ club, tournament, participants, matches, isEvent, onFeedback, onRedraw, onLateTeam }: {
   club: Club;
   tournament: Tournament;
   participants: TournamentParticipant[];
@@ -50,6 +50,8 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
   onFeedback: (tone: 'success' | 'error', message: string) => void;
   /** Redo the draw keeping the groups set here */
   onRedraw: () => void;
+  /** Put a team added after the draw into a group with no results */
+  onLateTeam: (team: TournamentParticipant) => void;
 }) {
   const { addTournamentParticipant, updateTournamentParticipant, deleteTournamentParticipant, deleteMatch, saveTournament, saveNow, tournaments, tournamentParticipants } = useClub();
   // The tournament's other age groups (each its own tournament): a club can be in several
@@ -80,6 +82,9 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
   const groupGames = matches.filter(m => m.tournament_stage === 'group');
   const drawStale = grouped && groupGames.length > 0 && participants.some(p =>
     groupGames.some(m => (m.home_team_name === p.name || m.away_team_name === p.name) && m.tournament_group !== `Group ${p.group}`));
+  const drawn = matches.length > 0;
+  // Teams added after the draw: no games yet
+  const notInDraw = drawn ? participants.filter(p => !matches.some(m => m.home_team_name === p.name || m.away_team_name === p.name)) : [];
   const groupsOk = groupLetters.every(l => participants.filter(p => p.group === l).length >= 2)
     && participants.every(p => p.group && groupLetters.includes(p.group));
   const linkFor = (e?: TournamentEntry) => (e?.entry_key ? `${window.location.origin}/${club.slug}/tournament-entry/${e.entry_key}` : null);
@@ -230,6 +235,27 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
                 <li key={c.match.id}>{kickoffLabel(c.match)}{c.match.pitch_label ? `, ${c.match.pitch_label}` : ''}: {c.home.name} v {c.away.name}. One team needs bibs or a change kit.</li>
               ))}
             </ul>
+          </div>
+        </div>
+      )}
+
+      {notInDraw.length > 0 && !drawStale && (
+        <div className="ht-warn" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <div>
+            <b>{notInDraw.length === 1 ? `${notInDraw[0].name} isn't in the draw yet` : `${notInDraw.length} teams aren't in the draw yet`}</b>
+            <p>{tournament.format === 'knockout'
+              ? 'A knockout draw has to be made again to put a team in. Scores already entered are cleared.'
+              : 'Put them in a group that has no results yet. Only their own games are added.'}</p>
+            <div className="row row-tight" style={{ flexWrap: 'wrap' }}>
+              {tournament.format === 'knockout'
+                ? <button type="button" className="btn btn-sm btn-primary" style={{ ...btn, whiteSpace: 'nowrap' }} onClick={onRedraw}><RefreshCw size={14} aria-hidden="true" /><span>Redo the draw</span></button>
+                : notInDraw.map(p => (
+                  <button key={p.id} type="button" className="btn btn-sm btn-primary" style={{ ...btn, whiteSpace: 'nowrap' }} onClick={() => onLateTeam(p)}>
+                    <Plus size={14} aria-hidden="true" /><span>{notInDraw.length === 1 ? 'Put them in a group' : `Put ${p.name} in a group`}</span>
+                  </button>
+                ))}
+            </div>
           </div>
         </div>
       )}
@@ -399,7 +425,7 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
           <p className="ht-hint">Seeds are optional. They keep the top teams apart in the draw, so seeds 1 and 2 start in different groups. Leave them blank and the draw is random. Seeds only show here, never on the public page.</p>
         </div>
       )}
-      {!participants.length && <p className="ht-empty">No teams yet. Add the clubs coming to your tournament, then generate the tiesheet.</p>}
+      {!participants.length && <p className="ht-empty">No teams yet. Add the clubs coming to your tournament, then make the draw.</p>}
 
       {editing && (
         <TeamEditor
@@ -441,7 +467,7 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
                 });
               }
               const where = also.length ? ` to the ${[ageGroupLabel(tournament), ...also.map(a => a.label)].join(', ').replace(/, ([^,]*)$/, ' and $1')}` : '';
-              onFeedback('success', `Added ${fields.name}${where}${pick ? `, linked to ${pick.club_name}. They get an invitation to accept` : ''}. Generate the tiesheet again to put them in the draw.`);
+              onFeedback('success', `Added ${fields.name}${where}${pick ? `, linked to ${pick.club_name}. They get an invitation to accept` : ''}${drawn ? '. Put them in a group from the note at the top of this tab' : ''}.`);
             } else {
               updateTournamentParticipant(editing.id, fields);
               if (pick !== undefined) {
@@ -478,7 +504,7 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
             });
             setCopyOpen(false);
             const linked = items.filter(i => i.link).length;
-            onFeedback('success', `Copied ${items.length} club${items.length === 1 ? '' : 's'}${linked ? `. ${linked === 1 ? 'The linked club gets' : `${linked} linked clubs get`} an invitation to accept` : ''}. Generate the tiesheet again to put them in the draw.`);
+            onFeedback('success', `Copied ${items.length} club${items.length === 1 ? '' : 's'}${linked ? `. ${linked === 1 ? 'The linked club gets' : `${linked} linked clubs get`} an invitation to accept` : ''}${drawn ? '. Put them in a group from the note at the top of this tab' : ''}.`);
           }}
         />
       )}
@@ -824,7 +850,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
         )}
         {finding && found && <p className="ht-hint"><Mail size={14} aria-hidden="true" /> <span>{found.name}&rsquo;s admins get {ticked.length ? 'one invitation for all its age groups' : 'an invitation'} on their dashboard to accept or decline.</span></p>}
         </>)}
-        {!team && tournament && drawn && <p className="ht-hint"><RefreshCw size={14} aria-hidden="true" /> Generate the tiesheet again afterwards to put them in the draw.</p>}
+        {!team && tournament && drawn && <p className="ht-hint"><RefreshCw size={14} aria-hidden="true" /> The draw is made: you can put them in a group with no results afterwards.</p>}
         {error && <p role="alert" className="ht-error">{error}</p>}
         <div className="ht-foot">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
