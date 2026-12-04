@@ -1168,6 +1168,10 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .ht-live-pill { color: var(--c-red); font-weight: 800; }
 .ht-live-card-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 800; }
 .ht-live-card-score span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Crest + short name: easy to tell the two sides apart at a glance */
+.ht-live-team { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.ht-live-team.is-away { justify-content: flex-end; }
+.ht-live-team img { flex: none; width: 26px; height: 26px; object-fit: contain; border-radius: 50%; background: var(--tp-plate, #FFFFFF); padding: 2px; }
 .ht-live-card-score b { font-family: var(--font-mono); font-size: 1.15rem; color: var(--c-amber); }
 .ht-live-card-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ht-live-card-btns .btn { flex: 1; justify-content: center; }

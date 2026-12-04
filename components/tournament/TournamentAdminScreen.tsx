@@ -523,9 +523,13 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                     <span className="ht-live-pill">{m.status === 'halftime' ? 'HT' : 'LIVE'}</span>
                   </div>
                   <div className="ht-live-card-score">
-                    <span title={m.home_team_name}>{shortOf(m.home_team_name)}</span>
+                    <span className="ht-live-team" title={m.home_team_name}>
+                      <img src={m.home_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" /><span>{shortOf(m.home_team_name)}</span>
+                    </span>
                     <b>{m.home_score ?? 0} – {m.away_score ?? 0}</b>
-                    <span title={m.away_team_name} style={{ textAlign: 'right' }}>{shortOf(m.away_team_name)}</span>
+                    <span className="ht-live-team is-away" title={m.away_team_name}>
+                      <span>{shortOf(m.away_team_name)}</span><img src={m.away_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" />
+                    </span>
                   </div>
                   <div className="ht-live-card-btns">
                     <button
