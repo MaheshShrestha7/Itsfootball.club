@@ -121,8 +121,8 @@ export default function PitchScorersModal({
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="ps-modal-title" className="tp-qr-dialog">
         <div className="tp-qr-head">
           <div>
-            <span className="tp-qr-eyebrow">Matchday Delegation</span>
-            <h2 id="ps-modal-title">Pitch Scorer Links · {tournamentName}</h2>
+            <h2 id="ps-modal-title">Pitch scorer links</h2>
+            <span className="tp-qr-eyebrow">{tournamentName}</span>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="ht-icon-btn">
             <X size={18} aria-hidden="true" />

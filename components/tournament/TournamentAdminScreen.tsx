@@ -510,7 +510,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       {tourneyMatches.some(m => m.status === 'live' || m.status === 'halftime') && (
         <section className="ht-live-bar" aria-label="On pitch now quick scoring">
           <div className="ht-live-bar-head">
-            <span><span className="pulse-dot" style={{ width: 7, height: 7, background: 'var(--c-red)', display: 'inline-block' }} /> On pitch now · 1-tap score</span>
+            <span><span className="pulse-dot" style={{ width: 7, height: 7, background: 'var(--c-red)', display: 'inline-block' }} /> On pitch now: 1-tap score</span>
             <small>Scores update standings &amp; spectator board straight away</small>
           </div>
           <div className="ht-live-bar-grid">

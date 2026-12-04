@@ -135,10 +135,10 @@ export default function PitchScorerPage({
       <div className="ps-wrap">
         <header className="ps-head">
           <div>
-            <span className="ps-eyebrow">
-              {data.link.label}{data.link.pitch_label ? ` · ${data.link.pitch_label}` : ''} · Matchday Scorer
-            </span>
             <h1>{data.tournament.name}</h1>
+            <span className="ps-eyebrow">
+              Scoring for {data.link.label}{data.link.pitch_label ? `, ${data.link.pitch_label}` : ''}
+            </span>
           </div>
           <button type="button" className="ps-refresh" onClick={load} aria-label="Refresh">
             <RefreshCw size={15} aria-hidden="true" />
@@ -155,7 +155,7 @@ export default function PitchScorerPage({
         {current ? (
           <section className="ps-board" aria-label="Active match controls">
             <div className="ps-board-meta">
-              <span>{current.pitch_label || 'Pitch'}{current.tournament_group ? ` · ${current.tournament_group}` : ''}</span>
+              <span>{current.pitch_label || 'Pitch'}{current.tournament_group ? `, ${current.tournament_group}` : ''}</span>
               <span className={`ps-status is-${current.status}`}>
                 {current.status === 'live' ? <><Radio size={12} aria-hidden="true" /> LIVE</> : current.status === 'halftime' ? 'HALF-TIME' : current.status === 'completed' ? 'FULL-TIME' : current.match_time || 'UPCOMING'}
               </span>

@@ -74,8 +74,8 @@ export default function TournamentShareQrModal({
         >
           <div className="tp-qr-head">
             <div>
-              <span className="tp-qr-eyebrow">Share &amp; Pitch-Side QR</span>
               <h2 id="tp-qr-title">{tournamentName}</h2>
+              <span className="tp-qr-eyebrow">Share and pitch-side QR codes</span>
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="ht-icon-btn">
               <X size={18} aria-hidden="true" />
@@ -98,7 +98,7 @@ export default function TournamentShareQrModal({
             )}
             <div className="tp-qr-poster-name">{tournamentName}</div>
             <div className="tp-qr-poster-sub">
-              Live Scores · Tables · Pitch Times{venue ? ` · ${venue}` : ''}
+              Live scores, tables and pitch times{venue ? `. ${venue}` : ''}
             </div>
             <div className="tp-qr-code-box">
               <QRCodeSVG value={url} size={164} level="M" includeMargin={false} bgColor="#FFFFFF" fgColor="#070A0F" />
@@ -131,7 +131,7 @@ export default function TournamentShareQrModal({
               <div className="tp-qr-print-sponsor">
                 {mainSponsor.logo_url && <img src={mainSponsor.logo_url} alt="" style={{ maxHeight: 54, maxWidth: 180, objectFit: 'contain' }} />}
                 <strong>{mainSponsor.name}</strong>
-                <span>PRESENTS</span>
+                <span>presents</span>
               </div>
             )}
             <h1>{tournamentName}</h1>
