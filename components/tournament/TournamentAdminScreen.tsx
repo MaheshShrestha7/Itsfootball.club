@@ -142,6 +142,8 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
 
   const participants = tournamentParticipants.filter(p => p.tournament_id === tournament.id);
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
+  // The team's short name on the quick goal buttons: a first word gives "+1 The" or "+1 FC"
+  const shortOf = (name: string) => participants.find(p => p.name === name)?.short_name || name;
 
   // Games under way or finished: once there are any, the draw buttons move into a menu
   const playedCount = tourneyMatches.filter(m => m.status !== 'upcoming').length;
@@ -207,7 +209,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     completed: { label: 'Completed', tone: 'var(--c-green)' },
   };
   const status = STATUS[tournament.status] || { label: tournament.status, tone: 'var(--text-secondary)' };
-  const liveCount = tourneyMatches.filter(m => m.status === 'live').length;
+  const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
   const tabs = ([
     { id: 'teams', label: `Teams (${participants.length})`, Icon: Users, show: true },
     { id: 'bracket', label: 'Knockout bracket', Icon: Trophy, show: tournament.format !== 'league' },
@@ -471,22 +473,24 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                     <button
                       type="button"
                       className="btn btn-sm btn-primary"
+                      aria-label={`Goal for ${m.home_team_name}`}
                       onClick={() => {
                         updateTournamentMatchScore(m.id, (m.home_score ?? 0) + 1, m.away_score ?? 0, m.home_penalty_score ?? undefined, m.away_penalty_score ?? undefined, 'live');
                         showFeedback('success', `Goal ${m.home_team_name} (${(m.home_score ?? 0) + 1}–${m.away_score ?? 0})`);
                       }}
                     >
-                      +1 {m.home_team_name.split(' ')[0]}
+                      +1 {shortOf(m.home_team_name)}
                     </button>
                     <button
                       type="button"
                       className="btn btn-sm btn-secondary"
+                      aria-label={`Goal for ${m.away_team_name}`}
                       onClick={() => {
                         updateTournamentMatchScore(m.id, m.home_score ?? 0, (m.away_score ?? 0) + 1, m.home_penalty_score ?? undefined, m.away_penalty_score ?? undefined, 'live');
                         showFeedback('success', `Goal ${m.away_team_name} (${m.home_score ?? 0}–${(m.away_score ?? 0) + 1})`);
                       }}
                     >
-                      +1 {m.away_team_name.split(' ')[0]}
+                      +1 {shortOf(m.away_team_name)}
                     </button>
                     <button
                       type="button"
