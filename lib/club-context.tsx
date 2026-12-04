@@ -46,7 +46,7 @@ import {
 } from './supabase/types';
 import { getDefaultClubScoreRules, getGoalPointsForPosition } from './clubscore-defaults';
 import { addSeasonStats, type StatsDelta } from './player-stats';
-import { isEmptyLine, lineDelta, linesFromAudit, pointChanges, emptyLine, type MatchStatLine } from './match-stats';
+import { isEmptyLine, lineDelta, linesFromAudit, linesFromLog, pointChanges, emptyLine, type MatchStatLine } from './match-stats';
 import { eventMinuteLabel } from './match-length';
 import { inSeason } from './member-season-stats';
 import {
@@ -2258,11 +2258,20 @@ export function ClubProvider({
       .select('member_id, played, minutes, goals, assists, yellow_cards, red_cards, clean_sheet, motm')
       .eq('match_id', matchId);
     if (error || !data) return null;
-    // No rows: saved before per-match rows existed (it awarded points then), or saved with nobody
-    // ticked (nothing awarded), which can still be fixed here
-    if (data.length === 0 && activityLogs.some(l => l.reference_id === matchId)) return null;
+    // No rows: saved before per-match rows existed (it awarded points then), so they're rebuilt from
+    // the points it logged; or saved with nobody ticked (nothing awarded), which can still be fixed here
+    if (data.length === 0 && activityLogs.some(l => l.reference_id === matchId)) {
+      const match = matches.find(m => m.id === matchId);
+      const coords = (match && (clubLineupSide(match) === 'home' ? match.home_lineup_coords : match.away_lineup_coords)) || [];
+      // Straight from the database, so a log still loading can't leave anyone out
+      const { data: logs, error: logError } = await client.from('gamification_activity_log')
+        .select('member_id, event_type, points_awarded, final_points, description, reference_id')
+        .eq('reference_id', matchId);
+      if (logError || !logs) return null;
+      return linesFromLog(logs, matchId, coords.map(c => c.member_id));
+    }
     return data as MatchStatLine[];
-  }, [activityLogs]);
+  }, [activityLogs, matches]);
 
   const fixMatchStats = useCallback(async (
     matchId: string,
@@ -2285,8 +2294,12 @@ export function ClubProvider({
       .filter(c => Object.keys(lineDelta(c.from, c.to)).length > 0);
     if (changes.length === 0 && !options?.undo) return { success: true, message: 'Nothing changed.', changed: 0 };
 
-    // The per-match rows first: if they can't be saved, nothing else moves
-    const keep = changes.filter(c => !isEmptyLine(c.to));
+    // The per-match rows first: if they can't be saved, nothing else moves. A match saved before rows
+    // were kept (its lines rebuilt from the points log) gets every player's row, so later fixes start from all of them
+    const { count: rowCount } = await client.from('match_player_stats').select('member_id', { count: 'exact', head: true }).eq('match_id', matchId);
+    const keep = rowCount === 0 && !options?.undo
+      ? after.filter(l => !isEmptyLine(l)).map(l => ({ id: l.member_id, to: l }))
+      : changes.filter(c => !isEmptyLine(c.to));
     const drop = changes.filter(c => isEmptyLine(c.to)).map(c => c.id);
     if (keep.length) {
       const { error } = await client.from('match_player_stats').upsert(

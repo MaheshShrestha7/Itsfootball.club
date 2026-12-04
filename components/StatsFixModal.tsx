@@ -2,7 +2,7 @@
 
 // Fix a match's saved player stats (Match Centre -> Fix Stats). Shows what each player got from the
 // match (match_player_stats, migration 20261121); saving moves their season totals and ClubScore
-// points by the difference. Matches saved before that migration have no per-match rows to fix.
+// points by the difference. Matches saved before that migration get their lines rebuilt from the points log.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Minus, Plus, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useDialog } from '@/lib/use-escape-to-close';
