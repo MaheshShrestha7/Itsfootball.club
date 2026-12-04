@@ -14,6 +14,9 @@ interface Offer {
   from: { name: string; logo_url: string | null; side: string };
   sender: string | null;
   our_team_hint: string | null;
+  our_team_id?: string | null;
+  invited?: boolean;
+  competition?: string | null;
   when: string;
   we_host: boolean;
   venue: string;
@@ -21,7 +24,8 @@ interface Offer {
 }
 
 /**
- * Admin dashboard: friendlies another club on itsfootball.club accepted and offered to our site
+ * Admin dashboard: fixtures another club on itsfootball.club offered to our site (an accepted friendly
+ * invitation, or a game they linked to our club on their fixture form)
  * (migration 20261159). Pick our team and add it: the game is then on both clubs' sites, with the
  * date, ground, status and score kept the same. Hidden when there are none.
  */
@@ -48,6 +52,7 @@ export default function FixtureOffersCard({ club, teams, canAdd }: { club: Club;
 
   // Starts on the team the invitation named ("Reserves"), else the only team
   const teamFor = (o: Offer) => picked[o.id]
+    ?? (teams.find(t => t.id === o.our_team_id)?.id)
     ?? (teams.find(t => o.our_team_hint && t.name.toLowerCase() === o.our_team_hint.toLowerCase())?.id || (teams.length === 1 ? teams[0].id : ''));
 
   const answer = async (o: Offer, action: 'add' | 'decline') => {
@@ -77,7 +82,7 @@ export default function FixtureOffersCard({ club, teams, canAdd }: { club: Club;
   return (
     <section className="admin-panel fo" aria-labelledby="fixture-offers-title">
       <div className="admin-panel-head">
-        <h2 id="fixture-offers-title">Friendlies to add</h2>
+        <h2 id="fixture-offers-title">Fixtures to add</h2>
         <span className="admin-meta">{offers.length} from other clubs</span>
       </div>
       <div className="fo-list">
@@ -88,8 +93,13 @@ export default function FixtureOffersCard({ club, teams, canAdd }: { club: Club;
           const us = ourSide(club.name, teams.find(t => t.id === teamId)?.name);
           return (
             <article key={o.id} className="fo-item">
-              <span className="admin-pill is-ok"><Handshake size={12} aria-hidden="true" /> Friendly confirmed</span>
-              <p className="fo-lead"><b>{o.from.name}</b> accepted {o.sender ? `${o.sender}'s` : 'your'} invitation.</p>
+              {o.invited === false ? (<>
+                <span className="admin-pill is-ok"><Handshake size={12} aria-hidden="true" /> {o.competition || 'Fixture'}</span>
+                <p className="fo-lead"><b>{o.from.name}</b> put this game on their fixtures and linked it to your club.</p>
+              </>) : (<>
+                <span className="admin-pill is-ok"><Handshake size={12} aria-hidden="true" /> Friendly confirmed</span>
+                <p className="fo-lead"><b>{o.from.name}</b> accepted {o.sender ? `${o.sender}'s` : 'your'} invitation.</p>
+              </>)}
               <div className="fo-vs">
                 {[
                   { name: o.we_host ? us : o.from.side, logo: o.we_host ? club.logo_url : o.from.logo_url },

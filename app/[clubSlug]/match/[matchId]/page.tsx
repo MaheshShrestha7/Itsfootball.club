@@ -34,7 +34,8 @@ import {
   Wifi,
   Star,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  ArrowUpRight
 } from 'lucide-react';
 import LiveMinute from '@/components/LiveMinute';
 import { compareEventMinute, eventMinuteLabel, halfMinutes, lengthLabel, validHalfMinutes } from '@/lib/match-length';
@@ -49,7 +50,7 @@ import PreMatchPanel, { lastMeeting } from '@/components/PreMatchPanel';
 import { periodLabel } from '@/lib/match-clock';
 import { GOAL_EVENT_TYPES, isJuniorFixture, juniorMemberIds, juniorPublicName, playerIdsByName, publicMember, publicPlayerIds, publicScoreHidden, teamLabel, teamOfMatch, withTeamSide } from '@/lib/teams';
 import { OPPONENT_COLOR, clubLineupSide, clubSidePlayers, sideColor, sideShortName } from '@/lib/tournament-engine';
-import { findByParam, matchPath } from '@/lib/slugs';
+import { SITE_URL, findByParam, matchPath } from '@/lib/slugs';
 import { kickoffIso } from '@/lib/fixtures';
 import { clubTimeZone } from '@/lib/dates';
 import { subPlayers } from '@/lib/match-subs';
@@ -169,6 +170,17 @@ export default function MatchCenterPage({
   }, []);
 
   const [logoFailed, setLogoFailed] = useState({ home: false, away: false });
+  // The opponent's club page, when the fixture is linked to their club on itsfootball.club (migration 20261204)
+  const [opponentSlug, setOpponentSlug] = useState<string | null>(null);
+  const opponentClubId = match?.opponent_club_id || null;
+  useEffect(() => {
+    setOpponentSlug(null);
+    if (!opponentClubId) return;
+    let live = true;
+    getSupabaseClient()?.from('clubs').select('slug').eq('id', opponentClubId).maybeSingle()
+      .then(({ data }) => { if (live && data?.slug) setOpponentSlug(data.slug); });
+    return () => { live = false; };
+  }, [opponentClubId]);
   const [activeTab, setActiveTab] = useState<'timeline' | 'lineups' | 'stats'>('timeline');
   // Off until the visitor turns it on: browsers only let a click start audio, so "on" by default would be silent
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -513,8 +525,10 @@ export default function MatchCenterPage({
     const markFailed = () => setLogoFailed(prev => (prev[side] ? prev : { ...prev, [side]: true }));
     const useShort = name.split(/\s+/).some(w => w.length > 9);
     const shown = useShort ? (side === 'home' ? homeShort : awayShort) : name;
-    return (
-      <span className={`stb-team is-${side}`} style={{ '--side': side === 'home' ? homeColor : awayColor } as React.CSSProperties}>
+    // The full address, so it also works on a club's own domain
+    const clubPage = opponentSlug && !match.tournament_id && !isClubSide(side) ? `${SITE_URL}/${opponentSlug}` : null;
+    const teamProps = { className: `stb-team is-${side}${clubPage ? ' is-linked' : ''}`, style: { '--side': side === 'home' ? homeColor : awayColor } as React.CSSProperties };
+    const inner = (<>
         <span className="stb-crest">
           {crest ? (
             <img loading="eager" decoding="async" src={crest} alt=""
@@ -532,8 +546,11 @@ export default function MatchCenterPage({
             ? <><span className="team-name-full">{name}</span><span className="team-name-short">{side === 'home' ? homeShort : awayShort}</span></>
             : name}
         </span>
-      </span>
-    );
+        {clubPage && <span className="stb-club-link" aria-hidden="true">Club page <ArrowUpRight size={12} /></span>}
+    </>);
+    return clubPage
+      ? <a href={clubPage} title={`${name}: club page`} {...teamProps}>{inner}</a>
+      : <span {...teamProps}>{inner}</span>;
   };
   // The cup or competition, named once: a club event's title can be a sentence ("ANCC joins MNFC Cup 2026")
   const competition = reportCompetition(match, reportCup?.title);

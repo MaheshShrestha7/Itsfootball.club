@@ -52,8 +52,20 @@ export async function findClubs(q: string, hostClubId: string): Promise<FoundClu
     .neq('id', hostClubId)
     .order('name')
     .limit(12);
-  const clubs = (data || []).filter(isListedClub).slice(0, 8);
-  if (!clubs.length) return [];
+  return withTeams((data || []).filter(isListedClub).slice(0, 8));
+}
+
+/** One club on the platform by id, with its teams (a fixture's linked opponent), or null */
+export async function clubById(id: string): Promise<FoundClub | null> {
+  const db = getSupabaseClient();
+  if (!db) return null;
+  const { data } = await db.from('clubs').select('id, slug, name, logo_url, primary_color, secondary_color').eq('id', id).maybeSingle();
+  return data ? (await withTeams([data]))[0] : null;
+}
+
+async function withTeams(clubs: Omit<FoundClub, 'teams'>[]): Promise<FoundClub[]> {
+  const db = getSupabaseClient();
+  if (!db || !clubs.length) return [];
   const { data: teams } = await db.from('club_teams')
     .select('id, club_id, name, logo_url, color, sort_order')
     .in('club_id', clubs.map(c => c.id))

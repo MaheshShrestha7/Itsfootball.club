@@ -6,7 +6,9 @@ import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import { takeNewItemRequest, type NewItemRequest } from '@/lib/admin-calendar';
 import { useOpenItem } from '@/lib/use-open-item';
-import { useEventFixturesReady } from '@/lib/use-event-fixtures-ready';
+import { useEventFixturesReady, useOpponentClubReady } from '@/lib/use-event-fixtures-ready';
+import OpponentClubPicker from '@/components/admin/OpponentClubPicker';
+import { clubById, type FoundClub } from '@/lib/tournament-links';
 import { KO_ROUNDS, isKoStage } from '@/lib/cup-progress';
 import { Match, MatchType, MatchStatus, MatchFormat, type ClubEvent, type ContactInquiry } from '@/lib/supabase/types';
 import { clubTeamsOf, defaultTeamOf, isTeamFixture, matchTypeForCompetition, publicScoreHidden, teamLabel, teamOfMatch } from '@/lib/teams';
@@ -63,10 +65,10 @@ import { clubResult, hasKickoffTime, kickoff } from '@/lib/fixtures';
 import LocalTime from '@/components/LocalTime';
 import ResultChip from '@/components/ResultChip';
 import { DayCheckLine } from '@/components/admin/FriendlyInvitation';
-import { calendarFor, checkDay, fixtureFromInvitation, friendlyOf, opponentName, type FriendlyDetails } from '@/lib/friendlies';
+import { calendarFor, checkDay, fixtureFromInvitation, friendlyOf, opponentName, ourSide, shortName as initials, type FriendlyDetails } from '@/lib/friendlies';
 import { Handshake } from 'lucide-react';
 import { crestFile } from '@/lib/crest-image';
-import { getAccessToken } from '@/lib/supabase/client';
+import { getAccessToken, getSupabaseClient } from '@/lib/supabase/client';
 import { SITE_URL } from '@/lib/seo';
 import PopupPanel from '@/components/PopupPanel';
 
@@ -148,6 +150,14 @@ export default function AdminMatchesPage({
   const [emailVisitor, setEmailVisitor] = useState(true);
   // Sent for a club on itsfootball.club: offer the fixture to its site too
   const [offerToThem, setOfferToThem] = useState(true);
+  // The opponent's club on itsfootball.club (migration 20261204), which of their teams, and whether the
+  // game is on their site: '' not offered, 'open' waiting for them, 'declined', 'on' added
+  const [oppClub, setOppClub] = useState<FoundClub | null>(null);
+  const [oppTeamId, setOppTeamId] = useState<string | null>(null);
+  const [oppOffer, setOppOffer] = useState<'' | 'open' | 'declined' | 'on'>('');
+  const [offerLinked, setOfferLinked] = useState(true);
+  const oppLoadFor = useRef<string | null>(null);
+  const clearOpponentLink = () => { oppLoadFor.current = null; setOppClub(null); setOppTeamId(null); setOppOffer(''); setOfferLinked(true); };
   const [saving, setSaving] = useState(false);
   const [posterMatch, setPosterMatch] = useState<Match | null>(null);
   // What the edit form opened with, to tell whether the visitor needs an update email
@@ -231,6 +241,7 @@ export default function AdminMatchesPage({
 
   // Open modal for creating match; the calendar can prefill the day, kick-off and team
   const handleOpenAddModal = (prefill?: NewItemRequest) => {
+    clearOpponentLink();
     // Teams may still be loading when the form opens from a link; the calendar only links real teams
     const prefillTeam = prefill?.team && (!teams.length || teams.some(t => t.id === prefill.team)) ? prefill.team : undefined;
     // "Add new fixture" on an event (an outside cup): its day, name and link come with it
@@ -313,8 +324,52 @@ export default function AdminMatchesPage({
     handleOpenAddModal({ date: fill.match_date, time: fill.match_time, ...(team ? { team: team.id } : {}) });
     setForm(f => ({ ...f, ...fill, team_id: fill.team_id || f.team_id, opponent_logo: details.crest || details.crest_url || '' }));
     setFromInvitation({ id: item.id, details, senderName: item.sender_name });
+    // Sent for a club on itsfootball.club: the fixture links to it (its own checkbox offers it to their site)
+    if (item.visitor_club_id) clubById(item.visitor_club_id).then(c => { if (c) setOppClub(c); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canAddMatch, inquiries, club.id]);
+
+  /** A linked opponent's club and teams, and where the game stands on their site */
+  const loadOpponentLink = async (m: Match) => {
+    const [found, offer] = await Promise.all([
+      clubById(m.opponent_club_id!),
+      getSupabaseClient()?.from('fixture_offers').select('status').eq('from_match_id', m.id).eq('to_club_id', m.opponent_club_id!).maybeSingle(),
+    ]);
+    // The form may have moved on to another fixture while this loaded
+    if (!found || oppLoadFor.current !== m.id) return;
+    setOppClub(found);
+    setOppTeamId(m.opponent_team_id || null);
+    setOppOffer(m.linked_match_id ? 'on' : offer?.data?.status === 'open' ? 'open' : offer?.data?.status === 'declined' ? 'declined' : offer?.data?.status === 'accepted' ? 'on' : '');
+  };
+
+  /** Picked from "Find a club": a new fixture takes their name, short name and crest; an edit keeps what was typed */
+  const pickOpponentClub = (c: FoundClub, teamId = c.teams[0]?.id || null) => {
+    const team = c.teams.find(t => t.id === teamId);
+    setOppClub(c);
+    setOppTeamId(teamId);
+    setOppOffer('');
+    const name = ourSide(c.name, team?.name);
+    const crest = team?.logo_url || c.logo_url || '';
+    setForm(f => editingMatchId
+      ? { ...f, opponent_logo: f.opponent_logo || crest }
+      : { ...f, opponent_name: name, opponent_short_name: initials(name).slice(0, 8), opponent_logo: crest });
+  };
+
+  /** The fixture offered to the linked club's site; their admins add it from "Fixtures to add" */
+  const offerToLinkedClub = async (matchId: string, theirClub: string) => {
+    try {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/fixture-offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ action: 'offer', clubId: club.id, matchId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      showToast(res.ok ? `Sent to ${theirClub}. Their admins can add it to their fixtures.` : data.error || `It couldn’t be sent to ${theirClub}.`);
+    } catch {
+      showToast(`It couldn’t be sent to ${theirClub}. Check your connection.`);
+    }
+  };
 
   /** The opponent's own crest on a fixture, or '' for the plain shield */
   const opponentLogoOf = (m: Match) => {
@@ -410,6 +465,8 @@ export default function AdminMatchesPage({
   // Open modal for editing match
   const handleOpenEditModal = (m: Match) => {
     setEditingMatchId(m.id);
+    clearOpponentLink();
+    if (m.opponent_club_id) { oppLoadFor.current = m.id; loadOpponentLink(m); }
     setFromInvitation(null);
     let parsedDate = '';
     let parsedTime = m.match_time || '15:00';
@@ -505,6 +562,7 @@ export default function AdminMatchesPage({
   // Meet time and kit (migration 20261164): hidden, and never sent, until the database has the columns
   const detailsReady = useMatchdayDetailsReady();
   const eventsReady = useEventFixturesReady();
+  const opponentClubReady = useOpponentClubReady();
   // Events a fixture can be part of: newest first, so this season's cup is at the top
   const linkableEvents = useMemo(
     () => events.filter(e => e.club_id === club.id).sort((a, b) => b.start_time.localeCompare(a.start_time)),
@@ -606,6 +664,11 @@ export default function AdminMatchesPage({
     const halfMinutes = form.half_custom ? (halfTyped.empty ? null : halfTyped.minutes) : teamHalfOf(teamId);
 
     const cupStage = form.event_id && isKoStage(form.tournament_stage) ? form.tournament_stage : null;
+    // The opponent's club on itsfootball.club (never for a game between our own sides)
+    const linkedClub = opponentClubReady && form.match_type !== 'internal' ? oppClub : null;
+    const linkedTeam = linkedClub ? oppTeamId : null;
+    const invitedByClub = !!(fromInvitation && inquiries.find(i => i.id === fromInvitation.id)?.visitor_club_id);
+    const offerNow = !!linkedClub && offerLinked && !oppOffer && !invitedByClub;
     if (editingMatchId) {
       // Update existing fixture - PRESERVE status & scores
       const opened = editOpenedWithRef.current || { status: resolvedStatus, home_score: homeScore, away_score: awayScore };
@@ -637,6 +700,8 @@ export default function AdminMatchesPage({
         ...(detailsReady && form.meet_time !== (editingMatch?.meet_time || '') ? { meet_time: form.meet_time } : {}),
         ...(detailsReady && cleanKit !== (editingMatch?.kit || '') ? { kit: cleanKit } : {}),
         ...(eventsReady && (form.event_id || null) !== (editingMatch?.event_id || null) ? { event_id: form.event_id || null } : {}),
+        ...(opponentClubReady && (linkedClub?.id ?? null) !== (editingMatch?.opponent_club_id ?? null) ? { opponent_club_id: linkedClub?.id ?? null } : {}),
+        ...(opponentClubReady && linkedTeam !== (editingMatch?.opponent_team_id ?? null) ? { opponent_team_id: linkedTeam } : {}),
         // A cup game's round; never touches a hosted tournament's games
         ...(eventsReady && !editingMatch?.tournament_id && cupStage !== (editingMatch?.tournament_stage || null) ? { tournament_stage: cupStage } : {}),
         // Only what the admin actually changed: the live match centre may have moved the score or
@@ -647,6 +712,7 @@ export default function AdminMatchesPage({
         ...(resolvedStatus === 'completed' && opened.status !== 'completed' ? { period: 'full_time' } : {}),
       });
       showToast(`Updated fixture: ${cleanTitle || cleanOpponent}.${form.alerts_muted ? ' Followers weren’t notified.' : ''}`);
+      if (offerNow && linkedClub) offerToLinkedClub(editingMatchId, linkedClub.name);
       // They were sent this fixture: tell them about a new date, time or ground, or that it's off
       const linked = invitationOf(editingMatchId);
       if (linked && emailVisitor && wasEmailed(linked, editingMatchId) && visitorChange) {
@@ -692,7 +758,9 @@ export default function AdminMatchesPage({
         ...(detailsReady && cleanKit ? { kit: cleanKit } : {}),
         ...(eventsReady && form.event_id ? { event_id: form.event_id } : {}),
         ...(eventsReady && cupStage ? { tournament_stage: cupStage } : {}),
+        ...(linkedClub ? { opponent_club_id: linkedClub.id, opponent_team_id: linkedTeam } : {}),
       });
+      if (offerNow && linkedClub) offerToLinkedClub(created.id, linkedClub.name);
       if (fromInvitation) {
         // A return fixture leaves the invitation linked to the first game
         const item = inquiries.find(i => i.id === fromInvitation.id);
@@ -1591,6 +1659,24 @@ export default function AdminMatchesPage({
                 </div>
               )}
 
+              {/* The opponent's club on itsfootball.club (migration 20261204) */}
+              {opponentClubReady && form.match_type !== 'internal' && (
+                <OpponentClubPicker
+                  hostClubId={club.id}
+                  editing={!!editingMatchId}
+                  typedName={form.opponent_name}
+                  linked={oppClub}
+                  teamId={oppTeamId}
+                  status={oppOffer === 'on' ? 'On their site too. Date, ground and score stay the same on both.'
+                    : oppOffer === 'open' ? 'Waiting for their admins to add it to their site.'
+                    : oppOffer === 'declined' ? 'They chose not to add it to their site.'
+                    : editingMatchId ? 'Linked to their club page.' : ''}
+                  onPick={c => pickOpponentClub(c)}
+                  onTeam={id => oppClub && (editingMatchId ? setOppTeamId(id || null) : pickOpponentClub(oppClub, id || null))}
+                  onUnlink={clearOpponentLink}
+                />
+              )}
+
               {/* Opponent Details & Home/Away */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
                 <div className="form-group">
@@ -2080,6 +2166,16 @@ export default function AdminMatchesPage({
                     {fromInvitation && !editingMatchId
                       ? <>Email {fromInvitation.senderName} the confirmation<small>Match page, add to calendar, directions and the ground guide.</small></>
                       : <>Email {linkedForEdit?.sender_name} about the change<small>{form.status === 'cancelled' ? 'That the game is called off.' : form.status === 'postponed' ? 'That the game is postponed.' : 'The new date, time or ground, with the match page link.'}</small></>}
+                  </span>
+                </label>
+              )}
+
+              {opponentClubReady && oppClub && !oppOffer && form.match_type !== 'internal' && !(fromInvitation && inquiries.find(i => i.id === fromInvitation.id)?.visitor_club_id) && (
+                <label className="fx-email">
+                  <input type="checkbox" checked={offerLinked} onChange={e => setOfferLinked(e.target.checked)} />
+                  <span>
+                    Put this game on {oppClub.name}&apos;s site too
+                    <small>Their admins get it under &ldquo;Fixtures to add&rdquo; and add it in one tap. Date, ground and score then stay the same on both sites. Line-ups and scorers stay each club&apos;s own.</small>
                   </span>
                 </label>
               )}
