@@ -34,8 +34,7 @@ import {
   Wifi,
   Star,
   ArrowUp,
-  ArrowDown,
-  ArrowUpRight
+  ArrowDown
 } from 'lucide-react';
 import LiveMinute from '@/components/LiveMinute';
 import { compareEventMinute, eventMinuteLabel, halfMinutes, lengthLabel, validHalfMinutes } from '@/lib/match-length';
@@ -546,7 +545,7 @@ export default function MatchCenterPage({
             ? <><span className="team-name-full">{name}</span><span className="team-name-short">{side === 'home' ? homeShort : awayShort}</span></>
             : name}
         </span>
-        {clubPage && <span className="stb-club-link" aria-hidden="true">Club page <ArrowUpRight size={12} /></span>}
+        {clubPage && <span className="stb-club-link" aria-hidden="true">Club page</span>}
     </>);
     return clubPage
       ? <a href={clubPage} title={`${name}: club page`} {...teamProps}>{inner}</a>
