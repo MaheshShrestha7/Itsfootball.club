@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { computeGraphicLayout } from './composer';
 import { defaultGraphicConfig, mergeGraphicConfig } from './config';
-import { layoutTieredSponsors, resolveMainAndFooterSponsors } from './sponsors';
-import { GRAPHIC_SIZES, type GraphicFormat, type GraphicSponsor } from './types';
+import { inkBounds, layoutTieredSponsors, resolveMainAndFooterSponsors } from './sponsors';
+import { GRAPHIC_SIZES, SPONSOR_TIER_ORDER, type GraphicFormat, type GraphicSponsor } from './types';
 
 const SAMPLE_SPONSORS: GraphicSponsor[] = [
   { id: 'p1', name: 'Apex Motors', tier: 'platinum', placement: 'main' },
@@ -17,7 +17,7 @@ const SAMPLE_SPONSORS: GraphicSponsor[] = [
 ];
 
 // 1. Tiered sponsor sizing strictly decreases Platinum > Gold > Silver > Bronze > Partner for BOTH tiles and text,
-//    AND flow-packs efficiently (9 mixed-tier sponsors fit in <= 3 compact rows instead of 5 sparse rows)
+//    highest tier first, and the block fits its height
 {
   const cfg = defaultGraphicConfig();
   const plan = layoutTieredSponsors(SAMPLE_SPONSORS, {
@@ -26,7 +26,9 @@ const SAMPLE_SPONSORS: GraphicSponsor[] = [
     scale: 1,
     config: cfg.footer,
   });
-  assert.ok(plan.rows.length <= 3, `Expected flow-packed <= 3 rows, got ${plan.rows.length}`);
+  assert.ok(plan.totalH <= 500, `Sponsors fit their height (${plan.totalH})`);
+  const order = plan.rows.flatMap(r => r.items.map(i => SPONSOR_TIER_ORDER.indexOf(i.tier)));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'Highest tier first');
   const allItems = plan.rows.flatMap(r => r.items);
   const byTier = new Map(allItems.map(it => [it.tier, it]));
   assert.ok(byTier.get('platinum')!.tileH > byTier.get('gold')!.tileH, 'Platinum tile > Gold tile');
@@ -38,6 +40,30 @@ const SAMPLE_SPONSORS: GraphicSponsor[] = [
   assert.ok(byTier.get('gold')!.fontSize > byTier.get('silver')!.fontSize, 'Gold font > Silver font');
   assert.ok(byTier.get('silver')!.fontSize > byTier.get('bronze')!.fontSize, 'Silver font > Bronze font');
   assert.ok(byTier.get('bronze')!.fontSize > byTier.get('partner')!.fontSize, 'Bronze font > Partner font');
+}
+
+// 1b. 11 and 16 equal-tier sponsors fill rows evenly: no lone last tile, and tiles fit the width
+for (const n of [11, 13, 15, 16]) {
+  for (const [w, h] of [[968, 460], [968, 1000], [968, 300]]) {
+    const many: GraphicSponsor[] = Array.from({ length: n }, (_, i) => ({ id: `g${i}`, name: `Gold ${i}`, tier: 'gold', placement: 'footer' }));
+    const plan = layoutTieredSponsors(many, { availWidth: w, maxHeight: h, scale: 1, config: defaultGraphicConfig().footer });
+    const counts = plan.rows.map(r => r.items.length);
+    assert.equal(counts.reduce((a, b) => a + b, 0), n, `${n}@${h}: every sponsor placed`);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${n}@${h}: rows even (${counts.join('-')})`);
+    assert.ok(plan.totalH <= h, `${n}@${h}: fits (${plan.totalH})`);
+    const t = plan.rows[0].items[0];
+    assert.ok(t.tileW <= w && t.tileH > 0, `${n}@${h}: tile fits (${t.tileW}x${t.tileH})`);
+  }
+}
+
+// 1c. Stray specks next to a logo don't stop the white-space trim
+{
+  const ink = new Array(100).fill(0);
+  for (let i = 20; i < 60; i++) ink[i] = 30; // logo
+  ink[95] = 2; // speck
+  assert.deepEqual(inkBounds(ink), [20, 59]);
+  ink[62] = 3; // a nearby mark is part of the logo
+  assert.deepEqual(inkBounds(ink), [20, 62]);
 }
 
 // 2. Uniform curve gives equal heights across tiers

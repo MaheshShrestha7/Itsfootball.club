@@ -3,7 +3,7 @@ import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { inOrder as orderTournamentSponsors, sponsorSize as tournamentSponsorSize, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import type { Sponsor, SponsorSizeScale } from '@/lib/supabase/types';
 import type { FooterSectionConfig, GraphicSectionConfig, SponsorDensityOption, TierCurveOption } from './config';
-import { drawImageCrisp, drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking, wrapCanvasText } from './theme';
+import { drawLogoInBox, drawRoundRect, ellipsizeCanvasText, fitCanvasText, setTracking, wrapCanvasText } from './theme';
 import {
   SPONSOR_TIER_ORDER,
   type GraphicFonts,
@@ -297,107 +297,101 @@ export function layoutTieredSponsors(
     };
   });
 
-  // Flow-pack into rows so horizontal space is utilized efficiently with no awkward single-item voids
-  const rawRows: SponsorLayoutRow[] = [];
-  let current: SponsorLayoutItem[] = [];
-  let currentW = 0;
+  // Each tier gets its own rows. A tier starts at its public-page slot count (Platinum 2, Gold 3, Silver 4,
+  // Bronze 5, Partner 6 a row) and all tiers widen together until the block fits; we keep whichever option
+  // gives the logos the most room. Rows are filled evenly (4-4-3, never 4-4-2-1), so there's no lone tile.
+  // 'Strong' spreads the lower tiers thinner; 'Equal' puts everyone in one even grid
+  const BASE_COLS: Record<SponsorTierLevel, number> =
+    config.tierCurve === 'tiered-strong'
+      ? { presenting: 2, platinum: 2, gold: 3, silver: 5, bronze: 6, partner: 7 }
+      : { presenting: 2, platinum: 2, gold: 3, silver: 4, bronze: 5, partner: 6 };
+  const groups =
+    config.tierCurve === 'uniform'
+      ? [measuredItems]
+      : SPONSOR_TIER_ORDER.map(t => measuredItems.filter(i => i.tier === t)).filter(g => g.length > 0);
+  const availBodyH = Math.max(24 * scale, maxHeight - headingH);
+  const tileAspect = 1.7 / density; // tiles stop getting taller at this width:height
+  const logoRatio = 2.2; // typical wide logo; only used to compare options
+  const logoShare = showNameCaption ? 0.72 : 0.84;
+  const slotW = (cols: number) => Math.floor((availWidth - gapX * (cols - 1)) / cols);
 
-  for (const item of measuredItems) {
-    const needed = current.length ? gapX + item.tileW : item.tileW;
-    if (current.length > 0 && currentW + needed > availWidth) {
-      rawRows.push({
-        rowH: Math.max(...current.map(i => i.tileH)),
-        items: current,
-      });
-      current = [item];
-      currentW = item.tileW;
-    } else {
-      current.push(item);
-      currentW += needed;
-    }
-  }
-  if (current.length) {
-    rawRows.push({
-      rowH: Math.max(...current.map(i => i.tileH)),
-      items: current,
+  type Tile = { it: SponsorLayoutItem; w: number; h: number };
+  type Option = { score: number; shrink: number; gapY: number; rows: Tile[][] };
+  const consider = (rowsOf: Tile[][]) => {
+    const rowsH = rowsOf.reduce((n, r) => n + Math.max(...r.map(t => t.h)), 0);
+    const optGapY = Math.max(Math.round(4 * scale), Math.min(gapY, Math.floor((availBodyH * 0.08) / Math.max(1, rowsOf.length - 1))));
+    const shrink = Math.min(1, (availBodyH - optGapY * (rowsOf.length - 1)) / rowsH);
+    const score = rowsOf.flat().reduce((sum, t) => {
+      const lw = Math.min(t.w * 0.9, t.h * shrink * logoShare * logoRatio);
+      return sum + lw * (lw / logoRatio);
+    }, 0);
+    if (!best || score > best.score * 1.02) best = { score, shrink, gapY: optGapY, rows: rowsOf };
+  };
+  let best = null as Option | null;
+  for (let bump = 0; bump <= 6; bump++) {
+    let prevW = Infinity;
+    const gs = groups.map(items => {
+      const base = config.tierCurve === 'uniform' ? 3 : BASE_COLS[items[0].tier];
+      const cols = Math.min(items.length, base + bump);
+      const rows = Math.ceil(items.length / cols);
+      const w = Math.min(prevW, slotW(Math.max(Math.ceil(items.length / rows), base + bump)));
+      prevW = w;
+      return { rows, tiles: items.map(it => ({ it, w, h: w / tileAspect })) };
     });
-  }
 
-  // Avoid an orphan 1-item last row when we have 2+ rows and >= 4 items: rebalance for symmetrical centering
-  if (rawRows.length >= 2) {
-    const prev = rawRows[rawRows.length - 2];
-    const last = rawRows[rawRows.length - 1];
-    if (last.items.length === 1 && prev.items.length >= 3) {
-      const moved = prev.items[prev.items.length - 1];
-      const newLastW = moved.tileW + gapX + last.items[0].tileW;
-      if (newLastW <= availWidth) {
-        prev.items.pop();
-        last.items.unshift(moved);
-        prev.rowH = Math.max(...prev.items.map(i => i.tileH));
-        last.rowH = Math.max(...last.items.map(i => i.tileH));
+    // a) each tier on its own rows, filled evenly (4-4-3, never 4-4-2-1)
+    const grouped: Tile[][] = [];
+    for (const g of gs) {
+      const per = Math.floor(g.tiles.length / g.rows);
+      const extra = g.tiles.length % g.rows;
+      let at = 0;
+      for (let r = 0; r < g.rows; r++) {
+        const n = per + (r < extra ? 1 : 0);
+        grouped.push(g.tiles.slice(at, at + n));
+        at += n;
       }
     }
+    consider(grouped);
+
+    // b) tiers share rows (helps when several tiers each have only a sponsor or two)
+    if (gs.length > 1) {
+      const flow: Tile[][] = [];
+      let usedW = 0;
+      for (const t of gs.flatMap(g => g.tiles)) {
+        const last = flow[flow.length - 1];
+        if (last && usedW + gapX + t.w <= availWidth) {
+          last.push(t);
+          usedW += gapX + t.w;
+        } else {
+          flow.push([t]);
+          usedW = t.w;
+        }
+      }
+      const lastRow = flow[flow.length - 1];
+      const prevRow = flow[flow.length - 2];
+      if (prevRow && lastRow.length === 1 && prevRow.length >= 3) lastRow.unshift(prevRow.pop()!);
+      consider(flow);
+    }
   }
 
-  // Gently expand items on a row if there's modest slack (up to +14%) while strictly preserving tier ratios
-  const balancedRows: SponsorLayoutRow[] = rawRows.map(row => {
-    const usedW = row.items.reduce((s, i) => s + i.tileW, 0) + Math.max(0, row.items.length - 1) * gapX;
-    const slackRatio = usedW > 0 ? Math.min(1.14, availWidth / usedW) : 1;
-    if (slackRatio <= 1.02 || row.items.length === 1) return row;
-    return {
-      rowH: row.rowH,
-      items: row.items.map(it => ({ ...it, tileW: Math.round(it.tileW * slackRatio) })),
-    };
-  });
-
-  // Scale rows smoothly to respect the allocated maxHeight budget (compress cleanly even for 12 sponsors at 10%,
-  // or expand gently up to 1.55x when user allocates >24% cover area while keeping clean tile proportions).
-  const rawBodyH =
-    balancedRows.reduce((sum, r) => sum + r.rowH, 0) + Math.max(0, balancedRows.length - 1) * gapY;
-  const availBodyH = Math.max(24 * scale, maxHeight - headingH);
-  const compression =
-    rawBodyH > availBodyH
-      ? Math.max(0.18, availBodyH / rawBodyH)
-      : coverPct > 24 && rawBodyH > 0
-        ? Math.min(1.55, availBodyH / rawBodyH)
-        : 1;
-
-  const finalGapY = Math.max(
-    Math.round(4 * scale),
-    Math.min(Math.round(gapY * Math.min(1.25, compression)), Math.floor(availBodyH * 0.08)),
-  );
-  const perRowCap = Math.max(
-    18 * scale,
-    Math.floor((availBodyH - Math.max(0, balancedRows.length - 1) * finalGapY) / Math.max(1, balancedRows.length)),
-  );
-  const minTileH = Math.min(Math.round(28 * scale), Math.floor(perRowCap));
-
-  const rows: SponsorLayoutRow[] = balancedRows.map(r => {
-    const items = r.items.map(it => {
-      const maxProportionalH = Math.round(it.tileW * 0.92);
-      const rawScaledH = Math.floor(it.tileH * compression);
-      const nextTileH = Math.min(
-        compression > 1 ? maxProportionalH : Math.floor(perRowCap),
-        Math.max(minTileH, rawScaledH),
-      );
-      const ratio = it.tileH > 0 ? nextTileH / it.tileH : compression;
+  const rows: SponsorLayoutRow[] = best!.rows.map(r => {
+    const items = r.map(({ it, w, h: rawH }) => {
+      const h = Math.max(Math.round(18 * scale), Math.floor(rawH * best!.shrink));
+      const ratio = it.tileH > 0 ? h / it.tileH : 1;
       return {
         ...it,
-        tileH: nextTileH,
+        tileW: w,
+        tileH: h,
         logoH: Math.max(Math.round(14 * scale), Math.round(it.logoH * ratio)),
         fontSize: Math.max(Math.round(7.5 * scale), Math.round(it.fontSize * Math.min(1.25, ratio))),
       };
     });
-    return {
-      rowH: Math.max(...items.map(i => i.tileH)),
-      items,
-    };
+    return { rowH: Math.max(...items.map(i => i.tileH)), items };
   });
 
-  const totalH =
-    headingH +
-    rows.reduce((sum, r) => sum + r.rowH, 0) +
-    Math.max(0, rows.length - 1) * finalGapY;
+  const finalGapY = best!.gapY;
+  const compression = best!.shrink;
+  const totalH = headingH + rows.reduce((sum, r) => sum + r.rowH, 0) + Math.max(0, rows.length - 1) * finalGapY;
 
   return { rows, headingH, gapX, gapY: finalGapY, totalH, compression };
 }
@@ -412,6 +406,29 @@ function loadCorsImage(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = /^(data|blob):/i.test(src) || src.startsWith('/') ? src : corsCopy(src);
   });
+}
+
+/**
+ * First and last index holding the logo, skipping stray specks: small blobs (under 1.5% of the ink)
+ * cut off from the rest by a clear gap (over 4% of the size), like a dust mark in a scanned logo.
+ */
+export function inkBounds(ink: number[]): [number, number] {
+  const n = ink.length;
+  const total = ink.reduce((a, b) => a + b, 0);
+  if (!total) return [n, -1];
+  const minGap = Math.max(3, Math.round(n * 0.04));
+  const runs: { from: number; to: number; sum: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    if (!ink[i]) continue;
+    const last = runs[runs.length - 1];
+    if (last && i - last.to <= minGap) {
+      last.to = i;
+      last.sum += ink[i];
+    } else runs.push({ from: i, to: i, sum: ink[i] });
+  }
+  const kept = runs.filter(r => r.sum >= total * 0.015);
+  const use = kept.length ? kept : runs;
+  return [use[0].from, use[use.length - 1].to];
 }
 
 /**
@@ -435,18 +452,20 @@ function trimLogoMargins(img: HTMLImageElement): HTMLImageElement | HTMLCanvasEl
     if (!x) return img;
     x.drawImage(img, 0, 0, w, h);
     const d = x.getImageData(0, 0, w, h).data;
-    let left = w, top = h, right = -1, bottom = -1;
+    // Near-white (JPEG noise, off-white paper) counts as background
+    const colInk = new Array<number>(w).fill(0);
+    const rowInk = new Array<number>(h).fill(0);
     for (let y = 0; y < h; y++) {
       for (let i = 0; i < w; i++) {
         const p = (y * w + i) * 4;
-        if (d[p + 3] < 16 || (d[p] > 240 && d[p + 1] > 240 && d[p + 2] > 240)) continue;
-        if (i < left) left = i;
-        if (i > right) right = i;
-        if (y < top) top = y;
-        if (y > bottom) bottom = y;
+        if (d[p + 3] < 16 || (d[p] > 232 && d[p + 1] > 232 && d[p + 2] > 232)) continue;
+        colInk[i]++;
+        rowInk[y]++;
       }
     }
-    if (right < 0) return img;
+    const [left, right] = inkBounds(colInk);
+    const [top, bottom] = inkBounds(rowInk);
+    if (right < 0 || bottom < 0) return img;
 
     // Map detected scan bounds back to full-resolution source pixel coordinates
     const srcLeftRaw = Math.floor(left / k);
@@ -893,17 +912,19 @@ function drawSingleSponsorCard(
         ctx.fill();
       }
 
-      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
-      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
-      const innerPad = Math.max(2, Math.round(stageH * 0.04));
-      const s = Math.min((stageW - innerPad * 2) / iw, (stageH - innerPad * 2) / ih);
-      const dw = iw * s;
-      const dh = ih * s;
+      const innerPad = config.logoFit === 'fill' ? 0 : Math.max(2, Math.round(stageH * 0.04));
       if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
         ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
         ctx.shadowBlur = Math.round(12 * scale);
       }
-      drawImageCrisp(ctx, drawImg, stageX + (stageW - dw) / 2, stageY + (stageH - dh) / 2, dw, dh);
+      drawLogoInBox(
+        ctx,
+        drawImg,
+        { x: stageX + innerPad, y: stageY + innerPad, w: stageW - innerPad * 2, h: stageH - innerPad * 2 },
+        config.logoFit,
+        config.logoZoom,
+        { x: stageX, y: stageY, w: stageW, h: stageH, r: stageR },
+      );
       ctx.restore();
 
       // Compact sponsor name caption centered underneath the logo (wraps up to 2 lines if long to prevent truncation)
@@ -1009,16 +1030,19 @@ function drawSingleSponsorCard(
         ctx.fillStyle = halo;
         ctx.fillRect(x, contentTop, w, bodyH);
       }
-      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
-      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
-      const s = Math.min((w - pad * 2) / iw, bodyH / ih);
-      const dw = iw * s;
-      const dh = ih * s;
       if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
         ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
         ctx.shadowBlur = Math.round(12 * scale);
       }
-      drawImageCrisp(ctx, drawImg, x + (w - dw) / 2, contentTop + (bodyH - dh) / 2, dw, dh);
+      const fillTile = config.logoFit === 'fill';
+      drawLogoInBox(
+        ctx,
+        drawImg,
+        fillTile ? { x, y: contentTop, w, h: y + h - railH - contentTop } : { x: x + pad, y: contentTop, w: w - pad * 2, h: bodyH },
+        config.logoFit,
+        config.logoZoom,
+        { x, y: contentTop, w, h: y + h - railH - contentTop, r: fillTile ? 0 : radius },
+      );
       ctx.restore();
     } else if (name) {
       const wrapped = wrapCanvasText(ctx, name.toUpperCase(), w - pad * 2, fontWeight, Math.round(fontSize * 1.08), Math.max(8, Math.round(9 * scale)), fonts.heading, 3);
@@ -1061,17 +1085,13 @@ function drawSingleSponsorCard(
         ? Math.min(Math.round(remH * 0.28), Math.max(Math.round(10 * scale), Math.round(remH * 0.14), naturalCaptionH))
         : 0;
       const imgBoxH = Math.max(16 * scale, showCaption ? Math.min(logoH, remH - textAreaH) : remH);
-      const iw = 'naturalWidth' in drawImg ? drawImg.naturalWidth : drawImg.width;
-      const ih = 'naturalHeight' in drawImg ? drawImg.naturalHeight : drawImg.height;
-      const s = Math.min((w - pad) / iw, imgBoxH / ih);
-      const dw = iw * s;
-      const dh = ih * s;
       ctx.save();
       if (blendOn && !isLight && (blendStyle === 'soft-glass' || blendStyle === 'seamless')) {
         ctx.shadowColor = 'rgba(255, 255, 255, 0.40)';
         ctx.shadowBlur = Math.round(12 * scale);
       }
-      drawImageCrisp(ctx, drawImg, x + (w - dw) / 2, contentTop + (remH - textAreaH - dh) / 2, dw, dh);
+      const boxY = contentTop + (remH - textAreaH - imgBoxH) / 2;
+      drawLogoInBox(ctx, drawImg, { x: x + pad / 2, y: boxY, w: w - pad, h: imgBoxH }, config.logoFit, config.logoZoom);
       ctx.restore();
 
       if (showCaption && wrappedCaption) {

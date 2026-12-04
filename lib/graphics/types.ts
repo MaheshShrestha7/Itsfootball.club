@@ -34,6 +34,8 @@ export interface GraphicSponsor {
   placement?: 'main' | 'footer';
   /** Optional raw label (e.g. "Title Partner", "Media Partner") */
   label?: string;
+  /** Width / height of the trimmed logo, when known before layout (lets the presenting box fit the logo) */
+  logoAspect?: number;
 }
 
 export interface LoadedGraphicSponsor extends GraphicSponsor {

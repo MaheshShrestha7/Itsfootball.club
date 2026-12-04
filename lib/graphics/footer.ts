@@ -37,6 +37,8 @@ export function measureFooter(
   pad: number,
   scale: number,
   maxTotalH?: number,
+  /** Room the content doesn't need: sponsors may grow into it past the cover % */
+  growH = 0,
 ): FooterMetrics {
   if (!config.enabled) {
     return {
@@ -66,7 +68,7 @@ export function measureFooter(
   // Sponsors use 100% of full width, with configurable vertical cover % (10%–55%, default 24%),
   // strictly capped so footer totalH never exceeds maxTotalH negotiated by computeGraphicLayout.
   const coverPct = Math.max(10, Math.min(55, config.sponsorsCoverPct ?? 24));
-  const requestedSponsorH = Math.max(40 * scale, Math.round(H * (coverPct / 100)) - estTopPad - estStripGap);
+  const requestedSponsorH = Math.max(40 * scale, Math.round(H * (coverPct / 100)) - estTopPad - estStripGap) + growH;
   const maxSponsorH =
     maxTotalH !== undefined
       ? Math.max(0, Math.min(requestedSponsorH, Math.floor(maxTotalH - chromeH)))

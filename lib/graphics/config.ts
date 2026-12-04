@@ -13,6 +13,8 @@ export type ContentAlignOption = 'top' | 'center' | 'stretch';
 export type FooterSponsorStyle = 'logo-tile' | 'logo-and-name' | 'minimal';
 export type SponsorLogoBlendStyle = 'soft-glass' | 'seamless' | 'monochrome';
 export type TierCurveOption = 'tiered-auto' | 'tiered-strong' | 'uniform';
+/** How a sponsor logo sits in its box: whole logo visible, or filling the box (edges may be cropped) */
+export type LogoFitOption = 'fit' | 'fill';
 export type SponsorDensityOption = 'compact' | 'standard' | 'prominent';
 export type QrPositionOption = 'right' | 'left';
 export type BrandStyleOption = 'wordmark' | 'icon-and-link' | 'compact';
@@ -38,6 +40,9 @@ export interface HeaderSectionConfig {
   mainSponsorScale: LogoSizeOption;
   /** Target % of total graphic area covered by main (presenting) sponsor logo (2–10%, default 5%) */
   mainSponsorCoverPct: number;
+  mainLogoFit: LogoFitOption;
+  /** 1 = normal, up to 1.6 zooms the logo inside its box */
+  mainLogoZoom: number;
   surface: HeaderSurfaceOption;
   showDivider: boolean;
 }
@@ -67,6 +72,9 @@ export interface FooterSectionConfig {
   sponsorDensity: SponsorDensityOption;
   /** Target % of graphic height allocated to Bottom Sponsors section (10–55%, default 24%) */
   sponsorsCoverPct: number;
+  logoFit: LogoFitOption;
+  /** 1 = normal, up to 1.6 zooms each logo inside its tile */
+  logoZoom: number;
   visibleTiers: Record<SponsorTierLevel, boolean>;
   excludedSponsorIds: string[];
   showTierLabels: boolean;
@@ -163,6 +171,8 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       mainSponsorStyle: 'presents',
       mainSponsorScale: 'md',
       mainSponsorCoverPct: 5,
+      mainLogoFit: 'fit',
+      mainLogoZoom: 1,
       surface: 'transparent',
       showDivider: true,
     },
@@ -184,6 +194,8 @@ export function defaultGraphicConfig(overrides?: DeepPartial<GraphicSectionConfi
       tierCurve: 'tiered-auto',
       sponsorDensity: 'standard',
       sponsorsCoverPct: 24,
+      logoFit: 'fit',
+      logoZoom: 1,
       visibleTiers: { ...DEFAULT_VISIBLE_TIERS },
       excludedSponsorIds: [],
       showTierLabels: true,

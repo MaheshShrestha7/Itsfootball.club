@@ -7,6 +7,7 @@ import type {
   FooterSponsorStyle,
   FooterSurfaceOption,
   GraphicSponsor,
+  LogoFitOption,
   LogoSizeOption,
   QrPositionOption,
   SponsorDensityOption,
@@ -64,6 +65,56 @@ function Segmented<T extends string>({
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** Fit / Fill + zoom for logos in their boxes (Fit is the default: the whole logo shows) */
+export function LogoFitControls({
+  fit,
+  zoom,
+  onFit,
+  onZoom,
+  label = 'Logo in box',
+}: {
+  fit: LogoFitOption;
+  zoom: number;
+  onFit: (v: LogoFitOption) => void;
+  onZoom: (v: number) => void;
+  label?: string;
+}) {
+  const pct = Math.round((zoom || 1) * 100);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem', alignItems: 'start' }}>
+      <Segmented<LogoFitOption>
+        label={label}
+        value={fit}
+        options={[
+          { id: 'fit', label: 'Fit' },
+          { id: 'fill', label: 'Fill' },
+        ]}
+        onChange={onFit}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+            Zoom
+          </span>
+          <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
+            {pct}%
+          </span>
+        </div>
+        <input
+          type="range"
+          min={100}
+          max={160}
+          step={5}
+          value={pct}
+          onChange={e => onZoom(Number(e.target.value) / 100)}
+          aria-label={`${label} zoom`}
+          style={{ width: '100%', accentColor: 'var(--club-primary, var(--c-green, #10B981))', cursor: 'pointer' }}
+        />
       </div>
     </div>
   );
@@ -185,6 +236,13 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
                       onChange={sponsorDensity => patch({ sponsorDensity })}
                     />
                   </div>
+
+                  <LogoFitControls
+                    fit={value.logoFit ?? 'fit'}
+                    zoom={value.logoZoom ?? 1}
+                    onFit={logoFit => patch({ logoFit })}
+                    onZoom={logoZoom => patch({ logoZoom })}
+                  />
 
                   <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
                     <Toggle label="Sponsor name (with logo)" checked={value.showSponsorName} onChange={showSponsorName => patch({ showSponsorName })} />

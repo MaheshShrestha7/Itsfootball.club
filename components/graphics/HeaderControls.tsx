@@ -11,6 +11,7 @@ import type {
   MainSponsorMode,
   MainSponsorStyle,
 } from '@/lib/graphics';
+import { LogoFitControls } from './FooterControls';
 import { SponsorPicker } from './SponsorPicker';
 
 interface HeaderControlsProps {
@@ -239,6 +240,13 @@ export function HeaderControls({ value, onChange, sponsors = [] }: HeaderControl
                           { id: 'logo-only', label: 'Logo only' },
                         ]}
                         onChange={mainSponsorStyle => patch({ mainSponsorStyle })}
+                      />
+
+                      <LogoFitControls
+                        fit={value.mainLogoFit ?? 'fit'}
+                        zoom={value.mainLogoZoom ?? 1}
+                        onFit={mainLogoFit => patch({ mainLogoFit })}
+                        onZoom={mainLogoZoom => patch({ mainLogoZoom })}
                       />
                     </>
                   )}
