@@ -32,8 +32,10 @@ export function formatLines(t: Tournament, teams: number): string[] {
   else {
     const groups = t.group_count ?? 1;
     const adv = t.teams_advancing_per_group ?? 2;
-    const per = Math.round(teams / groups);
-    lines.push(groups > 1 ? `${teams} teams in ${groups} groups of ${per}.` : `${teams} teams in one group.`);
+    const per = Math.floor(teams / groups), big = teams % groups;
+    // 9 teams in 2 groups is one of 5 and one of 4, never "2 groups of 5"
+    const sizes = big ? `, ${big === 1 ? 'one' : big} of ${per + 1} and ${groups - big === 1 ? 'one' : groups - big} of ${per}` : ` of ${per}`;
+    lines.push(groups > 1 ? `${teams} teams in ${groups} groups${sizes}.` : `${teams} teams in one group.`);
     lines.push(`The top ${adv} ${groups > 1 ? 'in each group go' : 'go'} into ${koRound(groups * adv)}${t.has_third_place_match ? ', with a game for third place' : ''}.`);
   }
   const group = mins(t.half_minutes);

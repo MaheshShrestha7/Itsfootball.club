@@ -9,6 +9,7 @@ import { Award, BadgeDollarSign, Building2, ClipboardList, Flag, History, Info, 
 import LocalTime from '@/components/LocalTime';
 import EventCountdown from '@/components/EventCountdown';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
+import { TeamCrest } from '@/components/tournament/TournamentTeamsTab';
 import { ChampionBanner, OnNowStrip } from '@/components/tournament/HostedPublic';
 import { formatLines, STAGES, tournamentPhase } from '@/lib/tournament-overview';
 import { DEFAULT_CREST } from '@/lib/crest';
@@ -73,7 +74,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
               <div className="tp-ov-groups">
                 {groups.map(({ g, list }) => (
                   <div key={g}>
-                    <h4>Group {g}</h4>
+                    <h4>Group {g} <span>{list.length} teams</span></h4>
                     <CrestList teams={list} onTeam={onTeam} />
                   </div>
                 ))}
@@ -258,14 +259,18 @@ function Contact({ tournament: t, host }: { tournament: Tournament; host: Host }
   );
 }
 
+// A–Z, ignoring a leading "The" so The Real Myagdi sits with the Rs
+const sortName = (n: string) => n.replace(/^the\s+/i, '');
+const byName = (a: TournamentParticipant, b: TournamentParticipant) => sortName(a.name).localeCompare(sortName(b.name));
+
 function CrestList({ teams, onTeam }: { teams: TournamentParticipant[]; onTeam: (id: string) => void }) {
   return (
     <ul className="tp-ov-crests">
-      {teams.map(t => (
+      {[...teams].sort(byName).map(t => (
         <li key={t.id}>
           <button type="button" onClick={() => onTeam(t.id)}>
-            <img src={t.logo_url || DEFAULT_CREST} alt="" width={36} height={36} loading="lazy" />
-            <span>{t.name}</span>
+            <span className="tp-ov-plate"><TeamCrest team={t} size={34} /></span>
+            <span className="tp-ov-name">{t.name}{t.team_type === 'internal' && <small>Host club</small>}</span>
           </button>
         </li>
       ))}
