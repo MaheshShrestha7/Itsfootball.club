@@ -65,6 +65,8 @@ export interface GroundFixture {
   competition: string | null;
   /** The pitch, when the fixture was linked to the ground with one */
   pitch?: string | null;
+  /** The ground's name, on lists that cover more than one ground (a council's page) */
+  ground?: string;
 }
 
 /** 'Craik Park' -> 'craik-park'; accents dropped, '&' read as 'and' */

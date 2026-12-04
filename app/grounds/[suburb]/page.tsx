@@ -9,6 +9,7 @@ import Footer from '@/components/Footer';
 import JsonLd from '@/components/JsonLd';
 import GroundList from '@/components/grounds/GroundList';
 import { OSM_COPYRIGHT_URL } from '@/lib/ground-import';
+import { councilPath, councilPlace } from '@/lib/councils';
 import { h2Style, bodyStyle } from '@/components/ToolLandingPage';
 import { fitDescription, fitTitle, pageMetadata, SITE_URL } from '@/lib/seo';
 import {
@@ -98,6 +99,7 @@ export default async function SuburbGroundsPage({ params }: Params) {
               <div>
                 <h2 style={{ fontSize: '1.05rem', fontWeight: 900, margin: 0 }}>Is it open today? {c.name}</h2>
                 <p style={{ ...bodyStyle, margin: '0.2rem 0 0', fontSize: '0.9rem' }}>{c.note}</p>
+                <Link href={councilPath(c)} style={{ color: 'var(--club-ink)', fontWeight: 600, fontSize: '0.88rem' }}>{councilPlace(c)} closure times and grounds</Link>
               </div>
             </div>
             <a className="btn btn-primary" href={c.url} target="_blank" rel="noopener" style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center' }}>

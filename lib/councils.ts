@@ -32,6 +32,8 @@ export interface Council {
   note: string;
   /** A phone line the council gives for ground closures, when it gives one */
   phone?: { label: string; number: string };
+  /** Only what the council's page says (the note above): Friday's call stands all weekend, by what time, and when it looks again */
+  week?: { decides?: string; review?: string };
 }
 
 export const COUNCILS: Council[] = [
@@ -40,11 +42,13 @@ export const COUNCILS: Council[] = [
     url: 'https://www.blacktown.nsw.gov.au/Sport-recreation/Sports-field-closures',
     note: 'The council posts one open or closed status for all its fields, updated on weekdays, so a field closed on Friday stays closed over the weekend.',
     phone: { label: 'Greenspace Services', number: '(02) 5300 6000' },
+    week: {},
   },
   {
     key: 'camden', lgaCode: '11450', name: 'Camden Council', state: 'NSW', kind: 'status',
     url: 'https://www.camden.nsw.gov.au/parks-and-recreation/sports-field-status',
     note: 'The council lists every sports field as open, closed or managed by club, updated by 2pm, and Friday’s status applies all weekend.',
+    week: { decides: '2pm' },
   },
   {
     key: 'campbelltown', lgaCode: '11500', name: 'Campbelltown City Council', state: 'NSW', kind: 'status',
@@ -76,6 +80,7 @@ export const COUNCILS: Council[] = [
     key: 'liverpool', lgaCode: '14900', name: 'Liverpool City Council', state: 'NSW', kind: 'status',
     url: 'https://www.liverpool.nsw.gov.au/venues/Sports-and-Leisure/wet-weather',
     note: 'The council posts one status for all its grounds, with weekend decisions by 3:30pm Friday, reviewed Monday at 9:30am.',
+    week: { decides: '3:30pm', review: '9:30am' },
   },
   {
     key: 'parramatta', lgaCode: '16260', name: 'City of Parramatta', state: 'NSW', kind: 'status',
@@ -100,5 +105,11 @@ export const councilByLgaCode = (code: string | null | undefined): Council | und
 
 export const councilByKey = (key: string | null | undefined): Council | undefined =>
   key ? COUNCILS.find(c => c.key === key) : undefined;
+
+/** Each council's own page: /ground-closures/{key} */
+export const councilPath = (c: Pick<Council, 'key'>) => `/ground-closures/${c.key}`;
+
+/** 'canterbury-bankstown' -> 'Canterbury Bankstown': the place name people search with */
+export const councilPlace = (c: Pick<Council, 'key'>) => c.key.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 export const stateName = (code: string) => STATES.find(s => s.code === code)?.name || code;

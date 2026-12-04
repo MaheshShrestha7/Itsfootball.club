@@ -5473,3 +5473,82 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 @media (max-width: 640px) { .club-hero-flyer { height: 220px; } }
 .club-hero-countdown > p { margin: 0.75rem 0 0; font-size: 0.95rem; color: var(--text-secondary); }
 
+
+/* Council wet weather page: /ground-closures/{council} (Hallmark mockup mockups/council-closures-hallmark) */
+.council-page { padding: 1.25rem 16px 0; flex: 1; max-width: 1120px; }
+.council-page h1, .council-page h2, .council-page h3 { overflow-wrap: break-word; min-width: 0; text-wrap: balance; margin: 0; }
+.council-crumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; color: var(--text-muted); margin: 0.5rem 0 1.75rem; }
+.council-crumbs a, .council-head a, .council-text a, .council-clubs a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
+.council-hero { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 3rem; align-items: center; }
+.council-hero h1 { font-size: clamp(2.3rem, 5.4vw, 4rem); font-weight: 900; line-height: 1.02; letter-spacing: -0.02em; max-width: 12ch; }
+.council-lead { font-size: 1.15rem; line-height: 1.55; color: var(--text-secondary); margin: 1.25rem 0 1.75rem; max-width: 46ch; }
+.council-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.council-actions .btn { min-height: 48px; padding-inline: 1.4rem; font-size: 1rem; }
+.council-checked { margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); }
+@media (max-width: 896px) { .council-hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; } }
+
+.council-week { padding: 1.5rem; }
+.council-week h2 { font-size: 1.05rem; font-weight: 800; }
+.council-week > p { color: var(--text-secondary); font-size: 0.9rem; margin: 0.25rem 0 1.25rem; }
+.council-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.council-days li { border-radius: 10px; border: 1px solid var(--border-subtle); padding: 0.75rem 0.25rem; text-align: center; font-size: 0.8rem; color: var(--text-muted); min-height: 92px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.council-days b { font-family: var(--font-heading); font-size: 1rem; color: var(--text-primary); }
+.council-days time { font-weight: 700; font-size: 0.78rem; }
+.council-days .call { border-color: var(--c-amber); background: color-mix(in srgb, var(--c-amber) 14%, transparent); color: var(--text-primary); }
+.council-days .hold { background: color-mix(in srgb, var(--c-amber) 7%, transparent); color: var(--text-secondary); }
+.council-days .review { border-color: var(--club-ink); color: var(--text-primary); }
+@media (max-width: 640px) { .council-days { gap: 0.25rem; } .council-days li { min-height: 56px; justify-content: center; } .council-days b, .council-days time { display: none; } }
+.council-legend, .council-where { display: grid; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; color: var(--text-secondary); }
+.council-legend li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.council-legend i { width: 14px; height: 14px; border-radius: 4px; margin-top: 4px; border: 1px solid var(--c-amber); }
+.council-legend .k-hold { border-color: var(--border-subtle); background: color-mix(in srgb, var(--c-amber) 7%, transparent); }
+.council-legend .k-review { border-color: var(--club-ink); }
+.council-legend strong, .council-where strong { color: var(--text-primary); }
+.council-where { margin-top: 0.75rem; }
+.council-where li { display: flex; flex-direction: column; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle); }
+.council-where a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
+
+.council-block { margin-top: 6rem; }
+@media (max-width: 640px) { .council-block { margin-top: 4rem; } }
+.council-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 1.5rem; }
+.council-head h2 { font-size: clamp(1.6rem, 3.2vw, 2.2rem); font-weight: 900; letter-spacing: -0.01em; }
+.council-head p, .council-text { color: var(--text-secondary); max-width: 46ch; }
+
+.council-grounds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.5rem; list-style: none; padding: 0; margin: 0; }
+.council-grounds li { border-top: 1px solid var(--border-subtle); }
+.council-grounds a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding: 1rem 0.25rem; color: var(--text-primary); text-decoration: none; border-radius: 8px; transition: background-color 0.15s; }
+.council-grounds a:hover { background: rgba(var(--tint-rgb), 0.04); }
+.council-grounds strong { font-size: 1.02rem; }
+.council-grounds span { color: var(--text-muted); font-size: 0.88rem; }
+.council-grounds em { font-style: normal; font-size: 0.85rem; color: var(--text-secondary); grid-row: span 2; align-self: center; text-align: right; }
+@media (max-width: 768px) { .council-grounds { grid-template-columns: minmax(0, 1fr); } }
+
+.council-games { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.council-games h3, .council-clubs h3 { font-size: 1.05rem; font-weight: 800; margin-bottom: 0.75rem; }
+.council-fixtures { display: grid; gap: 0.5rem; }
+.council-clubs { padding: 1.5rem; }
+.council-clubs ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.75rem; }
+.council-clubs li { display: flex; align-items: center; gap: 0.75rem; }
+.council-clubs p { margin: 0; color: var(--text-secondary); font-size: 0.92rem; line-height: 1.5; }
+.council-crest { width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; font-family: var(--font-heading); font-weight: 900; font-size: 0.8rem; background: rgba(var(--club-primary-rgb), 0.2); color: var(--text-primary); }
+@media (max-width: 768px) { .council-games { grid-template-columns: minmax(0, 1fr); } }
+
+.council-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+.council-split > div { padding: 1.5rem; border-top: 3px solid var(--c-amber); }
+.council-split > div + div { border-top-color: var(--club-ink); }
+.council-split h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: 0.5rem; }
+.council-split p, .council-steps p { color: var(--text-secondary); line-height: 1.6; margin: 0; }
+@media (max-width: 768px) { .council-split { grid-template-columns: minmax(0, 1fr); } }
+
+.council-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.council-steps li { counter-increment: s; }
+.council-steps li::before { content: counter(s); display: block; font-family: var(--font-heading); font-weight: 900; font-size: 3rem; line-height: 1; color: var(--text-primary); margin-bottom: 0.75rem; }
+.council-steps strong { display: block; font-size: 1.05rem; margin-bottom: 0.25rem; }
+@media (max-width: 768px) { .council-steps { grid-template-columns: minmax(0, 1fr); } }
+
+.council-faq details { border-top: 1px solid var(--border-subtle); padding: 1rem 0.25rem; }
+.council-faq details:last-child { border-bottom: 1px solid var(--border-subtle); }
+.council-faq summary { cursor: pointer; font-weight: 700; font-size: 1.02rem; }
+.council-faq details p { color: var(--text-secondary); margin: 0.75rem 0 0; max-width: 70ch; line-height: 1.6; }
+.council-others { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 4rem; }
+.council-others .btn { min-height: 44px; }

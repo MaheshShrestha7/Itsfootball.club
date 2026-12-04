@@ -11,13 +11,15 @@ import Footer from '@/components/Footer';
 import JsonLd from '@/components/JsonLd';
 import ShareGround from '@/components/grounds/ShareGround';
 import SuggestEdit from '@/components/grounds/SuggestEdit';
+import FixtureRow from '@/components/grounds/FixtureRow';
 import { h2Style, bodyStyle, linkStyle } from '@/components/ToolLandingPage';
 import { fitDescription, fitTitle, pageMetadata, SITE_URL } from '@/lib/seo';
 import {
   GROUNDS_PATH, councilName, directionsUrl, factCount, groundCouncil, groundPath, groundQuestions, groundSchema, groundSummary,
-  isIndexableGround, mapEmbedUrl, pitchAnchor, pitchSummary, suburbPath, type GroundFixture, type GroundRow,
+  isIndexableGround, mapEmbedUrl, pitchAnchor, pitchSummary, suburbPath, type GroundRow,
 } from '@/lib/grounds';
 import { OSM_COPYRIGHT_URL } from '@/lib/ground-import';
+import { councilPath, councilPlace } from '@/lib/councils';
 import { clubsWithHomeGrounds, findGround, groundFixtures, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
 type Params = { params: Promise<{ suburb: string; ground: string }> };
@@ -68,28 +70,6 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
         <div style={{ fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.5 }}>{children}</div>
       </div>
     </div>
-  );
-}
-
-function FixtureRow({ f, timeZone }: { f: GroundFixture; timeZone: string }) {
-  const d = new Date(f.date);
-  const done = f.status === 'completed';
-  const off = f.status === 'cancelled' || f.status === 'postponed';
-  return (
-    <Link href={`/${f.clubSlug}/match/${f.id}`} className="glass-panel" style={{ padding: '0.85rem 1.1rem', display: 'flex', alignItems: 'center', gap: '1rem', color: 'var(--text-primary)', textDecoration: 'none' }}>
-      <div style={{ width: 96, flexShrink: 0 }}>
-        <time dateTime={f.date} style={{ display: 'block', fontWeight: 800, fontSize: '0.88rem' }}>
-          {d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone })}
-        </time>
-        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: done ? 'var(--club-ink)' : 'var(--text-muted)' }}>
-          {off ? f.status[0].toUpperCase() + f.status.slice(1) : done ? 'Full time' : d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone })}
-        </div>
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700 }}>{done && f.homeScore != null && f.awayScore != null ? `${f.home} ${f.homeScore}–${f.awayScore} ${f.away}` : `${f.home} v ${f.away}`}</div>
-        {(f.competition || f.pitch) && <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{[f.competition, f.pitch].filter(Boolean).join(', ')}</div>}
-      </div>
-    </Link>
   );
 }
 
@@ -146,6 +126,7 @@ export default async function GroundPage({ params }: Params) {
               <p style={{ ...bodyStyle, margin: '0.2rem 0 0', fontSize: '0.9rem' }}>
                 {council ? council.note : `${cName || 'The council'} closes grounds after heavy rain. Your club or association will tell you if a match is off.`}
               </p>
+              {council && <Link href={councilPath(council)} style={{ ...linkStyle, fontSize: '0.88rem' }}>{councilPlace(council)} closure times and grounds</Link>}
             </div>
           </div>
           {council && (
