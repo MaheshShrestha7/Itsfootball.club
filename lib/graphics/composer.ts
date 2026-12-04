@@ -38,6 +38,8 @@ export function computeGraphicLayout(opts: {
   config: GraphicSectionConfig;
   header: HeaderData;
   footer: FooterData;
+  /** Height the content really needs; spare room below it goes to the sponsors */
+  contentH?: number;
 }): ComputedGraphicLayout {
   const dims = typeof opts.format === 'string' ? GRAPHIC_SIZES[opts.format] : opts.format;
   const W = dims.w;
@@ -89,6 +91,14 @@ export function computeGraphicLayout(opts: {
       footerMetrics = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale, maxCombinedHF);
     } else if (headerMetrics.enabled) {
       headerMetrics = measureHeader(opts.header, mainSponsors, opts.config.header, W, H, scale, maxCombinedHF);
+    }
+  }
+
+  if (opts.contentH !== undefined && footerMetrics.enabled && footerMetrics.sponsorsH > 0) {
+    const spare = H - topGap - bottomGap - headerMetrics.totalH - footerMetrics.totalH - opts.contentH;
+    if (spare > 24 * scale) {
+      const grown = measureFooter(footerSponsors, hasQr, opts.config.footer, W, H, pad, scale, footerMetrics.totalH + spare, spare);
+      if (grown.totalH > footerMetrics.totalH) footerMetrics = grown;
     }
   }
 

@@ -1,6 +1,7 @@
 import type { HeaderSectionConfig, LogoSizeOption } from './config';
 import {
   drawImageContain,
+  drawLogoInBox,
   drawRoundRect,
   ellipsizeCanvasText,
   fitCanvasText,
@@ -60,7 +61,10 @@ export function measureHeader(
   const hasMainSponsor = config.showMainSponsor && mainSponsors.length > 0;
   const coverPct = Math.max(2, Math.min(10, config.mainSponsorCoverPct ?? 5));
   const targetLogoArea = (W * H) * (coverPct / 100);
-  const aspect = 2.25;
+  // One presenting sponsor with a known logo shape gets a box of that shape (same area), so a round
+  // logo gets a taller square box instead of a wide box with white either side
+  const knownAspect = mainSponsors.length === 1 ? mainSponsors[0].logoAspect : undefined;
+  const aspect = knownAspect ? Math.max(1, Math.min(3.2, knownAspect)) : 2.25;
   const maxLogoH = Math.round(H * (isSquare ? 0.105 : isStory ? 0.145 : 0.155));
   let mainLogoH = hasMainSponsor
     ? Math.round(Math.min(maxLogoH, Math.max(48 * scale, Math.sqrt(targetLogoArea / aspect))))
@@ -378,7 +382,7 @@ function drawMainSponsorLockup(
   const maxPerItemW = Math.max(120, Math.floor((availW - Math.max(0, sponsors.length - 1) * gap) / Math.max(1, sponsors.length)));
   const items = sponsors.map(s => {
     const img = loaded.get(s.id)?.img ?? null;
-    const tileW = Math.min(maxPerItemW, Math.max(Math.round(logoH * 1.45), targetLogoW));
+    const tileW = Math.min(maxPerItemW, Math.max(logoH, targetLogoW));
     return { sponsor: s, img, tileW };
   });
 
@@ -396,9 +400,16 @@ function drawMainSponsorLockup(
       ctx.stroke();
     }
 
-    const innerPad = Math.max(4, Math.round(logoH * 0.1));
+    const innerPad = config.mainLogoFit === 'fill' ? 0 : Math.max(4, Math.round(logoH * 0.06));
     if (it.img) {
-      drawImageContain(ctx, it.img, cx + it.tileW / 2, y + logoH / 2, it.tileW - innerPad * 2, logoH - innerPad * 2);
+      drawLogoInBox(
+        ctx,
+        it.img,
+        { x: cx + innerPad, y: y + innerPad, w: it.tileW - innerPad * 2, h: logoH - innerPad * 2 },
+        config.mainLogoFit,
+        config.mainLogoZoom,
+        { x: cx, y, w: it.tileW, h: logoH, r: Math.round(10 * scale) },
+      );
     } else {
       const wrapped = wrapCanvasText(
         ctx,
@@ -423,10 +434,15 @@ function drawMainSponsorLockup(
 
     // Sponsor name centered directly underneath its logo
     if (showName && it.img && it.sponsor.name) {
+      // A lone sponsor in a left-aligned header lines its name up with the box's left edge, so a narrow box
+      // doesn't cut a long name short
+      const leftName = sponsors.length === 1 && !centered;
       const nameMaxW =
         sponsors.length > 1
           ? Math.min(availW, it.tileW + Math.round(gap * 0.4))
-          : Math.min(availW, Math.max(it.tileW, Math.round(280 * scale)));
+          : leftName || centered
+            ? availW
+            : Math.min(availW, Math.max(it.tileW, Math.round(280 * scale)));
       const namePx = fitCanvasText(
         ctx,
         it.sponsor.name,
@@ -438,9 +454,9 @@ function drawMainSponsorLockup(
       );
       ctx.fillStyle = theme.ink;
       ctx.font = `700 ${namePx}px ${fonts.body}`;
-      ctx.textAlign = 'center';
+      ctx.textAlign = leftName ? 'left' : 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(ellipsizeCanvasText(ctx, it.sponsor.name, nameMaxW), cx + it.tileW / 2, y + logoH + Math.round(6 * scale));
+      ctx.fillText(ellipsizeCanvasText(ctx, it.sponsor.name, nameMaxW), leftName ? cx : cx + it.tileW / 2, y + logoH + Math.round(6 * scale));
     }
 
     cx += it.tileW + gap;
@@ -448,10 +464,11 @@ function drawMainSponsorLockup(
 
   if (isPresents) {
     const presentsY = y + logoH + (showName ? Math.round(30 * scale) : Math.round(8 * scale));
-    const anchorX = centered ? x + availW / 2 : x + groupW / 2;
+    const leftPresents = sponsors.length === 1 && !centered && showName;
+    const anchorX = centered ? x + availW / 2 : leftPresents ? x : x + groupW / 2;
     ctx.fillStyle = theme.accent;
     ctx.font = `800 ${Math.round(15 * scale)}px ${fonts.body}`;
-    ctx.textAlign = 'center';
+    ctx.textAlign = leftPresents ? 'left' : 'center';
     ctx.textBaseline = 'top';
     setTracking(ctx, 4 * scale);
     ctx.fillText(sponsors.length > 1 ? 'PRESENT' : 'PRESENTS', anchorX, presentsY);

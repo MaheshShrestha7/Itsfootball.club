@@ -1420,11 +1420,44 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     clubName: club.name,
   };
 
+  // Measure the presenting sponsor's logo shape first so its header box can fit it
+  const titleGraphic = graphicSponsors.find(s => s.placement === 'main' && s.logoUrl);
+  if (titleGraphic) {
+    const img = (await loadGraphicSponsors([titleGraphic], 1)).get(titleGraphic.id)?.img;
+    const iw = img ? ('naturalWidth' in img ? img.naturalWidth : img.width) : 0;
+    const ih = img ? ('naturalHeight' in img ? img.naturalHeight : img.height) : 0;
+    if (iw && ih) titleGraphic.logoAspect = iw / ih;
+  }
+
+  // The draw only needs room for its group cards; the rest can go to the sponsors
+  let contentH: number | undefined;
+  if (template === 'groups' && style !== 'fewafc') {
+    const counts = new Map<string, number>();
+    participants.forEach(p => {
+      const g = (p.group || 'A').replace(/^Group\s+/i, '');
+      counts.set(g, (counts.get(g) || 0) + 1);
+    });
+    const nGroups = Math.min(4, Math.max(1, counts.size));
+    const gridRows = Math.ceil(nGroups / (nGroups <= 1 ? 1 : 2));
+    const mostTeams = Math.max(2, ...[...counts.values()].map(n => Math.min(n, 6)));
+    contentH = gridRows * Math.min(360, 52 + mostTeams * 64) + 22 * (gridRows - 1) + 48;
+  } else if (template === 'schedule' && style !== 'fewafc') {
+    // Fixture strips stop growing at 118px, so a short page leaves room for the sponsors
+    const pageSz = schedulePageSize(format);
+    const all = filterScheduleMatches(matches, scheduleFilter);
+    const n = Math.max(1, Math.min(pageSz, all.length - Math.min(Math.max(0, schedulePage), Math.max(0, Math.ceil(all.length / pageSz) - 1)) * pageSz));
+    contentH = n * 118 + 14 * (n - 1) + 48;
+  } else if (template === 'scorers' && style !== 'fewafc') {
+    const n = Math.max(1, Math.min(5, scorers.length));
+    contentH = n * 110 + 14 * (n - 1) + 48;
+  }
+
   const layout = computeGraphicLayout({
     format,
     config: resolvedConfig,
     header: headerData,
     footer: footerData,
+    contentH,
   });
 
   const graphicTheme = {
@@ -1712,7 +1745,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     const rows = Math.max(1, Math.ceil(entries.length / cols));
     const gap = 22;
     const colW = (W - PAD * 2 - gap * (cols - 1)) / cols;
-    const boxH = Math.min(360, (bodyH - gap * (rows - 1)) / rows);
+    // Size the card to the biggest group so a small draw doesn't leave an empty box
+    const mostTeams = Math.max(2, ...entries.map(([, list]) => Math.min(list.length, 6)));
+    const boxH = Math.min(360, (bodyH - gap * (rows - 1)) / rows, 52 + mostTeams * 64);
     const startY = bodyTop + Math.max(0, (bodyH - (boxH * rows + gap * (rows - 1))) / 2);
 
     entries.forEach(([grp, list], idx) => {
@@ -1736,7 +1771,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.fillText(`${list.length} teams`, bx + colW - 18, by + grpHeadH / 2 + 1);
 
       const maxTeams = Math.min(list.length, 6);
-      const rowH = Math.max(18, (boxH - grpHeadH) / Math.max(4, maxTeams));
+      const rowH = Math.max(18, (boxH - grpHeadH) / mostTeams);
       const orbR = Math.min(20, Math.max(7, Math.floor(rowH * 0.34)));
       const teamPx = Math.min(22, Math.max(11, Math.floor(rowH * 0.54)));
       list.slice(0, maxTeams).forEach((p, ri) => {
@@ -2211,7 +2246,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         cardW: 430,
         maxCols: 2,
         maxFont: 18,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'platinum').slice(0, 4),
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'platinum'),
       },
       {
         title: 'GOLD PARTNERS',
@@ -2220,7 +2255,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         cardW: 380,
         maxCols: 2,
         maxFont: 16,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'gold').slice(0, 6),
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'gold'),
       },
       {
         title: 'SILVER PARTNERS',
@@ -2229,7 +2264,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         cardW: 295,
         maxCols: 3,
         maxFont: 14,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'silver').slice(0, 6),
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'silver'),
       },
       {
         title: 'BRONZE PARTNERS',
@@ -2238,7 +2273,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         cardW: 255,
         maxCols: 3,
         maxFont: 13,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'bronze').slice(0, 6),
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'bronze'),
       },
       {
         title: 'COMMUNITY PARTNERS',
@@ -2247,7 +2282,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         cardW: 235,
         maxCols: 4,
         maxFont: 12,
-        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'small').slice(0, 8),
+        items: activeSponsors.filter(s => s.placement !== 'title' && sponsorSize(s) === 'small'),
       },
     ].filter(tier => tier.items.length > 0);
 
@@ -2255,11 +2290,16 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     const rowGapBase = 14;
     const tierGapBase = 24;
 
-    const rawEstH = pyramid.reduce((acc, t, idx) => {
-      const cols = Math.min(t.maxCols, t.items.length);
-      const rows = Math.ceil(t.items.length / cols);
-      return acc + tierHeadingH + rows * t.cardH + Math.max(0, rows - 1) * rowGapBase + (idx < pyramid.length - 1 ? tierGapBase : 0);
-    }, 0);
+    // Every sponsor is shown: when the tiers don't fit, each tier takes more a row (up to 4 extra)
+    const estH = (bump: number) =>
+      pyramid.reduce((acc, t, idx) => {
+        const cols = Math.min(t.items.length, t.maxCols + (t.maxCols > 1 ? bump : 0));
+        const rows = Math.ceil(t.items.length / cols);
+        return acc + tierHeadingH + rows * t.cardH * (t.maxCols / Math.max(t.maxCols, cols)) + Math.max(0, rows - 1) * rowGapBase + (idx < pyramid.length - 1 ? tierGapBase : 0);
+      }, 0);
+    let colBump = 0;
+    while (colBump < 4 && estH(colBump) > bodyH) colBump++;
+    const rawEstH = estH(colBump);
 
     const k = rawEstH > bodyH && rawEstH > 0 ? Math.max(0.42, (bodyH - 8) / rawEstH) : 1;
     const scaledTotalH = rawEstH * k;
@@ -2270,7 +2310,10 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       if (sy > bodyBottom - 40) break;
       const headingPx = Math.max(11, Math.round(15 * k));
       const headingStep = Math.round(tierHeadingH * k);
-      const cardH = Math.max(48, Math.round(tier.cardH * k));
+      const cols = Math.min(tier.maxCols + (tier.maxCols > 1 ? colBump : 0), tier.items.length);
+      const rows = Math.ceil(tier.items.length / cols);
+      // Narrower columns get proportionally shorter cards
+      const cardH = Math.max(48, Math.round(tier.cardH * k * (tier.maxCols / Math.max(tier.maxCols, cols))));
       const rowGap = Math.max(6, Math.round(rowGapBase * k));
       const colGap = Math.max(10, Math.round(16 * k));
       const maxCardW = Math.round(tier.cardW * Math.min(1, k + 0.12));
@@ -2284,11 +2327,12 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.restore();
       sy += headingStep;
 
-      const cols = Math.min(tier.maxCols, tier.items.length);
-      const rows = Math.ceil(tier.items.length / cols);
-
+      // Fill rows evenly (4-4-3, not 4-4-2-1)
+      const perRow = Math.floor(tier.items.length / rows);
+      const extraRows = tier.items.length % rows;
       for (let r = 0; r < rows; r++) {
-        const rowItems = tier.items.slice(r * cols, (r + 1) * cols);
+        const start = r * perRow + Math.min(r, extraRows);
+        const rowItems = tier.items.slice(start, start + perRow + (r < extraRows ? 1 : 0));
         const maxAvailW = (W - PAD * 2 - colGap * (rowItems.length - 1)) / rowItems.length;
         const bw = Math.min(maxCardW, maxAvailW);
         const rowTotalW = rowItems.length * bw + Math.max(0, rowItems.length - 1) * colGap;

@@ -221,6 +221,33 @@ export function wrapCanvasText(
  * progressive 0.5x half-step downscaling when shrinking by >2x (prevents
  * jagged aliasing/shimmering on detailed logos in compact sponsor tiles).
  */
+/**
+ * Draws a logo in a box: 'fit' shows the whole logo, 'fill' covers the box. Zoom scales it further;
+ * anything past `clip` (default: the box) is cropped.
+ */
+export function drawLogoInBox(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | HTMLCanvasElement,
+  box: { x: number; y: number; w: number; h: number },
+  fit: 'fit' | 'fill' = 'fit',
+  zoom = 1,
+  clip: { x: number; y: number; w: number; h: number; r?: number } = box,
+): void {
+  const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
+  const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
+  if (!iw || !ih || box.w <= 0 || box.h <= 0) return;
+  const s = (fit === 'fill' ? Math.max(box.w / iw, box.h / ih) : Math.min(box.w / iw, box.h / ih)) * Math.max(1, Math.min(1.6, zoom || 1));
+  const dw = iw * s;
+  const dh = ih * s;
+  ctx.save();
+  if (fit === 'fill' || s * iw > clip.w || s * ih > clip.h || zoom > 1) {
+    drawRoundRect(ctx, clip.x, clip.y, clip.w, clip.h, clip.r ?? 0);
+    ctx.clip();
+  }
+  drawImageCrisp(ctx, img, box.x + (box.w - dw) / 2, box.y + (box.h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
 export function drawImageCrisp(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | HTMLCanvasElement | null,
