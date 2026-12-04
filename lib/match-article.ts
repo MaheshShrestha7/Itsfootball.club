@@ -30,7 +30,7 @@ export function competitionName(raw?: string | null): string | undefined {
 export const reportCompetition = (m: Pick<Match, 'competition'>, cupTitle?: string) => competitionName(competitionOf(m)) || competitionName(cupTitle);
 
 export interface ArticleSource {
-  club: Pick<Club, 'id' | 'slug' | 'config'>;
+  club: Pick<Club, 'id' | 'slug' | 'name' | 'config'>;
   /** The match as the public page shows it (our side named after its team) */
   match: Match;
   /** Its public events (junior names already shortened) */
@@ -113,6 +113,7 @@ export function articleInput(s: ArticleSource): ArticleInput {
     homeScore: match.home_score ?? 0,
     awayScore: match.away_score ?? 0,
     ourSide,
+    clubName: club.name,
     competition: reportCompetition(match, s.cup?.title),
     stage: tournamentMatchLabel(match) || undefined,
     venue: match.venue || undefined,

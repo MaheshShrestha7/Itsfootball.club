@@ -15,6 +15,8 @@ export interface ArticleInput {
   away: string;
   homeScore: number;
   awayScore: number;
+  /** The club's full name ("Austral Nepalese Community Club"): said once, beside our team's first mention in the lead */
+  clubName?: string;
   /** The club's own side. Left out when neither side is "us" (a tournament or in-house game) */
   ourSide?: Side;
   /** "Sydney Premier League"; left out for a friendly */
@@ -198,6 +200,8 @@ export function matchArticle(r: ArticleInput): MatchArticle | null {
     leadText = `${brief}${where}${when}.${starGoals >= 2 ? ` ${nm(star)} scored ${times(starGoals)}.` : only ? ` ${nm(goals[0].player)} scored the only goal.` : ''}`;
   }
   leadText += penalties;
+  // A team called by its short name ("ANCC 35+") gets the club's full name once, so readers and search see who it is
+  if (us && r.clubName && !us.toLowerCase().includes(r.clubName.toLowerCase())) leadText = leadText.replace(us, () => `${us} (${r.clubName})`);
 
   const paragraphs: string[] = [];
   // A line of colour that follows from the score alone (the owner allows this as long as nothing logged
