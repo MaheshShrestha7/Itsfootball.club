@@ -1,7 +1,7 @@
 // What each player got from one match (match_player_stats, migration 20261121): built when a
 // match's stats are saved, and compared with an edited copy when they are fixed later, so season
 // totals and ClubScore points move by exactly the difference.
-import type { ClubScoreRuleConfig, MatchAuditPayload, PlayerPosition } from './supabase/types';
+import type { ClubScoreRuleConfig, GamificationActivityLog, MatchAuditPayload, PlayerPosition } from './supabase/types';
 import type { StatsDelta } from './player-stats';
 import { getGoalPointsForPosition } from './clubscore-defaults';
 import { fullMinutes } from './match-length';
@@ -46,6 +46,42 @@ export function linesFromAudit(payload: MatchAuditPayload): MatchStatLine[] {
     l.minutes = payload.minutes_by_member?.[id] ?? 0;
   });
   return [...lines.values()];
+}
+
+/**
+ * The lines of a match saved before per-match rows were kept (migration 20261121), rebuilt from the
+ * ClubScore log: that save wrote one entry per appearance, goal, assist, card, clean sheet and Player
+ * of the Match. A turnstile check-in also logs an appearance (and then the save logged none), so it
+ * counts only for someone in the line-up. Minutes weren't logged, so they come back as 0.
+ */
+export function linesFromLog(
+  logs: Pick<GamificationActivityLog, 'member_id' | 'event_type' | 'points_awarded' | 'final_points' | 'description' | 'reference_id'>[],
+  matchId: string,
+  lineupIds: (string | null | undefined)[],
+): MatchStatLine[] {
+  const units = new Map<string, Record<string, number>>();
+  const lineup = new Set(lineupIds);
+  logs.filter(l => l.reference_id === matchId).forEach(l => {
+    // Cards take points away, so a card is a negative entry and taking one off a positive one
+    const sign = Math.sign(l.final_points ?? l.points_awarded ?? 0) * (l.event_type === 'disciplinary_card' ? -1 : 1);
+    if (!sign) return;
+    const turnstile = (l.description || '').startsWith('Matchday Turnstile Check-in');
+    if (turnstile && !lineup.has(l.member_id)) return;
+    const key = l.event_type === 'disciplinary_card' ? (/red card/i.test(l.description || '') ? 'red' : 'yellow') : l.event_type;
+    const u = units.get(l.member_id) || {};
+    u[key] = (u[key] || 0) + sign;
+    units.set(l.member_id, u);
+  });
+  return [...units].map(([id, u]) => cleanLine({
+    ...emptyLine(id),
+    played: (u.match_appearance || 0) > 0,
+    goals: u.match_goal || 0,
+    assists: u.match_assist || 0,
+    yellow_cards: u.yellow || 0,
+    red_cards: u.red || 0,
+    clean_sheet: (u.match_clean_sheet || 0) > 0,
+    motm: (u.match_motm || 0) > 0,
+  })).filter(l => !isEmptyLine(l));
 }
 
 /** Season-total change from `before` to `after` for one player */

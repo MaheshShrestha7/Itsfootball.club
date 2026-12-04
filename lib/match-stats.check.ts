@@ -2,7 +2,7 @@
 // Run: npx esbuild lib/match-stats.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
 import type { ClubScoreRuleConfig, MatchAuditPayload } from './supabase/types';
-import { cleanLine, describeChange, emptyLine, fullMatchMinutes, isEmptyLine, lineDelta, lineupAdditions, linesFromAudit, pointChanges } from './match-stats';
+import { cleanLine, describeChange, emptyLine, fullMatchMinutes, isEmptyLine, lineDelta, lineupAdditions, linesFromAudit, linesFromLog, pointChanges } from './match-stats';
 
 const payload: MatchAuditPayload = {
   match_id: 'm1',
@@ -59,3 +59,22 @@ assert.deepEqual(lineupAdditions(scorerOnly, ['st']), []);
 assert.deepEqual(pointChanges(emptyLine('gk'), added[0], rules).map(c => [c.event_type, c.points]), [['match_appearance', 5]]);
 
 console.log('match-stats checks passed');
+
+// Matches saved before per-match rows: lines rebuilt from the points log
+{
+
+  const log = (member_id: string, event_type: string, pts: number, description = '', reference_id = 'm9') =>
+    ({ member_id, event_type, points_awarded: pts, final_points: pts, description, reference_id }) as Parameters<typeof linesFromLog>[0][number];
+  const lines = linesFromLog([
+    log('a', 'match_appearance', 5), log('a', 'match_goal', 10), log('a', 'match_goal', 10), log('a', 'match_goal', -10, 'Stats fix: removed goal'),
+    log('a', 'disciplinary_card', -3, 'Yellow card (12\') vs X'), log('b', 'disciplinary_card', -10, 'Red card (80\') vs X'),
+    log('b', 'match_appearance', 5, 'Matchday Turnstile Check-in: X'), // b is in the line-up: counts
+    log('fan', 'match_appearance', 5, 'Matchday Turnstile Check-in: X'), // supporter at the gate: doesn't
+    log('c', 'match_motm', 15), log('c', 'match_clean_sheet', 10), log('c', 'match_goal', 10, '', 'other-match'),
+  ], 'm9', ['b']);
+  const by = Object.fromEntries(lines.map(l => [l.member_id, l]));
+  assert.deepEqual(Object.keys(by).sort(), ['a', 'b', 'c']);
+  assert.equal(by.a.played, true); assert.equal(by.a.goals, 1); assert.equal(by.a.yellow_cards, 1); assert.equal(by.a.minutes, 0);
+  assert.equal(by.b.played, true); assert.equal(by.b.red_cards, 1);
+  assert.equal(by.c.played, false); assert.equal(by.c.motm, true); assert.equal(by.c.clean_sheet, true); assert.equal(by.c.goals, 0);
+}
