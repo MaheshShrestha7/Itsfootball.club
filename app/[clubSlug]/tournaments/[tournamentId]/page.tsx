@@ -14,13 +14,11 @@ import {
   Trophy,
   ArrowLeft,
   Calendar,
-  Layers,
   MapPin,
-  Clock,
-  Sparkles,
   QrCode,
   Tv,
   Radio,
+  Maximize2,
 } from 'lucide-react';
 import { TournamentTabRow, TournamentStatsTab, TournamentNewsTab, type TournamentTab } from '@/components/tournament/TournamentStatsNews';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
@@ -68,6 +66,7 @@ export default function PublicTournamentDetailPage({
   // ?team=<id> opens one team's page (the link in its entry email and the share card)
   const [teamId, setTeamId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const id = q.get('team');
@@ -133,69 +132,48 @@ export default function PublicTournamentDetailPage({
   }));
 
   const formatLabel = formatName(tournament.format);
+  const showPoster = !!tournament.banner_url && !posterFailed;
 
   return (
     <div style={{ minHeight: '100vh', background: 'rgb(var(--dk-9-13-22))', color: 'var(--text-primary)' }}>
 
       {/* Tournament Header */}
+      {/* The poster is shown whole below, never behind the text: a flyer's own words showed through and read as garbled */}
       <section
-        data-theme={tournament.banner_url ? 'dark' : undefined}
         className={`tp-hero-compact${ageGroups ? ' has-agseam' : ''}`}
         style={{
-          background: tournament.banner_url
-            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.88) 0%, rgba(var(--dk-9-13-22), 0.97) 100%), url(${tournament.banner_url}) center/cover no-repeat`
-            : 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
+          background: 'radial-gradient(120% 55% at 50% 0%, rgba(var(--club-primary-rgb), 0.4) 0%, rgba(var(--club-primary-rgb), 0) 70%), rgb(var(--dk-9-13-22))',
           borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)',
           position: 'relative',
         }}
       >
         <div className="tp-hero-inner">
           <div className="tp-hero-toprow">
-            <Link
-              href={`/${club.slug}/tournaments`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                color: 'var(--text-secondary)',
-                fontSize: '0.82rem',
-                textDecoration: 'none',
-              }}
-            >
-              <ArrowLeft size={14} />
+            <Link href={`/${club.slug}/tournaments`} className="tp-hero-back">
+              <ArrowLeft size={16} aria-hidden="true" />
               <span>All tournaments</span>
             </Link>
-
             <div className="tp-hero-actions">
-              <Link
-                href={`/${club.slug}/tournaments/${tournament.id}/board`}
-                className="btn btn-sm btn-secondary tp-hero-action"
-                title="Open Clubhouse TV Display Board"
-              >
-                <Tv size={14} aria-hidden="true" />
-                <span>TV board</span>
+              <Link href={`/${club.slug}/tournaments/${tournament.id}/board`} className="tp-hero-ibtn" aria-label="TV board" title="TV board for the clubhouse screen">
+                <Tv size={18} aria-hidden="true" />
               </Link>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary tp-hero-action"
-                onClick={() => setQrOpen(true)}
-              >
-                <QrCode size={14} aria-hidden="true" />
-                <span>Share and QR code</span>
+              <button type="button" className="tp-hero-ibtn" onClick={() => setQrOpen(true)} aria-label="Share and QR code" title="Share and QR code">
+                <QrCode size={18} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
-          <TournamentPresenter sponsors={tournamentSponsors} />
-
-          <div className={`tp-hero-main${tournament.banner_url ? ' has-poster' : ''}`}>
-          <div className="tp-hero-row">
-            <div className="tp-hero-badge" aria-hidden="true">
-              <Trophy size={26} />
-            </div>
-
-            <div style={{ minWidth: 0, flex: 1 }}>
+          {/* The cup's own poster leads, shown whole; the details sit on a sheet over its foot (beside it on desktop) */}
+          <div className={`tp-hero-stage${showPoster ? ' has-poster' : ''}`}>
+            {showPoster && (
+              <a className="tp-hero-poster" href={tournament.banner_url} target="_blank" rel="noopener noreferrer">
+                <img src={tournament.banner_url} alt={`${tournament.name} poster`} onError={() => setPosterFailed(true)} />
+                <span className="tp-hero-zoom"><Maximize2 size={13} aria-hidden="true" />Full poster</span>
+              </a>
+            )}
+            <div className="tp-hero-sheet">
+              {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
+              <TournamentPresenter sponsors={tournamentSponsors} />
               <div className="tp-hero-title-row">
                 <h1>{tournament.name}</h1>
                 {liveCount > 0 && (
@@ -205,50 +183,43 @@ export default function PublicTournamentDetailPage({
                   </button>
                 )}
               </div>
+              <p className="tp-hero-sub">
+                <b>{formatLabel}</b>, season {tournament.season}{participants.length > 1 ? `, ${participants.length} teams` : ''}
+                {linkedEvent && <>. <Link href={eventPath(club.slug, linkedEvent)}>Part of {linkedEvent.title}</Link></>}
+              </p>
 
-              <div className="tp-hero-meta">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--club-ink)', fontWeight: 700 }}>
-                  <Layers size={13} />
-                  <span>{formatLabel}</span>
-                </span>
-                <span className="row row-tight">
-                  <Calendar size={13} />
-                  <span>Season {tournament.season}</span>
-                </span>
-                {linkedEvent && (
-                  <Link href={eventPath(club.slug, linkedEvent)} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
-                    <Sparkles size={13} />
-                    <span>Part of {linkedEvent.title}</span>
-                  </Link>
+              <div className="tp-hero-facts">
+                <div className="tp-hero-fact">
+                  <span className="tp-hero-fact-icon" aria-hidden="true">{tournamentOver(tournament, tourneyMatches) ? <Trophy size={18} /> : <Calendar size={18} />}</span>
+                  {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
+                  {tournamentOver(tournament, tourneyMatches) ? (
+                    <div><b>Finished</b>{parseTournamentDate(tournament.start_date) && <span><LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'long', year: 'numeric' }} /></span>}</div>
+                  ) : parseTournamentDate(tournament.start_date) ? (
+                    <div>
+                      <b><LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ weekday: 'long', day: 'numeric', month: 'long' }} /></b>
+                      <span>First game <LocalTime value={parseTournamentDate(tournament.start_date)!} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></span>
+                    </div>
+                  ) : <div><b>Date to be confirmed</b></div>}
+                </div>
+                {tournament.venue && (
+                  <div className="tp-hero-fact">
+                    <span className="tp-hero-fact-icon" aria-hidden="true"><MapPin size={18} /></span>
+                    <div><b>{tournament.venue}</b></div>
+                    <a className="tp-hero-dir" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Directions to ${tournament.venue}`}>Directions</a>
+                  </div>
                 )}
+              </div>
+
+              <div className="tp-hero-cta">
+                <button type="button" className="btn btn-primary" onClick={() => showTab('fixtures')}>See the games</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setQrOpen(true)}>
+                  <QrCode size={16} aria-hidden="true" />
+                  Share
+                </button>
               </div>
               <TournamentSponsorStrip sponsors={tournamentSponsors} />
             </div>
-          </div>
-          {/* When and where on their own line, under the name and sponsors */}
-          <div className="tp-hero-meta tp-hero-where">
-              {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
-              {tournamentOver(tournament, tourneyMatches) ? (
-                <span className="row row-tight tp-hero-over">
-                  <Trophy size={13} aria-hidden="true" />
-                  <span>Finished{parseTournamentDate(tournament.start_date) ? <>, <LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : ''}</span>
-                </span>
-              ) : <span className="row row-tight">
-                <Clock size={13} />
-                <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
-              </span>}
-              {tournament.venue && (
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
-                  className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
-                  <MapPin size={13} aria-hidden="true" />
-                  <span>{tournament.venue}</span>
-                  <span className="tp-hero-dir">Directions</span>
-                </a>
-              )}
-          </div>
-          {tournament.banner_url && (
-            <img className="tp-hero-poster" src={tournament.banner_url} alt={`${tournament.name} poster`} onError={e => { e.currentTarget.hidden = true; }} />
-          )}
           </div>
         </div>
         {/* Several age groups: the switch sits on the hero's bottom edge, the first choice before the tabs */}

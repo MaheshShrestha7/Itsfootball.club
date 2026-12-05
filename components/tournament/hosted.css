@@ -1199,45 +1199,59 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
    Tournament Matchday Suite (#2, #3, #4, #5, #6)
    ============================================================================== */
 
-/* #4: Mobile-first compact public tournament header */
-.tp-hero-compact { padding: 1.15rem 1.25rem 1.1rem; }
+/* #4: Public tournament header: the cup's poster leads (ticketing-page style), details on a sheet over its foot */
+.tp-hero-compact { padding: 0.75rem 1.25rem 1.1rem; }
 .tp-hero-inner { max-width: 1300px; margin: 0 auto; }
-.tp-hero-toprow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.65rem; }
-.tp-hero-actions { display: inline-flex; align-items: center; gap: 0.45rem; }
-.tp-hero-action { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 34px; }
-.tp-hero-row { display: flex; align-items: flex-start; gap: 0.85rem; }
-.tp-hero-badge {
-  width: 48px; height: 48px; border-radius: 13px; flex-shrink: 0;
-  background: rgba(var(--club-primary-rgb), 0.14); border: 1px solid rgba(var(--club-primary-rgb), 0.4);
-  display: flex; align-items: center; justify-content: center; color: var(--club-ink);
-}
-.tp-hero-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem; margin-bottom: 0.3rem; }
-.tp-hero-title-row h1 { font-size: clamp(1.35rem, 3.6vw, 2.15rem); font-weight: 900; line-height: 1.12; margin: 0; }
+.tp-hero-toprow { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
+.tp-hero-back { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; color: var(--text-secondary); font-size: 0.88rem; text-decoration: none; }
+.tp-hero-back:hover { color: var(--text-primary); }
+.tp-hero-actions { display: inline-flex; align-items: center; gap: 0.5rem; }
+.tp-hero-ibtn { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 11px; border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-primary); cursor: pointer; }
+.tp-hero-ibtn:hover { border-color: rgba(var(--club-primary-rgb), 0.6); }
+.tp-hero-back:focus-visible, .tp-hero-ibtn:focus-visible, .tp-hero-poster:focus-visible, .tp-hero-dir:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; border-radius: 10px; }
+
+.tp-hero-stage { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 0.6rem; }
+.tp-hero-poster { position: relative; display: block; justify-self: center; width: min(100%, 380px); border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border-subtle); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4); background: var(--bg-surface-elevated); }
+.tp-hero-poster img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; }
+.tp-hero-zoom { position: absolute; right: 10px; bottom: 66px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(var(--dk-9-13-22), 0.86); color: var(--text-primary); font-size: 0.76rem; font-weight: 700; }
+.tp-hero-sheet { position: relative; min-width: 0; }
+.tp-hero-stage.has-poster .tp-hero-sheet { margin: -56px -1.25rem 0; padding: 1.35rem 1.25rem 0; border-radius: 24px 24px 0 0; background: rgb(var(--dk-9-13-22)); border-top: 1px solid var(--border-subtle); }
+.tp-hero-sheet .ts-presenter { margin: 0 0 1rem; align-items: flex-start; text-align: left; }
+
+.tp-hero-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem; }
+.tp-hero-title-row h1 { font-size: clamp(1.7rem, 6.5vw, 2.6rem); font-weight: 800; line-height: 1.06; margin: 0; overflow-wrap: break-word; min-width: 0; }
 .tp-hero-live {
   cursor: pointer; font: inherit; white-space: nowrap; flex: none;
   font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 9999px;
   background: var(--hc-red-20); color: var(--c-red); border: 1px solid var(--c-red);
   display: inline-flex; align-items: center; gap: 4px;
 }
-.tp-hero-over { color: var(--club-ink); font-weight: 700; }
-.tp-hero-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 1rem; color: var(--text-secondary); font-size: 0.82rem; }
-.tp-hero-venue { color: inherit; text-decoration: none; min-height: 32px; }
-.tp-hero-dir { color: var(--club-ink); font-weight: 700; }
-.tp-hero-venue:hover .tp-hero-dir { text-decoration: underline; text-underline-offset: 3px; }
-.tp-hero-venue:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; border-radius: 4px; }
-/* Hero: name on the left, the cup's poster on the right, when and where on their own line below */
-.tp-hero-main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "where" "poster"; gap: 0.75rem 1.5rem; }
-.tp-hero-main > .tp-hero-row { grid-area: head; }
-.tp-hero-where { grid-area: where; }
-.tp-hero-poster { grid-area: poster; display: block; width: auto; max-width: 100%; max-height: 160px; object-fit: contain; justify-self: start; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); }
-.tp-hero-poster[hidden] { display: none; }
-@media (min-width: 768px) {
-  .tp-hero-main.has-poster { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-rows: auto 1fr; grid-template-areas: "head poster" "where poster"; align-items: start; }
-  .tp-hero-poster { max-height: 200px; justify-self: end; }
-}
-@media (min-width: 768px) {
-  .tp-hero-compact { padding: 1.75rem 1.5rem 1.4rem; }
-  .tp-hero-badge { width: 60px; height: 60px; border-radius: 16px; }
+.tp-hero-sub { margin: 0.4rem 0 1rem; color: var(--text-secondary); font-size: 0.9rem; }
+.tp-hero-sub b { color: var(--club-ink); font-weight: 700; }
+.tp-hero-sub a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
+
+.tp-hero-facts { display: grid; gap: 0.7rem; margin-bottom: 1.1rem; }
+.tp-hero-fact { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; }
+.tp-hero-fact-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(var(--club-primary-rgb), 0.16); color: var(--club-ink); }
+.tp-hero-fact b { display: block; font-size: 0.98rem; }
+.tp-hero-fact span:not(.tp-hero-fact-icon) { display: block; font-size: 0.84rem; color: var(--text-secondary); }
+.tp-hero-dir { color: var(--club-ink); font-weight: 700; font-size: 0.9rem; text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
+.tp-hero-dir:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.tp-hero-cta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.tp-hero-cta .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.tp-hero-sheet .ts-strip { margin-top: 1rem; }
+
+@media (min-width: 900px) {
+  .tp-hero-compact { padding: 1rem 1.5rem 1.6rem; }
+  .tp-hero-stage.has-poster { grid-template-columns: 300px minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+  .tp-hero-poster { width: 300px; }
+  .tp-hero-poster img { max-height: 440px; }
+  .tp-hero-zoom { bottom: 10px; }
+  .tp-hero-stage.has-poster .tp-hero-sheet { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+  .tp-hero-fact { grid-template-columns: 40px auto auto; justify-content: start; }
+  .tp-hero-cta { display: flex; }
+  .tp-hero-cta .btn { padding: 0 1.4rem; }
 }
 
 /* #3: Follow My Team pill strip & pinned next game */
