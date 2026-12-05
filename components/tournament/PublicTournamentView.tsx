@@ -22,6 +22,7 @@ import { GROUP_LETTERS, formatName, parseTournamentDate } from '@/lib/tournament
 import { MAKER_PATH, isEventClub, tournamentManagePath, tournamentPagePath, tournamentProgress, tournamentSummary } from '@/lib/public-tournaments';
 import type { Club, Match, Tournament } from '@/lib/supabase/types';
 import ShareLinkButton from '@/components/ShareLinkButton';
+import '@/components/tournament/hosted.css';
 
 export type TournamentTab = 'bracket' | 'standings' | 'fixtures' | 'teams';
 
@@ -157,7 +158,7 @@ function EmbedDialog({ slug, name, onClose }: { slug: string; name: string; onCl
   };
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="embed-title" onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'var(--hc-black-65)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
       <div className="glass-panel" onClick={e => e.stopPropagation()} style={{ width: 'min(540px, 100%)', padding: '1.5rem', background: 'rgb(var(--dk-15-23-42))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
           <h2 id="embed-title" style={{ fontWeight: 900, fontSize: '1.2rem', margin: 0 }}>Put the live bracket on your site</h2>
@@ -306,7 +307,7 @@ export default function PublicTournamentView({ slug, fallbackName }: { slug: str
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
                 <h1 style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.25rem)', fontWeight: 900, margin: 0 }}>{tournament.name}</h1>
                 {live.length > 0 && (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'rgba(239, 68, 68, 0.2)', color: 'var(--c-red)', border: '1px solid var(--c-red)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--hc-red-20)', color: 'var(--c-red)', border: '1px solid var(--c-red)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <LiveDot /> {live.length} LIVE
                   </span>
                 )}
@@ -337,7 +338,7 @@ export default function PublicTournamentView({ slug, fallbackName }: { slug: str
         </p>
 
         {live.map(m => (
-          <div key={m.id} className="glass-panel" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem 1rem', flexWrap: 'wrap', padding: '0.9rem 1.25rem', marginBottom: '1rem', borderColor: 'rgba(239, 68, 68, 0.45)' }}>
+          <div key={m.id} className="glass-panel" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem 1rem', flexWrap: 'wrap', padding: '0.9rem 1.25rem', marginBottom: '1rem', borderColor: 'var(--hc-red-45)' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 800, fontSize: '0.8rem', color: 'var(--c-red)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
               <LiveDot size={8} /> Live now · {m.tournament_group || STAGE_NAMES[m.tournament_stage || 'group']}{m.status === 'halftime' ? ' · Half-time' : ''}
             </span>

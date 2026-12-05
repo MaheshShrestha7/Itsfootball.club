@@ -421,7 +421,7 @@ export default function TournamentFormModal({
           maxWidth: '680px',
           maxHeight: '92vh',
           overflowY: 'auto',
-          boxShadow: 'var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.5))',
+          boxShadow: 'var(--shadow-lg)',
           color: 'var(--text-primary)',
         }}
         onClick={e => e.stopPropagation()}

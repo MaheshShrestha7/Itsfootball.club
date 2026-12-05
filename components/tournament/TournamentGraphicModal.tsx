@@ -544,7 +544,7 @@ export default function TournamentGraphicModal({
             </div>
 
             {style === 'fewafc' && (
-              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'rgba(212, 165, 55, 0.06)' }}>
+              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'var(--hc-gold-16)' }}>
                 <summary className="tg-sec-lbl" style={{ cursor: 'pointer', marginBottom: 0 }}>
                   FEWA FC template text and badges
                 </summary>
