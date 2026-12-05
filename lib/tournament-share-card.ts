@@ -1583,7 +1583,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
             ribbon: fewaRibbon !== undefined ? fewaRibbon : defaultRibbon,
             showCrest: fewaShowLeftBadge && resolvedConfig.header.showLogo !== false,
             showRightBadge: fewaShowAnfaBadge,
-            crestImg: fewaCustomLeftImg || clubImg || fewaCrestImg,
+            // Fewa FC uses the bundled transparent crest; its uploaded club logo has a white background.
+            crestImg: fewaCustomLeftImg || (club.slug === 'fewa-fc' ? fewaCrestImg : null) || clubImg || fewaCrestImg,
             emblemImg: fewaEmblemImg,
             anfaImg: fewaCustomRightImg || fewaAnfaImg,
           })
