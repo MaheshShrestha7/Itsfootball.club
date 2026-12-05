@@ -12,7 +12,7 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
@@ -25,7 +25,7 @@ import { useTournamentEntries } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMatchReviewsReady } from '@/lib/use-match-reviews';
 import { useHostedTournamentsReady, useKnockoutStartReady } from '@/lib/use-event-fixtures-ready';
-import { ageGroupFamily } from '@/lib/hosted-tournaments';
+import { ageGroupFamily, ageGroupLabel } from '@/lib/hosted-tournaments';
 import GuestTeamsPanel from '@/components/tournament/GuestTeamsPanel';
 import AgeGroupSlider from '@/components/tournament/AgeGroupSlider';
 import PitchScorersModal from '@/components/tournament/PitchScorersModal';
@@ -112,6 +112,8 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamCode, setNewTeamCode] = useState('');
   const [editOpen, setEditOpen] = useState(false);
+  // Cup details: the name, venue, cover and organiser every age group shares
+  const [cupOpen, setCupOpen] = useState(false);
   const [drawOpen, setDrawOpen] = useState(false);
   // A team added after the draw, being put into a group with no results
   const [lateTeam, setLateTeam] = useState<TournamentParticipant | null>(null);
@@ -263,6 +265,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   ] as const).filter(t => t.show);
   // Age groups of a hosted tournament (one tournament each); not on free public tournaments
   const family = hosted && !isEvent ? ageGroupFamily(tournaments, tournament) : [];
+  // Several age groups: the cup's own line and the slider come first, then one box for the age group picked
+  const multi = family.length > 1;
+  const agLabel = ageGroupLabel(tournament);
 
   // Group stage + knockout: the knockout games wait for every group game, then for the host's confirm
   const groupsLeft = groupGamesLeft(tournament.id, tourneyMatches);
@@ -292,20 +297,73 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         <span>{isEvent ? 'Back to the tournament page' : 'Back to tournaments'}</span>
       </Link>
 
+      {multi && (
+        <div className="ht-cupline">
+          <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.44rem, 4.5vw, 1.728rem)', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere' }}>
+              {tournament.name}
+            </h1>
+            <div className="ht-cupline-meta">
+              <span className="row row-tight"><Calendar size={14} aria-hidden="true" /><span>Season {tournament.season}</span></span>
+              {tournament.venue && <span className="row row-tight"><MapPin size={14} aria-hidden="true" /><span>{tournament.venue}</span></span>}
+              <span className="row row-tight"><Users size={14} aria-hidden="true" /><span>Run by {tournament.organiser_name || club.name}</span></span>
+            </div>
+          </div>
+          <button type="button" onClick={() => setCupOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Name, season, venue, cover and organiser: the same for every age group">
+            <Pencil size={14} aria-hidden="true" />
+            <span>Edit cup details</span>
+          </button>
+        </div>
+      )}
+      {multi && (
+        <AgeGroupSlider admin tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
+          href={t => `/${club.slug}/admin/tournaments/${t.id}`} />
+      )}
+
+      {feedback && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            background: `color-mix(in oklab, ${feedbackTone === 'error' ? 'var(--c-red)' : 'var(--c-green)'} 14%, transparent)`,
+            border: `1px solid color-mix(in oklab, ${feedbackTone === 'error' ? 'var(--c-red)' : 'var(--c-green)'} 45%, transparent)`,
+            color: 'var(--text-primary)',
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            marginBottom: '1.25rem',
+            fontWeight: 500,
+            fontSize: '0.875rem',
+          }}
+        >
+          {feedbackTone === 'error'
+            ? <AlertCircle size={16} aria-hidden="true" style={{ flex: 'none', color: 'var(--c-red)' }} />
+            : <CheckCircle2 size={16} aria-hidden="true" style={{ flex: 'none', color: 'var(--c-green)' }} />}
+          {feedback}
+        </div>
+      )}
+
+      {/* With several age groups, everything from here to the figures is for the age group picked */}
+      <div className={multi ? 'ht-agbox' : undefined}>
       {/* Heading and the screen's own actions, as on every admin screen */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem' }}>
         <div style={{ minWidth: 0, flex: '1 1 320px' }}>
           {/* The status wraps under a long cup name instead of squeezing it into a narrow column */}
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.65rem' }}>
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.44rem, 4.5vw, 1.728rem)', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere' }}>
-              {tournament.name}
-            </h1>
+            {multi ? (
+              <h2 className="ht-agbox-name">{agLabel}</h2>
+            ) : (
+              <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.44rem, 4.5vw, 1.728rem)', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere' }}>
+                {tournament.name}
+              </h1>
+            )}
             <span style={pill(status.tone)}>{status.label}</span>
           </div>
           {/* Spacing, not "•" separators: when the details wrap, a dot would be left dangling at a line end */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem 1.1rem', marginTop: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.875rem', flexWrap: 'wrap' }}>
             <span className="row row-tight"><Layers size={14} aria-hidden="true" /><span>{formatLabel}</span></span>
-            <span className="row row-tight"><Calendar size={14} aria-hidden="true" /><span>Season {tournament.season}</span></span>
+            {!multi && <span className="row row-tight"><Calendar size={14} aria-hidden="true" /><span>Season {tournament.season}</span></span>}
             <span className="row row-tight">
               <Clock size={14} aria-hidden="true" />
               <span>{parseTournamentDate(tournament.start_date)?.toLocaleString(DATE_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) || 'Date to be confirmed'}</span>
@@ -334,9 +392,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
             </>
           ) : (
             <>
-              <button type="button" onClick={() => setEditOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title="Name, dates, venue, cover, format and teams">
+              <button type="button" onClick={() => setEditOpen(true)} className="btn btn-sm btn-secondary" style={actionBtn} title={multi ? `Dates, format, teams, fee and prizes for ${agLabel}` : "Name, dates, venue, cover, format and teams"}>
                 <Pencil size={14} aria-hidden="true" />
-                <span>Edit</span>
+                <span>{multi ? `Edit ${agLabel}` : 'Edit'}</span>
               </button>
               <button type="button" onClick={openDraw} className="btn btn-sm btn-primary" style={actionBtn}>
                 <Shuffle size={14} aria-hidden="true" />
@@ -359,7 +417,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
               {drawn && (
                 <button type="button" className="ht-more-item" onClick={fromMenu(() => setEditOpen(true))}>
                   <Pencil size={14} aria-hidden="true" />
-                  <span>Edit tournament<small>Name, dates, venue, format and teams</small></span>
+                  <span>{multi ? <>Edit {agLabel}<small>Dates, format, teams, fee and prizes</small></> : <>Edit tournament<small>Name, dates, venue, format and teams</small></>}</span>
                 </button>
               )}
               {!drawn && !isEvent && (
@@ -458,35 +516,6 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         </div>
       </div>
 
-      {family.length > 1 && (
-        <AgeGroupSlider admin tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
-          href={t => `/${club.slug}/admin/tournaments/${t.id}`} />
-      )}
-
-      {feedback && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            background: `color-mix(in oklab, ${feedbackTone === 'error' ? 'var(--c-red)' : 'var(--c-green)'} 14%, transparent)`,
-            border: `1px solid color-mix(in oklab, ${feedbackTone === 'error' ? 'var(--c-red)' : 'var(--c-green)'} 45%, transparent)`,
-            color: 'var(--text-primary)',
-            padding: '0.75rem 1rem',
-            borderRadius: '10px',
-            marginBottom: '1.25rem',
-            fontWeight: 500,
-            fontSize: '0.875rem',
-          }}
-        >
-          {feedbackTone === 'error'
-            ? <AlertCircle size={16} aria-hidden="true" style={{ flex: 'none', color: 'var(--c-red)' }} />
-            : <CheckCircle2 size={16} aria-hidden="true" style={{ flex: 'none', color: 'var(--c-green)' }} />}
-          {feedback}
-        </div>
-      )}
-
       {/* The figures: one ruled strip */}
       <dl style={{ ...panel, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', margin: '0 0 1.25rem', overflow: 'hidden' }}>
         {([
@@ -501,6 +530,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           </div>
         ))}
       </dl>
+      </div>
 
       {/* #2: On Pitch Now · 1-Tap Matchday Command Strip */}
       {tourneyMatches.some(m => m.status === 'live' || m.status === 'halftime') && (
@@ -870,6 +900,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         <TournamentFormModal
           club={club}
           tournament={tournament}
+          part={multi ? 'age' : undefined}
           onClose={() => setEditOpen(false)}
           onSaved={msg => {
             setEditOpen(false);
@@ -877,6 +908,15 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
             setFeedback(msg);
             setTimeout(() => setFeedback(null), 4000);
           }}
+        />
+      )}
+      {cupOpen && (
+        <TournamentFormModal
+          club={club}
+          tournament={tournament}
+          part="cup"
+          onClose={() => setCupOpen(false)}
+          onSaved={msg => { setCupOpen(false); showFeedback('success', msg); }}
         />
       )}
       {addAgeGroup && (

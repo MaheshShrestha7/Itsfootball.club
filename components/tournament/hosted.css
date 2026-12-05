@@ -181,6 +181,15 @@
 .evp-box .ht-ages { margin: 0; }
 
 /* Tournament age group slider (AgeGroupSlider): one pill track, every option the same width, a club-colour thumb that glides by whole steps */
+/* Admin, several age groups: the cup's own line, then the slider, then one box for the age group picked */
+.ht-cupline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 1.1rem; }
+.ht-cupline-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; margin-top: 0.4rem; color: var(--text-secondary); font-size: 0.875rem; }
+.ht-agbox { padding: 1rem 1.1rem 1.1rem; margin-bottom: 1.25rem; border-radius: 14px; border: 1px solid var(--border-subtle); background: var(--bg-card, var(--bg-surface));
+  box-shadow: inset 3px 0 0 var(--club-primary, var(--c-blue)); min-width: 0; }
+.ht-agbox > :first-child { margin-bottom: 1rem !important; }
+.ht-agbox > dl { margin-bottom: 0 !important; }
+.ht-agbox-name { margin: 0; font: 800 1.15rem/1.2 var(--font-heading); color: var(--club-ink, var(--text-primary)); overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 640px) { .ht-agbox { padding: 0.85rem 0.8rem 0.9rem; } }
 .ht-agsl { display: grid; gap: 0.55rem; justify-items: start; min-width: 0; margin: 0 0 1.25rem; }
 .tp-hero .ht-agsl { margin: 0.9rem 0 0; }
 .ht-agsl-label { font: 800 0.9rem var(--font-heading); color: var(--text-secondary); }
@@ -974,6 +983,13 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* Tournament form: prizes, one row each */
 .tfm-prizes { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+/* Editing one age group: name the age group, flag a sibling with other prizes, offer to copy */
+.tfm-for { color: var(--club-ink, var(--text-primary)); }
+.tfm-differs { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; padding: 0.6rem 0.75rem; margin: 0.2rem 0 0.7rem;
+  border-radius: 10px; border: 1px solid var(--border-subtle); background: rgba(var(--tint-rgb), 0.04); font-size: 0.84rem; color: var(--text-secondary); }
+.tfm-differs b { color: var(--text-primary); }
+.tfm-prize-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.tfm-prize-tools .form-check { margin: 0; }
 .tfm-prize { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
 @media (max-width: 560px) { .tfm-prize { grid-template-columns: minmax(0, 1fr) auto; } .tfm-prize > input:nth-child(2) { grid-column: 1; grid-row: 2; } .tfm-prize > button { grid-row: 1 / 3; grid-column: 2; align-self: center; } }
 
@@ -982,6 +998,22 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tp-ov-facts dt { font-size: 0.82rem; color: var(--text-muted); }
 .tp-ov-facts dd { margin: 0.1rem 0 0; font: 800 1.05rem/1.3 var(--font-heading); color: var(--text-primary); overflow-wrap: anywhere; }
 .tp-ov-facts dd small { display: block; font: 500 0.82rem var(--font-body); color: var(--text-secondary); }
+.tp-ov-prizes-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.5rem; margin: 0 0 0.6rem; min-width: 0; }
+.tp-ov-prizes-head h3 { margin: 0; }
+.tp-ov-prizes-head > span { font-size: 0.88rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.tp-ov-prizes-head b { color: var(--club-ink); font-weight: 800; }
+.tp-ov-prizes-none { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+.tp-ov-prizes-other { display: grid; gap: 0.15rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed var(--border-medium); }
+.tp-ov-prizes-other-label { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.2rem; }
+.tp-ov-prizes-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; padding: 0.3rem 0.6rem; margin: 0 -0.6rem;
+  border-radius: 10px; text-decoration: none; color: var(--text-secondary); transition: background-color 0.2s, color 0.2s; }
+.tp-ov-prizes-row span { min-width: 0; overflow-wrap: anywhere; }
+.tp-ov-prizes-row small { display: block; font-size: 0.78rem; color: var(--text-muted); }
+.tp-ov-prizes-row b { font: 800 0.98rem var(--font-heading); color: var(--text-primary); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.tp-ov-prizes-row:hover { background: rgba(var(--club-primary-rgb), 0.08); color: var(--text-primary); }
+.tp-ov-prizes-row:hover b { color: var(--club-ink); }
+.tp-ov-prizes-row:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tp-ov-prizes-row { transition: none; } }
 .tp-ov-prizes { list-style: none; margin: 0; padding: 0; display: grid; }
 .tp-ov-prizes li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--border-subtle); }
 .tp-ov-prizes li:first-child { border-top: 0; padding-top: 0.2rem; }
@@ -1803,3 +1835,14 @@ button.ht-age { appearance: none; }
 @media (max-width: 560px) {
   .ht-onnow-team, .ht-onnow-team:last-child { flex-direction: column; align-items: center; text-align: center; gap: 0.3rem; font-size: 0.88rem; }
 }
+
+/* Public page, several age groups: the switch docks on the hero's bottom edge, half over the line,
+   at the page's left edge; its "Showing ..." line sits under it, above the tabs */
+.tp-hero-compact.has-agseam { padding-bottom: 0; }
+.tp-agseam { --seam: 28px; max-width: 1300px; margin: 0 auto; padding-top: 1.1rem; position: relative; z-index: 1; }
+.tp-agseam .ht-agsl { margin: 0; }
+.tp-agseam .ht-agsl-track { margin-bottom: calc(-1 * var(--seam)); background: var(--bg-card, var(--bg-surface));
+  box-shadow: 0 10px 28px -14px rgba(var(--shade-rgb, 0, 0, 0), 0.55); }
+.tp-agcap { margin: calc(28px - 0.6rem) 0 0.9rem; }
+.tp-agcap .ht-agsl-cap { display: block; }
+@media (max-width: 640px) { .tp-agseam { --seam: 27px; } }

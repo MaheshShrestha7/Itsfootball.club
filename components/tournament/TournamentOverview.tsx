@@ -27,7 +27,7 @@ import '@/components/tournament/hosted.css';
 
 type Writeups = ReturnType<typeof tournamentWriteups>;
 
-export default function TournamentOverview({ tournament, matches, events, participants, members, clubSlug, host, writeups, standings, showName, onTeam, onTab }: {
+export default function TournamentOverview({ tournament, matches, events, participants, members, clubSlug, host, writeups, standings, showName, onTeam, onTab, ageGroups = [] }: {
   tournament: Tournament;
   matches: Match[];
   events: MatchEvent[];
@@ -41,6 +41,8 @@ export default function TournamentOverview({ tournament, matches, events, partic
   showName: (n: string) => string;
   onTeam: (teamId: string) => void;
   onTab: (tab: 'standings' | 'fixtures' | 'stats' | 'news' | 'teams') => void;
+  /** The cup's other age groups and their pages, for "Other age groups" under the prizes */
+  ageGroups?: { tournament: Tournament; href: string }[];
 }) {
   const phase = tournamentPhase(tournament, matches);
   const [myTeam, pickTeam] = useMyTeam(tournament.id, participants.map(p => p.name));
@@ -68,7 +70,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
           </section>
           <Details tournament={tournament} host={host} />
         </div>
-        <Prizes tournament={tournament} />
+        <Prizes tournament={tournament} others={ageGroups} />
         {participants.length > 0 && (
           <section className="glass-panel tp-card" aria-labelledby="tp-ov-teams">
             <div className="tp-ov-head">
@@ -173,7 +175,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
           )}
         </div>
         {latestWriteup && <WriteupRow w={latestWriteup} />}
-        <Prizes tournament={tournament} />
+        <Prizes tournament={tournament} others={ageGroups} />
         <Contact tournament={tournament} host={host} />
       </div>
     );
@@ -319,15 +321,39 @@ function Details({ tournament: t, host }: { tournament: Tournament; host: Host }
   );
 }
 
-function Prizes({ tournament }: { tournament: Tournament }) {
-  const list = (tournament.prizes ?? []).filter(p => p?.label && p?.prize);
-  if (!list.length) return null;
+const prizeList = (t: Tournament) => (t.prizes ?? []).filter(p => p?.label && p?.prize);
+
+/** This age group's prizes; with several age groups, named "for <age group>" and the others' top prize under them */
+function Prizes({ tournament, others }: { tournament: Tournament; others: { tournament: Tournament; href: string }[] }) {
+  const list = prizeList(tournament);
+  const rest = others.filter(o => o.tournament.id !== tournament.id && prizeList(o.tournament).length);
+  if (!list.length && !rest.length) return null;
+  const label = (t: Tournament) => t.age_group?.trim() || t.name;
   return (
     <section className="glass-panel tp-card" aria-labelledby="tp-ov-prizes">
-      <h3 id="tp-ov-prizes"><Trophy size={17} aria-hidden="true" />Prizes</h3>
-      <ul className="tp-ov-prizes">
-        {list.map((p, i) => <li key={`${p.label}-${i}`}><span>{i === 0 && <Award size={16} aria-hidden="true" />}{p.label}</span><b>{p.prize}</b></li>)}
-      </ul>
+      <div className="tp-ov-prizes-head">
+        <h3 id="tp-ov-prizes"><Trophy size={17} aria-hidden="true" />Prizes</h3>
+        {others.length > 0 && <span>for <b>{label(tournament)}</b></span>}
+      </div>
+      {list.length ? (
+        <ul className="tp-ov-prizes">
+          {list.map((p, i) => <li key={`${p.label}-${i}`}><span>{i === 0 && <Award size={16} aria-hidden="true" />}{p.label}</span><b>{p.prize}</b></li>)}
+        </ul>
+      ) : <p className="tp-ov-prizes-none">No prizes listed for this age group yet.</p>}
+      {rest.length > 0 && (
+        <div className="tp-ov-prizes-other">
+          <span className="tp-ov-prizes-other-label">Other age groups</span>
+          {rest.map(({ tournament: t, href }) => {
+            const own = prizeList(t);
+            return (
+              <Link key={t.id} href={href} className="tp-ov-prizes-row">
+                <span>{label(t)}<small>{own.length} prize{own.length === 1 ? '' : 's'}</small></span>
+                <b>{own[0].label}: {own[0].prize}</b>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
