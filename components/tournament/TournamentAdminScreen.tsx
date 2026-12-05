@@ -25,8 +25,9 @@ import { useTournamentEntries } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMatchReviewsReady } from '@/lib/use-match-reviews';
 import { useHostedTournamentsReady, useKnockoutStartReady } from '@/lib/use-event-fixtures-ready';
-import { ageGroupFamily, ageGroupLabel } from '@/lib/hosted-tournaments';
+import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import GuestTeamsPanel from '@/components/tournament/GuestTeamsPanel';
+import AgeGroupSlider from '@/components/tournament/AgeGroupSlider';
 import PitchScorersModal from '@/components/tournament/PitchScorersModal';
 import TournamentGraphicModal from '@/components/tournament/TournamentGraphicModal';
 import { TournamentSponsorsAdmin } from '@/components/tournament/TournamentSponsors';
@@ -458,13 +459,8 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       </div>
 
       {family.length > 1 && (
-        <nav className="ht-ages" aria-label="Age groups">
-          {family.map(t => (
-            <Link key={t.id} href={`/${club.slug}/admin/tournaments/${t.id}`} className="ht-age" aria-current={t.id === tournament.id ? 'page' : undefined}>
-              {ageGroupLabel(t)}
-            </Link>
-          ))}
-        </nav>
+        <AgeGroupSlider admin tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
+          href={t => `/${club.slug}/admin/tournaments/${t.id}`} />
       )}
 
       {feedback && (
