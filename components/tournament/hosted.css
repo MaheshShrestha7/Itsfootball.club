@@ -707,7 +707,13 @@ fieldset.te-card:disabled :is(input, select, textarea, button) { color: var(--te
   background: linear-gradient(135deg, rgba(var(--club-primary-rgb), 0.18), rgba(var(--club-primary-rgb), 0.04));
   border: 1px solid rgba(var(--club-primary-rgb), 0.5);
 }
-.ht-champion-kicker { margin: 0 0 0.25rem; font: 800 0.75rem var(--font-heading); color: var(--club-ink); }
+/* The winner's crest on its white plate beside the headline */
+.ht-champion:has(.ht-champion-crest) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; align-items: center; }
+.ht-champion-crest { width: 88px; height: 88px; box-sizing: border-box; padding: 8px; border-radius: 50%; background: var(--tp-plate); border: 1px solid var(--tp-plate-edge); object-fit: contain; }
+.ht-champion-text { min-width: 0; }
+.ht-champion-third { margin-top: 0.5rem !important; padding-top: 0.5rem; border-top: 1px solid rgba(var(--club-primary-rgb), 0.25); }
+@media (max-width: 520px) { .ht-champion:has(.ht-champion-crest) { grid-template-columns: minmax(0, 1fr); } .ht-champion-crest { width: 64px; height: 64px; } }
+.ht-champion-kicker { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.25rem; font: 800 0.85rem var(--font-heading); color: var(--club-ink); }
 .ht-champion h2 { margin: 0 0 0.35rem; font: 900 clamp(1.35rem, 4vw, 2rem)/1.15 var(--font-heading); color: var(--text-primary); text-wrap: balance; }
 .ht-champion p { margin: 0; color: var(--text-secondary); }
 .ht-champion .ht-champion-scorer { margin-top: 0.35rem; font-weight: 700; color: var(--text-primary); }
@@ -991,7 +997,6 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tp-ov-table ol { list-style: none; margin: 0; padding: 0; }
 .tp-ov-table img { width: 22px; height: 22px; object-fit: contain; flex: none; }
 .tp-ov-pts { margin-left: auto; flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.tp-ov-third { margin: -0.25rem 0 0; color: var(--text-secondary); }
 .tp-ov-read .tn-head { font-size: 1.25rem; }
 @media (prefers-reduced-motion: reduce) { .tp-ov-crests button, .tp-ov-table button, .tp-ov-plate { transition: none; } .tp-ov-crests button:hover .tp-ov-plate { transform: none; } }
 
@@ -1213,7 +1218,7 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
   background: var(--hc-red-20); color: var(--c-red); border: 1px solid var(--c-red);
   display: inline-flex; align-items: center; gap: 4px;
 }
-.tp-hero-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-red); animation: pulse 1.5s infinite; }
+.tp-hero-over { color: var(--club-ink); font-weight: 700; }
 .tp-hero-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 1rem; color: var(--text-secondary); font-size: 0.82rem; }
 .tp-hero-venue { color: inherit; text-decoration: none; min-height: 32px; }
 .tp-hero-dir { color: var(--club-ink); font-weight: 700; }

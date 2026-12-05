@@ -190,9 +190,9 @@ export default function TournamentOverview({ tournament, matches, events, partic
   return (
     <div className="tp-ov">
       <ChampionBanner tournament={tournament} matches={matches} events={ev} showName={showName}
+        thirdLine={third ? `Third place: ${showName(thirdWon ? third.home_team_name : third.away_team_name)} beat ${showName(thirdWon ? third.away_team_name : third.home_team_name)} ${Math.max(third.home_score, third.away_score)}–${Math.min(third.home_score, third.away_score)}${third.home_score === third.away_score ? ' on penalties' : ''}.` : null}
         standingsLeader={tournament.format === 'league' ? standings()[0]?.name : undefined} />
       <YourTeam {...mine} ask={false} />
-      {third && <p className="tp-ov-third">Third place went to {showName(thirdWon ? third.home_team_name : third.away_team_name)}, who beat {showName(thirdWon ? third.away_team_name : third.home_team_name)} {Math.max(third.home_score, third.away_score)}–{Math.min(third.home_score, third.away_score)}{third.home_score === third.away_score ? ' on penalties' : ''}.</p>}
       <PlayerOfTournament tournament={tournament} members={members} />
       {roundUp && <WriteupRow w={roundUp} lead />}
       <section className="tp-sofar glass-panel" aria-label="The tournament in numbers">

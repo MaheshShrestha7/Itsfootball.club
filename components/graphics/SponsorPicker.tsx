@@ -46,7 +46,7 @@ export function SponsorPicker({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
       {mode === 'filter-tiers-and-exclude' && visibleTiers && onToggleTier && presentTiers.length > 0 && (
         <div>
-          <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
             Visible tiers
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
@@ -84,7 +84,7 @@ export function SponsorPicker({
       )}
 
       <div>
-        <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
           {mode === 'include-only' ? 'Pick main sponsors (up to 3)' : 'Individual sponsors'}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>

@@ -140,7 +140,7 @@ export default function TournamentBracketView({
                     </span>
                   </div>
                   <span className="text-meta">
-                    {roundMatches.length} {roundMatches.length === 1 ? 'Match' : 'Matches'}
+                    {roundMatches.length} {roundMatches.length === 1 ? 'game' : 'games'}
                   </span>
                 </div>
 
@@ -155,7 +155,7 @@ export default function TournamentBracketView({
                   }}
                 >
                   {roundMatches.map(match => {
-                    const isLive = match.status === 'live';
+                    const isLive = match.status === 'live' || match.status === 'halftime';
                     const isCompleted = match.status === 'completed';
                     // A winner only counts once the game is finished (a reset game can keep an old winner_side)
                     const isHomeWinner = isCompleted && match.winner_side === 'home';
@@ -214,21 +214,12 @@ export default function TournamentBracketView({
                                   fontWeight: 800,
                                 }}
                               >
-                                <span
-                                  style={{
-                                    width: '6px',
-                                    height: '6px',
-                                    borderRadius: '50%',
-                                    background: 'var(--c-red)',
-                                    animation: 'pulse 1.5s infinite',
-                                  }}
-                                />
-                                <LiveMinute match={match} />&apos; LIVE
+                                {match.status === 'halftime' || match.period === 'halftime' ? 'Half time' : <>Live <LiveMinute match={match} />&apos;</>}
                               </span>
                             )}
                             {isCompleted && (
                               <span style={{ color: 'var(--text-secondary)', fontWeight: 800 }}>
-                                FT
+                                Full time
                               </span>
                             )}
                             {!isLive && !isCompleted && (
@@ -273,6 +264,7 @@ export default function TournamentBracketView({
                                   }}
                                 >
                                   {match.home_team_name}
+                                  {isHomeWinner && rIdx === totalRounds - 1 && <Trophy size={13} color="var(--club-ink)" aria-label="Champions" style={{ marginLeft: 6, verticalAlign: -2 }} />}
                                 </div>
                                 {match.home_team_name === 'TBD' && match.home_team_source && !match.home_team_source.startsWith('Seed #') && (
                                   <div className="text-meta">
@@ -284,7 +276,7 @@ export default function TournamentBracketView({
 
                             {/* Score & Penalty indicator */}
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              {match.home_penalty_score !== undefined && (
+                              {match.home_penalty_score != null && (
                                 <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
                                   ({match.home_penalty_score})
                                 </span>
@@ -331,6 +323,7 @@ export default function TournamentBracketView({
                                   }}
                                 >
                                   {match.away_team_name}
+                                  {isAwayWinner && rIdx === totalRounds - 1 && <Trophy size={13} color="var(--club-ink)" aria-label="Champions" style={{ marginLeft: 6, verticalAlign: -2 }} />}
                                 </div>
                                 {match.away_team_name === 'TBD' && match.away_team_source && !match.away_team_source.startsWith('Seed #') && (
                                   <div className="text-meta">
@@ -342,7 +335,7 @@ export default function TournamentBracketView({
 
                             {/* Score & Penalty indicator */}
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              {match.away_penalty_score !== undefined && (
+                              {match.away_penalty_score != null && (
                                 <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
                                   ({match.away_penalty_score})
                                 </span>
@@ -395,7 +388,7 @@ export default function TournamentBracketView({
                 {STAGE_TITLES.third_place}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                {thirdPlaceMatch.home_team_name} vs {thirdPlaceMatch.away_team_name}
+                {thirdPlaceMatch.home_team_name} v {thirdPlaceMatch.away_team_name}
               </div>
             </div>
           </div>
@@ -408,8 +401,8 @@ export default function TournamentBracketView({
               }}
             >
               {thirdPlaceMatch.status === 'completed'
-                ? `${thirdPlaceMatch.home_score} - ${thirdPlaceMatch.away_score}`
-                : 'VS'}
+                ? `${thirdPlaceMatch.home_score}–${thirdPlaceMatch.away_score}`
+                : 'v'}
             </span>
             {isAdmin && <Edit3 size={14} color="var(--club-primary)" />}
           </div>

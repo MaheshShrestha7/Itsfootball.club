@@ -5,7 +5,7 @@
 // did, and the "How we did" share graphic (TX-10).
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clock, ExternalLink, Image as ImageIcon, Radio } from 'lucide-react';
+import { ArrowLeft, Clock, ExternalLink, Image as ImageIcon, Radio, Trophy } from 'lucide-react';
 import { TeamCrest } from '@/components/tournament/TournamentTeamsTab';
 import { usePathname } from 'next/navigation';
 import ShareLinkButton from '@/components/ShareLinkButton';
@@ -367,8 +367,10 @@ export function OnNowStrip({ matches, clubSlug, showName, title = 'Next up' }: {
 }
 
 /** Who won it, once the final (or the last league game) is played: the page people share at the end of the day */
-export function ChampionBanner({ tournament, matches, events, standingsLeader, showName }: {
+export function ChampionBanner({ tournament, matches, events, standingsLeader, showName, thirdLine }: {
   tournament: Tournament;
+  /** "Third place: X beat Y 3–2", inside the banner rather than a loose line under it */
+  thirdLine?: string | null;
   matches: Match[];
   events: MatchEvent[];
   /** A league's top team */
@@ -379,6 +381,7 @@ export function ChampionBanner({ tournament, matches, events, standingsLeader, s
   if (!tournamentOver(tournament, matches)) return null;
   let champion = tournament.format === 'league' ? standingsLeader : undefined;
   let finalLine: string | null = null;
+  let crest: string | null | undefined;
   if (final) {
     const homeWon = final.home_score !== final.away_score
       ? final.home_score > final.away_score
@@ -386,6 +389,7 @@ export function ChampionBanner({ tournament, matches, events, standingsLeader, s
         ? final.home_penalty_score > final.away_penalty_score
         : final.winner_side === 'home';
     champion = homeWon ? final.home_team_name : final.away_team_name;
+    crest = homeWon ? final.home_team_logo : final.away_team_logo;
     const [w, l] = homeWon ? [final.home_score, final.away_score] : [final.away_score, final.home_score];
     const pens = final.home_score === final.away_score && (final.home_penalty_score || final.away_penalty_score)
       ? ` (${homeWon ? final.home_penalty_score : final.away_penalty_score}–${homeWon ? final.away_penalty_score : final.home_penalty_score} on penalties)` : '';
@@ -409,10 +413,14 @@ export function ChampionBanner({ tournament, matches, events, standingsLeader, s
 
   return (
     <section className="ht-champion" aria-label="Champions">
-      <p className="ht-champion-kicker">Champions</p>
-      <h2>{showName(champion)} win the {tournament.name}</h2>
-      {finalLine && <p>{finalLine}</p>}
-      {top.length > 0 && <p className="ht-champion-scorer">Top scorer: {top.join(', ')}, {best} goal{best === 1 ? '' : 's'}</p>}
+      {crest && <img className="ht-champion-crest" src={crest} alt="" width={88} height={88} />}
+      <div className="ht-champion-text">
+        <p className="ht-champion-kicker"><Trophy size={15} aria-hidden="true" />Champions</p>
+        <h2>{showName(champion)} win the {tournament.name}</h2>
+        {finalLine && <p>{finalLine}</p>}
+        {top.length > 0 && <p className="ht-champion-scorer">Top scorer: {top.join(', ')}, {best} goal{best === 1 ? '' : 's'}</p>}
+        {thirdLine && <p className="ht-champion-third">{thirdLine}</p>}
+      </div>
     </section>
   );
 }

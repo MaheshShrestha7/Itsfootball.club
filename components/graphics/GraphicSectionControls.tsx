@@ -134,7 +134,7 @@ export function GraphicSectionControls({
           }}
         >
           <SlidersHorizontal size={14} aria-hidden="true" style={{ color: 'var(--club-primary, var(--c-green, #10B981))' }} />
-          <span>Graphic Sections</span>
+          <span>Graphic sections</span>
           {collapsible && (
             <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               ({open ? 'Hide' : 'Top · Content · Bottom'})
@@ -184,15 +184,13 @@ export function GraphicSectionControls({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.32rem',
-                  fontSize: '0.68rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
                   color: 'var(--text-secondary)',
                 }}
               >
                 <Palette size={12} aria-hidden="true" />
-                <span>Graphic Colors</span>
+                <span>Graphic colours</span>
               </span>
               {hasCustomColors && (
                 <button
@@ -216,7 +214,7 @@ export function GraphicSectionControls({
               {(
                 [
                   { key: 'primary', label: 'Primary', value: resolvedColors.primary },
-                  { key: 'secondary', label: 'Secondary', value: resolvedColors.secondary },
+                  { key: 'secondary', label: 'Second', value: resolvedColors.secondary },
                   { key: 'accent', label: 'Accent', value: resolvedColors.accent },
                 ] as const
               ).map(c => (
@@ -362,7 +360,7 @@ export function GraphicSectionControls({
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Content spacing
                     </span>
                     <div style={{ display: 'flex', gap: '0.25rem' }}>
@@ -394,7 +392,7 @@ export function GraphicSectionControls({
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Vertical position
                     </span>
                     <div style={{ display: 'flex', gap: '0.25rem' }}>

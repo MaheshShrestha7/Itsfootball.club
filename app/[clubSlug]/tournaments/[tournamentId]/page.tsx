@@ -20,6 +20,7 @@ import {
   Sparkles,
   QrCode,
   Tv,
+  Radio,
 } from 'lucide-react';
 import { TournamentTabRow, TournamentStatsTab, TournamentNewsTab, type TournamentTab } from '@/components/tournament/TournamentStatsNews';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
@@ -31,6 +32,7 @@ import { SITE_URL } from '@/lib/seo';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { TeamDetail } from '@/components/tournament/HostedPublic';
+import { tournamentOver } from '@/lib/tournament-overview';
 import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
 import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
@@ -197,8 +199,8 @@ export default function PublicTournamentDetailPage({
                 <h1>{tournament.name}</h1>
                 {liveCount > 0 && (
                   <button type="button" onClick={() => showTab('overview')} aria-label={`${liveCount} live, see what's on now`} className="tp-hero-live">
-                    <span className="tp-hero-live-dot" aria-hidden="true" />
-                    {liveCount} LIVE
+                    <Radio size={13} aria-hidden="true" />
+                    {liveCount} live
                   </button>
                 )}
               </div>
@@ -212,10 +214,16 @@ export default function PublicTournamentDetailPage({
                   <Calendar size={13} />
                   <span>Season {tournament.season}</span>
                 </span>
-                <span className="row row-tight">
+                {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
+                {tournamentOver(tournament, tourneyMatches) ? (
+                  <span className="row row-tight tp-hero-over">
+                    <Trophy size={13} aria-hidden="true" />
+                    <span>Finished{parseTournamentDate(tournament.start_date) ? <>, <LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : ''}</span>
+                  </span>
+                ) : <span className="row row-tight">
                   <Clock size={13} />
                   <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
-                </span>
+                </span>}
                 {tournament.venue && (
                   <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
                     className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
