@@ -26,13 +26,23 @@ export function ageGroupSummary(t: Tournament, matches: Match[], participants: T
   return next ? `${teams}, ${played ? 'next' : 'first'} game ${kickoffLabel(next)}` : teams;
 }
 
-export default function AgeGroupSlider({ tournaments, tournament, matches, participants, href, admin = false }: {
+/** The "Showing <age group>: ..." line on its own, for the public page where the slider sits on the hero's edge */
+export function AgeGroupCaption({ tournaments, tournament, matches, participants }: {
+  tournaments: Tournament[]; tournament: Tournament; matches: Match[]; participants: TournamentParticipant[];
+}) {
+  if (ageGroupFamily(tournaments, tournament).length < 2) return null;
+  return <span className="ht-agsl-cap">Showing <b>{ageGroupLabel(tournament)}</b>: {ageGroupSummary(tournament, matches, participants, false)}</span>;
+}
+
+export default function AgeGroupSlider({ tournaments, tournament, matches, participants, href, admin = false, caption = true }: {
   tournaments: Tournament[];
   tournament: Tournament;
   matches: Match[];
   participants: TournamentParticipant[];
   href: (t: Tournament) => string;
   admin?: boolean;
+  /** false: the line under the track is shown elsewhere (AgeGroupCaption) */
+  caption?: boolean;
 }) {
   const family = ageGroupFamily(tournaments, tournament);
   const current = Math.max(0, family.findIndex(t => t.id === tournament.id));
@@ -57,9 +67,9 @@ export default function AgeGroupSlider({ tournaments, tournament, matches, parti
           );
         })}
       </nav>
-      <span key={shown.id} className="ht-agsl-cap">
+      {caption && <span key={shown.id} className="ht-agsl-cap">
         {admin ? 'Managing' : 'Showing'} <b>{ageGroupLabel(shown)}</b>: {ageGroupSummary(shown, matches, participants, admin)}
-      </span>
+      </span>}
     </div>
   );
 }

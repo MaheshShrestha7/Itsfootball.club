@@ -31,7 +31,8 @@ import { SITE_URL } from '@/lib/seo';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { TeamDetail } from '@/components/tournament/HostedPublic';
-import AgeGroupSlider from '@/components/tournament/AgeGroupSlider';
+import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
+import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMyTeam } from '@/lib/use-my-team';
@@ -115,6 +116,8 @@ export default function PublicTournamentDetailPage({
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
   // Half-time is still on: the LIVE badge shouldn't vanish for the break
   const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
+  // Two or more age groups: the slider docks on the hero edge (one age group: no switch at all)
+  const ageGroups = ageGroupFamily(tournaments, tournament).length > 1;
   const anyPlayed = tourneyMatches.some(m => m.status === 'completed' || m.status === 'live' || m.status === 'halftime');
   // The Table tab opens on the knockout bracket once the host has started the knockout games
   const table = tableView ?? (knockoutStarted(tournament, tourneyMatches) ? 'knockout' : 'groups');
@@ -140,7 +143,7 @@ export default function PublicTournamentDetailPage({
       {/* Tournament Header */}
       <section
         data-theme={tournament.banner_url ? 'dark' : undefined}
-        className="tp-hero-compact"
+        className={`tp-hero-compact${ageGroups ? ' has-agseam' : ''}`}
         style={{
           background: tournament.banner_url
             ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.75) 0%, rgba(var(--dk-9-13-22), 0.96) 100%), url(${tournament.banner_url}) center/cover no-repeat`
@@ -233,16 +236,26 @@ export default function PublicTournamentDetailPage({
                   </Link>
                 )}
               </div>
-              <AgeGroupSlider tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
-                href={t => tournamentPath(club.slug, t)} />
               <TournamentSponsorStrip sponsors={tournamentSponsors} />
             </div>
           </div>
         </div>
+        {/* Several age groups: the switch sits on the hero's bottom edge, the first choice before the tabs */}
+        {ageGroups && (
+          <div className="tp-agseam">
+            <AgeGroupSlider tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
+              href={t => tournamentPath(club.slug, t)} caption={false} />
+          </div>
+        )}
       </section>
 
       {/* Main Tabs and Content */}
       <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '1.35rem 1.25rem 4rem 1.25rem' }}>
+        {ageGroups && (
+          <div className="tp-agcap">
+            <AgeGroupCaption tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants} />
+          </div>
+        )}
         {/* Stats and News only once they have something in them */}
         <TournamentTabRow active={tab} onChange={setActiveTab} tabs={[
           { key: 'overview', label: 'Overview' },
@@ -256,7 +269,8 @@ export default function PublicTournamentDetailPage({
         {tab === 'overview' && (
           <TournamentOverview tournament={tournament} matches={tourneyMatches} events={matchEvents} participants={participants}
             members={members.filter(m => m.club_id === club.id)} clubSlug={club.slug} host={club} writeups={writeups}
-            standings={g => getTournamentStandings(tournament.id, g)} showName={showName} onTeam={showTeamGames} onTab={showTab} />
+            standings={g => getTournamentStandings(tournament.id, g)} showName={showName} onTeam={showTeamGames} onTab={showTab}
+            ageGroups={ageGroups ? ageGroupFamily(tournaments, tournament).map(t => ({ tournament: t, href: tournamentPath(club.slug, t) })) : []} />
         )}
 
         {/* Tab 1: Bracket */}

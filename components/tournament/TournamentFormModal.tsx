@@ -10,7 +10,7 @@ import { DEFAULT_CREST } from '@/lib/crest';
 import { COVER_PRESETS } from '@/lib/cover-presets';
 import { defaultSeasonLabel } from '@/lib/season';
 import { STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
-import { packKickoffs, shortCode } from '@/lib/hosted-tournaments';
+import { ageGroupFamily, ageGroupLabel, packKickoffs, shortCode } from '@/lib/hosted-tournaments';
 import { useHostedTournamentsReady, useTieBreakersReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
 import HalfLengthField, { parseHalfMinutes } from '@/components/HalfLengthField';
 import TieBreakersEditor from '@/components/tournament/TieBreakersEditor';
@@ -30,17 +30,21 @@ export default function TournamentFormModal({
   club,
   tournament,
   ageGroupOf,
+  part,
   onClose,
   onSaved,
 }: {
   club: Club;
   tournament?: Tournament;
+  /** Editing one age group of a cup with several: 'cup' = the details every age group shares (saved to all of them),
+   *  'age' = this age group's own settings. Left out: the whole form, as for a cup with one age group. */
+  part?: 'cup' | 'age';
   /** New age group of this hosted tournament: starts from its settings, with its own teams and draw */
   ageGroupOf?: Tournament;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { internalTeams, tournamentParticipants, matches, events, createTournament, saveTournament, getActiveSeason, saveNow } = useClub();
+  const { tournaments, internalTeams, tournamentParticipants, matches, events, createTournament, saveTournament, getActiveSeason, saveNow } = useClub();
   const hosted = useHostedTournamentsReady();
   const tieReady = useTieBreakersReady();
   const lengthReady = useTournamentLengthReady();
@@ -50,6 +54,15 @@ export default function TournamentFormModal({
   const clubInternalTeams = internalTeams.filter(t => t.club_id === club.id);
   const existing = tournament ? tournamentParticipants.filter(p => p.tournament_id === tournament.id) : [];
   const isEdit = !!tournament;
+  // Which fields show: the cup's shared details, this age group's own settings, or both
+  const showCup = part !== 'age';
+  const showAge = part !== 'cup';
+  const family = tournament && part ? ageGroupFamily(tournaments, tournament) : [];
+  const others = family.filter(t => t.id !== tournament?.id);
+  const prizeKey = (list?: TournamentPrize[] | null) => JSON.stringify((list ?? []).filter(p => p?.label && p?.prize));
+  // Another age group whose prizes differ from these, to copy from
+  const differs = part === 'age' ? others.find(t => prizeKey(t.prizes) !== prizeKey(tournament?.prizes)) : undefined;
+  const [prizesEverywhere, setPrizesEverywhere] = useState(false);
 
   const startDefault = new Date();
   startDefault.setHours(15, 0, 0, 0);
@@ -266,6 +279,25 @@ export default function TournamentFormModal({
     e.preventDefault();
     const sendInvites = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'send';
     if (!name.trim()) return;
+    // Cup details: the same on every age group, so they save to each one
+    if (part === 'cup' && tournament) {
+      const shared: Partial<Tournament> = {
+        name: name.trim(),
+        season,
+        venue: venue.trim(),
+        description: description.trim(),
+        banner_url: bannerUrl.trim() || COVER_PRESETS[0].url,
+        ...(hosted ? { team_info: teamInfo.trim().slice(0, 4000) || null, event_id: eventId || null } : {}),
+        ...(prizesReady ? {
+          organiser_name: organiser.trim().slice(0, 120) || null,
+          organiser_phone: orgPhone.trim().slice(0, 40) || null,
+          organiser_email: orgEmail.trim().slice(0, 200) || null,
+        } : {}),
+      };
+      for (const t of family.length ? family : [tournament]) saveTournament(t.id, shared);
+      onSaved(`✓ Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.`);
+      return;
+    }
     const start = new Date(startAt);
     const end = endAt ? new Date(endAt) : null;
     if (isNaN(start.getTime())) return setError('Set a valid start date & time.');
@@ -348,6 +380,10 @@ export default function TournamentFormModal({
       return;
     }
     saveTournament(tournament.id, fields, structural ? participantInputs : undefined);
+    // "Use these prizes in every age group"
+    const everywhere = prizesReady && prizesEverywhere && others.length > 0;
+    if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes });
+    if (everywhere) return onSaved(`✓ Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.`);
     onSaved(structural ? `✓ Saved "${fields.name}" and made the draw again.` : `✓ Saved "${fields.name}".`);
   };
 
@@ -400,7 +436,7 @@ export default function TournamentFormModal({
           <div className="row">
             <Trophy size={20} color="var(--c-green)" />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
-              {isEdit ? 'Edit tournament' : ageGroupOf ? 'Add an age group' : 'Set up a tournament'}
+              {part === 'cup' ? 'Cup details' : part === 'age' && tournament ? `${ageGroupLabel(tournament)} settings` : isEdit ? 'Edit tournament' : ageGroupOf ? 'Add an age group' : 'Set up a tournament'}
             </h3>
           </div>
           <button
@@ -414,7 +450,13 @@ export default function TournamentFormModal({
         </div>
 
         <form onSubmit={handleSubmit} style={{ padding: '1.5rem' }}>
-          <div className="form-row-2-1" style={{ gap: '1rem', marginBottom: '1rem' }}>
+          {part === 'cup' && others.length > 0 && (
+            <p className="ht-hint" style={{ margin: '0 0 1rem' }}>Saved to every age group: {family.map(ageGroupLabel).join(', ')}.</p>
+          )}
+          {part === 'age' && tournament && (
+            <p className="ht-hint" style={{ margin: '0 0 1rem' }}>Only for {ageGroupLabel(tournament)}. The cup name, venue, cover and organiser are in Cup details.</p>
+          )}
+          {showCup && <div className="form-row-2-1" style={{ gap: '1rem', marginBottom: '1rem' }}>
             <div className="form-group" style={{ margin: 0 }}>
               <label htmlFor="tournamentformmodal-tournament-title" className="form-label">Tournament Title *</label>
               <input id="tournamentformmodal-tournament-title" className="form-input" type="text" required placeholder="e.g. Summer Intra-Club Cup" value={name} onChange={e => setName(e.target.value)} />
@@ -423,10 +465,11 @@ export default function TournamentFormModal({
               <label htmlFor="tournamentformmodal-season" className="form-label">Season</label>
               <input id="tournamentformmodal-season" className="form-input" type="text" value={season} onChange={e => setSeason(e.target.value)} />
             </div>
-          </div>
+          </div>}
 
           {/* Schedule */}
-          <div className="form-grid" style={{ marginBottom: '0.4rem' }}>
+          <div className="form-grid" style={{ marginBottom: showAge ? '0.4rem' : '1rem' }}>
+            {showAge && <>
             <div className="form-group">
               <label htmlFor="tournamentformmodal-starts-date-kick-off" className="form-label">Starts (date & kick-off) *</label>
               <input id="tournamentformmodal-starts-date-kick-off" className="form-input" type="datetime-local" required value={startAt} onChange={e => setStartAt(e.target.value)} />
@@ -435,24 +478,26 @@ export default function TournamentFormModal({
               <label htmlFor="tournamentformmodal-ends" className="form-label">Ends</label>
               <input id="tournamentformmodal-ends" className="form-input" type="datetime-local" value={endAt} min={startAt} onChange={e => setEndAt(e.target.value)} />
             </div>
-            <div className="form-group">
+            </>}
+            {showCup && <div className="form-group">
               <label htmlFor="tournamentformmodal-venue" className="form-label">Venue</label>
               <input id="tournamentformmodal-venue" className="form-input" type="text" placeholder="e.g. Club Ground" value={venue} onChange={e => setVenue(e.target.value)} />
-            </div>
+            </div>}
           </div>
-          <p style={{ margin: '0 0 1rem 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+          {showAge && <p style={{ margin: '0 0 1rem 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             {/* With per-game kick-offs the timetable below decides the times instead */}
             {!(hosted && timed) && 'Rounds are spread evenly from the start to the end date at the start kick-off time. For a cup over several days, move the end date. '}
             Each fixture&apos;s date & time can be changed afterwards from its match card.
-          </p>
+          </p>}
 
-          <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+          {showCup && <div className="form-group" style={{ marginBottom: '1.25rem' }}>
             <label htmlFor="tournamentformmodal-description" className="form-label">Description</label>
             <textarea id="tournamentformmodal-description" className="form-textarea" rows={2} value={description} onChange={e => setDescription(e.target.value)} style={{ resize: 'vertical' }} />
-          </div>
+          </div>}
 
           {hosted && (
             <div className="ht-form-block">
+              {showAge && <>
               <div className="ht-two">
                 <div className="form-group">
                   <label htmlFor="tfm-age" className="form-label">Age group {ageGroupOf ? '*' : '(optional)'}</label>
@@ -558,15 +603,24 @@ export default function TournamentFormModal({
                   <input id="tfm-squad" className="form-input" type="number" inputMode="numeric" min={1} max={60} placeholder="No limit" value={maxSquad} onChange={e => setMaxSquad(e.target.value)} />
                 </div>
               </div>
-              <div className="form-group">
+              </>}
+              {showCup && <div className="form-group">
                 <label htmlFor="tfm-info" className="form-label">Info for teams</label>
                 <textarea id="tfm-info" className="form-textarea" rows={3} maxLength={4000} placeholder="Parking, canteen, first aid, rules, what to bring" value={teamInfo} onChange={e => setTeamInfo(e.target.value)} style={{ resize: 'vertical' }} />
                 <p className="ht-hint">Shown on every team&rsquo;s entry page and in the info pack email.</p>
-              </div>
+              </div>}
               {prizesReady && (
                 <>
-                  <fieldset className="form-group tfm-prizes">
-                    <legend className="form-label">Prizes</legend>
+                  {showAge && <fieldset className="form-group tfm-prizes">
+                    <legend className="form-label">{part === 'age' && tournament ? <>Prizes for <b className="tfm-for">{ageGroupLabel(tournament)}</b></> : 'Prizes'}</legend>
+                    {differs && (
+                      <div className="tfm-differs">
+                        <span><b>{ageGroupLabel(differs)}</b> has {differs.prizes?.length ? 'different prizes' : 'no prizes'}{differs.prizes?.[0] ? `: ${differs.prizes[0].label} ${differs.prizes[0].prize}${differs.prizes.length > 1 ? `, and ${differs.prizes.length - 1} more` : ''}` : ''}.</span>
+                        {!!differs.prizes?.length && (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrizes(differs.prizes!.map(p => ({ ...p })))}>Copy from {ageGroupLabel(differs)}</button>
+                        )}
+                      </div>
+                    )}
                     {prizes.map((p, i) => (
                       <div key={i} className="tfm-prize">
                         <input className="form-input" list="tfm-prize-kinds" aria-label={`Prize ${i + 1}: what for`} maxLength={60} placeholder="Winner" value={p.label}
@@ -579,11 +633,20 @@ export default function TournamentFormModal({
                     <datalist id="tfm-prize-kinds">
                       {['Winner', 'Runner-up', 'Third place', 'Player of the Tournament', 'Best goalkeeper', 'Top scorer', 'Fair play award'].map(k => <option key={k} value={k} />)}
                     </datalist>
-                    {prizes.length < 20 && (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrizes(list => [...list, { label: list.length ? '' : 'Winner', prize: '' }])}>Add a prize</button>
-                    )}
-                    <p className="ht-hint">Shown on the public tournament page, in this order.</p>
-                  </fieldset>
+                    <div className="tfm-prize-tools">
+                      {prizes.length < 20 && (
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrizes(list => [...list, { label: list.length ? '' : 'Winner', prize: '' }])}>Add a prize</button>
+                      )}
+                      {part === 'age' && others.length > 0 && (
+                        <label className="form-check">
+                          <input type="checkbox" checked={prizesEverywhere} onChange={e => setPrizesEverywhere(e.target.checked)} />
+                          Use these prizes in every age group
+                        </label>
+                      )}
+                    </div>
+                    <p className="ht-hint">{part === 'age' ? 'Each age group has its own prizes. Visitors see the ones for the age group they are looking at, with the others listed under them.' : 'Shown on the public tournament page, in this order.'}</p>
+                  </fieldset>}
+                  {showCup && <>
                   <div className="ht-three">
                     <div className="form-group">
                       <label htmlFor="tfm-org" className="form-label">Organiser</label>
@@ -599,9 +662,10 @@ export default function TournamentFormModal({
                     </div>
                   </div>
                   <p className="ht-hint" style={{ marginTop: '-0.5rem', marginBottom: '1rem' }}>Shown to the public so families and teams can ask questions.</p>
+                  </>}
                 </>
               )}
-              {clubEvents.length > 0 && (
+              {showCup && clubEvents.length > 0 && (
                 <div className="form-group">
                   <label htmlFor="tfm-event" className="form-label">Part of a club event</label>
                   <select id="tfm-event" className="form-select" value={eventId} onChange={e => setEventId(e.target.value)}>
@@ -614,7 +678,7 @@ export default function TournamentFormModal({
             </div>
           )}
 
-          <div style={{ marginBottom: '1.25rem' }}>
+          {showCup && <div style={{ marginBottom: '1.25rem' }}>
             <ImageUploadZone
               clubId={club.id}
               label="Tournament Cover Banner (16:9)"
@@ -625,8 +689,9 @@ export default function TournamentFormModal({
               aspectRatio="16:9"
             />
             <CoverPresetPicker value={bannerUrl} onPick={setBannerUrl} />
-          </div>
+          </div>}
 
+          {showAge && <>
           {/* Format */}
           <div style={{ marginBottom: '1.25rem' }}>
             <div className="form-label" style={{ marginBottom: '0.5rem' }}>Tournament Format</div>
@@ -793,6 +858,7 @@ export default function TournamentFormModal({
               </div>
             ))}
           </div>
+          </>}
 
           {error && (
             <div role="alert" style={{ display: 'flex', gap: '0.4rem', color: 'var(--c-red)', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.75rem' }}>
@@ -812,7 +878,7 @@ export default function TournamentFormModal({
               style={{ padding: '0.65rem 1.5rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
             >
               {isEdit ? <Save size={16} /> : <Plus size={16} aria-hidden="true" />}
-              <span>{isEdit ? 'Save Changes' : emailCount ? 'Create, email later' : 'Create tournament'}</span>
+              <span>{part === 'cup' && others.length ? 'Save for every age group' : isEdit ? 'Save Changes' : emailCount ? 'Create, email later' : 'Create tournament'}</span>
             </button>
             {emailCount > 0 && (
               <button type="submit" value="send" disabled={sending} className="btn btn-primary" title="Each club with an email gets its own link to enter its players"
