@@ -103,17 +103,14 @@ async function photoData(src: string | null | undefined, origin: string): Promis
 // ---------- shared pieces ----------
 type Colors = ReturnType<typeof cardColors>;
 
-function Frame({ c, children, photo, photoFade }: { c: Colors; children: React.ReactNode; photo?: string | null; photoFade?: boolean }) {
+function Frame({ c, children, photo }: { c: Colors; children: React.ReactNode; photo?: string | null }) {
   return (
     <div style={{ width: W, height: H, display: 'flex', position: 'relative', background: INK, color: PAPER, fontFamily: 'Plus Jakarta Sans' }}>
       {photo && (
-        <img alt="" src={photo} width={photoFade ? 760 : W} height={H} style={{ position: 'absolute', top: 0, right: 0, width: photoFade ? 760 : W, height: H, objectFit: 'cover' }} />
+        <img alt="" src={photo} width={W} height={H} style={{ position: 'absolute', top: 0, right: 0, width: W, height: H, objectFit: 'cover' }} />
       )}
       <div style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, display: 'flex', backgroundImage: `radial-gradient(circle at 0% 0%, ${rgba(c.main, 0.75)} 0%, ${rgba(c.main, 0)} 55%)` }} />
       <div style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, display: 'flex', backgroundImage: `radial-gradient(circle at 100% 100%, ${rgba(c.main, 0.5)} 0%, ${rgba(c.main, 0)} 50%)` }} />
-      {photo && photoFade && (
-        <div style={{ position: 'absolute', top: 0, right: 0, width: 760, height: H, display: 'flex', backgroundImage: `linear-gradient(90deg, ${INK} 0%, ${rgba(INK, 0.6)} 30%, ${rgba(INK, 0)} 60%)` }} />
-      )}
       {children}
     </div>
   );
@@ -353,27 +350,36 @@ function NewsCard({ club, c, crest, host, title, cover }: Base & { title: string
   );
 }
 
-function TournamentCard({ club, c, crest, host, name, facts, banner }: Base & { name: string; facts: { big: string; small: string }[]; banner: string | null }) {
+function TournamentCard({ club, c, crest, host, name, facts, banner }: Base & { name: string; facts: { big: string; small: string }[]; banner: { src: string; w: number; h: number } | null }) {
+  // With a banner (often a busy flyer) the text keeps to the left and the banner sits whole in a frame on the right,
+  // as on the club card, so nothing is drawn over it
+  const fit = banner && fitInBox(banner, BOX.w, BOX.h);
   return (
-    <Frame c={c} photo={banner} photoFade>
-      <div style={{ position: 'absolute', left: 56, top: 60, right: 56, display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <Frame c={c}>
+      <div style={{ position: 'absolute', left: 56, top: 56, width: fit ? 520 : W - 112, display: 'flex', flexDirection: 'column', gap: fit ? 18 : 22 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 24, fontWeight: 600 }}>
           <Crest src={crest} name={club.name} size={52} c={c} />
           {`Hosted by ${club.name}`}
         </div>
-        <div style={{ ...head(fitSize(name, 92, 22)), display: 'flex', maxWidth: 900 }}>{name}</div>
+        <div style={{ ...head(fit ? fitSize(name, 60, 18) : fitSize(name, 92, 22)), display: 'flex', maxWidth: 900 }}>{name}</div>
         {facts.length > 0 && (
-          <div style={{ display: 'flex', gap: 18, marginTop: 8 }}>
+          <div style={{ display: 'flex', flexDirection: fit ? 'column' : 'row', gap: fit ? 12 : 18, marginTop: 8 }}>
             {facts.map(f => (
-              <div key={f.small} style={{ ...glass, flexDirection: 'column', padding: '18px 28px', background: rgba(INK, 0.4) }}>
-                <div style={{ ...head(40, 800), display: 'flex' }}>{f.big}</div>
-                <div style={{ fontSize: 22, color: MUTED, display: 'flex' }}>{f.small}</div>
+              <div key={f.small} style={{ ...glass, flexDirection: 'column', padding: fit ? '10px 22px' : '18px 28px', background: rgba(INK, 0.4) }}>
+                <div style={{ ...head(fit ? 30 : 40, 800), display: 'flex' }}>{f.big}</div>
+                <div style={{ fontSize: fit ? 18 : 22, color: MUTED, display: 'flex' }}>{f.small}</div>
               </div>
             ))}
           </div>
         )}
       </div>
-      <Foot host={host} kind="Fixtures and table" />
+      {fit && (
+        <img alt="" src={banner.src} width={fit.w} height={fit.h} style={{
+          position: 'absolute', left: BOX.left + (BOX.w - fit.w) / 2, top: BOX.top + (BOX.h - fit.h) / 2, width: fit.w, height: fit.h,
+          borderRadius: 24, border: `1px solid ${LINE}`, boxShadow: '0 24px 60px rgba(0,0,0,0.45)', objectFit: 'cover',
+        }} />
+      )}
+      <Foot host={host} kind={fit ? null : 'Fixtures and table'} />
     </Frame>
   );
 }
@@ -396,6 +402,12 @@ export async function GET(request: NextRequest) {
   const kind = q.get('k') || 'club';
   const id = q.get('id') || '';
   const fallback = () => Response.redirect(new URL('/og-image.jpg', origin), 302);
+  // Chat apps give up on a slow preview image, and drawing one takes seconds: a drawn card is kept in
+  // Cloudflare's edge cache for its max-age (a Worker's own responses aren't cached otherwise). No cache in next dev.
+  const edge = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  const cacheKey = new Request(request.nextUrl.toString());
+  const cached = await edge?.match(cacheKey).catch(() => undefined);
+  if (cached) return cached;
 
   const club = await findClubBySlug(q.get('c') || '');
   if (!club) return fallback();
@@ -496,7 +508,7 @@ export async function GET(request: NextRequest) {
       const t = await findClubTournament(club.slug, id);
       if (!t || t.club_id !== club.id) return clubCard();
       const [banner, teams] = await Promise.all([
-        imageData(t.banner_url, origin),
+        photoData(t.banner_url, origin),
         publicQuery<{ id: string }>(`tournament_participants?select=id&tournament_id=eq.${t.id}`),
       ]);
       const from = ogDay(t.start_date, zone, { day: 'numeric', month: 'short' });
@@ -524,9 +536,11 @@ export async function GET(request: NextRequest) {
       png = await new ImageResponse(scale === 1 ? element : scaledCard(element, scale), { width: w, height: h, fonts }).arrayBuffer();
       if (png.byteLength < MAX_CARD_BYTES) break;
     }
-    return new Response(png, {
+    const response = new Response(png, {
       headers: { 'Content-Type': 'image/png', 'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}` },
     });
+    await edge?.put(cacheKey, response.clone()).catch(() => undefined);
+    return response;
   } catch (err) {
     console.error('og card failed', kind, err);
     return fallback();
