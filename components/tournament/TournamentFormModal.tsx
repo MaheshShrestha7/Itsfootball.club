@@ -9,7 +9,7 @@ import CoverPresetPicker from '@/components/CoverPresetPicker';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { COVER_PRESETS } from '@/lib/cover-presets';
 import { defaultSeasonLabel } from '@/lib/season';
-import { STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
+import { FORMAT_NAMES, STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
 import { ageGroupFamily, ageGroupLabel, packKickoffs, shortCode } from '@/lib/hosted-tournaments';
 import { useHostedTournamentsReady, useTieBreakersReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
 import HalfLengthField, { parseHalfMinutes } from '@/components/HalfLengthField';
@@ -196,7 +196,8 @@ export default function TournamentFormModal({
     const teams = Array.from({ length: teamCount }, (_, i) => ({ id: `p${i}`, tournament_id: 'preview', team_type: 'external' as const, name: `Team ${i + 1}`, short_name: `T${i + 1}`, logo_url: '' }));
     const games = buildTiesheet(draft, teams).matches;
     const lengths = lengthReady ? lengthFields() : {};
-    const res = packKickoffs(games, { start, end: endAt ? new Date(endAt) : null, matchMinutes, pitches, dayEnd, ...knockoutTiming({ format, ...lengths }) });
+    const koTiming = knockoutTiming({ format, match_minutes: matchMinutes, ko_match_minutes: null, ko_break_minutes: null, ...lengths });
+    const res = packKickoffs(games, { start, end: endAt ? new Date(endAt) : null, matchMinutes, pitches, dayEnd, ...koTiming });
     // A game longer than its slot runs into the next one on the same pitch
     const tooLong = (half: number | null | undefined, slot: number) => (half ?? 45) * 2 > slot ? `A 2 x ${half ?? 45} game doesn't fit a ${slot}-minute slot.` : null;
     const groupHalfMin = lengths.half_minutes;
@@ -205,7 +206,7 @@ export default function TournamentFormModal({
     const clash = !lengthReady ? null
       : format === 'knockout' ? tooLong(koHalfMin, matchMinutes)
       : tooLong(groupHalfMin, matchMinutes) ?? (format === 'group_knockout'
-        ? tooLong(koHalfMin, lengths.ko_match_minutes || matchMinutes)?.replace('A 2', 'A knockout 2') ?? tooLong(finalHalfMin, lengths.ko_match_minutes || matchMinutes)?.replace('A 2', 'A final of 2') ?? null
+        ? tooLong(koHalfMin, koTiming.koMatchMinutes || matchMinutes)?.replace('A 2', 'A knockout 2') ?? tooLong(finalHalfMin, koTiming.koMatchMinutes || matchMinutes)?.replace('A 2', 'A final of 2') ?? null
         : null);
     return { games: games.length, clash, ...res };
   })();
@@ -391,7 +392,7 @@ export default function TournamentFormModal({
     qualifiers < 2
       ? 'Needs more teams for a knockout stage.'
       : qualifiers === 3 && rules.groupCount === 1
-      ? 'Single group (round-robin) → 1st gets a bye to the Grand Final, 2nd vs 3rd in the Semi-Final, winner faces 1st for the title'
+      ? 'Single group (round-robin) → 1st gets a bye to the final, 2nd v 3rd in the semi-final, winner faces 1st for the title'
       : `${rules.groupCount === 1 ? 'Single group (round-robin)' : `${rules.groupCount} groups (round-robin)`} → top ${rules.advancing} per group (${qualifiers} teams) → ${STAGE_TITLES[knockoutStageFor(qualifiers)]}${qualifiers & (qualifiers - 1) ? ' (top seeds get byes)' : ''}`;
   const clamped = teamCount >= 2 && (rules.groupCount !== groupCount || rules.advancing !== teamsAdvancing);
 
@@ -472,7 +473,13 @@ export default function TournamentFormModal({
             {showAge && <>
             <div className="form-group">
               <label htmlFor="tournamentformmodal-starts-date-kick-off" className="form-label">Starts (date & kick-off) *</label>
-              <input id="tournamentformmodal-starts-date-kick-off" className="form-input" type="datetime-local" required value={startAt} onChange={e => setStartAt(e.target.value)} />
+              <input id="tournamentformmodal-starts-date-kick-off" className="form-input" type="datetime-local" required value={startAt} onChange={e => {
+                const v = e.target.value;
+                // Ends moves with Starts so the cup keeps its length and Create isn't blocked by an old end date
+                const from = new Date(startAt).getTime(), to = new Date(v).getTime(), end = new Date(endAt).getTime();
+                if (v && endAt && !isNaN(from) && !isNaN(to) && !isNaN(end)) setEndAt(toDateTimeLocal(new Date(end + to - from).toISOString()));
+                setStartAt(v);
+              }} />
             </div>
             <div className="form-group">
               <label htmlFor="tournamentformmodal-ends" className="form-label">Ends</label>
@@ -569,7 +576,7 @@ export default function TournamentFormModal({
                     <div className="ht-two">
                       <div className="form-group">
                         <label htmlFor="tfm-koslot" className="form-label">Knockout minutes per game</label>
-                        <input id="tfm-koslot" className="form-input" type="number" inputMode="numeric" min={5} max={180} placeholder={String(matchMinutes || 25)} value={koSlot} onChange={e => setKoSlot(e.target.value)} />
+                        <input id="tfm-koslot" className="form-input" type="number" inputMode="numeric" min={5} max={180} placeholder={String(knockoutTiming({ format, match_minutes: matchMinutes, ...lengthFields(), ko_match_minutes: null, ko_break_minutes: null }).koMatchMinutes || matchMinutes || 25)} value={koSlot} onChange={e => setKoSlot(e.target.value)} />
                       </div>
                       <div className="form-group">
                         <label htmlFor="tfm-kobreak" className="form-label">Break before knockouts (min)</label>
@@ -697,9 +704,9 @@ export default function TournamentFormModal({
             <div className="form-label" style={{ marginBottom: '0.5rem' }}>Tournament Format</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '0.65rem' }}>
               {[
-                { id: 'knockout', label: 'Knockout', desc: 'Lose and you\'re out' },
-                { id: 'group_knockout', label: 'Groups, then knockout', desc: 'Round-robin groups, then the top teams play off' },
-                { id: 'league', label: 'League', desc: 'Everyone plays everyone' },
+                { id: 'knockout', label: FORMAT_NAMES.knockout, desc: 'Lose and you\'re out' },
+                { id: 'group_knockout', label: FORMAT_NAMES.group_knockout, desc: 'Round-robin groups, then the top teams play off' },
+                { id: 'league', label: FORMAT_NAMES.league, desc: 'Everyone plays everyone' },
               ].map(f => (
                 <button
                   key={f.id}

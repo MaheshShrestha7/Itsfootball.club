@@ -5,14 +5,13 @@ import Link from 'next/link';
 import { Trophy, Calendar, Layers, ChevronRight } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import { useClub } from '@/lib/club-context';
-import { parseTournamentDate } from '@/lib/tournament-engine';
+import { formatName, parseTournamentDate } from '@/lib/tournament-engine';
 import { isPastTournament } from '@/lib/club-lists';
 import { useUrlParam } from '@/lib/use-url-tab';
 import type { Tournament } from '@/lib/supabase/types';
 import ClubSubPage, { EmptyState, ListSkeleton, UpcomingPastTabs } from '@/components/ClubSubPage';
 import { tournamentPath } from '@/lib/slugs';
 
-const FORMAT: Record<string, string> = { knockout: 'Knockout', league: 'League (round robin)' };
 const startOf = (t: Pick<Tournament, 'start_date'>) => parseTournamentDate(t.start_date)?.getTime() ?? 0;
 
 /** /club/tournaments: Live & upcoming (live first) | Past (finished, newest first), ?view=past in the URL */
@@ -51,7 +50,7 @@ export default function PublicTournamentsPage({ params }: { params: Promise<{ cl
           <h2 className="club-tourn-name"><Trophy size={17} color="var(--c-amber)" aria-hidden="true" className="shrink-0" /> {t.name}</h2>
           <div className="text-meta" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem 0.9rem' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Calendar size={13} aria-hidden="true" />{start ? <LocalTime value={start} options={{ day: 'numeric', month: 'short', year: 'numeric' }} /> : 'Date to be confirmed'}</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Layers size={13} aria-hidden="true" />{ids.length > 1 ? `${ids.length} age groups` : FORMAT[t.format] || 'Groups + knockout'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Layers size={13} aria-hidden="true" />{ids.length > 1 ? `${ids.length} age groups` : formatName(t.format)}</span>
           </div>
           {t.description && <p className="text-note club-tourn-desc">{t.description}</p>}
           <div className="club-tourn-stats">

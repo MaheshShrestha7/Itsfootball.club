@@ -91,7 +91,7 @@ export function TournamentStatsTab({ matches, events, participants, clubSlug, sh
           <h3 id="tp-records">Records</h3>
           <dl className="tp-records">
             {s.mostScored && s.mostScored.value > 0 && <div><dt>Most goals scored</dt><dd><Teams participants={participants} onTeam={onTeam} names={s.mostScored.teams} /><b>{s.mostScored.value}</b></dd></div>}
-            {s.fewestConceded && <div><dt>Fewest let in</dt><dd><Teams participants={participants} onTeam={onTeam} names={s.fewestConceded.teams} /><b>{s.fewestConceded.value}</b></dd></div>}
+            {s.fewestConceded && <div><dt>Fewest goals conceded</dt><dd><Teams participants={participants} onTeam={onTeam} names={s.fewestConceded.teams} /><b>{s.fewestConceded.value}</b></dd></div>}
             {s.cleanSheets && <div><dt>Most clean sheets</dt><dd><Teams participants={participants} onTeam={onTeam} names={s.cleanSheets.teams} /><b>{s.cleanSheets.value}</b></dd></div>}
             {s.unbeaten.length > 0 && s.unbeaten.length <= 4 && <div><dt>{s.played < s.total ? 'Still unbeaten' : 'Unbeaten'}</dt><dd><Teams participants={participants} onTeam={onTeam} names={s.unbeaten} /><b>{s.unbeaten.length}</b></dd></div>}
             {s.biggestWin && <div><dt>Biggest win</dt><dd>{game(s.biggestWin)}</dd></div>}

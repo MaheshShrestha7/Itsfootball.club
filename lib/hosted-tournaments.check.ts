@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { ageNumber, alsoInAgeGroups, clubKey, nameForAgeGroup, teamForAgeGroup, colorsClash, entryOpen, fairPlay, kitClashes, packKickoffs, parseEntry, parsePlayers, parseTeamList, teamSummary } from './hosted-tournaments';
+import { knockoutTiming } from './tournament-engine';
 import type { Match, MatchEvent, Tournament, TournamentParticipant } from './supabase/types';
 
 const m = (id: string, home: string, away: string, over: Partial<Match> = {}): Match => ({
@@ -34,6 +35,13 @@ assert.equal(ko.finish, '11:25');
 // Without the knockout settings nothing changes
 packKickoffs(day, { start: new Date(2026, 10, 28, 9, 0), matchMinutes: 25, pitches: 2 });
 assert.deepEqual(day.map(g => g.match_time), ['09:00', '09:25', '09:50', '09:50', '10:15']);
+// Knockout slot left blank with 2 x 15 knockout games: 30 minutes plus the group changeover (25 - 2 x 10 = 5)
+assert.deepEqual(knockoutTiming({ format: 'group_knockout', match_minutes: 25, half_minutes: 10, ko_half_minutes: 15, ko_match_minutes: null, ko_break_minutes: null }), { koMatchMinutes: 35, koBreakMinutes: undefined });
+// A longer final sets the slot; a long enough slot the host typed is kept
+assert.equal(knockoutTiming({ format: 'group_knockout', match_minutes: 25, half_minutes: 10, ko_half_minutes: 15, final_half_minutes: 20, ko_match_minutes: null, ko_break_minutes: null }).koMatchMinutes, 45);
+assert.equal(knockoutTiming({ format: 'group_knockout', match_minutes: 25, half_minutes: 10, ko_half_minutes: 15, ko_match_minutes: 50, ko_break_minutes: null }).koMatchMinutes, 50);
+// No game lengths set: as before
+assert.equal(knockoutTiming({ format: 'group_knockout', match_minutes: 25, ko_match_minutes: null, ko_break_minutes: null }).koMatchMinutes, 25);
 
 // Team list paste
 assert.deepEqual(parseTeamList('Bayside FC, sam@bayside.com\nHills Rovers\tjo@hills.org\n\nbayside fc\nNorth; x'), [

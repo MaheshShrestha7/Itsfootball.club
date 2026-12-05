@@ -219,7 +219,7 @@ export interface TeamSummary {
   scorers: { name: string; goals: number }[];
   yellow: number;
   red: number;
-  /** "Winners", "Runners-up", "Semi-Finals", "Group stage" ... once the team is out or the cup is over */
+  /** "Winners", "Runners-up", "Semi-finals", "Group stage" ... once the team is out or the cup is over */
   finish: string | null;
   games: Match[];
 }

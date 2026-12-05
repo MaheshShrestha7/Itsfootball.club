@@ -118,6 +118,8 @@ export default function ClubLayoutClient({
   const path = pathname || '';
   // On a club's own domain the path has no /{club} in front
   const rest = path === `/${club.slug}` || path.startsWith(`/${club.slug}/`) ? path.slice(club.slug.length + 1) : path;
+  // The tournament TV board fills a screen at the ground: no site menu, footer or tab bar around it
+  const bare = /^\/tournaments\/[^/]+\/board\/?$/.test(rest);
   const closedBy = isAdmin || /^\/admin(\/|$)/.test(rest) ? null : featureClosingPath(club, rest);
 
   if (isPrivate && !openWhenPrivate(rest) && !knownToClub) {
@@ -166,7 +168,7 @@ export default function ClubLayoutClient({
         ['--club-accent-rgb' as any]: accentRgb.rgbString,
       }}
     >
-      <ClubNavbar club={club} />
+      {!bare && <ClubNavbar club={club} />}
       <div style={{ flex: 1 }}>
         {closedBy ? (
           <div className="container" style={{ maxWidth: 560, padding: '5rem 1rem', textAlign: 'center' }}>
@@ -177,8 +179,8 @@ export default function ClubLayoutClient({
         ) : children}
       </div>
       {/* Admin pages get a slim footer: the public sponsors block and site links only made them longer */}
-      <Footer club={club} sponsors={ownSponsorBlock ? undefined : clubSponsors} compact={isAdmin} />
-      <ClubTabBar club={club} />
+      {!bare && <Footer club={club} sponsors={ownSponsorBlock ? undefined : clubSponsors} compact={isAdmin} />}
+      {!bare && <ClubTabBar club={club} />}
     </div>
   );
 }

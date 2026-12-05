@@ -1,7 +1,7 @@
 // Self-check for the tournament engine: plays every format end to end.
 // Run: npx esbuild lib/tournament-engine.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks } from './tournament-engine';
+import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
 import type { ClubMember, InternalTeam, Match, Tournament, TournamentFormat, TournamentParticipant } from './supabase/types';
 
 function play(format: TournamentFormat, teams: number, groupCount = 2, advancing = 2, thirdPlace = true) {
@@ -72,8 +72,8 @@ for (let n = 2; n <= 17; n++) {
   const parts = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, tournament_id: 'top3', team_type: 'internal', name: `Q${i}`, short_name: `Q${i}`, logo_url: '' })) as TournamentParticipant[];
   const ko = buildTiesheet(t, parts).matches.filter(m => m.tournament_stage !== 'group');
   assert.deepEqual(ko.map(m => [m.tournament_stage, m.title, m.home_team_source, m.away_team_source]), [
-    ['semi_final', 'Semi-Finals • Match 1', '2nd Group A', '3rd Group A'],
-    ['final', 'Grand Final', '1st Group A', `Winner M#${ko[0].tournament_match_number}`],
+    ['semi_final', 'Semi-finals, match 1', '2nd Group A', '3rd Group A'],
+    ['final', 'Final', '1st Group A', `Winner M#${ko[0].tournament_match_number}`],
   ], 'top-3 playoff shape');
 }
 // Legacy bracket: old 3rd place sources get upgraded, and repair is idempotent
@@ -179,10 +179,10 @@ for (let n = 2; n <= 17; n++) {
 }
 
 // Title labels: the two Dashain Cup meetings of the same teams on the same day must differ
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'semi_final', tournament_round: 1 }), 'Semi-Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'semi_final', tournament_round: 1 }), 'Semi-final');
 assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'group', tournament_round: 1 }), 'Round 1');
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'final', tournament_round: 2 }), 'Grand Final');
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'quarter_final' }), 'Quarter-Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'final', tournament_round: 2 }), 'Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'quarter_final' }), 'Quarter-final');
 assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: null, tournament_round: null }), null);
 assert.equal(tournamentMatchLabel({ tournament_id: null, tournament_stage: 'final' }), null);
 
@@ -353,3 +353,12 @@ console.log('tournament engine: optional seeds OK');
   assert.deepEqual(teamBreaks(games).slice(0, 2), [{ team: 'A', minutes: 5 }, { team: 'B', minutes: 5 }]);
 }
 console.log('tournament engine: run sheet on the day OK');
+
+// Game day: the draw is made and the first game's date has come, even while the cup still says Draft
+{
+  const noon = new Date(2026, 11, 6, 12).getTime();
+  assert.equal(isGameDay([{ match_date: '2026-12-06', status: 'upcoming' }], noon), true);
+  assert.equal(isGameDay([{ match_date: '2026-12-07', status: 'upcoming' }], noon), false);
+  assert.equal(isGameDay([{ match_date: '2026-12-05', status: 'cancelled' }], noon), false);
+  assert.equal(isGameDay([], noon), false);
+}

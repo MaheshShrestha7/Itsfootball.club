@@ -29,6 +29,9 @@ const clockAt = (ms: number) => new Date(ms).toLocaleTimeString(DATE_LOCALE, { h
 const dayLabel = (day: string) => (day ? new Date(`${day}T12:00`).toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }) : 'No date yet');
 const localDay = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const pitchName = (p: string) => p || 'Games';
+const isHalf = (m: Match) => m.status === 'halftime' || (m.status === 'live' && m.period === 'halftime');
+// Half time is still on the pitch: it keeps its place on the board and in the now line
+const isOn = (m: Match) => m.status === 'live' || m.status === 'halftime';
 const teams = (m: Match) => [m.home_team_name, m.away_team_name].filter(n => n && n !== 'TBD');
 const vs = (m: Match) => `${m.home_team_name} v ${m.away_team_name}`;
 const stageName = (m: Match) => m.tournament_stage && m.tournament_stage !== 'group'
@@ -112,7 +115,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
 
   // On the day: what's on each pitch, and the pitches running late
   const today = localDay(now);
-  const onTheDay = base.some(m => m.status === 'live') || base.some(m => m.status === 'upcoming' && dayOf(m) === today);
+  const onTheDay = base.some(isOn) || base.some(m => m.status === 'upcoming' && dayOf(m) === today);
   const late = onTheDay ? pitchDelays(base, now) : [];
   const lateOn = new Map(late.map(l => [l.pitch, l]));
   const nextOn = (pitch: string) => base.find(m => m.status === 'upcoming' && (m.pitch_label || '') === pitch);
@@ -155,6 +158,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
   } : {};
   const isHi = (m: Match) => !!highlight && teams(m).includes(highlight);
   const state = (m: Match, flag?: string) => m.status === 'completed' ? <span className="ht-state" data-tone="ok">Played</span>
+    : isHalf(m) ? <span className="ht-state" data-tone="due">Half time</span>
     : m.status === 'live' ? <span className="ht-state" data-tone={lateOn.get(m.pitch_label || '')?.game.id === m.id ? 'warn' : 'due'}>Live {getLiveMinuteLabel(m, now)}&apos;</span>
     : likely(m) ? <span className="ht-state" data-tone="warn">Late</span>
     : flag === 'clash' ? <span className="ht-state" data-tone="due">Same time</span>
@@ -217,14 +221,14 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
         <div className="ht-rs-board" style={{ '--pitches': pitches.length } as React.CSSProperties}>
           <div className="ht-rs-now"><small>Now</small><b>{clockAt(now)}</b></div>
           {pitches.map(p => {
-            const live = base.find(m => m.status === 'live' && (m.pitch_label || '') === p);
+            const live = base.find(m => isOn(m) && (m.pitch_label || '') === p);
             const next = nextOn(p);
             const l = lateOn.get(p);
             return (
               <div key={p} className="ht-rs-pitch-now" data-late={l ? 'true' : undefined}>
                 <header>
                   <span>{pitchName(p)}</span>
-                  {l ? <span className="ht-state" data-tone="warn">{l.minutes} min late</span> : live && <span className="ht-rs-min">{getLiveMinuteLabel(live, now)}&apos;</span>}
+                  {l ? <span className="ht-state" data-tone="warn">{l.minutes} min late</span> : live && <span className="ht-rs-min">{isHalf(live) ? 'Half time' : <>{getLiveMinuteLabel(live, now)}&apos;</>}</span>}
                 </header>
                 {live ? (
                   <button type="button" className="ht-rs-now-game" onClick={() => onSelectMatch(live)} title="Open this game">
@@ -287,13 +291,14 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
               const day = dayOf(slot);
               const header = i === 0 || dayOf(listed[i - 1].slot) !== day ? <div className="ht-rs-row is-day" role="row">{dayLabel(day)}</div> : null;
               const canMove = movable(m);
-              const end = matchMinutes ? clock(slot.match_time, matchMinutes) : '';
+              // The game's own length when it has one, so a 2 x 15 final doesn't read as a 25-minute slot
+              const end = m.half_minutes ? clock(slot.match_time, fullMinutes(m)) : matchMinutes ? clock(slot.match_time, matchMinutes) : '';
               const at = pending.indexOf(m.id);
               const soon = likely(m);
               // Rest since the highlighted team's last game, the same day
               const prevHi = isHi(m) ? listed.slice(0, i).reverse().find(r => isHi(r.m)) : undefined;
               const rest = prevHi && dayOf(prevHi.slot) === day ? Math.round((slotTime(slot) - slotTime(prevHi.slot)) / 60000) - fullMinutes(prevHi.m) : NaN;
-              const cls = ['ht-rs-row', !canMove && 'is-locked', m.status === 'live' && 'is-live', isHi(m) && 'is-hi', dragId === m.id && 'is-dragging', overId === m.id && dragId !== m.id && 'is-over'].filter(Boolean).join(' ');
+              const cls = ['ht-rs-row', !canMove && 'is-locked', isOn(m) && 'is-live', isHi(m) && 'is-hi', dragId === m.id && 'is-dragging', overId === m.id && dragId !== m.id && 'is-over'].filter(Boolean).join(' ');
               return (
                 <React.Fragment key={m.id}>
                   {header}
@@ -315,6 +320,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                       <span className="ht-rs-v">v</span>
                       <span className="ht-rs-goal">{m.status === 'upcoming' ? '' : m.away_score}</span>
                       <span className="ht-rs-team">{m.away_team_name}</span>
+                      {m.home_penalty_score != null && m.away_penalty_score != null && <span className="ht-rs-sub">{m.home_penalty_score}–{m.away_penalty_score} on pens</span>}
                     </button>
                     <span className="ht-rs-flag-cell">{state(m, flagOf.get(m.id))}</span>
                     <span className="ht-rs-moves">
@@ -369,7 +375,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                     <div key={p} className={`ht-rs-cell${phonePitch === i ? '' : ' is-off'}`} role="cell">
                       {games.filter(m => (m.pitch_label || '') === p).map(m => {
                         const soon = likely(m);
-                        const cls = ['ht-rs-card', m.status === 'completed' && 'is-done', m.status === 'live' && 'is-live', soon && 'is-late', isHi(m) && 'is-hi', dragId === m.id && 'is-dragging', overId === m.id && dragId !== m.id && 'is-over'].filter(Boolean).join(' ');
+                        const cls = ['ht-rs-card', m.status === 'completed' && 'is-done', isOn(m) && 'is-live', soon && 'is-late', isHi(m) && 'is-hi', dragId === m.id && 'is-dragging', overId === m.id && dragId !== m.id && 'is-over'].filter(Boolean).join(' ');
                         return (
                           <div key={m.id} className={cls} {...dragProps(m, swap)}>
                             <button type="button" onClick={() => onSelectMatch(m)} title="Open this game">

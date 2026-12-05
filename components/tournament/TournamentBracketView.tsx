@@ -3,6 +3,9 @@
 import React from 'react';
 import { Match } from '@/lib/supabase/types';
 import { STAGE_TITLES, fixtureWhenLabel } from '@/lib/tournament-engine';
+
+// "Winner M#13" is the engine's code for a slot; on screen it reads "Winner of game 13", and only until the team is known
+const sourceLabel = (src: string) => src.replace(/^(Winner|Loser) M#(\d+)$/, (_, w: string, n: string) => `${w} of game ${n}`);
 import { Trophy, Edit3, Award } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
@@ -67,9 +70,9 @@ export default function TournamentBracketView({
       return STAGE_TITLES[matchSample.tournament_stage];
     }
     const roundsFromEnd = totalRounds - roundNum;
-    if (roundsFromEnd === 0) return 'Grand Final';
-    if (roundsFromEnd === 1) return 'Semi-Finals';
-    if (roundsFromEnd === 2) return 'Quarter-Finals';
+    if (roundsFromEnd === 0) return STAGE_TITLES.final;
+    if (roundsFromEnd === 1) return STAGE_TITLES.semi_final;
+    if (roundsFromEnd === 2) return STAGE_TITLES.quarter_final;
     if (roundsFromEnd === 3) return 'Round of 16';
     return `Round ${roundNum}`;
   };
@@ -197,7 +200,7 @@ export default function TournamentBracketView({
                           }}
                         >
                           <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
-                            M#{match.tournament_match_number || '-'}
+                            {match.tournament_match_number ? `Game ${match.tournament_match_number}` : ''}
                           </span>
 
                           <div className="row">
@@ -271,9 +274,9 @@ export default function TournamentBracketView({
                                 >
                                   {match.home_team_name}
                                 </div>
-                                {match.home_team_source && !match.home_team_source.startsWith('Seed #') && (
+                                {match.home_team_name === 'TBD' && match.home_team_source && !match.home_team_source.startsWith('Seed #') && (
                                   <div className="text-meta">
-                                    {match.home_team_source}
+                                    {sourceLabel(match.home_team_source)}
                                   </div>
                                 )}
                               </div>
@@ -329,9 +332,9 @@ export default function TournamentBracketView({
                                 >
                                   {match.away_team_name}
                                 </div>
-                                {match.away_team_source && !match.away_team_source.startsWith('Seed #') && (
+                                {match.away_team_name === 'TBD' && match.away_team_source && !match.away_team_source.startsWith('Seed #') && (
                                   <div className="text-meta">
-                                    {match.away_team_source}
+                                    {sourceLabel(match.away_team_source)}
                                   </div>
                                 )}
                               </div>
@@ -368,7 +371,7 @@ export default function TournamentBracketView({
         </div>
       </div>
 
-      {/* 3rd Place Playoff Card if applicable */}
+      {/* Third place play-off card if applicable */}
       {thirdPlaceMatch && (
         <div
           style={{
@@ -389,7 +392,7 @@ export default function TournamentBracketView({
             <Award size={22} color="var(--text-muted)" aria-hidden="true" />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
-                3rd Place Playoff
+                {STAGE_TITLES.third_place}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                 {thirdPlaceMatch.home_team_name} vs {thirdPlaceMatch.away_team_name}
