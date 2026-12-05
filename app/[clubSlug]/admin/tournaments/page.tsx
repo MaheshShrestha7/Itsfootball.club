@@ -243,7 +243,8 @@ export default function AdminTournamentsPage({
                 const formatLabel = formatName(tourn.format);
 
                 const step = nextStep(tourn, ids, tourneyMatches, participants.length);
-                const status = STATUS[tourn.status] || { label: tourn.status, tone: '' };
+                // Same as the tournament page: a draft with its draw made says so
+                const status = tourn.status === 'draft' && tourneyMatches.length ? { label: 'Draw made', tone: '' } : STATUS[tourn.status] || { label: tourn.status, tone: '' };
                 const menuOpen = menuFor === tourn.id;
 
                 return (

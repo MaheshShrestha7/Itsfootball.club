@@ -1225,6 +1225,16 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
 .tp-hero-dir { color: var(--club-ink); font-weight: 700; }
 .tp-hero-venue:hover .tp-hero-dir { text-decoration: underline; text-underline-offset: 3px; }
 .tp-hero-venue:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; border-radius: 4px; }
+/* Hero: name on the left, the cup's poster on the right, when and where on their own line below */
+.tp-hero-main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "where" "poster"; gap: 0.75rem 1.5rem; }
+.tp-hero-main > .tp-hero-row { grid-area: head; }
+.tp-hero-where { grid-area: where; }
+.tp-hero-poster { grid-area: poster; display: block; width: auto; max-width: 100%; max-height: 160px; object-fit: contain; justify-self: start; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); }
+.tp-hero-poster[hidden] { display: none; }
+@media (min-width: 768px) {
+  .tp-hero-main.has-poster { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-rows: auto 1fr; grid-template-areas: "head poster" "where poster"; align-items: start; }
+  .tp-hero-poster { max-height: 200px; justify-self: end; }
+}
 @media (min-width: 768px) {
   .tp-hero-compact { padding: 1.75rem 1.5rem 1.4rem; }
   .tp-hero-badge { width: 60px; height: 60px; border-radius: 16px; }
@@ -1323,7 +1333,8 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
 .ht-live-card-meta { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); }
 .ht-live-pill { color: var(--c-red); font-weight: 800; }
 .ht-live-card-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 800; }
-.ht-live-card-score span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Full names, wrapping onto two lines, instead of "The Rising …" */
+.ht-live-card-score span { min-width: 0; overflow-wrap: break-word; line-height: 1.2; }
 /* Crest + short name: easy to tell the two sides apart at a glance */
 .ht-live-team { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .ht-live-team.is-away { justify-content: flex-end; }

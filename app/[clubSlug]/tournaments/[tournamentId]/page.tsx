@@ -143,7 +143,7 @@ export default function PublicTournamentDetailPage({
         className={`tp-hero-compact${ageGroups ? ' has-agseam' : ''}`}
         style={{
           background: tournament.banner_url
-            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.75) 0%, rgba(var(--dk-9-13-22), 0.96) 100%), url(${tournament.banner_url}) center/cover no-repeat`
+            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.88) 0%, rgba(var(--dk-9-13-22), 0.97) 100%), url(${tournament.banner_url}) center/cover no-repeat`
             : 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
           borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)',
           position: 'relative',
@@ -189,6 +189,7 @@ export default function PublicTournamentDetailPage({
           {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
           <TournamentPresenter sponsors={tournamentSponsors} />
 
+          <div className={`tp-hero-main${tournament.banner_url ? ' has-poster' : ''}`}>
           <div className="tp-hero-row">
             <div className="tp-hero-badge" aria-hidden="true">
               <Trophy size={26} />
@@ -214,24 +215,6 @@ export default function PublicTournamentDetailPage({
                   <Calendar size={13} />
                   <span>Season {tournament.season}</span>
                 </span>
-                {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
-                {tournamentOver(tournament, tourneyMatches) ? (
-                  <span className="row row-tight tp-hero-over">
-                    <Trophy size={13} aria-hidden="true" />
-                    <span>Finished{parseTournamentDate(tournament.start_date) ? <>, <LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : ''}</span>
-                  </span>
-                ) : <span className="row row-tight">
-                  <Clock size={13} />
-                  <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
-                </span>}
-                {tournament.venue && (
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
-                    className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
-                    <MapPin size={13} aria-hidden="true" />
-                    <span>{tournament.venue}</span>
-                    <span className="tp-hero-dir">Directions</span>
-                  </a>
-                )}
                 {linkedEvent && (
                   <Link href={eventPath(club.slug, linkedEvent)} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
                     <Sparkles size={13} />
@@ -241,6 +224,31 @@ export default function PublicTournamentDetailPage({
               </div>
               <TournamentSponsorStrip sponsors={tournamentSponsors} />
             </div>
+          </div>
+          {/* When and where on their own line, under the name and sponsors */}
+          <div className="tp-hero-meta tp-hero-where">
+              {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
+              {tournamentOver(tournament, tourneyMatches) ? (
+                <span className="row row-tight tp-hero-over">
+                  <Trophy size={13} aria-hidden="true" />
+                  <span>Finished{parseTournamentDate(tournament.start_date) ? <>, <LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : ''}</span>
+                </span>
+              ) : <span className="row row-tight">
+                <Clock size={13} />
+                <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
+              </span>}
+              {tournament.venue && (
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
+                  className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
+                  <MapPin size={13} aria-hidden="true" />
+                  <span>{tournament.venue}</span>
+                  <span className="tp-hero-dir">Directions</span>
+                </a>
+              )}
+          </div>
+          {tournament.banner_url && (
+            <img className="tp-hero-poster" src={tournament.banner_url} alt={`${tournament.name} poster`} onError={e => { e.currentTarget.hidden = true; }} />
+          )}
           </div>
         </div>
         {/* Several age groups: the switch sits on the hero's bottom edge, the first choice before the tabs */}

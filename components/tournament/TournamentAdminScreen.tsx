@@ -249,7 +249,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     ongoing: { label: 'In progress', tone: 'var(--c-amber)' },
     completed: { label: 'Completed', tone: 'var(--c-green)' },
   };
-  const status = STATUS[tournament.status] || { label: tournament.status, tone: 'var(--text-secondary)' };
+  // A draft with its draw made isn't a draft any more to the host: say so until the first result moves it to In progress
+  const status = tournament.status === 'draft' && tourneyMatches.length ? { label: 'Draw made', tone: 'var(--text-secondary)' }
+    : STATUS[tournament.status] || { label: tournament.status, tone: 'var(--text-secondary)' };
   const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
   const tabs = ([
     // Same names and order as the public tabs: Teams, Games, Table, Bracket

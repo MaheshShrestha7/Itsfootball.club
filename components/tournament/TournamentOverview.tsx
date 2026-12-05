@@ -208,8 +208,8 @@ export default function TournamentOverview({ tournament, matches, events, partic
             <button type="button" className="tp-ov-more" onClick={() => onTab('stats')}>All stats</button>
           </div>
           <dl className="tp-records">
-            {s.fewestConceded && <div><dt>Best defence</dt><dd><span className="tp-teams">{s.fewestConceded.teams.slice(0, 2).map(n => <span key={n} className="tp-team">{showName(n)}</span>)}</span><b>{s.fewestConceded.value} conceded</b></dd></div>}
-            {s.mostScored && s.mostScored.value > 0 && <div><dt>Most goals scored</dt><dd><span className="tp-teams">{s.mostScored.teams.slice(0, 2).map(n => <span key={n} className="tp-team">{showName(n)}</span>)}</span><b>{s.mostScored.value}</b></dd></div>}
+            {s.fewestConceded && <div><dt>Best defence</dt><dd><span className="tp-teams">{s.fewestConceded.teams.slice(0, 2).map((n, i) => <span key={n} className="tp-team">{i > 0 && 'and '}{showName(n)}</span>)}</span><b>{s.fewestConceded.value} conceded</b></dd></div>}
+            {s.mostScored && s.mostScored.value > 0 && <div><dt>Most goals scored</dt><dd><span className="tp-teams">{s.mostScored.teams.slice(0, 2).map((n, i) => <span key={n} className="tp-team">{i > 0 && 'and '}{showName(n)}</span>)}</span><b>{s.mostScored.value}</b></dd></div>}
             {s.biggestWin && <div><dt>Biggest win</dt><dd><Link className="tp-game" href={matchPath(clubSlug, s.biggestWin)}>{showName(s.biggestWin.home_team_name)} {s.biggestWin.home_score}–{s.biggestWin.away_score} {showName(s.biggestWin.away_team_name)}</Link></dd></div>}
           </dl>
         </section>

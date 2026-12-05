@@ -100,7 +100,7 @@ function TournamentTabs({
               <TournamentStandingsTable tieBreakers={tournament.tie_breakers ?? null}
                 key={letter}
                 standings={getTournamentStandings(tournament.id, letter)}
-                groupTitle={tournament.group_count === 1 ? 'Group Stage' : `Group ${letter}`}
+                groupTitle={tournament.group_count === 1 ? 'Group stage' : `Group ${letter}`}
                 advancingCount={tournament.teams_advancing_per_group ?? 2}
               />
             ))

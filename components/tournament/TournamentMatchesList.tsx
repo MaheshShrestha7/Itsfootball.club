@@ -177,7 +177,7 @@ export default function TournamentMatchesList({
               cursor: 'pointer',
             }}
           >
-            All Stages ({matches.length})
+            All stages ({matches.length})
           </button>
           {availableStages.map(stage => {
             const label = STAGE_TITLES[stage] || stage.replace(/_/g, ' ');
@@ -197,7 +197,6 @@ export default function TournamentMatchesList({
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  textTransform: 'capitalize',
                 }}
               >
                 {label} ({count})
