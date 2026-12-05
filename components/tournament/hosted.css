@@ -1229,11 +1229,24 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
 .tp-hero-main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "where" "poster"; gap: 0.75rem 1.5rem; }
 .tp-hero-main > .tp-hero-row { grid-area: head; }
 .tp-hero-where { grid-area: where; }
-.tp-hero-poster { grid-area: poster; display: block; width: auto; max-width: 100%; max-height: 160px; object-fit: contain; justify-self: start; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); }
-.tp-hero-poster[hidden] { display: none; }
+.tp-hero-poster { grid-area: poster; display: block; justify-self: start; border-radius: var(--radius-lg); }
+.tp-hero-poster img { display: block; width: auto; max-width: 100%; max-height: 160px; object-fit: contain; border-radius: inherit; border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); }
+.tp-hero-poster:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 3px; }
+/* With a poster: it is the cup's face, so the trophy badge goes; on a phone the poster sits beside the name */
+.tp-hero-main.has-poster .tp-hero-badge { display: none; }
+.tp-hero-main.has-poster { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto 1fr; grid-template-areas: "head poster" "where poster"; align-items: start; gap: 0.6rem 1rem; }
+.tp-hero-main.has-poster .tp-hero-poster { justify-self: end; }
+.tp-hero-main.has-poster .tp-hero-poster img { width: 96px; max-height: none; }
 @media (min-width: 768px) {
-  .tp-hero-main.has-poster { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-rows: auto 1fr; grid-template-areas: "head poster" "where poster"; align-items: start; }
-  .tp-hero-poster { max-height: 200px; justify-self: end; }
+  .tp-hero-main.has-poster { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 0.75rem 1.5rem; }
+  .tp-hero-main.has-poster .tp-hero-poster img { width: auto; max-height: 200px; }
+}
+/* Phone: short button labels so the back link and both actions share one row */
+@media (max-width: 479px) {
+  .tp-hero-action-long { display: none; }
+}
+@media (min-width: 480px) {
+  .tp-hero-action-short { display: none; }
 }
 @media (min-width: 768px) {
   .tp-hero-compact { padding: 1.75rem 1.5rem 1.4rem; }

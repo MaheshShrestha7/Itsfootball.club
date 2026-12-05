@@ -68,6 +68,7 @@ export default function PublicTournamentDetailPage({
   // ?team=<id> opens one team's page (the link in its entry email and the share card)
   const [teamId, setTeamId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const id = q.get('team');
@@ -133,18 +134,17 @@ export default function PublicTournamentDetailPage({
   }));
 
   const formatLabel = formatName(tournament.format);
+  const showPoster = !!tournament.banner_url && !posterFailed;
 
   return (
     <div style={{ minHeight: '100vh', background: 'rgb(var(--dk-9-13-22))', color: 'var(--text-primary)' }}>
 
       {/* Tournament Header */}
+      {/* The poster is shown whole below, never behind the text: a flyer's own words showed through and read as garbled */}
       <section
-        data-theme={tournament.banner_url ? 'dark' : undefined}
         className={`tp-hero-compact${ageGroups ? ' has-agseam' : ''}`}
         style={{
-          background: tournament.banner_url
-            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.88) 0%, rgba(var(--dk-9-13-22), 0.97) 100%), url(${tournament.banner_url}) center/cover no-repeat`
-            : 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
+          background: 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
           borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)',
           position: 'relative',
         }}
@@ -173,7 +173,8 @@ export default function PublicTournamentDetailPage({
                 title="Open Clubhouse TV Display Board"
               >
                 <Tv size={14} aria-hidden="true" />
-                <span>TV board</span>
+                <span className="tp-hero-action-long">TV board</span>
+                <span className="tp-hero-action-short">TV</span>
               </Link>
               <button
                 type="button"
@@ -181,7 +182,8 @@ export default function PublicTournamentDetailPage({
                 onClick={() => setQrOpen(true)}
               >
                 <QrCode size={14} aria-hidden="true" />
-                <span>Share and QR code</span>
+                <span className="tp-hero-action-long">Share and QR code</span>
+                <span className="tp-hero-action-short">Share</span>
               </button>
             </div>
           </div>
@@ -189,7 +191,7 @@ export default function PublicTournamentDetailPage({
           {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
           <TournamentPresenter sponsors={tournamentSponsors} />
 
-          <div className={`tp-hero-main${tournament.banner_url ? ' has-poster' : ''}`}>
+          <div className={`tp-hero-main${showPoster ? ' has-poster' : ''}`}>
           <div className="tp-hero-row">
             <div className="tp-hero-badge" aria-hidden="true">
               <Trophy size={26} />
@@ -246,8 +248,10 @@ export default function PublicTournamentDetailPage({
                 </a>
               )}
           </div>
-          {tournament.banner_url && (
-            <img className="tp-hero-poster" src={tournament.banner_url} alt={`${tournament.name} poster`} onError={e => { e.currentTarget.hidden = true; }} />
+          {showPoster && (
+            <a className="tp-hero-poster" href={tournament.banner_url} target="_blank" rel="noopener noreferrer" title="Open the poster">
+              <img src={tournament.banner_url} alt={`${tournament.name} poster`} onError={() => setPosterFailed(true)} />
+            </a>
           )}
           </div>
         </div>
