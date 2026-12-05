@@ -1,6 +1,6 @@
 'use client';
 
-// Public side of hosted tournaments: the age group switch (TX-3) and one team's page (TX-9) with its
+// Public side of hosted tournaments: one team's page (TX-9) with its
 // crest, colours, staff, squad (junior names shortened by tournament_squads_public), games, how they
 // did, and the "How we did" share graphic (TX-10).
 import React, { useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { TeamCrest } from '@/components/tournament/TournamentTeamsTab';
 import { usePathname } from 'next/navigation';
 import ShareLinkButton from '@/components/ShareLinkButton';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { ageGroupFamily, ageGroupLabel, teamSummary, kickoffLabel, gameOutcome, ENTRY_POSITIONS } from '@/lib/hosted-tournaments';
+import { teamSummary, kickoffLabel, gameOutcome, ENTRY_POSITIONS } from '@/lib/hosted-tournaments';
 import { fixtureWhenLabel, tournamentMatchLabel } from '@/lib/tournament-engine';
 import { drawTeamCard } from '@/lib/team-card';
 import LiveMinute from '@/components/LiveMinute';
@@ -19,20 +19,6 @@ import { formatClock } from '@/lib/dates';
 import type { Match, MatchEvent, Tournament, TournamentParticipant, TournamentSquadPlayer } from '@/lib/supabase/types';
 import { tournamentOver } from '@/lib/tournament-overview';
 import '@/components/tournament/hosted.css';
-
-export function AgeGroupTabs({ tournaments, tournament, href }: { tournaments: Tournament[]; tournament: Tournament; href: (t: Tournament) => string }) {
-  const family = ageGroupFamily(tournaments, tournament);
-  if (family.length < 2) return null;
-  return (
-    <nav className="ht-ages" aria-label="Age groups">
-      {family.map(t => (
-        <Link key={t.id} href={href(t)} className="ht-age" aria-current={t.id === tournament.id ? 'page' : undefined}>
-          {ageGroupLabel(t)}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 const POSITION_GROUPS: [string | null, string][] = [['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards'], [null, 'Players']];
 const OUTCOME_WORD = { W: 'Won', D: 'Drew', L: 'Lost' } as const;

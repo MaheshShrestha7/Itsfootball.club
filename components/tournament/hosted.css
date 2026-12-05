@@ -180,6 +180,37 @@
 .ht-age[aria-current='page'] { background: rgba(var(--club-primary-rgb), 0.14); border-color: rgba(var(--club-primary-rgb), 0.55); color: var(--club-ink); }
 .evp-box .ht-ages { margin: 0; }
 
+/* Tournament age group slider (AgeGroupSlider): one pill track, every option the same width, a club-colour thumb that glides by whole steps */
+.ht-agsl { display: grid; gap: 0.55rem; justify-items: start; min-width: 0; margin: 0 0 1.25rem; }
+.tp-hero .ht-agsl { margin: 0.9rem 0 0; }
+.ht-agsl-label { font: 800 0.9rem var(--font-heading); color: var(--text-secondary); }
+.ht-agsl-track { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; max-width: 100%; padding: 5px; border-radius: 999px;
+  background: rgba(var(--tint-rgb), 0.07); border: 1px solid var(--border-subtle); box-shadow: inset 0 1px 3px rgba(var(--tint-rgb), 0.08); }
+.ht-agsl-thumb { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n)); border-radius: 999px;
+  background: var(--club-primary); box-shadow: 0 8px 22px -8px rgba(var(--club-primary-rgb), 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateX(calc(var(--i) * 100%)); transition: transform 0.5s cubic-bezier(0.32, 1.25, 0.5, 1); }
+.ht-agsl-opt { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0 1.4rem;
+  border-radius: 999px; white-space: nowrap; text-decoration: none; font: 800 0.98rem var(--font-heading); color: var(--text-secondary); transition: color 0.3s; }
+.ht-agsl-opt:hover { color: var(--text-primary); }
+.ht-agsl-opt:active { transform: scale(0.97); }
+.ht-agsl-opt:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; transition: none; }
+.ht-agsl-opt[aria-current='page'] { color: var(--club-primary-contrast); }
+.ht-agsl-live { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--c-red); color: var(--text-on-primary, #fff);
+  font: 800 0.72rem var(--font-body); font-variant-numeric: tabular-nums; }
+.ht-agsl-cap { font-size: 0.84rem; color: var(--text-muted); animation: ht-agsl-in 0.35s ease-out; }
+.ht-agsl-cap b { color: var(--text-primary); font-weight: 700; }
+@keyframes ht-agsl-in { from { opacity: 0; transform: translateY(3px); } }
+@media (max-width: 640px) {
+  .ht-agsl { justify-items: stretch; }
+  .ht-agsl-track { display: grid; grid-auto-columns: minmax(0, 1fr); }
+  .ht-agsl-opt { min-height: 44px; padding: 0 0.5rem; font-size: 0.9rem; white-space: normal; text-align: center; line-height: 1.1; }
+  .ht-agsl-track.is-many .ht-agsl-opt { padding: 0 0.25rem; font-size: 0.8rem; }
+  .ht-agsl-track.is-many .ht-agsl-live { position: absolute; top: -2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 0.65rem; box-shadow: 0 0 0 2px var(--bg-surface); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ht-agsl-thumb, .ht-agsl-opt { transition: none; } .ht-agsl-opt:active { transform: none; } .ht-agsl-cap { animation: none; }
+}
+
 /* Fair play */
 .ht-fair { display: grid; gap: 1rem; }
 .ht-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border-subtle); }

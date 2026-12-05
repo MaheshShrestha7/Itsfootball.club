@@ -30,7 +30,8 @@ import { titleSponsor } from '@/lib/tournament-sponsors';
 import { SITE_URL } from '@/lib/seo';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
-import { AgeGroupTabs, TeamDetail } from '@/components/tournament/HostedPublic';
+import { TeamDetail } from '@/components/tournament/HostedPublic';
+import AgeGroupSlider from '@/components/tournament/AgeGroupSlider';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMyTeam } from '@/lib/use-my-team';
@@ -232,6 +233,8 @@ export default function PublicTournamentDetailPage({
                   </Link>
                 )}
               </div>
+              <AgeGroupSlider tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants}
+                href={t => tournamentPath(club.slug, t)} />
               <TournamentSponsorStrip sponsors={tournamentSponsors} />
             </div>
           </div>
@@ -240,8 +243,6 @@ export default function PublicTournamentDetailPage({
 
       {/* Main Tabs and Content */}
       <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '1.35rem 1.25rem 4rem 1.25rem' }}>
-        <AgeGroupTabs tournaments={tournaments} tournament={tournament} href={t => tournamentPath(club.slug, t)} />
-
         {/* Stats and News only once they have something in them */}
         <TournamentTabRow active={tab} onChange={setActiveTab} tabs={[
           { key: 'overview', label: 'Overview' },
