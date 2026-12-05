@@ -9,7 +9,7 @@ import CoverPresetPicker from '@/components/CoverPresetPicker';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { COVER_PRESETS } from '@/lib/cover-presets';
 import { defaultSeasonLabel } from '@/lib/season';
-import { STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
+import { FORMAT_NAMES, STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
 import { ageGroupFamily, ageGroupLabel, packKickoffs, shortCode } from '@/lib/hosted-tournaments';
 import { useHostedTournamentsReady, useTieBreakersReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
 import HalfLengthField, { parseHalfMinutes } from '@/components/HalfLengthField';
@@ -392,7 +392,7 @@ export default function TournamentFormModal({
     qualifiers < 2
       ? 'Needs more teams for a knockout stage.'
       : qualifiers === 3 && rules.groupCount === 1
-      ? 'Single group (round-robin) → 1st gets a bye to the Grand Final, 2nd vs 3rd in the Semi-Final, winner faces 1st for the title'
+      ? 'Single group (round-robin) → 1st gets a bye to the final, 2nd v 3rd in the semi-final, winner faces 1st for the title'
       : `${rules.groupCount === 1 ? 'Single group (round-robin)' : `${rules.groupCount} groups (round-robin)`} → top ${rules.advancing} per group (${qualifiers} teams) → ${STAGE_TITLES[knockoutStageFor(qualifiers)]}${qualifiers & (qualifiers - 1) ? ' (top seeds get byes)' : ''}`;
   const clamped = teamCount >= 2 && (rules.groupCount !== groupCount || rules.advancing !== teamsAdvancing);
 
@@ -704,9 +704,9 @@ export default function TournamentFormModal({
             <div className="form-label" style={{ marginBottom: '0.5rem' }}>Tournament Format</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '0.65rem' }}>
               {[
-                { id: 'knockout', label: 'Knockout', desc: 'Lose and you\'re out' },
-                { id: 'group_knockout', label: 'Groups, then knockout', desc: 'Round-robin groups, then the top teams play off' },
-                { id: 'league', label: 'League', desc: 'Everyone plays everyone' },
+                { id: 'knockout', label: FORMAT_NAMES.knockout, desc: 'Lose and you\'re out' },
+                { id: 'group_knockout', label: FORMAT_NAMES.group_knockout, desc: 'Round-robin groups, then the top teams play off' },
+                { id: 'league', label: FORMAT_NAMES.league, desc: 'Everyone plays everyone' },
               ].map(f => (
                 <button
                   key={f.id}

@@ -36,7 +36,7 @@ import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMyTeam } from '@/lib/use-my-team';
-import { GROUP_LETTERS, knockoutStarted, parseTournamentDate } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, formatName, knockoutStarted, parseTournamentDate } from '@/lib/tournament-engine';
 
 export default function PublicTournamentDetailPage({
   params,
@@ -130,12 +130,7 @@ export default function PublicTournamentDetailPage({
     clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors,
   }));
 
-  const formatLabel =
-    tournament.format === 'knockout'
-      ? 'Single-Elimination Knockout'
-      : tournament.format === 'league'
-      ? 'Round-Robin League'
-      : 'Group Stage + Knockout';
+  const formatLabel = formatName(tournament.format);
 
   return (
     <div style={{ minHeight: '100vh', background: 'rgb(var(--dk-9-13-22))', color: 'var(--text-primary)' }}>

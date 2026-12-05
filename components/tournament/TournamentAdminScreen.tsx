@@ -14,7 +14,7 @@ import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
 import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, isGameDay, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { MakeDrawDialog, LateTeamDialog } from '@/components/tournament/DrawDialogs';
@@ -243,12 +243,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     }
   };
 
-  const formatLabel =
-    tournament.format === 'knockout'
-      ? 'Single-elimination knockout'
-      : tournament.format === 'league'
-      ? 'Round-robin league'
-      : 'Group stage and knockout';
+  const formatLabel = formatName(tournament.format);
 
   const STATUS: Record<string, { label: string; tone: string }> = {
     draft: { label: 'Draft', tone: 'var(--text-secondary)' },

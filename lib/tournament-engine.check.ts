@@ -72,8 +72,8 @@ for (let n = 2; n <= 17; n++) {
   const parts = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, tournament_id: 'top3', team_type: 'internal', name: `Q${i}`, short_name: `Q${i}`, logo_url: '' })) as TournamentParticipant[];
   const ko = buildTiesheet(t, parts).matches.filter(m => m.tournament_stage !== 'group');
   assert.deepEqual(ko.map(m => [m.tournament_stage, m.title, m.home_team_source, m.away_team_source]), [
-    ['semi_final', 'Semi-Finals • Match 1', '2nd Group A', '3rd Group A'],
-    ['final', 'Grand Final', '1st Group A', `Winner M#${ko[0].tournament_match_number}`],
+    ['semi_final', 'Semi-finals, match 1', '2nd Group A', '3rd Group A'],
+    ['final', 'Final', '1st Group A', `Winner M#${ko[0].tournament_match_number}`],
   ], 'top-3 playoff shape');
 }
 // Legacy bracket: old 3rd place sources get upgraded, and repair is idempotent
@@ -179,10 +179,10 @@ for (let n = 2; n <= 17; n++) {
 }
 
 // Title labels: the two Dashain Cup meetings of the same teams on the same day must differ
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'semi_final', tournament_round: 1 }), 'Semi-Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'semi_final', tournament_round: 1 }), 'Semi-final');
 assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'group', tournament_round: 1 }), 'Round 1');
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'final', tournament_round: 2 }), 'Grand Final');
-assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'quarter_final' }), 'Quarter-Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'final', tournament_round: 2 }), 'Final');
+assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: 'quarter_final' }), 'Quarter-final');
 assert.equal(tournamentMatchLabel({ tournament_id: 't', tournament_stage: null, tournament_round: null }), null);
 assert.equal(tournamentMatchLabel({ tournament_id: null, tournament_stage: 'final' }), null);
 

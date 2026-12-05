@@ -1371,10 +1371,10 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tvb-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hc-red-dot); animation: pulse 1.4s infinite; }
 .tvb-dots { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
 .tvb-dot { padding: 0.35rem 0.7rem; border-radius: 9999px; border: 1px solid var(--hc-white-15); background: transparent; color: var(--hc-muted); font-size: 0.74rem; font-weight: 700; cursor: pointer; }
-.tvb-dot.is-on { background: var(--hc-green); border-color: var(--hc-green); color: var(--hc-night); font-weight: 800; }
+.tvb-dot.is-on { background: var(--club-primary, var(--hc-green)); border-color: var(--club-primary, var(--hc-green)); color: var(--club-primary-contrast, var(--hc-night)); font-weight: 800; }
 .tvb-icon-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--hc-white-15); background: var(--hc-white-6); color: var(--hc-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .tvb-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 0; }
-.tvb-slide-h { margin: 0 0 1rem; font-size: 0.85rem; color: var(--hc-green-ink); font-weight: 800; }
+.tvb-slide-h { margin: 0 0 1rem; font-size: 0.85rem; color: var(--club-ink-dark, var(--hc-green-ink)); font-weight: 800; }
 .tvb-match-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1rem; }
 .tvb-match-card { padding: 1.25rem; border-radius: 16px; background: var(--hc-white-5); border: 1px solid var(--hc-white-10); display: flex; flex-direction: column; gap: 0.8rem; }
 .tvb-match-card.is-live { border-color: var(--hc-red-45); background: var(--hc-red-6); }
@@ -1387,13 +1387,13 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tvb-team b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tvb-digits { font-family: var(--font-mono); font-size: 2rem; font-weight: 900; color: var(--hc-gold); padding: 0 0.5rem; white-space: nowrap; }
 .tvb-upnext { margin-top: 1.25rem; padding: 0.9rem 1.15rem; border-radius: 12px; background: var(--hc-white-4); border: 1px solid var(--hc-white-9); display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
-.tvb-upnext-kicker { font-size: 0.74rem; font-weight: 800; color: var(--hc-green-ink); }
+.tvb-upnext-kicker { font-size: 0.74rem; font-weight: 800; color: var(--club-ink-dark, var(--hc-green-ink)); }
 .tvb-upnext-list { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; font-size: 0.88rem; }
 .tvb-upnext-item { display: inline-flex; align-items: center; gap: 0.45rem; }
 .tvb-pitch-tag { padding: 0.1rem 0.45rem; border-radius: 6px; background: var(--hc-gold-16); color: var(--hc-gold); font-size: 0.74rem; font-weight: 800; }
 .tvb-tables-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
 .tvb-table-card { padding: 1.15rem; border-radius: 14px; background: var(--hc-white-5); border: 1px solid var(--hc-white-10); }
-.tvb-table-card h3 { margin: 0 0 0.75rem; font-size: 0.88rem; color: var(--hc-green-ink); display: flex; align-items: center; gap: 0.4rem; }
+.tvb-table-card h3 { margin: 0 0 0.75rem; font-size: 0.88rem; color: var(--club-ink-dark, var(--hc-green-ink)); display: flex; align-items: center; gap: 0.4rem; }
 .tvb-table-card table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .tvb-table-card th, .tvb-table-card td { padding: 0.42rem 0.35rem; text-align: left; border-bottom: 1px solid var(--hc-white-7); }
 .tvb-table-card th { font-size: 0.72rem; color: var(--hc-muted); }
@@ -1423,7 +1423,7 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tvb-qr { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8rem; }
 .tvb-qr-box { background: var(--hc-white); padding: 4px; border-radius: 8px; display: inline-flex; }
 .tvb-qr strong { display: block; color: var(--hc-ink); }
-.tvb-qr span { color: var(--hc-green-ink); font-family: var(--font-mono); font-size: 0.74rem; }
+.tvb-qr span { color: var(--club-ink-dark, var(--hc-green-ink)); font-family: var(--font-mono); font-size: 0.74rem; }
 .tvb-card-muted { color: var(--hc-muted); font-size: 0.9rem; }
 .tvb-empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
 

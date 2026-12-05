@@ -18,15 +18,23 @@ import { DATE_LOCALE } from './dates';
 import { packKickoffs } from './hosted-tournaments';
 import { validHalfMinutes, fullMinutes } from './match-length';
 
+/** One name per format, the same on every tournament screen */
+export const FORMAT_NAMES: Record<string, string> = {
+  knockout: 'Knockout cup',
+  league: 'League',
+  group_knockout: 'Groups, then knockouts',
+};
+export const formatName = (format?: string | null) => FORMAT_NAMES[format || ''] || FORMAT_NAMES.group_knockout;
+
 // Human-readable stage titles
 export const STAGE_TITLES: Record<string, string> = {
-  group: 'Group Stage',
+  group: 'Group stage',
   round_of_32: 'Round of 32',
   round_of_16: 'Round of 16',
-  quarter_final: 'Quarter-Finals',
-  semi_final: 'Semi-Finals',
-  final: 'Grand Final',
-  third_place: '3rd Place Playoff',
+  quarter_final: 'Quarter-finals',
+  semi_final: 'Semi-finals',
+  final: 'Final',
+  third_place: 'Third place play-off',
 };
 
 /** One tournament match's place in the cup ("Semi-Final", "Round 5"), or null outside a tournament.
@@ -35,7 +43,7 @@ export function tournamentMatchLabel(m: { tournament_id?: string | null; tournam
   if (!m.tournament_id) return null;
   const stage = m.tournament_stage || 'group';
   if (stage === 'group') return m.tournament_round ? `Round ${m.tournament_round}` : null;
-  return (STAGE_TITLES[stage] || null)?.replace(/-Finals$/, '-Final') ?? null;
+  return (STAGE_TITLES[stage] || null)?.replace(/-finals$/, '-final') ?? null;
 }
 
 export const GROUP_LETTERS =['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -373,7 +381,7 @@ function buildBracket(
       const a = side(away, 'away');
       const match = baseMatch(tournament, {
         id,
-        title: stage === 'final' ? 'Grand Final' : `${STAGE_TITLES[stage]} • Match ${++played}`,
+        title: stage === 'final' ? 'Final' : `${STAGE_TITLES[stage]}, match ${++played}`,
         tournament_stage: stage,
         tournament_round: r,
         tournament_match_number: number++,
@@ -396,7 +404,7 @@ function buildBracket(
   if (tournament.has_third_place_match && semis.length === 2) {
     all.push(baseMatch(tournament, {
       id: stableId(`match-tourn-${tournament.id}-ko-third-place`),
-      title: '3rd Place Playoff',
+      title: 'Third place play-off',
       tournament_stage: 'third_place',
       tournament_round: totalRounds,
       tournament_match_number: number++,

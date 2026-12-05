@@ -428,8 +428,8 @@ const m1 = () => T.matches.find(m => m.id === 'm1')!;
   assert.match(await say('g blues'), /Now 1-1/);
   assert.match(await say('ft'), /^It's 1-1 and a knockout game needs a winner\. Penalty score\? Send it like 4-3, Austral Blues first\. \[Not yet\]$/);
   assert.match(await say('3-3'), /can't end level/);
-  assert.match(await say('4-3'), /^End M#3 Semi-Final at 1-1, Austral Blues win 4-3 on penalties\? \[Yes, end it \| Not yet\]$/);
-  assert.match(await say('Yes, end it'), /^Full time: Austral Blues 1-1 Bankstown \(4-3 pens\)\. Austral Blues go through to M#5 Grand Final, 1pm, Pitch 1\./);
+  assert.match(await say('4-3'), /^End M#3 Semi-final at 1-1, Austral Blues win 4-3 on penalties\? \[Yes, end it \| Not yet\]$/);
+  assert.match(await say('Yes, end it'), /^Full time: Austral Blues 1-1 Bankstown \(4-3 pens\)\. Austral Blues go through to M#5 Final, 1pm, Pitch 1\./);
   assert.equal(cm(3).period, 'penalties'); assert.deepEqual([cm(3).home_penalty_score, cm(3).away_penalty_score], [4, 3]); assert.equal(cm(3).winner_side, 'home');
   assert.equal(cm(5).home_team_name, 'Austral Blues');
   // "Yes, end it" straight after ft on a level knockout game still asks for penalties
@@ -440,14 +440,14 @@ const m1 = () => T.matches.find(m => m.id === 'm1')!;
   assert.match(await say('g sam 3'), /^Goal Sam Lee for Austral Reds/, 'only the Sam playing in this game');
   await say('No assist');
   await say('ft');
-  assert.match(await say('Yes, end it'), /Austral Reds go through to M#5 Grand Final/);
+  assert.match(await say('Yes, end it'), /Austral Reds go through to M#5 Final/);
 
   // The final: the tournament finishes, then Player of the Tournament
   assert.match(await say('m5'), /Scoring Austral Cup: M#5 Austral Blues vs Austral Reds/);
   await say('ko');
   assert.match(await say('g arjun 10'), /Goal Arjun Rai for Austral Blues/);
   await say('No assist');
-  assert.match(await say('ft'), /End M#5 Grand Final at 1-0, Austral Blues win\? The winner takes the Austral Cup\./);
+  assert.match(await say('ft'), /End M#5 Final at 1-0, Austral Blues win\? The winner takes the Austral Cup\./);
   assert.match(await say('Yes, end it'), /^Full time: Austral Blues 1-0 Austral Reds\. Austral Blues win the Austral Cup! The tournament is finished\. Send potm and a name for Player of the Match, or pott for Player of the Tournament\.$/);
   assert.equal(T.tournaments[0].status, 'completed');
   assert.match(await say('pott sam'), /Two players called "Sam" in this tournament\. Which one\? \[Sam Lee \(Austral Reds\) \| Sam Gurung \(Austral Blues\)\]/);

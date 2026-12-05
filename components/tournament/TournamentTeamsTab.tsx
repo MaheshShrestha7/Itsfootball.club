@@ -7,8 +7,8 @@ import { GROUP_LETTERS } from '@/lib/tournament-engine';
 import { teamSummary } from '@/lib/hosted-tournaments';
 
 // How far a team got, best first: the sections once the cup is over
-const FINISH_ORDER = ['Winners', 'Runners-up', 'Third place', 'Fourth place', 'Semi-Finals', 'Quarter-Finals', 'Round of 16', 'Round of 32', 'Group stage'];
-const FINISH_TITLE: Record<string, string> = { Winners: 'Champions', 'Semi-Finals': 'Semi-finals', 'Quarter-Finals': 'Quarter-finals' };
+const FINISH_ORDER = ['Winners', 'Runners-up', 'Third place', 'Fourth place', 'Semi-finals', 'Quarter-finals', 'Round of 16', 'Round of 32', 'Group stage'];
+const FINISH_TITLE: Record<string, string> = { Winners: 'Champions' };
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 const monogram = (t: TournamentParticipant) => (t.short_name?.trim() || t.name.split(/\s+/).map(w => w[0]).join('')).slice(0, 3).toUpperCase();

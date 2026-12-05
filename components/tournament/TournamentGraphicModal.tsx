@@ -495,8 +495,8 @@ export default function TournamentGraphicModal({
       <div className="tg-modal" onClick={e => e.stopPropagation()}>
         <div className="tg-head">
           <div>
-            <h3>Shareable Tournament Graphic</h3>
-            <p>Export broadcast-ready 1080px PNGs for Instagram, WhatsApp, and Facebook.</p>
+            <h3>Share graphic</h3>
+            <p>Download a 1080px picture for Instagram, WhatsApp and Facebook.</p>
           </div>
           <button type="button" className="btn btn-sm btn-secondary" onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -525,14 +525,14 @@ export default function TournamentGraphicModal({
                   value={style}
                   onChange={e => setStyle(e.target.value as TournamentBroadcastStyle)}
                 >
-                  <optgroup label="Pro Broadcast">
+                  <optgroup label="Broadcast">
                     {proStyles.map(s => (
                       <option key={s.id} value={s.id}>
                         {s.label}: {s.desc}
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="Club & Matchday Classics">
+                  <optgroup label="Club and matchday">
                     {clubStyles.map(s => (
                       <option key={s.id} value={s.id}>
                         {s.label}: {s.desc}

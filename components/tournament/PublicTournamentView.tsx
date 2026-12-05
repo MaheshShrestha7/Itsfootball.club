@@ -18,18 +18,13 @@ import { useEscapeToClose } from '@/lib/use-escape-to-close';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { CONTACT_EMAIL } from '@/lib/faq';
 import { SITE_URL } from '@/lib/seo';
-import { GROUP_LETTERS, parseTournamentDate } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, formatName, parseTournamentDate } from '@/lib/tournament-engine';
 import { MAKER_PATH, isEventClub, tournamentManagePath, tournamentPagePath, tournamentProgress, tournamentSummary } from '@/lib/public-tournaments';
 import type { Club, Match, Tournament } from '@/lib/supabase/types';
 import ShareLinkButton from '@/components/ShareLinkButton';
 
 export type TournamentTab = 'bracket' | 'standings' | 'fixtures' | 'teams';
 
-const FORMAT_LABELS: Record<string, string> = {
-  knockout: 'Knockout',
-  league: 'League',
-  group_knockout: 'Group Stage + Knockout',
-};
 
 const tabStyle = (active: boolean): React.CSSProperties => ({
   padding: '0.85rem 1.1rem',
@@ -281,7 +276,7 @@ export default function PublicTournamentView({ slug, fallbackName }: { slug: str
   const live = matches.filter(m => m.status === 'live' || m.status === 'halftime');
   const start = parseTournamentDate(tournament.start_date);
   const canManage = hasClubAdminAccess(club.id);
-  const formatLabel = [FORMAT_LABELS[tournament.format] || 'Tournament', config.team_size].filter(Boolean).join(', ');
+  const formatLabel = [formatName(tournament.format), config.team_size].filter(Boolean).join(', ');
   const sponsors = (config.sponsors || []).filter(s => s?.name);
   const progress = tournamentProgress(matches);
   const teamNames = participants.map(p => p.name);

@@ -77,26 +77,26 @@ export interface StyleMeta {
 }
 
 export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
-  // Pro Broadcast (9)
-  { id: 'fifa26', group: 'pro', label: 'FIFA 26', desc: 'We Are 26 · Prism & Jet', swatch: 'linear-gradient(135deg,#0a0a0c 30%,#e11d48 55%,#10b981 80%,#facc15)' },
-  { id: 'fifacwc', group: 'pro', label: 'FIFA Club WC', desc: 'Obsidian · Champagne Gold Orbit', swatch: 'linear-gradient(135deg,#060608,#e5c158)' },
-  { id: 'ucl', group: 'pro', label: 'UCL Night', desc: 'Royal Indigo · Cyan Starball', swatch: 'linear-gradient(135deg,#0a1d6e,#00e5ff)' },
-  { id: 'pl', group: 'pro', label: 'Premier League', desc: 'Plum · Electric Mint & Magenta', swatch: 'linear-gradient(135deg,#37003c,#00ff85)' },
-  { id: 'laliga', group: 'pro', label: 'LaLiga Coral', desc: 'Pantone 032C Coral · Jet Black', swatch: 'linear-gradient(135deg,#ff4b44,#0e0e12)' },
-  { id: 'seriea', group: 'pro', label: 'Serie A Azzurri', desc: 'Faceted Sapphire · Tricolor', swatch: 'linear-gradient(135deg,#0057b8,#38bdf8)' },
-  { id: 'bundesliga', group: 'pro', label: 'Bundesliga Steel', desc: 'Crimson · Meisterschale Steel', swatch: 'linear-gradient(135deg,#d20515,#272a32)' },
-  { id: 'europa', group: 'pro', label: 'Europa Kinetic', desc: 'Obsidian · Laser Orange', swatch: 'linear-gradient(135deg,#09090b,#ff6900)' },
-  { id: 'worldcup', group: 'pro', label: 'Championship Gold', desc: 'Velvet Emerald · Metallic Gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
+  // Broadcast styles (9): ids kept for saved picks, names are our own
+  { id: 'fifa26', group: 'pro', label: 'Prism', desc: 'Jet black with red, green and yellow', swatch: 'linear-gradient(135deg,#0a0a0c 30%,#e11d48 55%,#10b981 80%,#facc15)' },
+  { id: 'fifacwc', group: 'pro', label: 'Gold orbit', desc: 'Black with a champagne gold ring', swatch: 'linear-gradient(135deg,#060608,#e5c158)' },
+  { id: 'ucl', group: 'pro', label: 'Midnight', desc: 'Royal indigo with cyan', swatch: 'linear-gradient(135deg,#0a1d6e,#00e5ff)' },
+  { id: 'pl', group: 'pro', label: 'Plum and mint', desc: 'Purple with mint and magenta', swatch: 'linear-gradient(135deg,#37003c,#00ff85)' },
+  { id: 'laliga', group: 'pro', label: 'Coral', desc: 'Coral with jet black', swatch: 'linear-gradient(135deg,#ff4b44,#0e0e12)' },
+  { id: 'seriea', group: 'pro', label: 'Sapphire', desc: 'Faceted blue with a tricolour edge', swatch: 'linear-gradient(135deg,#0057b8,#38bdf8)' },
+  { id: 'bundesliga', group: 'pro', label: 'Crimson steel', desc: 'Crimson with steel grey', swatch: 'linear-gradient(135deg,#d20515,#272a32)' },
+  { id: 'europa', group: 'pro', label: 'Laser orange', desc: 'Black with bright orange', swatch: 'linear-gradient(135deg,#09090b,#ff6900)' },
+  { id: 'worldcup', group: 'pro', label: 'Championship gold', desc: 'Emerald with metallic gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
   // Club & Matchday Classics (FEWA FC + existing app POSTER_STYLES + Editorial + Photo)
-  { id: 'fewafc', group: 'club', label: 'FEWA FC Template', desc: 'Taal Barahi Cup · Night Stadium & Gold', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
-  { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch · Dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
-  { id: 'club', group: 'club', label: 'Club colour', desc: 'Club primary · Dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
-  { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club gradient · Gloss shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
+  { id: 'fewafc', group: 'club', label: 'FEWA FC Template', desc: 'Taal Barahi Cup, Night Stadium & Gold', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
+  { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch, Dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
+  { id: 'club', group: 'club', label: 'Club colour', desc: 'Club primary, Dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
+  { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club gradient, Gloss shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
   { id: 'stripes', group: 'club', label: 'Kit stripes', desc: 'Vertical club kit stripes', swatch: 'repeating-linear-gradient(90deg,#2563eb 0 6px,#172554 6px 12px)' },
   { id: 'hoops', group: 'club', label: 'Hoops', desc: 'Horizontal midnight hoops', swatch: 'repeating-linear-gradient(0deg,#1e293b 0 6px,#0b132b 6px 12px)' },
-  { id: 'chevron', group: 'club', label: 'Chevron', desc: 'Geometric V-chevron · Shine', swatch: 'linear-gradient(135deg,#1e293b,#f59e0b)' },
-  { id: 'floodlights', group: 'club', label: 'Floodlights', desc: 'Stadium beams · Halftone', swatch: 'linear-gradient(135deg,#0c1427,#fde047)' },
-  { id: 'heritage', group: 'club', label: 'Club Heritage', desc: 'Club primary · Gold crest', swatch: 'linear-gradient(135deg,#1e3a8a,#f59e0b)' },
+  { id: 'chevron', group: 'club', label: 'Chevron', desc: 'Geometric V-chevron, Shine', swatch: 'linear-gradient(135deg,#1e293b,#f59e0b)' },
+  { id: 'floodlights', group: 'club', label: 'Floodlights', desc: 'Stadium beams, Halftone', swatch: 'linear-gradient(135deg,#0c1427,#fde047)' },
+  { id: 'heritage', group: 'club', label: 'Club Heritage', desc: 'Club primary, Gold crest', swatch: 'linear-gradient(135deg,#1e3a8a,#f59e0b)' },
   { id: 'editorial', group: 'club', label: 'Programme Print', desc: 'Crisp white editorial print', swatch: 'linear-gradient(135deg,#ffffff,#cbd5e1)' },
   { id: 'photo', group: 'club', label: 'Cover Photo', desc: 'Full-bleed cover / upload', swatch: 'linear-gradient(135deg,#14532d,#052e16)' },
 ];

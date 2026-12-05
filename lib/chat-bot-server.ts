@@ -71,8 +71,8 @@ export function parsePens(text: string): [number, number] | null {
 
 /** A knockout-slot placeholder ("TBD", "1st Group A", "Winner M#3"): a game nobody can score yet */
 const placeholder = (name: string) => !name || name === 'TBD' || /^\d+(st|nd|rd|th) Group [A-H]$/.test(name) || /^(Winner|Loser) M#/.test(name);
-/** "Semi-Final", "Grand Final": one game's stage */
-const stageName = (stage?: string | null) => (stage && STAGE_TITLES[stage] ? STAGE_TITLES[stage].replace(/-Finals$/, '-Final') : '');
+/** "Semi-final", "Final": one game's stage */
+const stageName = (stage?: string | null) => (stage && STAGE_TITLES[stage] ? STAGE_TITLES[stage].replace(/-finals$/, '-final') : '');
 const isKnockout = (m: Pick<Match, 'tournament_id' | 'tournament_stage'>) => !!m.tournament_id && !!m.tournament_stage && m.tournament_stage !== 'group';
 
 /** The side a typed team name means ("lions" for Camden Lions), or null when it's neither or both */

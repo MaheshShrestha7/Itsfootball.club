@@ -8,7 +8,7 @@ import { Tournament } from '@/lib/supabase/types';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import RunAgainDialog from '@/components/tournament/RunAgainDialog';
 import { Trophy, Plus, ArrowRight, Trash2, Pencil, CheckCircle2, ExternalLink, Calendar, ChevronRight, MoreHorizontal, Flag, Shuffle, Users, Radio, PenLine, ListOrdered, Copy, type LucideIcon } from 'lucide-react';
-import { parseTournamentDate, groupGamesLeft, knockoutStarted, knockoutLockReason } from '@/lib/tournament-engine';
+import { FORMAT_NAMES, formatName, parseTournamentDate, groupGamesLeft, knockoutStarted, knockoutLockReason } from '@/lib/tournament-engine';
 import { tournamentOver } from '@/lib/tournament-overview';
 import { kickoff } from '@/lib/fixtures';
 import { useNowTick } from '@/lib/match-clock';
@@ -181,9 +181,7 @@ export default function AdminTournamentsPage({
           <div className="admin-toolbar-end">
             <select data-view-ok aria-label="Format" className="form-input" value={formatFilter} onChange={e => setFormatFilter(e.target.value)}>
               <option value="ALL">All formats</option>
-              <option value="knockout">Knockout cup</option>
-              <option value="league">League</option>
-              <option value="group_knockout">Groups, then a knockout</option>
+              {Object.entries(FORMAT_NAMES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
             <select data-view-ok aria-label="Season" className="form-input" value={seasonFilter} onChange={e => setSeasonFilter(e.target.value)}>
               <option value="ALL">All seasons</option>
@@ -242,12 +240,7 @@ export default function AdminTournamentsPage({
                 const tourneyMatches = matches.filter(m => !!m.tournament_id && ids.includes(m.tournament_id));
                 const completedMatches = tourneyMatches.filter(m => m.status === 'completed').length;
 
-                const formatLabel =
-                  tourn.format === 'knockout'
-                    ? 'Knockout cup'
-                    : tourn.format === 'league'
-                    ? 'League, everyone plays everyone'
-                    : 'Groups, then a knockout';
+                const formatLabel = formatName(tourn.format);
 
                 const step = nextStep(tourn, ids, tourneyMatches, participants.length);
                 const status = STATUS[tourn.status] || { label: tourn.status, tone: '' };

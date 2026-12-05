@@ -6,7 +6,7 @@ import { Match, TournamentParticipant } from '@/lib/supabase/types';
 import { Calendar, MapPin, Edit3, ArrowRight, Star } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
-import { compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
 import { matchPath } from '@/lib/slugs';
 import { useMyTeam } from '@/lib/use-my-team';
 
@@ -179,18 +179,7 @@ export default function TournamentMatchesList({
             All Stages ({matches.length})
           </button>
           {availableStages.map(stage => {
-            const label =
-              stage === 'group'
-                ? 'Group Stage'
-                : stage === 'quarter_final'
-                ? 'Quarter-Finals'
-                : stage === 'semi_final'
-                ? 'Semi-Finals'
-                : stage === 'final'
-                ? 'Final'
-                : stage === 'third_place'
-                ? '3rd Place'
-                : stage.replace('_', ' ');
+            const label = STAGE_TITLES[stage] || stage.replace(/_/g, ' ');
 
             const count = matches.filter(m => (m.tournament_stage || 'group') === stage).length;
 
@@ -437,8 +426,8 @@ export default function TournamentMatchesList({
                 }}
               >
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  {match.tournament_group || (match.tournament_stage ? match.tournament_stage.replace('_', ' ').toUpperCase() : 'Match')}
-                  {(match.tournament_stage || 'group') === 'group' && match.tournament_round ? ` • Round ${match.tournament_round}` : ''}
+                  {match.tournament_group || (match.tournament_stage ? STAGE_TITLES[match.tournament_stage] || match.tournament_stage.replace(/_/g, ' ') : 'Match')}
+                  {(match.tournament_stage || 'group') === 'group' && match.tournament_round ? `, round ${match.tournament_round}` : ''}
                 </div>
 
                 <div className="row">
