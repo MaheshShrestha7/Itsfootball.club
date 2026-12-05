@@ -5,7 +5,7 @@
 // the latest results; once the final is played, who won and how. Only what the host already stores.
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, BadgeDollarSign, CalendarPlus, Building2, ClipboardList, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
+import { Award, BadgeDollarSign, CalendarPlus, Building2, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import EventCountdown from '@/components/EventCountdown';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
@@ -60,15 +60,16 @@ export default function TournamentOverview({ tournament, matches, events, partic
     const lines = formatLines(tournament, participants.length);
     return (
       <div className="tp-ov">
-        {firstAt && <EventCountdown startTime={firstAt} />}
+        {firstAt && <EventCountdown startTime={firstAt} plainDate />}
         <YourTeam {...mine} ask />
         <div className="tp-ov-pair">
           <section className="glass-panel tp-card tp-ov-how" aria-labelledby="tp-ov-how">
             <h3 id="tp-ov-how"><Info size={17} aria-hidden="true" />How it works</h3>
             {lines.map(l => <p key={l}>{l}</p>)}
             {tournament.description && <p className="tp-ov-desc">{tournament.description}</p>}
+            {/* The facts sit in this card: as a card of their own they were often one line beside a tall one */}
+            <Details tournament={tournament} host={host} />
           </section>
-          <Details tournament={tournament} host={host} />
         </div>
         <Prizes tournament={tournament} others={ageGroups} />
         {participants.length > 0 && (
@@ -189,9 +190,9 @@ export default function TournamentOverview({ tournament, matches, events, partic
   return (
     <div className="tp-ov">
       <ChampionBanner tournament={tournament} matches={matches} events={ev} showName={showName}
+        thirdLine={third ? `Third place: ${showName(thirdWon ? third.home_team_name : third.away_team_name)} beat ${showName(thirdWon ? third.away_team_name : third.home_team_name)} ${Math.max(third.home_score, third.away_score)}–${Math.min(third.home_score, third.away_score)}${third.home_score === third.away_score ? ' on penalties' : ''}.` : null}
         standingsLeader={tournament.format === 'league' ? standings()[0]?.name : undefined} />
       <YourTeam {...mine} ask={false} />
-      {third && <p className="tp-ov-third">Third place went to {showName(thirdWon ? third.home_team_name : third.away_team_name)}, who beat {showName(thirdWon ? third.away_team_name : third.home_team_name)} {Math.max(third.home_score, third.away_score)}–{Math.min(third.home_score, third.away_score)}{third.home_score === third.away_score ? ' on penalties' : ''}.</p>}
       <PlayerOfTournament tournament={tournament} members={members} />
       {roundUp && <WriteupRow w={roundUp} lead />}
       <section className="tp-sofar glass-panel" aria-label="The tournament in numbers">
@@ -207,8 +208,8 @@ export default function TournamentOverview({ tournament, matches, events, partic
             <button type="button" className="tp-ov-more" onClick={() => onTab('stats')}>All stats</button>
           </div>
           <dl className="tp-records">
-            {s.fewestConceded && <div><dt>Best defence</dt><dd><span className="tp-teams">{s.fewestConceded.teams.slice(0, 2).map(n => <span key={n} className="tp-team">{showName(n)}</span>)}</span><b>{s.fewestConceded.value} conceded</b></dd></div>}
-            {s.mostScored && s.mostScored.value > 0 && <div><dt>Most goals scored</dt><dd><span className="tp-teams">{s.mostScored.teams.slice(0, 2).map(n => <span key={n} className="tp-team">{showName(n)}</span>)}</span><b>{s.mostScored.value}</b></dd></div>}
+            {s.fewestConceded && <div><dt>Best defence</dt><dd><span className="tp-teams">{s.fewestConceded.teams.slice(0, 2).map((n, i) => <span key={n} className="tp-team">{i > 0 && 'and '}{showName(n)}</span>)}</span><b>{s.fewestConceded.value} conceded</b></dd></div>}
+            {s.mostScored && s.mostScored.value > 0 && <div><dt>Most goals scored</dt><dd><span className="tp-teams">{s.mostScored.teams.slice(0, 2).map((n, i) => <span key={n} className="tp-team">{i > 0 && 'and '}{showName(n)}</span>)}</span><b>{s.mostScored.value}</b></dd></div>}
             {s.biggestWin && <div><dt>Biggest win</dt><dd><Link className="tp-game" href={matchPath(clubSlug, s.biggestWin)}>{showName(s.biggestWin.home_team_name)} {s.biggestWin.home_score}–{s.biggestWin.away_score} {showName(s.biggestWin.away_team_name)}</Link></dd></div>}
           </dl>
         </section>
@@ -312,12 +313,9 @@ function Details({ tournament: t, host }: { tournament: Tournament; host: Host }
   </>, BadgeDollarSign]);
   facts.push(['Organiser', t.organiser_name || host.name, Building2]);
   return (
-    <section className="glass-panel tp-card" aria-labelledby="tp-ov-details">
-      <h3 id="tp-ov-details"><ClipboardList size={17} aria-hidden="true" />Details</h3>
-      <dl className="tp-ov-facts">
-        {facts.map(([k, v, Icon]) => <div key={k}><dt><Icon size={15} aria-hidden="true" />{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-    </section>
+    <dl className="tp-ov-facts tp-ov-facts-in">
+      {facts.map(([k, v, Icon]) => <div key={k}><dt><Icon size={15} aria-hidden="true" />{k}</dt><dd>{v}</dd></div>)}
+    </dl>
   );
 }
 

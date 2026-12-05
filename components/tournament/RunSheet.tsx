@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Match } from '@/lib/supabase/types';
 import { AlertCircle, ArrowDown, ArrowUp, GripVertical, Printer } from 'lucide-react';
 import { DATE_LOCALE } from '@/lib/dates';
-import { runSheetMove, slotTime, pitchDelays, pushBackPitch, teamBreaks } from '@/lib/tournament-engine';
+import { runSheetMove, tournamentMatchLabel, slotTime, pitchDelays, pushBackPitch, teamBreaks } from '@/lib/tournament-engine';
 import { getLiveMinuteLabel } from '@/lib/live-minute';
 import { fullMinutes } from '@/lib/match-length';
 
@@ -34,8 +34,8 @@ const isHalf = (m: Match) => m.status === 'halftime' || (m.status === 'live' && 
 const isOn = (m: Match) => m.status === 'live' || m.status === 'halftime';
 const teams = (m: Match) => [m.home_team_name, m.away_team_name].filter(n => n && n !== 'TBD');
 const vs = (m: Match) => `${m.home_team_name} v ${m.away_team_name}`;
-const stageName = (m: Match) => m.tournament_stage && m.tournament_stage !== 'group'
-  ? m.tournament_stage.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : '';
+// Same stage names as the rest of the cup ("Semi-final", "Third place play-off")
+const stageName = (m: Match) => m.tournament_stage && m.tournament_stage !== 'group' ? (tournamentMatchLabel(m) || '').replace(' play-off', '') : '';
 
 /** The Fixtures tab's run sheet. By time: times stay fixed down the left and upcoming games are
  *  dragged between them (the games in between shift by one slot). By pitch: a column per pitch,
@@ -98,9 +98,17 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
   const inSlot = new Map<string, string[]>();
   rows.forEach(({ m, slot }) => { if (slot.match_time) inSlot.set(keyOf(slot), [...(inSlot.get(keyOf(slot)) || []), ...teams(m)]); });
   const slotKeys = [...inSlot.keys()].sort();
+  // Back to back = a team in the slot just before with 5 minutes or less between the games
+  // (a knockout break after the last group games isn't back to back)
   const restBefore = (m: Match, slot: Slot) => {
     const prev = slotKeys[slotKeys.indexOf(keyOf(slot)) - 1];
-    return prev && prev.slice(0, 10) === dayOf(slot) ? teams(m).filter(t => inSlot.get(prev)!.includes(t)) : [];
+    if (!prev || prev.slice(0, 10) !== dayOf(slot)) return [];
+    return teams(m).filter(t => {
+      if (!inSlot.get(prev)!.includes(t)) return false;
+      const before = rows.find(r => keyOf(r.slot) === prev && teams(r.m).includes(t));
+      const rest = before ? Math.round((slotTime(slot) - slotTime(before.slot)) / 60000) - fullMinutes(before.m) : 0;
+      return isNaN(rest) || rest <= 5;
+    });
   };
   const flagOf = new Map(rows.map(({ m, slot }) => {
     const here = inSlot.get(keyOf(slot)) || [];
@@ -441,7 +449,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                       {(i === 0 || dayOf(printGames[i - 1]) !== dayOf(m)) && <tr><th colSpan={6} className="ht-rs-pday">{dayLabel(dayOf(m))}</th></tr>}
                       <tr>
                         <td>{clock(m.match_time) || 'TBD'}</td><td>{m.pitch_label || ''}</td><td>{m.home_team_name}</td>
-                        <td>{m.status === 'completed' ? `${m.home_score} - ${m.away_score}` : ''}</td><td>{m.away_team_name}</td><td>{stageName(m) || 'Group game'}</td>
+                        <td>{m.status === 'completed' ? `${m.home_score}–${m.away_score}` : ''}</td><td>{m.away_team_name}</td><td>{stageName(m) || 'Group game'}</td>
                       </tr>
                     </React.Fragment>
                   ))}

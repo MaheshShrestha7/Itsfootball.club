@@ -389,7 +389,7 @@ export default function TournamentGraphicModal({
   const handleCopyCaption = async () => {
     try {
       await navigator.clipboard.writeText(buildCaption());
-      flash('Caption copied — ready for WhatsApp & Instagram');
+      flash('Caption copied, ready for WhatsApp and Instagram');
     } catch {
       flash('Could not copy caption');
     }
@@ -544,7 +544,7 @@ export default function TournamentGraphicModal({
             </div>
 
             {style === 'fewafc' && (
-              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'rgba(212, 165, 55, 0.06)' }}>
+              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'var(--hc-gold-16)' }}>
                 <summary className="tg-sec-lbl" style={{ cursor: 'pointer', marginBottom: 0 }}>
                   FEWA FC template text and badges
                 </summary>
@@ -663,7 +663,7 @@ export default function TournamentGraphicModal({
               >
                 {TOURNAMENT_TEMPLATES.map(t => (
                   <option key={t.id} value={t.id}>
-                    {t.label} — {t.desc}
+                    {t.label}: {t.desc}
                   </option>
                 ))}
               </select>
@@ -935,7 +935,7 @@ export default function TournamentGraphicModal({
                       disabled={!socialsConnected || !blob || postingSocial}
                       title={
                         socialsConnected
-                          ? `Post graphic & caption directly to ${socialTarget}`
+                          ? `Post the graphic and caption to ${socialTarget}`
                           : 'Connect Facebook or Instagram in Admin → Social Media to post directly'
                       }
                     >

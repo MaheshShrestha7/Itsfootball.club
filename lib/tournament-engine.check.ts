@@ -203,7 +203,7 @@ assert.equal(tournamentMatchLabel({ tournament_id: null, tournament_stage: 'fina
   assert.deepEqual(one.map(m => m.match_time), ['09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30'], 'one pitch: one after another');
   assert.ok(one.every(m => !m.pitch_label), 'no pitch labels with one pitch');
 }
-assert.equal(fixtureWhenLabel({ match_date: '2026-10-24', match_time: '09:00' }), 'Sat, 24 Oct · 9:00 am');
+assert.equal(fixtureWhenLabel({ match_date: '2026-10-24', match_time: '09:00' }), 'Sat, 24 Oct, 9:00 am');
 assert.equal(fixtureWhenLabel({ match_date: '2026-10-24', match_time: '' }), 'Sat, 24 Oct');
 assert.equal(fixtureWhenLabel({ match_date: '', match_time: '' }), 'TBD');
 

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import HalfLengthField, { HALF_LENGTH_ERROR, parseHalfMinutes, useHalfLengthReady } from '@/components/HalfLengthField';
 import { halfMinutes } from '@/lib/match-length';
+import type { TournamentScoreStatus } from '@/lib/club-context';
 import Link from 'next/link';
 import { Match, TournamentParticipant } from '@/lib/supabase/types';
 import { X, Radio, CheckCircle2, AlertTriangle, ArrowLeftRight, Lock } from 'lucide-react';
@@ -28,7 +29,7 @@ interface TournamentScoreModalProps {
     awayScore: number,
     homePens?: number,
     awayPens?: number,
-    status?: 'upcoming' | 'live' | 'completed'
+    status?: TournamentScoreStatus
   ) => void;
   onSaveSchedule?: (matchId: string, changes: Partial<Match>) => void;
   /** The tournament's teams: lets the host change who plays in a group or league game not yet played */
@@ -52,9 +53,10 @@ export default function TournamentScoreModal({
 }: TournamentScoreModalProps) {
   const isKnockout = Boolean(match.tournament_stage && match.tournament_stage !== 'group');
 
-  const initialStatus: 'upcoming' | 'live' | 'completed' =
-    match.status === 'live' || match.status === 'completed' ? match.status : 'upcoming';
-  const [status, setStatus] = useState<'upcoming' | 'live' | 'completed'>(initialStatus);
+  const initialStatus: 'upcoming' | 'live' | 'halftime' | 'completed' =
+    match.status === 'halftime' || (match.status === 'live' && match.period === 'halftime') ? 'halftime'
+    : match.status === 'live' || match.status === 'completed' ? match.status : 'upcoming';
+  const [status, setStatus] = useState<'upcoming' | 'live' | 'halftime' | 'completed'>(initialStatus);
   // Scores are kept as typed text: a game not yet played starts empty (placeholder 0), so typing never leaves a leading 0
   const startScore = (n?: number | null) => (initialStatus === 'upcoming' && !n ? '' : String(n ?? 0));
   const [homeScore, setHomeScore] = useState(startScore(match.home_score));
@@ -118,7 +120,8 @@ export default function TournamentScoreModal({
         Number(awayScore),
         pens ? Number(homePens) : undefined,
         pens ? Number(awayPens) : undefined,
-        status
+        // Live picked on a game at half time starts the second half
+        status === 'live' && initialStatus === 'halftime' ? 'second_half' : status
       );
     }
     onClose();
@@ -135,7 +138,7 @@ export default function TournamentScoreModal({
   // Tapping a score box selects what's there, so the first digit typed replaces it
   const selectAll = (e: React.FocusEvent<HTMLInputElement>) => e.target.select();
 
-  const STATUS_LABEL = { upcoming: 'Upcoming', live: 'Live', completed: 'Full time' } as const;
+  const STATUS_LABEL = { upcoming: 'Upcoming', live: initialStatus === 'halftime' ? 'Second half' : 'Live', halftime: 'Half time', completed: 'Full time' } as const;
   const kit = (name: string) => {
     const t = teams?.find(x => x.name === name);
     return { '--ht-c1': t?.color || undefined, '--ht-c2': t?.secondary_color || t?.color || undefined } as React.CSSProperties;
@@ -200,7 +203,7 @@ export default function TournamentScoreModal({
           <fieldset className="ht-fx-status" disabled={!!lockReason}>
             <legend className="form-label">Match status</legend>
             <div className="ht-fx-seg">
-              {(['upcoming', 'live', 'completed'] as const).map(st => (
+              {(['upcoming', 'live', 'halftime', 'completed'] as const).map(st => (
                 <button key={st} type="button" aria-pressed={status === st} onClick={() => setStatus(st)}>{STATUS_LABEL[st]}</button>
               ))}
             </div>

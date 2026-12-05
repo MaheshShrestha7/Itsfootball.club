@@ -3,7 +3,7 @@
 import React, { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowLeft, Maximize2, Pause, Play, Trophy } from 'lucide-react';
+import { ArrowLeft, Maximize2, Pause, Play, Radio, Trophy } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { headerSponsors, titleSponsor } from '@/lib/tournament-sponsors';
@@ -11,7 +11,7 @@ import SponsorLogo from '@/components/SponsorLogo';
 import LiveMinute from '@/components/LiveMinute';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { SITE_URL } from '@/lib/seo';
-import { GROUP_LETTERS, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
 import { topScorers } from '@/lib/tournament-stats';
 import { juniorPublicName } from '@/lib/teams';
 import '@/components/tournament/hosted.css';
@@ -119,7 +119,7 @@ export default function TournamentTvBoardPage({
         <div className="tvb-controls">
           {liveMatches.length > 0 && (
             <span className="tvb-live-pill">
-              <span className="tvb-live-dot" aria-hidden="true" />
+              <Radio size={14} aria-hidden="true" />
               {liveMatches.length} {liveMatches.length === 1 ? 'pitch' : 'pitches'} live
             </span>
           )}
@@ -169,7 +169,7 @@ export default function TournamentTvBoardPage({
                       <img src={m.home_team_logo || DEFAULT_CREST} alt="" width={34} height={34} />
                       <b>{showName(m.home_team_name)}</b>
                     </span>
-                    <span className="tvb-digits">{m.home_score ?? 0} – {m.away_score ?? 0}</span>
+                    <span className="tvb-digits">{m.home_score ?? 0}–{m.away_score ?? 0}</span>
                     <span className="tvb-team is-right">
                       <b>{showName(m.away_team_name)}</b>
                       <img src={m.away_team_logo || DEFAULT_CREST} alt="" width={34} height={34} />
@@ -207,12 +207,12 @@ export default function TournamentTvBoardPage({
                 {tourneyMatches.slice(0, 6).map(m => (
                   <div key={m.id} className="tvb-match-card">
                     <div className="tvb-match-meta">
-                      <span>{(m.tournament_stage || 'match').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())}</span>
-                      <span>{m.status === 'completed' ? 'FT' : fixtureWhenLabel(m) || 'TBC'}</span>
+                      <span>{STAGE_TITLES[m.tournament_stage || ''] || 'Match'}</span>
+                      <span>{m.status === 'completed' ? 'Full time' : fixtureWhenLabel(m) || 'TBC'}</span>
                     </div>
                     <div className="tvb-match-score">
                       <span className="tvb-team"><b>{showName(m.home_team_name)}</b></span>
-                      <span className="tvb-digits">{m.status === 'upcoming' ? 'v' : `${m.home_score ?? 0} – ${m.away_score ?? 0}`}</span>
+                      <span className="tvb-digits">{m.status === 'upcoming' ? 'v' : `${m.home_score ?? 0}–${m.away_score ?? 0}`}</span>
                       <span className="tvb-team is-right"><b>{showName(m.away_team_name)}</b></span>
                     </div>
                   </div>

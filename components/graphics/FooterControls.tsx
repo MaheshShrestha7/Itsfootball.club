@@ -37,7 +37,7 @@ function Segmented<T extends string>({
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
         {label}
       </span>
       <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
@@ -98,7 +98,7 @@ export function LogoFitControls({
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Zoom
           </span>
           <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
@@ -153,7 +153,7 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <Toggle label="Show Bottom Section (Footer)" checked={value.enabled} onChange={enabled => patch({ enabled })} />
+        <Toggle label="Show the bottom section" checked={value.enabled} onChange={enabled => patch({ enabled })} />
         {value.enabled && (
           <Toggle label="Top accent line" checked={value.showTopAccent} onChange={showTopAccent => patch({ showTopAccent })} />
         )}
@@ -190,7 +190,7 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         Sponsors cover area
                       </span>
                       <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
@@ -279,7 +279,7 @@ export function FooterControls({ value, onChange, sponsors = [], supportsQr = fa
                     {value.removeLogoBg && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                             Background removal sensitivity
                           </span>
                           <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>

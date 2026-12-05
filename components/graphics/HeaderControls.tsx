@@ -33,7 +33,7 @@ function Segmented<T extends string>({
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
         {label}
       </span>
       <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
@@ -89,7 +89,7 @@ export function HeaderControls({ value, onChange, sponsors = [] }: HeaderControl
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <Toggle label="Show Top Section (Header)" checked={value.enabled} onChange={enabled => patch({ enabled })} />
+        <Toggle label="Show the top section" checked={value.enabled} onChange={enabled => patch({ enabled })} />
         {value.enabled && (
           <Toggle label="Hairline divider" checked={value.showDivider} onChange={showDivider => patch({ showDivider })} />
         )}
@@ -212,7 +212,7 @@ export function HeaderControls({ value, onChange, sponsors = [] }: HeaderControl
                     <>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                             Main sponsor cover area
                           </span>
                           <span style={{ fontSize: '0.74rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>

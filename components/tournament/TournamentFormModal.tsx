@@ -86,7 +86,7 @@ export default function TournamentFormModal({
   // Hosted tournament settings (migration 20261180)
   const [ageGroup, setAgeGroup] = useState(tournament?.age_group ?? '');
   const [isJunior, setIsJunior] = useState(base?.is_junior ?? false);
-  const [timed, setTimed] = useState(!!base?.match_minutes);
+  const [timed, setTimed] = useState(base ? !!base.match_minutes : true); // most one-day cups need times and pitches, so a new cup starts with them on
   const [matchMinutes, setMatchMinutes] = useState(base?.match_minutes ?? 25);
   const [pitches, setPitches] = useState(base?.pitches ?? 2);
   const [dayEnd, setDayEnd] = useState(base?.day_end_time ?? '17:00');
@@ -296,7 +296,7 @@ export default function TournamentFormModal({
         } : {}),
       };
       for (const t of family.length ? family : [tournament]) saveTournament(t.id, shared);
-      onSaved(`✓ Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.`);
+      onSaved(`Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.`);
       return;
     }
     const start = new Date(startAt);
@@ -358,13 +358,13 @@ export default function TournamentFormModal({
       const linkNote = Object.keys(picks).length ? await saveLinks(created.id) : '';
       const emailNote = (askContacts && Object.keys(contacts).length ? await saveContacts(created.id, sendInvites) : '') + linkNote;
       if (ageGroupOf) {
-        onSaved(`✓ Added the ${ageGroup.trim() || fields.name} age group. Add its teams on the Teams tab.`);
+        onSaved(`Added the ${ageGroup.trim() || fields.name} age group. Add its teams on the Teams tab.`);
         return;
       }
       onSaved(
         participantInputs.length >= 2
-          ? `✓ Created "${fields.name}" with ${participantInputs.length} teams.${emailNote} Open it and press Make the draw when your teams are in.`
-          : `✓ Created "${fields.name}".${emailNote} Add at least 2 teams, then press Make the draw.`
+          ? `Created "${fields.name}" with ${participantInputs.length} teams.${emailNote} Open it and press Make the draw when your teams are in.`
+          : `Created "${fields.name}".${emailNote} Add at least 2 teams, then press Make the draw.`
       );
       return;
     }
@@ -384,8 +384,8 @@ export default function TournamentFormModal({
     // "Use these prizes in every age group"
     const everywhere = prizesReady && prizesEverywhere && others.length > 0;
     if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes });
-    if (everywhere) return onSaved(`✓ Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.`);
-    onSaved(structural ? `✓ Saved "${fields.name}" and made the draw again.` : `✓ Saved "${fields.name}".`);
+    if (everywhere) return onSaved(`Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.`);
+    onSaved(structural ? `Saved "${fields.name}" and made the draw again.` : `Saved "${fields.name}".`);
   };
 
   const formatSummary =
@@ -413,14 +413,15 @@ export default function TournamentFormModal({
     >
       <PopupPanel onClose={onClose} label="Tournament details"
         style={{
-          background: 'linear-gradient(135deg, rgb(var(--dk-17-24-39)) 0%, rgb(var(--dk-15-23-42)) 100%)',
-          border: '1px solid rgba(var(--tint-rgb), 0.12)',
-          borderRadius: '16px',
+          // Same surface as the other tournament dialogs (.ht-dialog), not the public navy glass
+          background: 'var(--bg-surface-elevated)',
+          border: '1px solid var(--border-medium)',
+          borderRadius: 'var(--radius-xl)',
           width: '100%',
           maxWidth: '680px',
           maxHeight: '92vh',
           overflowY: 'auto',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.9), 0 0 30px rgba(16, 185, 129, 0.15)',
+          boxShadow: 'var(--shadow-lg)',
           color: 'var(--text-primary)',
         }}
         onClick={e => e.stopPropagation()}
@@ -435,7 +436,7 @@ export default function TournamentFormModal({
           }}
         >
           <div className="row">
-            <Trophy size={20} color="var(--c-green)" />
+            <Trophy size={20} color="var(--club-ink)" />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
               {part === 'cup' ? 'Cup details' : part === 'age' && tournament ? `${ageGroupLabel(tournament)} settings` : isEdit ? 'Edit tournament' : ageGroupOf ? 'Add an age group' : 'Set up a tournament'}
             </h3>
@@ -717,12 +718,12 @@ export default function TournamentFormModal({
                     padding: '0.85rem',
                     borderRadius: '10px',
                     textAlign: 'left',
-                    border: format === f.id ? '2px solid #10B981' : '1px solid rgba(var(--tint-rgb), 0.08)',
-                    background: format === f.id ? 'rgba(16, 185, 129, 0.12)' : 'rgba(var(--shade-rgb), 0.35)',
+                    border: format === f.id ? '2px solid var(--club-primary)' : '1px solid var(--border-medium)',
+                    background: format === f.id ? 'rgba(var(--club-primary-rgb), 0.12)' : 'transparent',
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ fontWeight: 800, fontSize: '0.85rem', color: format === f.id ? 'var(--c-green)' : 'var(--text-primary)' }}>{f.label}</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.85rem', color: format === f.id ? 'var(--club-ink)' : 'var(--text-primary)' }}>{f.label}</div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '3px' }}>{f.desc}</div>
                 </button>
               ))}
@@ -773,15 +774,15 @@ export default function TournamentFormModal({
                   style={{
                     gridColumn: '1 / -1',
                     fontSize: '0.72rem',
-                    color: 'var(--c-green)',
-                    background: 'rgba(16, 185, 129, 0.08)',
+                    color: 'var(--text-secondary)',
+                    background: 'rgba(var(--club-primary-rgb), 0.08)',
                     padding: '0.5rem 0.75rem',
                     borderRadius: '6px',
-                    border: '1px solid rgba(16, 185, 129, 0.2)',
+                    border: '1px solid rgba(var(--club-primary-rgb), 0.2)',
                   }}
                 >
                   {teamCount < 2 ? 'Select at least 2 teams.' : formatSummary}
-                  {clamped && ` — adjusted to fit ${teamCount} teams.`}
+                  {clamped && ` (adjusted to fit ${teamCount} teams)`}
                 </div>
               )}
             </div>

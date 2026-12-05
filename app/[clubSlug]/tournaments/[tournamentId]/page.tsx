@@ -20,6 +20,7 @@ import {
   Sparkles,
   QrCode,
   Tv,
+  Radio,
 } from 'lucide-react';
 import { TournamentTabRow, TournamentStatsTab, TournamentNewsTab, type TournamentTab } from '@/components/tournament/TournamentStatsNews';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
@@ -31,6 +32,7 @@ import { SITE_URL } from '@/lib/seo';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { TeamDetail } from '@/components/tournament/HostedPublic';
+import { tournamentOver } from '@/lib/tournament-overview';
 import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
 import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
@@ -141,7 +143,7 @@ export default function PublicTournamentDetailPage({
         className={`tp-hero-compact${ageGroups ? ' has-agseam' : ''}`}
         style={{
           background: tournament.banner_url
-            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.75) 0%, rgba(var(--dk-9-13-22), 0.96) 100%), url(${tournament.banner_url}) center/cover no-repeat`
+            ? `linear-gradient(180deg, rgba(var(--dk-9-13-22), 0.88) 0%, rgba(var(--dk-9-13-22), 0.97) 100%), url(${tournament.banner_url}) center/cover no-repeat`
             : 'linear-gradient(180deg, rgba(var(--club-primary-rgb), 0.12) 0%, rgba(var(--dk-9-13-22), 0.95) 100%)',
           borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)',
           position: 'relative',
@@ -161,7 +163,7 @@ export default function PublicTournamentDetailPage({
               }}
             >
               <ArrowLeft size={14} />
-              <span>All Tournaments</span>
+              <span>All tournaments</span>
             </Link>
 
             <div className="tp-hero-actions">
@@ -171,7 +173,7 @@ export default function PublicTournamentDetailPage({
                 title="Open Clubhouse TV Display Board"
               >
                 <Tv size={14} aria-hidden="true" />
-                <span>TV Board</span>
+                <span>TV board</span>
               </Link>
               <button
                 type="button"
@@ -179,7 +181,7 @@ export default function PublicTournamentDetailPage({
                 onClick={() => setQrOpen(true)}
               >
                 <QrCode size={14} aria-hidden="true" />
-                <span>Share / QR</span>
+                <span>Share and QR code</span>
               </button>
             </div>
           </div>
@@ -187,6 +189,7 @@ export default function PublicTournamentDetailPage({
           {/* The main sponsor, as on the poster: "<sponsor> presents" above the tournament name */}
           <TournamentPresenter sponsors={tournamentSponsors} />
 
+          <div className={`tp-hero-main${tournament.banner_url ? ' has-poster' : ''}`}>
           <div className="tp-hero-row">
             <div className="tp-hero-badge" aria-hidden="true">
               <Trophy size={26} />
@@ -197,8 +200,8 @@ export default function PublicTournamentDetailPage({
                 <h1>{tournament.name}</h1>
                 {liveCount > 0 && (
                   <button type="button" onClick={() => showTab('overview')} aria-label={`${liveCount} live, see what's on now`} className="tp-hero-live">
-                    <span className="tp-hero-live-dot" aria-hidden="true" />
-                    {liveCount} LIVE
+                    <Radio size={13} aria-hidden="true" />
+                    {liveCount} live
                   </button>
                 )}
               </div>
@@ -212,18 +215,6 @@ export default function PublicTournamentDetailPage({
                   <Calendar size={13} />
                   <span>Season {tournament.season}</span>
                 </span>
-                <span className="row row-tight">
-                  <Clock size={13} />
-                  <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
-                </span>
-                {tournament.venue && (
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
-                    className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
-                    <MapPin size={13} aria-hidden="true" />
-                    <span>{tournament.venue}</span>
-                    <span className="tp-hero-dir">Directions</span>
-                  </a>
-                )}
                 {linkedEvent && (
                   <Link href={eventPath(club.slug, linkedEvent)} className="row row-tight" style={{ color: 'var(--club-ink)', fontWeight: 700 }}>
                     <Sparkles size={13} />
@@ -233,6 +224,31 @@ export default function PublicTournamentDetailPage({
               </div>
               <TournamentSponsorStrip sponsors={tournamentSponsors} />
             </div>
+          </div>
+          {/* When and where on their own line, under the name and sponsors */}
+          <div className="tp-hero-meta tp-hero-where">
+              {/* Once the final is played the hero says so, instead of still showing the kick-off time */}
+              {tournamentOver(tournament, tourneyMatches) ? (
+                <span className="row row-tight tp-hero-over">
+                  <Trophy size={13} aria-hidden="true" />
+                  <span>Finished{parseTournamentDate(tournament.start_date) ? <>, <LocalTime value={parseTournamentDate(tournament.start_date)!} format="date" options={{ day: 'numeric', month: 'short', year: 'numeric' }} /></> : ''}</span>
+                </span>
+              ) : <span className="row row-tight">
+                <Clock size={13} />
+                <span>{parseTournamentDate(tournament.start_date) ? <LocalTime value={parseTournamentDate(tournament.start_date)!} format="both" options={{ dateStyle: 'medium', timeStyle: 'short' }} /> : 'Date TBC'}</span>
+              </span>}
+              {tournament.venue && (
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
+                  className="row row-tight tp-hero-venue" title={`Directions to ${tournament.venue}`}>
+                  <MapPin size={13} aria-hidden="true" />
+                  <span>{tournament.venue}</span>
+                  <span className="tp-hero-dir">Directions</span>
+                </a>
+              )}
+          </div>
+          {tournament.banner_url && (
+            <img className="tp-hero-poster" src={tournament.banner_url} alt={`${tournament.name} poster`} onError={e => { e.currentTarget.hidden = true; }} />
+          )}
           </div>
         </div>
         {/* Several age groups: the switch sits on the hero's bottom edge, the first choice before the tabs */}

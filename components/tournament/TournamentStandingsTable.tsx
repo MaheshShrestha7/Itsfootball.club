@@ -5,6 +5,7 @@ import { TieBreaker, TournamentStanding } from '@/lib/supabase/types';
 import { tieBreakerLine } from '@/lib/tournament-engine';
 import { Trophy } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
+import '@/components/tournament/hosted.css';
 
 interface TournamentStandingsTableProps {
   standings: TournamentStanding[];
@@ -135,7 +136,7 @@ export default function TournamentStandingsTable({
                   {/* Team Crest & Name */}
                   <td style={{ padding: '0.85rem 1rem' }}>
                     <div className="row row-loose">
-                      <img loading="lazy" decoding="async" width={26} height={26}
+                      <img className="ht-crest" loading="lazy" decoding="async" width={26} height={26}
                         src={team.logo_url || DEFAULT_CREST}
                         alt={`${team.name} crest`}
                         style={{ width: '26px', height: '26px', objectFit: 'contain', flexShrink: 0 }}
@@ -208,7 +209,7 @@ export default function TournamentStandingsTable({
                           team.form.map((res, fIdx) => {
                             // Green means a win; a draw is grey and a loss just an outline, so the guide reads at a glance
                             const look: React.CSSProperties = res === 'W'
-                              ? { background: 'var(--c-green)', color: '#FFFFFF' }
+                              ? { background: 'var(--c-green)', color: 'var(--hc-ink)' }
                               : res === 'D'
                               ? { background: 'rgba(var(--tint-rgb), 0.18)', color: 'var(--text-primary)' }
                               : { background: 'transparent', color: 'var(--text-secondary)', boxShadow: 'inset 0 0 0 1px var(--border-medium)' };

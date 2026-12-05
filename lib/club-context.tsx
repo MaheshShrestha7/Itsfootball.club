@@ -47,7 +47,10 @@ import {
 import { getDefaultClubScoreRules, getGoalPointsForPosition } from './clubscore-defaults';
 import { addSeasonStats, type StatsDelta } from './player-stats';
 import { isEmptyLine, lineDelta, linesFromAudit, linesFromLog, pointChanges, emptyLine, type MatchStatLine } from './match-stats';
-import { eventMinuteLabel } from './match-length';
+import { eventMinuteLabel, halfMinutes, periodStartMinute } from './match-length';
+
+/** A tournament score save: second_half is Live picked on a game at half time (restarts the clock) */
+export type TournamentScoreStatus = 'upcoming' | 'live' | 'halftime' | 'second_half' | 'completed';
 import { inSeason } from './member-season-stats';
 import {
   buildTiesheet,
@@ -307,7 +310,7 @@ interface ClubContextType {
   updateTournamentParticipant: (participantId: string, updates: Partial<TournamentParticipant>) => void;
   deleteTournamentParticipant: (participantId: string) => void;
   generateTournamentTiesheet: (tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean }) => Match[];
-  updateTournamentMatchScore: (matchId: string, homeScore: number, awayScore: number, homePens?: number, awayPens?: number, status?: 'upcoming' | 'live' | 'completed') => void;
+  updateTournamentMatchScore: (matchId: string, homeScore: number, awayScore: number, homePens?: number, awayPens?: number, status?: TournamentScoreStatus) => void;
   progressKnockoutStage: (tournamentId: string) => void;
   /** Upgrades a club's tournaments built by older versions (safe to call repeatedly) */
   repairTournaments: (clubId: string) => void;
@@ -3576,7 +3579,7 @@ export function ClubProvider({
     awayScore: number,
     homePens?: number,
     awayPens?: number,
-    status: 'upcoming' | 'live' | 'completed' = 'completed'
+    status: TournamentScoreStatus = 'completed'
   ) => {
     const played = status !== 'upcoming';
     // Safety net behind the screens' own lock: a knockout game can't start before the games that feed it
@@ -3590,8 +3593,11 @@ export function ClubProvider({
       away_score: played ? awayScore : 0,
       home_penalty_score: played ? homePens : undefined,
       away_penalty_score: played ? awayPens : undefined,
-      status: status === 'live' && locked?.status === 'halftime' ? 'halftime' : status,
-      period: status === 'completed' ? (homePens !== undefined ? 'penalties' : 'full_time') : played ? inPlay : 'pre_match',
+      status: status === 'live' && locked?.status === 'halftime' ? 'halftime' : status === 'second_half' ? 'live' : status,
+      period: status === 'completed' ? (homePens !== undefined ? 'penalties' : 'full_time') : status === 'halftime' || status === 'second_half' ? status : played ? inPlay : 'pre_match',
+      // Called from the score popup: half time stops the clock at the half, the second half restarts it
+      ...(status === 'halftime' ? { current_minute: halfMinutes(locked) } : {}),
+      ...(status === 'second_half' ? { current_minute: periodStartMinute(locked, 'second_half'), period_started_at: new Date().toISOString() } : {}),
     };
 
     setMatches(prevMatches => {

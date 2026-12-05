@@ -11,6 +11,7 @@ import PlayerSearchSelect from '@/components/PlayerSearchSelect';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { confirmAction } from '@/components/ConfirmDialog';
 import PopupPanel from '@/components/PopupPanel';
+import '@/components/tournament/hosted.css';
 
 interface InternalTeamsManagerProps {
   clubSlug: string;
@@ -292,7 +293,7 @@ export default function InternalTeamsManager({ clubSlug }: InternalTeamsManagerP
               maxWidth: '600px',
               maxHeight: '90vh',
               overflowY: 'auto',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
+              boxShadow: 'var(--shadow-lg)',
               color: 'var(--text-primary)',
             }}
             onClick={e => e.stopPropagation()}
@@ -366,7 +367,7 @@ export default function InternalTeamsManager({ clubSlug }: InternalTeamsManagerP
                         height: '32px',
                         borderRadius: '50%',
                         background: c.value,
-                        border: color === c.value ? '3px solid #FFFFFF' : '2px solid rgba(0,0,0,0.5)',
+                        border: color === c.value ? '3px solid var(--text-primary)' : '2px solid var(--border-medium)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -374,7 +375,7 @@ export default function InternalTeamsManager({ clubSlug }: InternalTeamsManagerP
                       }}
                       title={c.label}
                     >
-                      {color === c.value && <Check size={14} color="#000" />}
+                      {color === c.value && <Check size={14} color="var(--hc-ink)" style={{ filter: 'drop-shadow(0 0 1px var(--hc-black-65))' }} />}
                     </button>
                   ))}
                   <input aria-label="Custom team colour"
@@ -544,8 +545,8 @@ export default function InternalTeamsManager({ clubSlug }: InternalTeamsManagerP
                         style={{
                           padding: '0.45rem 0.6rem',
                           borderRadius: '6px',
-                          background: isChecked ? 'rgba(16, 185, 129, 0.15)' : 'rgba(var(--tint-rgb), 0.03)',
-                          border: isChecked ? '1px solid #10B981' : '1px solid rgba(var(--tint-rgb), 0.06)',
+                          background: isChecked ? 'rgba(var(--club-primary-rgb), 0.15)' : 'rgba(var(--tint-rgb), 0.03)',
+                          border: isChecked ? '1px solid var(--club-primary)' : '1px solid rgba(var(--tint-rgb), 0.06)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
