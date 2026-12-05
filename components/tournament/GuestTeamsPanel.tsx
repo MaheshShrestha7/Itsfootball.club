@@ -212,7 +212,8 @@ export default function GuestTeamsPanel({ club, tournament, participants, matche
           <button type="button" className="btn btn-sm btn-secondary" style={btn} onClick={() => setBulkOpen(true)}>
             <Users size={14} aria-hidden="true" /><span>Add several clubs</span>
           </button>
-          <button type="button" className="btn btn-sm btn-primary" style={btn} onClick={() => setEditing('new')}>
+          {/* One main button on the page: once two teams are in and there's no draw, Make the draw in the header is it */}
+          <button type="button" className={`btn btn-sm ${participants.length < 2 || drawn ? 'btn-primary' : 'btn-secondary'}`} style={btn} onClick={() => setEditing('new')}>
             <Plus size={14} aria-hidden="true" /><span>Add a club</span>
           </button>
         </div>

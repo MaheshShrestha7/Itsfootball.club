@@ -135,7 +135,7 @@ export default function TournamentStandingsTable({
                   {/* Team Crest & Name */}
                   <td style={{ padding: '0.85rem 1rem' }}>
                     <div className="row row-loose">
-                      <img loading="lazy" decoding="async" width={26} height={26}
+                      <img className="ht-crest" loading="lazy" decoding="async" width={26} height={26}
                         src={team.logo_url || DEFAULT_CREST}
                         alt={`${team.name} crest`}
                         style={{ width: '26px', height: '26px', objectFit: 'contain', flexShrink: 0 }}

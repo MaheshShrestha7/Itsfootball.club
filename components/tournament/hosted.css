@@ -136,13 +136,14 @@
 .ht-board-table tbody tr { transition: background-color 0.15s; }
 .ht-board-table tbody tr:hover { background: rgba(var(--tint-rgb), 0.025); }
 .ht-board-table tbody tr[data-here='true'] { background: color-mix(in oklab, var(--c-green) 7%, transparent); }
-.ht-board-table tbody th { font-weight: 400; min-width: 16rem; }
+.ht-board-table tbody th { font-weight: 400; min-width: 12rem; }
 .ht-team-cell { display: flex; gap: 0.75rem; align-items: center; }
 .ht-name { font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
 .ht-fee { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; align-items: center; }
-.ht-row-actions { white-space: nowrap; text-align: right !important; }
-.ht-row-actions > * { vertical-align: middle; }
-.ht-row-actions > * + * { margin-left: 0.35rem; }
+/* Actions wrap onto a second line rather than push the delete button past the panel edge on a laptop */
+.ht-row-actions { text-align: right !important; }
+.ht-row-actions > * { vertical-align: middle; margin: 0.15rem 0 0.15rem 0.35rem; }
+.ht-board > .ht-hint { margin: 0; padding: 0.75rem; border-top: 1px solid var(--border-subtle); }
 .ht-row-actions .btn { min-height: 36px; }
 /* Phones: each team becomes a block, its cells labelled from the column heads */
 @media (max-width: 760px) {
@@ -154,7 +155,8 @@
   .ht-board-table tbody th, .ht-row-actions { grid-column: 1 / -1; }
   .ht-board-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.15rem; color: var(--text-muted); font-size: 0.78rem; }
   .ht-board-table tbody td.ht-row-actions { text-align: left !important; display: flex; flex-wrap: wrap; gap: 0.4rem; padding-top: 0.5rem !important; border-top: 1px solid var(--border-subtle) !important; }
-  .ht-row-actions > * + * { margin-left: 0; }
+  .ht-row-actions > * { margin: 0; }
+  .ht-board > .ht-hint { border-top: 0; padding: 0.25rem 0 0; }
 }
 
 /* Popups */
@@ -260,11 +262,12 @@
 .ht-fx-v { font-weight: 700; color: var(--text-muted); }
 .ht-fx-swap { align-self: center; }
 .ht-fx-status { margin: 0; padding: 0; border: 0; }
-.ht-fx-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; border-radius: 12px; background: rgba(var(--tint-rgb), 0.05); border: 1px solid var(--border-subtle); }
+/* One switch look on every tournament screen (.ht-fx-seg, .ht-seg, .ht-seg-n): the picked option is a solid club colour fill */
+.ht-fx-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: rgba(var(--tint-rgb), 0.06); }
 .ht-fx-seg button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.ht-fx-seg button:hover { color: var(--text-primary); background: rgba(var(--tint-rgb), 0.06); }
+.ht-fx-seg button:hover:not([aria-pressed='true']) { color: var(--text-primary); background: rgba(var(--tint-rgb), 0.06); }
 .ht-fx-seg button:active { background: rgba(var(--tint-rgb), 0.1); }
-.ht-fx-seg button[aria-pressed='true'] { background: var(--bg-surface-elevated); color: var(--club-ink); box-shadow: 0 0 0 1px var(--border-medium); }
+.ht-fx-seg button[aria-pressed='true'] { background: var(--club-primary); color: var(--club-primary-contrast, var(--text-on-primary)); }
 .ht-fx-seg button:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; transition: none; }
 .ht-fx-seg button:disabled { opacity: 0.5; cursor: not-allowed; }
 .ht-fx-pens-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -673,8 +676,11 @@ fieldset.te-card:disabled :is(input, select, textarea, button) { color: var(--te
 
 /* Public cup page: the games on now (or next up), and the champions once it's over */
 .ht-onnow { margin: 0 0 1.5rem; }
-.ht-onnow-title { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font: 800 0.8rem var(--font-heading); color: var(--text-secondary); }
-.ht-onnow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-red, var(--hc-red)); box-shadow: 0 0 0 4px var(--hc-red-deep-20); }
+/* Same heading as the Overview's cards, so First games / On now reads as a section, not a loose label */
+.ht-onnow-title { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font: 800 1.05rem var(--font-heading); color: var(--text-primary); }
+.ht-onnow-title svg { flex: none; color: var(--text-secondary); }
+.ht-onnow-title svg.is-live { color: var(--c-red, var(--hc-red)); }
+.tp-ov > .ht-onnow { margin: 0; }
 .ht-onnow-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0.75rem; }
 .ht-onnow-game {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.35rem 0.75rem;
@@ -827,7 +833,8 @@ a.ts-presenter:focus-visible { outline: 2px solid var(--club-ink); outline-offse
 /* ---- Linked clubs (migration 20261197): a club already on itsfootball.club as a tournament team ---- */
 .ht-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(var(--tint-rgb), 0.06); }
 .ht-seg button { min-height: 40px; padding: 0.4rem 0.5rem; border: 0; border-radius: 9px; background: none; color: var(--text-secondary); font: 700 0.84rem var(--font-body); cursor: pointer; }
-.ht-seg button[aria-pressed='true'] { background: var(--club-primary); color: var(--hc-ink); }
+.ht-seg button[aria-pressed='true'] { background: var(--club-primary); color: var(--club-primary-contrast, var(--text-on-primary)); }
+.ht-seg button:hover:not([aria-pressed='true']) { color: var(--text-primary); background: rgba(var(--tint-rgb), 0.06); }
 .ht-seg button:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
 .ht-search { position: relative; }
 .ht-search > svg { position: absolute; left: 0.8rem; bottom: 0.8rem; color: var(--text-muted); pointer-events: none; }
@@ -865,6 +872,8 @@ a.ts-presenter:focus-visible { outline: 2px solid var(--club-ink); outline-offse
 .tp-sofar small { font: 600 0.95rem var(--font-body); color: var(--text-muted); }
 .tp-sofar span { font-size: 0.85rem; color: var(--text-secondary); }
 .tp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+/* A card with nothing beside it takes the whole row instead of leaving half of it empty */
+.tp-grid > :only-child { grid-column: 1 / -1; }
 .tp-card { padding: 1.1rem 1.1rem 1rem; min-width: 0; }
 .tp-card h3 { font: 800 1.05rem var(--font-heading); margin: 0 0 0.6rem; overflow-wrap: break-word; min-width: 0; }
 .tp-card .ht-lede { font-size: 0.82rem; margin-bottom: 0.6rem; }
@@ -996,8 +1005,9 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 /* Overview: the tournament's details, prizes and who to contact */
 .tp-ov-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 0.75rem 1.25rem; margin: 0; }
 .tp-ov-facts dt { font-size: 0.82rem; color: var(--text-muted); }
-.tp-ov-facts dd { margin: 0.1rem 0 0; font: 800 1.05rem/1.3 var(--font-heading); color: var(--text-primary); overflow-wrap: anywhere; }
+.tp-ov-facts dd { margin: 0.1rem 0 0; font: 800 1.05rem/1.3 var(--font-heading); color: var(--text-primary); overflow-wrap: break-word; min-width: 0; }
 .tp-ov-facts dd small { display: block; font: 500 0.82rem var(--font-body); color: var(--text-secondary); }
+.tp-ov-facts-in { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--border-subtle); }
 .tp-ov-prizes-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.5rem; margin: 0 0 0.6rem; min-width: 0; }
 .tp-ov-prizes-head h3 { margin: 0; }
 .tp-ov-prizes-head > span { font-size: 0.88rem; color: var(--text-muted); overflow-wrap: anywhere; }
@@ -1060,13 +1070,20 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 .tt-club:active { background: rgba(var(--tint-rgb), 0.08); }
 .tt-club:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; transition: none; }
 .tt-crest { flex: none; object-fit: contain; }
+/* Every crest on the tournament pages sits on the same white plate as Who's playing, so a crest drawn on black
+   doesn't vanish in dark mode and none of them look different from tab to tab */
+img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table img, .tp-team img, .ht-live-team img {
+  box-sizing: border-box; border-radius: 50%; background: var(--tp-plate); padding: 3px; border: 1px solid var(--tp-plate-edge); object-fit: contain;
+}
 .tt-name { font-size: 1.02rem; font-weight: 600; line-height: 1.25; color: var(--text-primary); overflow-wrap: break-word; min-width: 0; max-width: 100%; }
 .tt-sub { font-size: 0.85rem; color: var(--text-muted); }
 .tt-empty { margin: 0; padding: 1.25rem; border: 1px dashed var(--border-medium); border-radius: 14px; color: var(--text-secondary); text-align: center; }
 @media (max-width: 560px) {
   .tt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 0.25rem; }
+  .tt-club { padding-inline: 0.15rem; }
   .tt-club .tt-crest { width: 60px; height: 60px; }
-  .tt-name { font-size: 0.92rem; }
+  /* Small enough that a 13-letter club name ("Macchapuchare") fits a third of a phone without breaking */
+  .tt-name { font-size: 0.84rem; letter-spacing: -0.01em; }
 }
 
 /* The team page */
@@ -1298,7 +1315,7 @@ button.tp-team { background: none; border: 0; padding: 0; cursor: pointer; }
 /* Crest + short name: easy to tell the two sides apart at a glance */
 .ht-live-team { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .ht-live-team.is-away { justify-content: flex-end; }
-.ht-live-team img { flex: none; width: 26px; height: 26px; object-fit: contain; border-radius: 50%; background: var(--tp-plate); padding: 2px; }
+.ht-live-team img { flex: none; width: 26px; height: 26px; }
 .ht-live-card-score b { font-family: var(--font-mono); font-size: 1.15rem; color: var(--c-amber); }
 .ht-live-card-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ht-live-card-btns .btn { flex: 1; justify-content: center; }
@@ -1792,7 +1809,7 @@ button.ht-age { appearance: none; }
 /* Tournament form: groups 1 to 8 as buttons, points for a win, draw and loss */
 .ht-seg-n { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .ht-seg-n button { min-width: 44px; min-height: 40px; border-radius: 10px; border: 1px solid var(--border-subtle); background: rgba(var(--tint-rgb), 0.03); color: var(--text-primary); font: 700 0.9rem var(--font-body); cursor: pointer; }
-.ht-seg-n button[aria-pressed='true'] { background: var(--club-primary); border-color: var(--club-primary); color: var(--text-on-primary); }
+.ht-seg-n button[aria-pressed='true'] { background: var(--club-primary); border-color: var(--club-primary); color: var(--club-primary-contrast, var(--text-on-primary)); }
 .ht-seg-n button:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
 .ht-pts { display: grid; grid-template-columns: repeat(3, minmax(0, 7rem)); gap: 0.6rem; }
 .ht-pts label { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; }

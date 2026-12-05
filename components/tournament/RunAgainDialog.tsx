@@ -93,7 +93,7 @@ export default function RunAgainDialog({ tournament, ageGroups, onClose, onDone 
       }
     }
     setBusy(false);
-    onDone(`✓ Set up "${created.name}" as a draft.${notes.join('')}`, created);
+    onDone(`Set up "${created.name}" as a draft.${notes.join('')}`, created);
   };
 
   const tick = (k: keyof typeof bring) => (e: React.ChangeEvent<HTMLInputElement>) => setBring(b => ({ ...b, [k]: e.target.checked }));

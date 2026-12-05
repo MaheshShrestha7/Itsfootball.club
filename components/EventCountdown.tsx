@@ -21,7 +21,8 @@ function useLeft(start: number) {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** The day and the countdown at the top of an upcoming event page, on a block in the club's colour */
-export default function EventCountdown({ startTime, endTime }: { startTime: string; endTime?: string }) {
+/** plainDate: "Sunday 13 December 2026" instead of "13th December, 2026 (Sunday)", for pages whose hero already shows a plain date */
+export default function EventCountdown({ startTime, endTime, plainDate }: { startTime: string; endTime?: string; plainDate?: boolean }) {
   const left = useLeft(new Date(startTime).getTime());
   const time = (
     <>
@@ -38,7 +39,9 @@ export default function EventCountdown({ startTime, endTime }: { startTime: stri
   return (
     <div className="ecd-club">
       <div className="ecd-club-day">
-        <b><LocalTime value={startTime} format="ordinal" /></b>
+        <b>{plainDate
+          ? <LocalTime value={startTime} format="date" options={{ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }} />
+          : <LocalTime value={startTime} format="ordinal" />}</b>
         <span>{time}</span>
       </div>
       {left && (left.done ? <p className="ecd-club-now">Happening now</p> : (

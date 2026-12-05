@@ -51,10 +51,11 @@ export default function TournamentMatchesList({
         .find(m => m.status === 'live' || m.status === 'halftime' || m.status === 'upcoming')
     : undefined;
 
+  const manyVenues = new Set(matches.map(m => (m.venue || '').trim())).size > 1;
   const filteredMatches = teamMatches
     .filter(m => {
       if (stageFilter !== 'all' && (m.tournament_stage || 'group') !== stageFilter) return false;
-      if (statusFilter !== 'all' && m.status !== statusFilter) return false;
+      if (statusFilter !== 'all' && (statusFilter === 'live' ? m.status !== 'live' && m.status !== 'halftime' : m.status !== statusFilter)) return false;
       return true;
     })
     .sort(compareTournamentMatches);
@@ -211,6 +212,7 @@ export default function TournamentMatchesList({
             <button data-view-ok
               key={st}
               onClick={() => setStatusFilter(st)}
+              aria-pressed={statusFilter === st}
               style={{
                 padding: '0.35rem 0.65rem',
                 borderRadius: '6px',
@@ -220,10 +222,9 @@ export default function TournamentMatchesList({
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                textTransform: 'capitalize',
               }}
             >
-              {st}
+              {{ all: 'All', live: 'Live', upcoming: 'Upcoming', completed: 'Played' }[st]}
             </button>
           ))}
         </div>
@@ -238,7 +239,8 @@ export default function TournamentMatchesList({
         }}
       >
         {filteredMatches.map(match => {
-          const isLive = match.status === 'live';
+          const isHalf = match.status === 'halftime' || (match.status === 'live' && match.period === 'halftime');
+          const isLive = match.status === 'live' || match.status === 'halftime';
           const isCompleted = match.status === 'completed';
 
           return (
@@ -271,7 +273,7 @@ export default function TournamentMatchesList({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)' }}>
                   <Calendar size={13} />
                   <span>{fixtureWhenLabel(match)}</span>
-                  {match.pitch_label && <span>• {match.pitch_label}</span>}
+                  {match.pitch_label && <span>, {match.pitch_label}</span>}
                 </div>
 
                 <div className="row">
@@ -285,16 +287,7 @@ export default function TournamentMatchesList({
                         gap: '3px',
                       }}
                     >
-                      <span
-                        style={{
-                          width: '6px',
-                          height: '6px',
-                          borderRadius: '50%',
-                          background: 'var(--c-red)',
-                          animation: 'pulse 1.5s infinite',
-                        }}
-                      />
-                      <LiveMinute match={match} />&apos; LIVE
+                      {isHalf ? 'Half time' : <>Live <LiveMinute match={match} />&apos;</>}
                     </span>
                   )}
                   {isCompleted && (
@@ -307,7 +300,7 @@ export default function TournamentMatchesList({
                         borderRadius: '4px',
                       }}
                     >
-                      FT
+                      Full time
                     </span>
                   )}
                   {!isLive && !isCompleted && (
@@ -328,7 +321,7 @@ export default function TournamentMatchesList({
                 >
                   {/* Home Team */}
                   <div className="text-center">
-                    <img loading="lazy" decoding="async" width={38} height={38}
+                    <img className="ht-crest" loading="lazy" decoding="async" width={38} height={38}
                       src={match.home_team_logo || DEFAULT_CREST}
                       alt={`${match.home_team_name} crest`}
                       style={{ width: '38px', height: '38px', objectFit: 'contain', margin: '0 auto 0.4rem auto' }}
@@ -350,34 +343,23 @@ export default function TournamentMatchesList({
                   <div style={{ textAlign: 'center', minWidth: '70px' }}>
                     {isCompleted || isLive ? (
                       <div>
-                        <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '0.05em' }}>
-                          {match.home_score} - {match.away_score}
+                        <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                          {match.home_score}–{match.away_score}
                         </div>
-                        {match.home_penalty_score !== undefined && match.away_penalty_score !== undefined && (
+                        {match.home_penalty_score != null && match.away_penalty_score != null && (
                           <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
-                            ({match.home_penalty_score} - {match.away_penalty_score} pens)
+                            {match.home_penalty_score}–{match.away_penalty_score} on pens
                           </div>
                         )}
                       </div>
                     ) : (
-                      <div
-                        style={{
-                          fontSize: '0.9rem',
-                          fontWeight: 800,
-                          color: 'var(--text-secondary)',
-                          background: 'rgba(var(--tint-rgb), 0.05)',
-                          padding: '0.25rem 0.65rem',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        VS
-                      </div>
+                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-muted)' }}>v</div>
                     )}
                   </div>
 
                   {/* Away Team */}
                   <div className="text-center">
-                    <img loading="lazy" decoding="async" width={38} height={38}
+                    <img className="ht-crest" loading="lazy" decoding="async" width={38} height={38}
                       src={match.away_team_logo || DEFAULT_CREST}
                       alt={`${match.away_team_name} crest`}
                       style={{ width: '38px', height: '38px', objectFit: 'contain', margin: '0 auto 0.4rem auto' }}
@@ -396,8 +378,8 @@ export default function TournamentMatchesList({
                   </div>
                 </div>
 
-                {/* Venue & Title Info */}
-                <div
+                {/* Venue: only when the games aren't all at the same ground, or every card repeats it */}
+                {manyVenues && <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -410,7 +392,7 @@ export default function TournamentMatchesList({
                 >
                   <MapPin size={12} />
                   <span>{match.venue || 'Venue to be confirmed'}</span>
-                </div>
+                </div>}
               </div>
 
               {/* Action Footer */}

@@ -5,7 +5,7 @@
 // did, and the "How we did" share graphic (TX-10).
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Clock, ExternalLink, Image as ImageIcon, Radio } from 'lucide-react';
 import { TeamCrest } from '@/components/tournament/TournamentTeamsTab';
 import { usePathname } from 'next/navigation';
 import ShareLinkButton from '@/components/ShareLinkButton';
@@ -346,7 +346,7 @@ export function OnNowStrip({ matches, clubSlug, showName, title = 'Next up' }: {
   if (!games.length) return null;
   return (
     <section className="ht-onnow" aria-label={live.length ? 'On now' : title}>
-      <h2 className="ht-onnow-title">{live.length ? <><span className="ht-onnow-dot" aria-hidden="true" />On now</> : title}</h2>
+      <h2 className="ht-onnow-title">{live.length ? <><Radio size={17} aria-hidden="true" className="is-live" />On now</> : <><Clock size={17} aria-hidden="true" />{title}</>}</h2>
       <div className="ht-onnow-list">
         {games.map(m => (
           <Link key={m.id} href={matchPath(clubSlug, m)} className="ht-onnow-game">

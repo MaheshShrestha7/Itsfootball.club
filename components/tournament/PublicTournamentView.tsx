@@ -115,7 +115,7 @@ function TournamentTabs({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '1rem' }}>
           {participants.map(p => (
             <div key={p.id} style={{ background: 'rgba(var(--dk-15-23-42), 0.75)', border: '1px solid rgba(var(--tint-rgb), 0.08)', borderRadius: '12px', padding: '1.1rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <img loading="lazy" decoding="async" width={40} height={40} src={p.logo_url || DEFAULT_CREST} alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
+              <img className="ht-crest" loading="lazy" decoding="async" width={40} height={40} src={p.logo_url || DEFAULT_CREST} alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
               <div className="min-w-0">
                 <div style={{ fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
                 {p.group && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Group {p.group}</span>}

@@ -5,7 +5,7 @@
 // the latest results; once the final is played, who won and how. Only what the host already stores.
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, BadgeDollarSign, CalendarPlus, Building2, ClipboardList, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
+import { Award, BadgeDollarSign, CalendarPlus, Building2, Flag, History, Info, Mail, Medal, Phone, Shield, Shirt, TrendingUp, Trophy, Users } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import EventCountdown from '@/components/EventCountdown';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
@@ -60,15 +60,16 @@ export default function TournamentOverview({ tournament, matches, events, partic
     const lines = formatLines(tournament, participants.length);
     return (
       <div className="tp-ov">
-        {firstAt && <EventCountdown startTime={firstAt} />}
+        {firstAt && <EventCountdown startTime={firstAt} plainDate />}
         <YourTeam {...mine} ask />
         <div className="tp-ov-pair">
           <section className="glass-panel tp-card tp-ov-how" aria-labelledby="tp-ov-how">
             <h3 id="tp-ov-how"><Info size={17} aria-hidden="true" />How it works</h3>
             {lines.map(l => <p key={l}>{l}</p>)}
             {tournament.description && <p className="tp-ov-desc">{tournament.description}</p>}
+            {/* The facts sit in this card: as a card of their own they were often one line beside a tall one */}
+            <Details tournament={tournament} host={host} />
           </section>
-          <Details tournament={tournament} host={host} />
         </div>
         <Prizes tournament={tournament} others={ageGroups} />
         {participants.length > 0 && (
@@ -312,12 +313,9 @@ function Details({ tournament: t, host }: { tournament: Tournament; host: Host }
   </>, BadgeDollarSign]);
   facts.push(['Organiser', t.organiser_name || host.name, Building2]);
   return (
-    <section className="glass-panel tp-card" aria-labelledby="tp-ov-details">
-      <h3 id="tp-ov-details"><ClipboardList size={17} aria-hidden="true" />Details</h3>
-      <dl className="tp-ov-facts">
-        {facts.map(([k, v, Icon]) => <div key={k}><dt><Icon size={15} aria-hidden="true" />{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-    </section>
+    <dl className="tp-ov-facts tp-ov-facts-in">
+      {facts.map(([k, v, Icon]) => <div key={k}><dt><Icon size={15} aria-hidden="true" />{k}</dt><dd>{v}</dd></div>)}
+    </dl>
   );
 }
 

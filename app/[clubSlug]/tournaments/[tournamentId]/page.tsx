@@ -161,7 +161,7 @@ export default function PublicTournamentDetailPage({
               }}
             >
               <ArrowLeft size={14} />
-              <span>All Tournaments</span>
+              <span>All tournaments</span>
             </Link>
 
             <div className="tp-hero-actions">
@@ -171,7 +171,7 @@ export default function PublicTournamentDetailPage({
                 title="Open Clubhouse TV Display Board"
               >
                 <Tv size={14} aria-hidden="true" />
-                <span>TV Board</span>
+                <span>TV board</span>
               </Link>
               <button
                 type="button"
@@ -179,7 +179,7 @@ export default function PublicTournamentDetailPage({
                 onClick={() => setQrOpen(true)}
               >
                 <QrCode size={14} aria-hidden="true" />
-                <span>Share / QR</span>
+                <span>Share and QR code</span>
               </button>
             </div>
           </div>

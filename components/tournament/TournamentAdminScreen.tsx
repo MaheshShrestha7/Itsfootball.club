@@ -172,7 +172,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   };
   const makeDraw = (keepGroups: boolean) => {
     const generated = generateTournamentTiesheet(tournament.id, { keepGroups });
-    showFeedback('success', `Draw made: ${generated.length} game${generated.length === 1 ? '' : 's'}. They're on the Fixtures tab and the public page.`);
+    showFeedback('success', `Draw made: ${generated.length} game${generated.length === 1 ? '' : 's'}. They're on the Games tab and the public page.`);
   };
   // Who can be named as a scorer, by team: guest clubs' entered players, the host's team roster
   const scorers = scorerPool({
@@ -253,10 +253,11 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const status = STATUS[tournament.status] || { label: tournament.status, tone: 'var(--text-secondary)' };
   const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
   const tabs = ([
+    // Same names and order as the public tabs: Teams, Games, Table, Bracket
     { id: 'teams', label: `Teams (${participants.length})`, Icon: Users, show: true },
-    { id: 'bracket', label: 'Knockout bracket', Icon: Trophy, show: tournament.format !== 'league' },
-    { id: 'standings', label: 'Standings', Icon: Layers, show: tournament.format !== 'knockout' },
-    { id: 'fixtures', label: `Fixtures and results (${tourneyMatches.length})`, Icon: Calendar, show: true },
+    { id: 'fixtures', label: `Games (${tourneyMatches.length})`, Icon: Calendar, show: true },
+    { id: 'standings', label: 'Table', Icon: Layers, show: tournament.format !== 'knockout' },
+    { id: 'bracket', label: 'Bracket', Icon: Trophy, show: tournament.format !== 'league' },
     { id: 'sponsors', label: `Sponsors (${sponsorApi.sponsors.length})`, Icon: Handshake, show: sponsorApi.ready && !isEvent },
     { id: 'fairplay', label: 'Fair play', Icon: ShieldCheck, show: hosted },
   ] as const).filter(t => t.show);
@@ -395,10 +396,13 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                 <Pencil size={14} aria-hidden="true" />
                 <span>{multi ? `Edit ${agLabel}` : 'Edit'}</span>
               </button>
-              <button type="button" onClick={openDraw} className="btn btn-sm btn-primary" style={actionBtn}>
-                <Shuffle size={14} aria-hidden="true" />
-                <span>Make the draw</span>
-              </button>
+              {/* The draw needs two teams; until then Add a club on the Teams tab is the one main button */}
+              {participants.length >= 2 && (
+                <button type="button" onClick={openDraw} className="btn btn-sm btn-primary" style={actionBtn}>
+                  <Shuffle size={14} aria-hidden="true" />
+                  <span>Make the draw</span>
+                </button>
+              )}
             </>
           )}
           <details className="ht-redo ht-more" ref={moreRef}>
