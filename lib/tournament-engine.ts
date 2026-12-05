@@ -203,7 +203,7 @@ export function fixtureWhenLabel(m: Pick<Match, 'match_date' | 'match_time'>): s
   const d = new Date(`${date}T${m.match_time || '12:00'}`);
   if (isNaN(d.getTime())) return date;
   const day = d.toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
-  return m.match_time ? `${day} · ${d.toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' })}` : day;
+  return m.match_time ? `${day}, ${d.toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' })}` : day;
 }
 
 const DAY = 86400000;

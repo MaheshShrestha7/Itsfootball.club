@@ -14,7 +14,7 @@ import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
 import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, tournamentMatchLabel, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { MakeDrawDialog, LateTeamDialog } from '@/components/tournament/DrawDialogs';
@@ -159,7 +159,6 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const participants = tournamentParticipants.filter(p => p.tournament_id === tournament.id);
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
   // The team's short name on the quick goal buttons: a first word gives "+1 The" or "+1 FC"
-  const shortOf = (name: string) => participants.find(p => p.name === name)?.short_name || name;
 
   // Games under way or finished: once there are any, the draw buttons move into a menu
   const playedCount = tourneyMatches.filter(m => m.status !== 'upcoming').length;
@@ -539,8 +538,8 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       {tourneyMatches.some(m => m.status === 'live' || m.status === 'halftime') && (
         <section className="ht-live-bar" aria-label="On pitch now quick scoring">
           <div className="ht-live-bar-head">
-            <span><span className="pulse-dot" style={{ width: 7, height: 7, background: 'var(--c-red)', display: 'inline-block' }} /> On pitch now: 1-tap score</span>
-            <small>Scores update standings &amp; spectator board straight away</small>
+            <span><Radio size={15} aria-hidden="true" />On the pitch now</span>
+            <small>A goal here updates the table and the public page straight away</small>
           </div>
           <div className="ht-live-bar-grid">
             {tourneyMatches
@@ -548,28 +547,28 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
               .map(m => (
                 <div key={m.id} className={`ht-live-card${asking[m.id] ? ' is-asking' : ''}`}>
                   <div className="ht-live-card-meta">
-                    <span>{m.pitch_label || 'Pitch'}{m.tournament_group ? ` · ${m.tournament_group}` : ''}</span>
-                    <span className="ht-live-pill">{m.status === 'halftime' ? 'HT' : 'LIVE'}</span>
+                    <span>{[m.pitch_label, m.tournament_group || tournamentMatchLabel(m)].filter(Boolean).join(', ')}</span>
+                    <span className="ht-live-pill">{m.status === 'halftime' || m.period === 'halftime' ? 'Half time' : 'Live'}</span>
                   </div>
                   <div className="ht-live-card-score">
                     <span className="ht-live-team" title={m.home_team_name}>
-                      <img src={m.home_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" /><span>{shortOf(m.home_team_name)}</span>
+                      <img src={m.home_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" /><span>{m.home_team_name}</span>
                     </span>
-                    <b>{m.home_score ?? 0} – {m.away_score ?? 0}</b>
+                    <b>{m.home_score ?? 0}–{m.away_score ?? 0}</b>
                     <span className="ht-live-team is-away" title={m.away_team_name}>
-                      <span>{shortOf(m.away_team_name)}</span><img src={m.away_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" />
+                      <span>{m.away_team_name}</span><img src={m.away_team_logo || DEFAULT_CREST} alt="" width={26} height={26} loading="lazy" />
                     </span>
                   </div>
                   {/* Each +1 sits under its own team, the rest of the game's controls in the middle */}
                   <div className="ht-live-card-btns">
                     <button type="button" className="btn btn-sm btn-primary" aria-label={`Goal for ${m.home_team_name}`} onClick={() => quickGoal(m, 'home')}>
-                      +1 {shortOf(m.home_team_name)}
+                      +1 goal
                     </button>
-                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelectedMatch(m)} title="Penalties, full-time or edit fixture">
-                      FT / More
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelectedMatch(m)} title="Half time, full time, penalties or edit the game">
+                      More
                     </button>
                     <button type="button" className="btn btn-sm btn-primary" aria-label={`Goal for ${m.away_team_name}`} onClick={() => quickGoal(m, 'away')}>
-                      +1 {shortOf(m.away_team_name)}
+                      +1 goal
                     </button>
                   </div>
                   {asking[m.id] && (() => {
