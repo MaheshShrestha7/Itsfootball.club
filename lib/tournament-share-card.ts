@@ -88,7 +88,7 @@ export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
   { id: 'europa', group: 'pro', label: 'Laser orange', desc: 'Black with bright orange', swatch: 'linear-gradient(135deg,#09090b,#ff6900)' },
   { id: 'worldcup', group: 'pro', label: 'Championship gold', desc: 'Emerald with metallic gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
   // Club & Matchday Classics (FEWA FC + existing app POSTER_STYLES + Editorial + Photo)
-  { id: 'fewafc', group: 'club', label: 'Night stadium', desc: 'Navy and gold with a title ribbon', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
+  { id: 'fewafc', group: 'club', label: 'FEWA FC Template', desc: 'Navy and gold with a title ribbon', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
   { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch with a dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
   { id: 'club', group: 'club', label: 'Club colour', desc: 'Club colour with a dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
   { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club colour gradient with a shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
