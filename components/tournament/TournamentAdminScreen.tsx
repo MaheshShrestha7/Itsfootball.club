@@ -14,7 +14,7 @@ import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
 import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, isGameDay, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { MakeDrawDialog, LateTeamDialog } from '@/components/tournament/DrawDialogs';
@@ -89,8 +89,10 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const club = selectClubBySlug(clubSlug) || clubs[0];
   const tournament = tournaments.find(t => t.id === tournamentId);
   const initialMatches = matches.filter(m => m.tournament_id === tournamentId);
+  const [openedAt] = useState(() => Date.now());
   const initialHasLive = initialMatches.some(m => m.status === 'live' || m.status === 'halftime');
-  const initialIsOngoing = initialHasLive || tournament?.status === 'ongoing';
+  // Game day counts even while the cup is still marked Draft: the draw is made and the first game is today or past
+  const initialIsOngoing = initialHasLive || tournament?.status === 'ongoing' || (tournament?.status !== 'completed' && isGameDay(initialMatches, openedAt));
   const initialIsCompleted = tournament?.status === 'completed';
 
   // Smart default tab (#2): Run Sheet on matchday, Bracket/Standings when finished, Teams before kick-off
@@ -271,7 +273,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
 
   // Group stage + knockout: the knockout games wait for every group game, then for the host's confirm
   const groupsLeft = groupGamesLeft(tournament.id, tourneyMatches);
+  // Before the first game the lock note is noise: it reads like something is wrong with a fresh draw
   const koWaiting = tournament.format === 'group_knockout'
+    && (tourneyMatches.some(m => m.status !== 'upcoming') || isGameDay(tourneyMatches, openedAt))
     && tourneyMatches.some(m => m.tournament_stage && m.tournament_stage !== 'group')
     && tourneyMatches.some(m => (m.tournament_stage || 'group') === 'group')
     && !knockoutStarted(tournament, tourneyMatches);

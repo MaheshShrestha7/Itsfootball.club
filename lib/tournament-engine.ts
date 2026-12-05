@@ -85,7 +85,7 @@ export function pitchDelays(matches: Match[], now: number): PitchDelay[] {
   const out: PitchDelay[] = [];
   for (const pitch of [...new Set(matches.map(m => m.pitch_label || ''))]) {
     const games = matches.filter(m => (m.pitch_label || '') === pitch && !isNaN(slotTime(m))).sort((a, b) => slotTime(a) - slotTime(b));
-    const live = games.find(m => m.status === 'live');
+    const live = games.find(m => m.status === 'live' || m.status === 'halftime');
     let minutes = 0, game: Match | undefined, started = true;
     // shortcut: only the first half shows the kick-off (after half time the break hides it); good enough for one-day cups
     if (live?.period === 'first_half' && live.period_started_at) {
@@ -268,9 +268,19 @@ function baseMatch(tournament: Tournament, fields: Partial<Match>): Match {
 }
 
 /** A group + knockout cup's own knockout slot length and the break before the knockouts, for packKickoffs */
-export function knockoutTiming(t: Pick<Tournament, 'format' | 'ko_match_minutes' | 'ko_break_minutes'>): { koMatchMinutes?: number; koBreakMinutes?: number } {
+export function knockoutTiming(t: Pick<Tournament, 'format' | 'ko_match_minutes' | 'ko_break_minutes'>
+  & Partial<Pick<Tournament, 'match_minutes' | 'half_minutes' | 'ko_half_minutes' | 'final_half_minutes'>>): { koMatchMinutes?: number; koBreakMinutes?: number } {
   if (t.format !== 'group_knockout') return {};
-  return { koMatchMinutes: t.ko_match_minutes || undefined, koBreakMinutes: t.ko_break_minutes || undefined };
+  // A knockout slot is never shorter than its longest game (semi or final) plus the group games' changeover,
+  // so a blank or too-short slot can't book a 2 x 15 semi into a 25-minute gap before the next game on its pitch
+  const ko = tournamentHalfMinutes(t, 'semi_final');
+  const fin = tournamentHalfMinutes(t, 'final');
+  const group = tournamentHalfMinutes(t, 'group');
+  const changeover = group && t.match_minutes ? Math.max(0, t.match_minutes - group * 2) : 0;
+  const longest = Math.max(ko ?? 0, fin ?? 0) * 2;
+  const needed = longest ? longest + changeover : 0;
+  const slot = Math.max(t.ko_match_minutes || t.match_minutes || 0, needed);
+  return { koMatchMinutes: slot || undefined, koBreakMinutes: t.ko_break_minutes || undefined };
 }
 
 /**
@@ -1111,4 +1121,11 @@ export function sideColor(
     return side === 'home' ? clubColor : OPPONENT_COLOR;
   }
   return (side === 'home') === (match.is_club_home ?? true) ? clubColor : OPPONENT_COLOR;
+}
+
+/** The draw is made and the first game's day has come (by local date), whatever the cup's status says */
+export function isGameDay(matches: Pick<Match, 'match_date' | 'status'>[], now: number): boolean {
+  const d = new Date(now);
+  const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return matches.some(m => m.status !== 'cancelled' && !!m.match_date && m.match_date.slice(0, 10) <= today);
 }

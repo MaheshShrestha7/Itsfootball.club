@@ -1,7 +1,7 @@
 // Self-check for the tournament engine: plays every format end to end.
 // Run: npx esbuild lib/tournament-engine.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks } from './tournament-engine';
+import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
 import type { ClubMember, InternalTeam, Match, Tournament, TournamentFormat, TournamentParticipant } from './supabase/types';
 
 function play(format: TournamentFormat, teams: number, groupCount = 2, advancing = 2, thirdPlace = true) {
@@ -353,3 +353,12 @@ console.log('tournament engine: optional seeds OK');
   assert.deepEqual(teamBreaks(games).slice(0, 2), [{ team: 'A', minutes: 5 }, { team: 'B', minutes: 5 }]);
 }
 console.log('tournament engine: run sheet on the day OK');
+
+// Game day: the draw is made and the first game's date has come, even while the cup still says Draft
+{
+  const noon = new Date(2026, 11, 6, 12).getTime();
+  assert.equal(isGameDay([{ match_date: '2026-12-06', status: 'upcoming' }], noon), true);
+  assert.equal(isGameDay([{ match_date: '2026-12-07', status: 'upcoming' }], noon), false);
+  assert.equal(isGameDay([{ match_date: '2026-12-05', status: 'cancelled' }], noon), false);
+  assert.equal(isGameDay([], noon), false);
+}

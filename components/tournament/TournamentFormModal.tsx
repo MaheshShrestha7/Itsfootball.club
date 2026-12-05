@@ -196,7 +196,8 @@ export default function TournamentFormModal({
     const teams = Array.from({ length: teamCount }, (_, i) => ({ id: `p${i}`, tournament_id: 'preview', team_type: 'external' as const, name: `Team ${i + 1}`, short_name: `T${i + 1}`, logo_url: '' }));
     const games = buildTiesheet(draft, teams).matches;
     const lengths = lengthReady ? lengthFields() : {};
-    const res = packKickoffs(games, { start, end: endAt ? new Date(endAt) : null, matchMinutes, pitches, dayEnd, ...knockoutTiming({ format, ...lengths }) });
+    const koTiming = knockoutTiming({ format, match_minutes: matchMinutes, ko_match_minutes: null, ko_break_minutes: null, ...lengths });
+    const res = packKickoffs(games, { start, end: endAt ? new Date(endAt) : null, matchMinutes, pitches, dayEnd, ...koTiming });
     // A game longer than its slot runs into the next one on the same pitch
     const tooLong = (half: number | null | undefined, slot: number) => (half ?? 45) * 2 > slot ? `A 2 x ${half ?? 45} game doesn't fit a ${slot}-minute slot.` : null;
     const groupHalfMin = lengths.half_minutes;
@@ -205,7 +206,7 @@ export default function TournamentFormModal({
     const clash = !lengthReady ? null
       : format === 'knockout' ? tooLong(koHalfMin, matchMinutes)
       : tooLong(groupHalfMin, matchMinutes) ?? (format === 'group_knockout'
-        ? tooLong(koHalfMin, lengths.ko_match_minutes || matchMinutes)?.replace('A 2', 'A knockout 2') ?? tooLong(finalHalfMin, lengths.ko_match_minutes || matchMinutes)?.replace('A 2', 'A final of 2') ?? null
+        ? tooLong(koHalfMin, koTiming.koMatchMinutes || matchMinutes)?.replace('A 2', 'A knockout 2') ?? tooLong(finalHalfMin, koTiming.koMatchMinutes || matchMinutes)?.replace('A 2', 'A final of 2') ?? null
         : null);
     return { games: games.length, clash, ...res };
   })();
@@ -472,7 +473,13 @@ export default function TournamentFormModal({
             {showAge && <>
             <div className="form-group">
               <label htmlFor="tournamentformmodal-starts-date-kick-off" className="form-label">Starts (date & kick-off) *</label>
-              <input id="tournamentformmodal-starts-date-kick-off" className="form-input" type="datetime-local" required value={startAt} onChange={e => setStartAt(e.target.value)} />
+              <input id="tournamentformmodal-starts-date-kick-off" className="form-input" type="datetime-local" required value={startAt} onChange={e => {
+                const v = e.target.value;
+                // Ends moves with Starts so the cup keeps its length and Create isn't blocked by an old end date
+                const from = new Date(startAt).getTime(), to = new Date(v).getTime(), end = new Date(endAt).getTime();
+                if (v && endAt && !isNaN(from) && !isNaN(to) && !isNaN(end)) setEndAt(toDateTimeLocal(new Date(end + to - from).toISOString()));
+                setStartAt(v);
+              }} />
             </div>
             <div className="form-group">
               <label htmlFor="tournamentformmodal-ends" className="form-label">Ends</label>
@@ -569,7 +576,7 @@ export default function TournamentFormModal({
                     <div className="ht-two">
                       <div className="form-group">
                         <label htmlFor="tfm-koslot" className="form-label">Knockout minutes per game</label>
-                        <input id="tfm-koslot" className="form-input" type="number" inputMode="numeric" min={5} max={180} placeholder={String(matchMinutes || 25)} value={koSlot} onChange={e => setKoSlot(e.target.value)} />
+                        <input id="tfm-koslot" className="form-input" type="number" inputMode="numeric" min={5} max={180} placeholder={String(knockoutTiming({ format, match_minutes: matchMinutes, ...lengthFields(), ko_match_minutes: null, ko_break_minutes: null }).koMatchMinutes || matchMinutes || 25)} value={koSlot} onChange={e => setKoSlot(e.target.value)} />
                       </div>
                       <div className="form-group">
                         <label htmlFor="tfm-kobreak" className="form-label">Break before knockouts (min)</label>
