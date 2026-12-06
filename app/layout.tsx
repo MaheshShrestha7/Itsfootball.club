@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
-import { Outfit, Plus_Jakarta_Sans, JetBrains_Mono, Alfa_Slab_One } from 'next/font/google';
+import { Outfit, Plus_Jakarta_Sans, JetBrains_Mono, Alfa_Slab_One, Kanit, Montserrat, Open_Sans } from 'next/font/google';
 import './globals.css';
 import { ClubProvider } from '@/lib/club-context';
 import { AuthProvider } from '@/lib/auth-context';
@@ -38,6 +38,10 @@ const bodyFont = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', 
 const monoFont = JetBrains_Mono({ subsets: ['latin'], weight: ['500', '700'], display: 'swap', variable: '--font-jetbrains', preload: false });
 // Only loaded on demand by the FEWA FC Tournament Graphic Template canvas renderer
 const slabFont = Alfa_Slab_One({ subsets: ['latin'], weight: ['400'], display: 'swap', variable: '--font-alfa-slab', preload: false });
+// Only loaded on demand by the HNFC Tournament Graphic Template (cup logo, sponsor name, date bar)
+const kanitFont = Kanit({ subsets: ['latin'], weight: ['900'], style: ['italic'], display: 'swap', variable: '--font-kanit', preload: false });
+const montserratFont = Montserrat({ subsets: ['latin'], weight: ['700', '800'], display: 'swap', variable: '--font-montserrat', preload: false });
+const openSansFont = Open_Sans({ subsets: ['latin'], weight: ['700'], display: 'swap', variable: '--font-open-sans', preload: false });
 
 // Every page carries a per-request CSP nonce (middleware.ts), so none can be served prerendered
 export const dynamic = 'force-dynamic';
@@ -68,7 +72,7 @@ export default async function RootLayout({
   const theme = await getTheme();
 
   return (
-    <html lang="en-AU" data-theme={theme} className={`${headingFont.variable} ${bodyFont.variable} ${monoFont.variable} ${slabFont.variable}`}>
+    <html lang="en-AU" data-theme={theme} className={`${headingFont.variable} ${bodyFont.variable} ${monoFont.variable} ${slabFont.variable} ${kanitFont.variable} ${montserratFont.variable} ${openSansFont.variable}`}>
       <body>
         <AuthProvider>
           <PlatformAnnouncementBanner />
