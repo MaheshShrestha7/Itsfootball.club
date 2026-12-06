@@ -5581,8 +5581,13 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 .area-crest { width: 44px; height: 44px; }
 .area-empty .council-crest { background: transparent; border: 1px dashed var(--border-subtle); color: var(--text-muted); }
 .area-clubs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
-.area-club { padding: 1.5rem; display: grid; gap: 1rem; align-content: start; }
+.area-club { padding: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }
 .area-club header { display: flex; gap: 1rem; align-items: center; }
+.area-has-cover { padding-top: 0; overflow: hidden; }
+.area-cover { display: block; width: calc(100% + 3rem); margin: 0 -1.5rem; height: 140px; object-fit: cover; }
+/* The crest sits over the photo's bottom edge */
+.area-has-cover header .area-crest { margin-top: -2.5rem; border: 3px solid var(--bg-card); background-color: var(--bg-card); }
+.area-has-cover header { align-items: flex-start; }
 .area-club header .area-crest { width: 52px; height: 52px; }
 .area-club h3 { font-size: 1.25rem; font-weight: 800; margin: 0; }
 .area-club header p { color: var(--text-muted); font-size: 0.88rem; margin: 0.15rem 0 0; }

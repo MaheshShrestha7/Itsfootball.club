@@ -90,6 +90,8 @@ export default async function AreaClubsPage({ params }: Params) {
                   sport: 'Soccer',
                   address: { '@type': 'PostalAddress', addressLocality: c.suburb, addressRegion: council.state, addressCountry: 'AU' },
                   location: { '@type': 'Place', name: c.ground, url: `${SITE_URL}${c.groundPath}` },
+                  ...(c.logo_url ? { logo: c.logo_url } : {}),
+                  ...(c.banner_url ? { image: c.banner_url } : {}),
                   ...(c.price ? { priceRange: `From ${c.price}` } : {}),
                 },
               })),
@@ -154,7 +156,8 @@ export default async function AreaClubsPage({ params }: Params) {
           </div>
           <div className="area-clubs">
             {clubs.map(c => (
-              <article key={c.id} className="glass-panel area-club">
+              <article key={c.id} className={`glass-panel area-club${c.banner_url ? ' area-has-cover' : ''}`}>
+                {c.banner_url && <img className="area-cover" src={c.banner_url} alt={`${c.name} club photo`} width={640} height={200} loading="lazy" />}
                 <header><Crest club={c} /><div><h3>{c.name}</h3><p>{c.suburb} {council.state}</p></div></header>
                 <dl className="area-facts">
                   <dt>Home ground</dt><dd><Link href={c.groundPath}>{c.ground}</Link>, {c.suburb}</dd>

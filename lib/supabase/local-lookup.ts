@@ -1,6 +1,6 @@
 // Server reads for local search pages (public key, so row level security applies). Every read degrades to
 // "nothing" on failure: an area page then lists fewer details, never errors.
-import { publicQuery } from './club-lookup';
+import { listActiveClubs, publicQuery } from './club-lookup';
 import { clubsWithHomeGrounds, findClubHomeGround, listGrounds } from './grounds-lookup';
 import { councilByKey, councilPlace, type Council } from '../councils';
 import { groundPath, type GroundClub, type GroundRow } from '../grounds';
@@ -29,7 +29,12 @@ async function teamsAndPlans(clubIds: string[]) {
 const priceFor = (clubId: string, plans: PlanRow[], currency: Map<string, string>) =>
   planPrice(plans.find(p => p.club_id === clubId), currency.get(clubId) || 'AUD');
 
-export interface AreaClubRow extends AreaClub, GroundClub { groundPath: string; nextGameIso: string | null }
+export interface AreaClubRow extends AreaClub, GroundClub {
+  groundPath: string;
+  nextGameIso: string | null;
+  /** The club's cover photo (Admin -> Branding), shown on its card; null keeps the plain card */
+  banner_url: string | null;
+}
 
 /** Clubs that chose to be listed in the grounds directory (Admin -> Branding) with a home ground in the council */
 export async function listAreaClubs(key: string): Promise<{ council: Council; grounds: GroundRow[]; clubs: AreaClubRow[] } | null> {
@@ -40,17 +45,20 @@ export async function listAreaClubs(key: string): Promise<{ council: Council; gr
   const byId = new Map(grounds.map(g => [g.id, g]));
   const listed = homeClubs.filter(c => c.grounds_directory_listed && byId.has(c.home_ground_id));
   const ids = listed.map(c => c.id);
-  const [{ teams, plans, currency }, games] = await Promise.all([
+  const [{ teams, plans, currency }, games, active] = await Promise.all([
     teamsAndPlans(ids),
     ids.length
       ? publicQuery<{ club_id: string; match_date: string }>(`matches?select=club_id,match_date&club_id=${inList(ids)}&status=eq.upcoming&match_date=gte.${todayIso()}&order=match_date&limit=200`, 300)
       : Promise.resolve([]),
+    listActiveClubs(),
   ]);
+  const banners = new Map(active.map(c => [c.id, c.banner_url]));
   const clubs = listed.map(c => {
     const g = byId.get(c.home_ground_id)!;
     const next = (games || []).find(m => m.club_id === c.id)?.match_date || null;
     return {
       id: c.id, slug: c.slug, name: c.name, short_name: c.short_name, logo_url: c.logo_url, primary_color: c.primary_color,
+      banner_url: banners.get(c.id) || null,
       suburb: g.suburb, ground: g.name, groundPath: groundPath(g),
       chips: teamChips(teams.filter(t => t.club_id === c.id)),
       price: priceFor(c.id, plans, currency),
