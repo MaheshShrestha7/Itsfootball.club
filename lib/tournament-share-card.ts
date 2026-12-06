@@ -1680,7 +1680,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     if (resolvedConfig.header.enabled !== false) {
       top = drawHnfcTopSection(ctx, W, format, hFonts, {
         crestImg: hCrest,
-        wordmarkImg: hnfcAssets[3].wordmark,
+        art: hnfcAssets[3],
         presenterImg: resolvedConfig.header.showMainSponsor !== false ? hPresenter : null,
         presenterName: hnfcPresenterName !== undefined ? hnfcPresenterName : (hnfcTitleSp?.name || ''),
         presents: hnfcPresents !== undefined ? hnfcPresents : hnfcTitleSp ? 'PRESENTS' : '',

@@ -11,22 +11,22 @@ export const HNFC_NAVY = '#16204B';
 export const HNFC_RED = '#D81F26';
 export const HNFC_CREST_URL = '/images/templates/hnfc-crest.png';
 
-const SAIRA_FALLBACK = '"Saira", "Arial Black", Impact, sans-serif';
+const KANIT_FALLBACK = '"Kanit", "Arial Black", Impact, sans-serif';
 const MONT_FALLBACK = '"Montserrat", "Outfit", Arial, sans-serif';
 const COND_FALLBACK = '"Open Sans", "Arial Narrow", Arial, sans-serif';
 
 export interface HnfcFonts { display: string; sans: string; cond: string }
 
-/** Saira (wordmark), Montserrat (sponsor name, ribbon) and condensed Open Sans (date bar), as next/font CSS variables */
+/** Kanit (cup logo), Montserrat (sponsor name) and condensed Open Sans (date bar), as next/font CSS variables */
 export async function loadHnfcFonts(): Promise<HnfcFonts> {
-  if (typeof document === 'undefined') return { display: SAIRA_FALLBACK, sans: MONT_FALLBACK, cond: COND_FALLBACK };
+  if (typeof document === 'undefined') return { display: KANIT_FALLBACK, sans: MONT_FALLBACK, cond: COND_FALLBACK };
   const css = getComputedStyle(document.documentElement);
   const stack = (v: string, fb: string) => {
     const val = css.getPropertyValue(v).trim();
     return val ? `${val}, ${fb}` : fb;
   };
   const fonts = {
-    display: stack('--font-saira', SAIRA_FALLBACK),
+    display: stack('--font-kanit', KANIT_FALLBACK),
     sans: stack('--font-montserrat', MONT_FALLBACK),
     cond: stack('--font-open-sans', COND_FALLBACK),
   };
@@ -49,85 +49,15 @@ function rng(seed: number) {
   };
 }
 
-/** A tapered band: thin at (x0,y0), `width` thick near the end, bending through the control point */
-function swoosh(
-  ctx: CanvasRenderingContext2D,
-  x0: number, y0: number, cx: number, cy: number, x1: number, y1: number,
-  width: number, fill: string | CanvasGradient,
-) {
-  const nx = -(y1 - y0), ny = x1 - x0;
-  const len = Math.hypot(nx, ny) || 1;
-  const ox = (nx / len) * width, oy = (ny / len) * width;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.quadraticCurveTo(cx, cy, x1, y1);
-  ctx.lineTo(x1 + ox, y1 + oy);
-  ctx.quadraticCurveTo(cx + ox * 0.55, cy + oy * 0.55, x0, y0);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
-/** A classic black-and-white ball */
-export function drawHnfcBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, rot = -0.25) {
-  ctx.save();
-  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
-  g.addColorStop(0, '#FFFFFF');
-  g.addColorStop(0.75, '#F1F3F7');
-  g.addColorStop(1, '#C9CED8');
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.clip();
-  const pent = (px: number, py: number, pr: number, a0: number) => {
-    ctx.beginPath();
-    for (let i = 0; i < 5; i++) {
-      const a = a0 + (i * Math.PI * 2) / 5;
-      const x = px + Math.cos(a) * pr, y = py + Math.sin(a) * pr;
-      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    }
-    ctx.closePath();
-  };
-  ctx.fillStyle = '#121624';
-  ctx.strokeStyle = '#121624';
-  ctx.lineWidth = Math.max(1.2, r * 0.045);
-  const inner = r * 0.34;
-  pent(cx, cy, inner, rot - Math.PI / 2);
-  ctx.fill();
-  for (let i = 0; i < 5; i++) {
-    const a = rot - Math.PI / 2 + (i * Math.PI * 2) / 5;
-    const vx = cx + Math.cos(a) * inner, vy = cy + Math.sin(a) * inner;
-    const ox = cx + Math.cos(a) * r * 0.62, oy = cy + Math.sin(a) * r * 0.62;
-    ctx.beginPath();
-    ctx.moveTo(vx, vy);
-    ctx.lineTo(ox, oy);
-    ctx.stroke();
-    pent(cx + Math.cos(a) * r * 0.98, cy + Math.sin(a) * r * 0.98, r * 0.36, a + Math.PI / 5);
-    ctx.fill();
-    // seams between neighbouring outer patches
-    const b = a + Math.PI / 5;
-    ctx.beginPath();
-    ctx.moveTo(ox, oy);
-    ctx.lineTo(cx + Math.cos(b) * r * 0.7, cy + Math.sin(b) * r * 0.7);
-    ctx.lineTo(cx + Math.cos(a + (Math.PI * 2) / 5) * r * 0.62, cy + Math.sin(a + (Math.PI * 2) / 5) * r * 0.62);
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(18,22,36,0.85)';
-  ctx.lineWidth = Math.max(1.5, r * 0.05);
-  ctx.stroke();
-}
-
 export const HNFC_ART_URLS = {
   topLeft: '/images/templates/hnfc-tl.png',
   net: '/images/templates/hnfc-net.png',
   bottomLeft: '/images/templates/hnfc-bl.png',
   bottomRight: '/images/templates/hnfc-br.png',
   grass: '/images/templates/hnfc-grass.png',
-  wordmark: '/images/templates/hnfc-wordmark.png',
+  swoosh: '/images/templates/hnfc-swoosh.png',
+  linesLeft: '/images/templates/hnfc-lines-l.png',
+  linesRight: '/images/templates/hnfc-lines-r.png',
 };
 export type HnfcArt = Record<keyof typeof HNFC_ART_URLS, HTMLImageElement | null>;
 
@@ -176,79 +106,79 @@ export function drawHnfcBottomArt(ctx: CanvasRenderingContext2D, W: number, base
 /** Gap the poster leaves between the date bar and the bottom of the grass */
 export const hnfcDateBarGap = (W: number) => Math.round((1402 - 1336) * (W / POSTER_W));
 
-/** "HNFC CUP" with speed lines and a flying ball, the year in red underneath. Returns its height. */
-function drawWordmark(
-  ctx: CanvasRenderingContext2D, cx: number, top: number, maxW: number, s: number,
-  fonts: HnfcFonts, title: string, year: string,
-): number {
-  const text = (title || 'CUP').trim().toUpperCase();
-  let px = Math.round(108 * s);
-  ctx.font = `italic 900 ${px}px ${fonts.display}`;
-  while (ctx.measureText(text).width > maxW && px > 30) {
-    px -= 2;
-    ctx.font = `italic 900 ${px}px ${fonts.display}`;
-  }
-  const k = px / 108; // everything follows the title size
-  const tw = ctx.measureText(text).width;
-  const ballR = 54 * k;
-  const ballX = cx + tw * 0.5 - ballR * 0.9;
-  const ballY = top + ballR + 6 * k;
-  const baseY = top + 196 * k; // title baseline
+// Where the poster's logo puts things, in poster pixels: title cap height 83 with its top 103 under the
+// top of the speed lines, year cap height 57 with its baseline 61 under the title's
+const P = { swooshH: 103, titleCap: 83, yearCap: 57, yearDrop: 61, swooshRightIn: 39, lineTop: 13, lineGap: 5 };
+const SLANT = Math.tan((6 * Math.PI) / 180);
+// Kanit tuned to the poster: the title narrower, tighter and more slanted, the year a little wider
+const TITLE_LOOK = { stretch: 0.9, spacing: -0.03, slant: SLANT };
+const YEAR_LOOK = { stretch: 1.06, spacing: 0, slant: 0 };
+type Look = typeof TITLE_LOOK;
 
-  // speed lines towards the ball
-  const lx = cx - tw * 0.36;
-  swoosh(ctx, lx, top + 118 * k, cx - tw * 0.02, top + 46 * k, ballX - ballR * 0.7, top + 14 * k, 13 * k, HNFC_NAVY);
-  swoosh(ctx, lx + 40 * k, top + 132 * k, cx + tw * 0.02, top + 70 * k, ballX - ballR * 0.95, top + 46 * k, 11 * k, HNFC_RED);
-  swoosh(ctx, lx + 92 * k, top + 142 * k, cx + tw * 0.06, top + 96 * k, ballX - ballR * 0.98, top + 76 * k, 9 * k, HNFC_NAVY);
-  swoosh(ctx, cx + tw * 0.02, top + 132 * k, cx + tw * 0.14, top + 112 * k, ballX - ballR * 0.85, top + 100 * k, 7 * k, HNFC_RED);
-  drawHnfcBall(ctx, ballX, ballY, ballR);
-
+/** Text drawn squeezed, extra-slanted and tight like the poster's lettering; returns its drawn width */
+function logoText(ctx: CanvasRenderingContext2D, text: string, cx: number, baseline: number, px: number, font: string, color: string, look: Look, draw = true) {
   ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = HNFC_NAVY;
-  ctx.shadowColor = 'rgba(22,32,75,0.18)';
-  ctx.shadowBlur = 8 * k;
-  ctx.shadowOffsetY = 3 * k;
-  ctx.fillText(text, cx, baseY);
-
-  const yr = (year || '').trim();
-  let h = baseY - top + 14 * k;
-  if (yr) {
-    const ypx = Math.round(84 * k);
-    ctx.font = `italic 900 ${ypx}px ${fonts.display}`;
-    const yw = ctx.measureText(yr).width;
-    const yBase = baseY + 82 * k;
-    ctx.fillStyle = HNFC_RED;
-    ctx.fillText(yr, cx, yBase);
-    ctx.shadowColor = 'transparent';
-    // two lines each side of the year, thick at the year, thin outwards
-    const mid = yBase - ypx * 0.36;
-    const gap = 22 * k;
-    const len1 = Math.min(tw * 0.34, 260 * k), len2 = len1 * 0.7;
-    const line = (x0: number, x1: number, y: number, t: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x0, y - t / 2);
-      ctx.lineTo(x1, y - 1);
-      ctx.lineTo(x1, y + 1);
-      ctx.lineTo(x0, y + t / 2);
-      ctx.closePath();
-      ctx.fillStyle = HNFC_NAVY;
-      ctx.fill();
-    };
-    line(cx - yw / 2 - gap, cx - yw / 2 - gap - len1, mid - 7 * k, 6 * k);
-    line(cx - yw / 2 - gap - 10 * k, cx - yw / 2 - gap - len2, mid + 7 * k, 5 * k);
-    line(cx + yw / 2 + gap, cx + yw / 2 + gap + len1, mid - 7 * k, 6 * k);
-    line(cx + yw / 2 + gap + 10 * k, cx + yw / 2 + gap + len2, mid + 7 * k, 5 * k);
-    h = yBase - top + 16 * k;
+  ctx.font = `italic 900 ${px}px ${font}`;
+  spaced(ctx, look.spacing * px);
+  const w = ctx.measureText(text).width * look.stretch;
+  if (draw) {
+    ctx.translate(cx, baseline);
+    ctx.transform(look.stretch, 0, -look.slant, 1, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = color;
+    ctx.fillText(text, 0, 0);
   }
   ctx.restore();
-  return h;
+  return w;
+}
+
+/** Cup logo: the poster's speed lines + ball and side lines, around editable title and year text. Returns its height. */
+function drawWordmark(
+  ctx: CanvasRenderingContext2D, cx: number, top: number, maxW: number, u: number,
+  fonts: HnfcFonts, art: HnfcArt, title: string, year: string,
+): number {
+  const text = (title || '').trim().toUpperCase();
+  const yr = (year || '').trim().toUpperCase();
+  ctx.font = `italic 900 100px ${fonts.display}`;
+  const capPerPx = (ctx.measureText('H').actualBoundingBoxAscent || 72) / 100;
+  let tu = u; // text scale; drops below u only when a long title has to fit
+  let px = (P.titleCap * tu) / capPerPx;
+  let tw = logoText(ctx, text, 0, 0, px, fonts.display, '', TITLE_LOOK, false);
+  if (tw > maxW) {
+    tu *= maxW / tw;
+    px *= maxW / tw;
+    tw = maxW;
+  }
+  const titleTop = top + P.swooshH * u;
+  const baseline = titleTop + P.titleCap * tu;
+  if (art.swoosh) {
+    const w = art.swoosh.naturalWidth / 2 * u, h = art.swoosh.naturalHeight / 2 * u;
+    const right = Math.max(cx + tw / 2 - P.swooshRightIn * u, cx + w / 2);
+    ctx.drawImage(art.swoosh, right - w, titleTop - h, w, h);
+  }
+  if (text) logoText(ctx, text, cx, baseline, px, fonts.display, HNFC_NAVY, TITLE_LOOK);
+  let bottom = baseline + 10 * u;
+  if (yr) {
+    const ypx = (P.yearCap * tu) / capPerPx;
+    const yBase = baseline + P.yearDrop * tu;
+    const yw = logoText(ctx, yr, cx, yBase, ypx, fonts.display, HNFC_RED, YEAR_LOOK);
+    const lineY = baseline + P.lineTop * tu;
+    if (art.linesLeft) {
+      const w = art.linesLeft.naturalWidth / 2 * tu, h = art.linesLeft.naturalHeight / 2 * tu;
+      ctx.drawImage(art.linesLeft, cx - yw / 2 - P.lineGap * tu - w, lineY, w, h);
+    }
+    if (art.linesRight) {
+      const w = art.linesRight.naturalWidth / 2 * tu, h = art.linesRight.naturalHeight / 2 * tu;
+      ctx.drawImage(art.linesRight, cx + yw / 2 + P.lineGap * tu, lineY, w, h);
+    }
+    bottom = yBase + 8 * tu;
+  }
+  return bottom - top;
 }
 
 export interface HnfcTopOpts {
-  /** The poster's own HNFC CUP 2026 logo, used while the title and year are unchanged */
-  wordmarkImg: HTMLImageElement | null;
+  art: HnfcArt;
   crestImg: HTMLImageElement | null;
   presenterImg: HTMLImageElement | null;
   presenterName: string;
@@ -308,16 +238,9 @@ export function drawHnfcTopSection(
   }
   ctx.restore();
 
-  const k = s * (format === 'story' ? 1 : 0.84);
-  const img = o.wordmarkImg;
-  if (img && o.title.trim().toUpperCase() === 'HNFC CUP' && o.year.trim() === '2026') {
-    // shortcut: exact poster logo for 2026 only; another title or year falls back to the drawn version
-    const w = 590 * (W / 1122) * (format === 'story' ? 1.12 : format === 'square' ? 0.72 : 1), h = (w * img.naturalHeight) / img.naturalWidth;
-    ctx.drawImage(img, (W - w) / 2, y + 4 * k, w, h);
-    y += h + 18 * k;
-  } else {
-    y += drawWordmark(ctx, W / 2, y, W - pad * 2 - 120 * s, k, fonts, o.title, o.year);
-  }
+  // same share of the width as the poster's logo (590 of 1122px)
+  const u = (W / 1122) * (format === 'story' ? 1.12 : format === 'square' ? 0.72 : 1);
+  y += drawWordmark(ctx, W / 2, y + 4 * u, W - pad * 2 - 40 * s, u, fonts, o.art, o.title, o.year) + 14 * u;
   return y;
 }
 
