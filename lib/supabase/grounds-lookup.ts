@@ -7,7 +7,7 @@ import {
   type GroundClub, type GroundFixture, type GroundRow,
 } from '../grounds';
 import { CURATED_GROUNDS } from '../curated-grounds';
-import { isListedClub } from '../public-tournaments';
+import { isListedClub, isPrivateClub } from '../public-tournaments';
 
 async function rows<T>(query: string): Promise<T[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -47,7 +47,7 @@ export async function listGrounds(): Promise<GroundRow[]> {
 interface ClubUse extends GroundClub {
   home_ground_id: string;
   grounds_directory_listed: boolean;
-  config: { kind?: string } | null;
+  config: { kind?: string; private?: boolean; hidden?: boolean } | null;
 }
 
 /** Active clubs (not tournament-only ones) that have a home ground in the directory */
@@ -56,7 +56,8 @@ export async function clubsWithHomeGrounds(): Promise<ClubUse[]> {
     'clubs?select=id,slug,name,short_name,logo_url,primary_color,home_ground_id,grounds_directory_listed,config&is_active=eq.true&home_ground_id=not.is.null&limit=5000'
   );
   // Only real clubs: a ground counts as "used" (and can be indexed) once a club on itsfootball.club plays there
-  return list.filter(isListedClub);
+  // A club hidden from public view (Mission Control) is never named on public pages
+  return list.filter(c => isListedClub(c) && !isPrivateClub(c));
 }
 
 /** The club's home ground from the directory (Admin -> Branding), or null when it has none or it isn't published */

@@ -243,7 +243,7 @@ function groundPlace(ground: GroundRow): Json {
 
 /** Club homepage: the club (SportsClub / SportsOrganization) plus news postings and match fixtures.
  *  With its home ground from the grounds directory, the club gets a full address and map pin for local search. */
-function clubNode(club: ClubMetadataRow, ground?: GroundRow | null) {
+function clubNode(club: ClubMetadataRow, ground?: GroundRow | null, priceRange?: string | null) {
   const logo = absUrl(club.logo_url);
   const sameAs = clubSocials(club.config).map(s => s.url);
   return {
@@ -259,6 +259,8 @@ function clubNode(club: ClubMetadataRow, ground?: GroundRow | null) {
     foundingDate: club.founded_year ? String(club.founded_year) : undefined,
     address: ground ? groundAddress(ground) : undefined,
     geo: ground ? groundGeo(ground) : undefined,
+    // From the club's cheapest membership plan, e.g. 'From $120 a year'
+    priceRange: priceRange || undefined,
     location: ground
       ? groundPlace(ground)
       : club.stadium_name
@@ -273,10 +275,11 @@ export function clubSchema(
   club: ClubMetadataRow,
   news: NewsMetadataRow[] = [],
   matches: MatchMetadataRow[] = [],
-  ground?: GroundRow | null
+  ground?: GroundRow | null,
+  priceRange?: string | null
 ) {
   return graph(
-    clubNode(club, ground),
+    clubNode(club, ground, priceRange),
     ...news.map(article => articleNode(club, article)),
     ...matches.map(m => matchNode(club, m))
   );

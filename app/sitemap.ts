@@ -10,6 +10,7 @@ import { CHECKED_COMPETITORS } from '@/lib/competitors';
 import { MIN_INDEXABLE_TEAMS, isEventClub, isListedClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { groundSitemapEntries } from '@/lib/grounds';
 import { COUNCILS, councilPath } from '@/lib/councils';
+import { areaPath, isIndexableArea } from '@/lib/local-clubs';
 import { clubsWithHomeGrounds, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
 // Generated per request from live data. Not ISR: open-next.config.ts has no incremental cache store,
@@ -162,6 +163,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Council wet weather pages: only councils with a ground in the directory (the rest are noindex)
   for (const c of COUNCILS.filter(c => grounds.some(g => g.council_key === c.key))) {
     entries.push({ url: url(councilPath(c)), changeFrequency: 'weekly', priority: 0.6 });
+  }
+  // Football clubs by council area: same indexing rule as the page (app/clubs/[area])
+  const today = new Date().toISOString().slice(0, 10);
+  for (const c of COUNCILS) {
+    const groundIds = new Set(grounds.filter(g => g.council_key === c.key).map(g => g.id));
+    const ids = new Set(groundClubs.filter(gc => gc.grounds_directory_listed && groundIds.has(gc.home_ground_id)).map(gc => gc.id));
+    const upcoming = matches.some(m => ids.has(m.club_id) && m.status === 'upcoming' && (m.match_date || '') >= today);
+    if (isIndexableArea(ids.size, upcoming)) entries.push({ url: url(areaPath(c)), changeFrequency: 'weekly', priority: 0.7 });
   }
 
   return entries;

@@ -20,6 +20,7 @@ import {
 } from '@/lib/grounds';
 import { OSM_COPYRIGHT_URL } from '@/lib/ground-import';
 import { councilPath, councilPlace } from '@/lib/councils';
+import { areaPath } from '@/lib/local-clubs';
 import { clubsWithHomeGrounds, findGround, groundFixtures, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
 type Params = { params: Promise<{ suburb: string; ground: string }> };
@@ -206,6 +207,7 @@ export default async function GroundPage({ params }: Params) {
               ))}
             </div>
             <p style={{ ...bodyStyle, fontSize: '0.82rem', marginTop: '0.6rem' }}>Only clubs that chose to be listed appear here. Junior teams and training are never shown.</p>
+            {council && <p style={{ ...bodyStyle, marginTop: '0.6rem' }}><Link href={areaPath(council)} style={linkStyle}>More football clubs in {councilPlace(council)}</Link></p>}
           </section>
         )}
 

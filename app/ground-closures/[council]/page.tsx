@@ -12,6 +12,7 @@ import JsonLd from '@/components/JsonLd';
 import FixtureRow from '@/components/grounds/FixtureRow';
 import { fitDescription, fitTitle, pageMetadata, SITE_URL } from '@/lib/seo';
 import { COUNCILS, COUNCILS_CHECKED, councilByKey, councilPath, councilPlace, type Council } from '@/lib/councils';
+import { areaPath } from '@/lib/local-clubs';
 import { GROUNDS_PATH, groundPath, pitchSummary, type GroundClub } from '@/lib/grounds';
 import { clubsWithHomeGrounds, councilFixtures, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
@@ -221,6 +222,7 @@ export default async function CouncilClosuresPage({ params }: Params) {
                     ))}
                   </ul>
                   <p className="council-text">Clubs mark a game postponed or cancelled on their own site, and it shows straight away.</p>
+                  <p className="council-text"><Link href={areaPath(c)}>Football clubs in {place}: teams, fees and how to join</Link></p>
                 </div>
               )}
             </div>

@@ -1,5 +1,5 @@
 import JsonLd from '@/components/JsonLd';
-import { findClubHomeGround } from '@/lib/supabase/grounds-lookup';
+import { findClubLocal } from '@/lib/supabase/local-lookup';
 import { clubSchema } from '@/lib/schema';
 import { findClubBySlug, listClubLiveMatches, listClubNews } from '@/lib/supabase/club-lookup';
 
@@ -8,10 +8,10 @@ export default async function ClubHomeSchema({ params }: { params: Promise<{ clu
   const { clubSlug } = await params;
   const club = await findClubBySlug(clubSlug);
   if (!club) return null;
-  const [news, liveMatches, ground] = await Promise.all([
+  const [news, liveMatches, local] = await Promise.all([
     listClubNews(club.id),
     listClubLiveMatches(club.id),
-    findClubHomeGround(club.id),
+    findClubLocal(club),
   ]);
-  return <JsonLd data={clubSchema(club, news, liveMatches, ground)} />;
+  return <JsonLd data={clubSchema(club, news, liveMatches, local.ground, local.price && `From ${local.price}`)} />;
 }
