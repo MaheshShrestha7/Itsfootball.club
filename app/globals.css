@@ -5566,3 +5566,47 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 .council-faq details p { color: var(--text-secondary); margin: 0.75rem 0 0; max-width: 70ch; line-height: 1.6; }
 .council-others { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 4rem; }
 .council-others .btn { min-height: 44px; }
+
+/* Football clubs in one council area: /clubs/{council} (mockup mockups/near-me-local); reuses the council page layout */
+.area-link { color: var(--club-ink); font-weight: 700; text-decoration: none; align-self: center; }
+.area-link:hover { text-decoration: underline; }
+.area-pins { list-style: none; margin: 0; padding: 0; }
+.area-pins li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0.25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--border-subtle); }
+.area-pins li:first-child { border-top: 0; }
+.area-pins .council-crest { grid-column: 1; grid-row: 1 / span 3; }
+.area-pins strong, .area-pins span { grid-column: 2; }
+.area-pins strong a { color: var(--text-primary); text-decoration: none; }
+.area-pins span { color: var(--text-muted); font-size: 0.86rem; }
+.area-pins .area-open { color: var(--text-secondary); }
+.area-crest { width: 44px; height: 44px; }
+.area-empty .council-crest { background: transparent; border: 1px dashed var(--border-subtle); color: var(--text-muted); }
+.area-clubs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+.area-club { padding: 1.5rem; display: grid; gap: 1rem; align-content: start; }
+.area-club header { display: flex; gap: 1rem; align-items: center; }
+.area-club header .area-crest { width: 52px; height: 52px; }
+.area-club h3 { font-size: 1.25rem; font-weight: 800; margin: 0; }
+.area-club header p { color: var(--text-muted); font-size: 0.88rem; margin: 0.15rem 0 0; }
+.area-club > p { color: var(--text-secondary); line-height: 1.55; margin: 0; }
+.area-club .btn { min-height: 44px; }
+.area-add { border: 1px dashed var(--border-subtle); border-radius: var(--radius-lg); }
+.area-facts { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0.75rem 1rem; margin: 0; font-size: 0.95rem; }
+.area-facts dt { color: var(--text-muted); }
+.area-facts dd { margin: 0; color: var(--text-primary); }
+.area-facts a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
+.area-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.area-chips li { padding: 0.25rem 0.75rem; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 0.85rem; color: var(--text-secondary); }
+@media (max-width: 768px) { .area-clubs { grid-template-columns: minmax(0, 1fr); } }
+
+/* Club home "Play football in {suburb}" block (components/PlayFootball.tsx) */
+.play-block { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3rem; align-items: start; }
+.play-block h2 { font-size: clamp(2rem, 4.4vw, 3.2rem); font-weight: 900; line-height: 1.04; letter-spacing: -0.02em; margin: 0; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.play-lead { color: var(--text-secondary); font-size: 1.1rem; line-height: 1.55; margin: 1rem 0 1.5rem; max-width: 40ch; }
+.play-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+.play-grid > div { padding: 1.25rem; }
+.play-grid .play-wide { grid-column: 1 / -1; }
+.play-grid h3 { font-family: var(--font-body); font-size: 0.95rem; font-weight: 700; color: var(--text-muted); margin: 0 0 0.75rem; }
+.play-big { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 800; margin: 0; color: var(--text-primary); }
+.play-sub { color: var(--text-secondary); font-size: 0.9rem; margin: 0.25rem 0 0; line-height: 1.5; }
+.play-sub a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
+@media (max-width: 896px) { .play-block { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; } }
+@media (max-width: 640px) { .play-grid { grid-template-columns: minmax(0, 1fr); } }

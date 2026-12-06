@@ -127,6 +127,8 @@ assert.equal(localClub.address.addressRegion, 'NSW');
 assert.equal(localClub.geo.longitude, 150.81);
 assert.ok(localClub.location.url.includes('/grounds/austral/craik-park'));
 assert.equal(clubEntity.address, undefined, 'No home ground: no address guessed');
+assert.equal((clubSchema(mockClub, [], [], mockGround, 'From $120 a year') as { '@graph': any[] })['@graph'][0].priceRange, 'From $120 a year');
+assert.equal(clubEntity.priceRange, undefined);
 
 // Founder Person entity E-E-A-T
 import { FOUNDER } from './schema';
