@@ -18,7 +18,16 @@ import {
   type CardFormat,
 } from '@/lib/share-card';
 import { POSTER_STYLES, type PosterStyle } from '@/lib/event-fixtures-poster';
-import { titleSponsor, sponsorSize, inOrder, type TournamentSponsor } from '@/lib/tournament-sponsors';
+import { titleSponsor, sponsorSize, inOrder, categoryLabel, isPresetCategory, type TournamentSponsor } from '@/lib/tournament-sponsors';
+import {
+  HNFC_CREST_URL,
+  drawHnfcBackdrop,
+  drawHnfcDateBar,
+  drawHnfcGrass,
+  drawHnfcPartnerBox,
+  drawHnfcTopSection,
+  loadHnfcFonts,
+} from '@/lib/graphics/hnfc-template';
 import { DATE_LOCALE } from '@/lib/dates';
 import {
   computeGraphicLayout,
@@ -64,6 +73,7 @@ export type TournamentBroadcastStyle =
   | 'worldcup'
   | PosterStyle
   | 'fewafc'
+  | 'hnfc'
   | 'heritage'
   | 'editorial'
   | 'photo';
@@ -89,6 +99,7 @@ export const TOURNAMENT_BROADCAST_STYLES: StyleMeta[] = [
   { id: 'worldcup', group: 'pro', label: 'Championship gold', desc: 'Emerald with metallic gold', swatch: 'linear-gradient(135deg,#064e3b,#eab308)' },
   // Club & Matchday Classics (FEWA FC + existing app POSTER_STYLES + Editorial + Photo)
   { id: 'fewafc', group: 'club', label: 'FEWA FC Template', desc: 'Navy and gold with a title ribbon', swatch: 'linear-gradient(135deg,#07142B 20%,#D4A537 62%,#14532D)' },
+  { id: 'hnfc', group: 'club', label: 'HNFC Template', desc: 'Light stadium with red and navy swooshes', swatch: 'linear-gradient(135deg,#F3F4F7 35%,#D81F26 62%,#16204B)' },
   { id: 'classic', group: 'club', label: 'Classic', desc: 'Dark pitch with a dot matrix', swatch: 'linear-gradient(135deg,#162038,#0b1120)' },
   { id: 'club', group: 'club', label: 'Club colour', desc: 'Club colour with a dot matrix', swatch: 'linear-gradient(135deg,#2563eb,#1e3a8a)' },
   { id: 'twotone', group: 'club', label: 'Two-tone', desc: 'Club colour gradient with a shine', swatch: 'linear-gradient(135deg,#2563eb,#0f172a)' },
@@ -171,6 +182,18 @@ export interface TournamentGraphicOptions {
   /** Toggle & optional custom image for top-right ANFA/partner badge in FEWA FC Template (defaults to true) */
   fewaShowAnfaBadge?: boolean;
   fewaRightBadgeSrc?: string;
+  /** HNFC Template text; undefined = the default from the cup and its sponsors */
+  hnfcTitle?: string;
+  hnfcYear?: string;
+  hnfcPresenterName?: string;
+  hnfcPresents?: string;
+  /** Sponsor in the partner box: undefined = the first sponsor after the title sponsor, '' = no box */
+  hnfcPartnerId?: string;
+  hnfcPartnerLabel?: string;
+  hnfcDate?: string;
+  hnfcVenue?: string;
+  hnfcShowCrest?: boolean;
+  hnfcCrestSrc?: string;
   /** Detailed per-section configuration for Top (Header), Content, and Bottom (Footer) */
   sectionConfig?: DeepPartial<GraphicSectionConfig>;
   /** Club domain/link shown in Bottom Section signature bar */
@@ -299,6 +322,13 @@ function tokensFor(style: TournamentBroadcastStyle, clubPrimary: string): ThemeT
         stripBg: 'rgba(6,12,20,0.82)', stripBorder: 'rgba(212,165,55,0.55)', stripInk: '#FFFFFF', stripMuted: 'rgba(243,201,93,0.82)',
         scoreBg: '#E5B94E', scoreInk: '#090D12', footBg: 'rgba(5,9,15,0.90)', footInk: '#FFFFFF',
         tagBg: '#E5B94E', tagInk: '#090D12', divider: 'rgba(212,165,55,0.35)',
+      };
+    case 'hnfc':
+      return {
+        ink: '#16204B', muted: '#4B5675', accent: '#D81F26', accent2: '#16204B',
+        stripBg: 'rgba(255,255,255,0.92)', stripBorder: 'rgba(22,32,75,0.14)', stripInk: '#16204B', stripMuted: '#5B6582',
+        scoreBg: '#D81F26', scoreInk: '#FFFFFF', footBg: 'rgba(16,24,64,0.94)', footInk: '#FFFFFF',
+        tagBg: '#16204B', tagInk: '#FFFFFF', divider: 'rgba(22,32,75,0.14)',
       };
     case 'heritage':
       return {
@@ -1302,6 +1332,16 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     fewaLeftBadgeSrc,
     fewaShowAnfaBadge = true,
     fewaRightBadgeSrc,
+    hnfcTitle,
+    hnfcYear,
+    hnfcPresenterName,
+    hnfcPresents,
+    hnfcPartnerId,
+    hnfcPartnerLabel,
+    hnfcDate,
+    hnfcVenue,
+    hnfcShowCrest = true,
+    hnfcCrestSrc,
     sectionConfig,
     clubLink,
   } = opts;
@@ -1398,6 +1438,15 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     resolvedConfig.header.showMainSponsor = false;
   }
 
+  // HNFC Template shows the title sponsor and the partner box sponsor up top, so the footer leaves them out
+  const hnfcPartner = style !== 'hnfc' || hnfcPartnerId === ''
+    ? undefined
+    : hnfcPartnerId
+      ? activeSponsors.find(s => s.id === hnfcPartnerId)
+      : activeSponsors.find(s => s.placement !== 'title');
+  const hnfcFooterSponsors = style === 'hnfc'
+    ? graphicSponsors.filter(g => g.placement !== 'main' && g.id !== hnfcPartner?.id)
+    : graphicSponsors;
   const headerData = {
     clubName: club.name,
     clubShortName: club.short_name || undefined,
@@ -1405,10 +1454,10 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     title: tournament.name,
     tag: stageTagText,
     meta: metaItems,
-    sponsors: graphicSponsors,
+    sponsors: hnfcFooterSponsors,
   };
   const footerData = {
-    sponsors: graphicSponsors,
+    sponsors: hnfcFooterSponsors,
     qr: qrDataUrl
       ? {
           dataUrl: qrDataUrl,
@@ -1431,7 +1480,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
 
   // The draw only needs room for its group cards; the rest can go to the sponsors
   let contentH: number | undefined;
-  if (template === 'groups' && style !== 'fewafc') {
+  if (template === 'groups' && style !== 'fewafc' && style !== 'hnfc') {
     const counts = new Map<string, number>();
     participants.forEach(p => {
       const g = (p.group || 'A').replace(/^Group\s+/i, '');
@@ -1441,13 +1490,13 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     const gridRows = Math.ceil(nGroups / (nGroups <= 1 ? 1 : 2));
     const mostTeams = Math.max(2, ...[...counts.values()].map(n => Math.min(n, 6)));
     contentH = gridRows * Math.min(360, 52 + mostTeams * 64) + 22 * (gridRows - 1) + 48;
-  } else if (template === 'schedule' && style !== 'fewafc') {
+  } else if (template === 'schedule' && style !== 'fewafc' && style !== 'hnfc') {
     // Fixture strips stop growing at 118px, so a short page leaves room for the sponsors
     const pageSz = schedulePageSize(format);
     const all = filterScheduleMatches(matches, scheduleFilter);
     const n = Math.max(1, Math.min(pageSz, all.length - Math.min(Math.max(0, schedulePage), Math.max(0, Math.ceil(all.length / pageSz) - 1)) * pageSz));
     contentH = n * 118 + 14 * (n - 1) + 48;
-  } else if (template === 'scorers' && style !== 'fewafc') {
+  } else if (template === 'scorers' && style !== 'fewafc' && style !== 'hnfc') {
     const n = Math.max(1, Math.min(5, scorers.length));
     contentH = n * 110 + 14 * (n - 1) + 48;
   }
@@ -1481,6 +1530,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
   const sponsorImgMap = new Map<string, HTMLImageElement | null>();
 
   const isFewa = style === 'fewafc';
+  const isHnfc = style === 'hnfc';
+  const hnfcTitleSp = isHnfc ? titleSponsor(activeSponsors) : undefined;
   const [
     fonts,
     slabFont,
@@ -1494,6 +1545,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     fewaCustomLeftImg,
     fewaCustomRightImg,
     qrImg,
+    hnfcAssets,
     loadedGraphicSponsors,
   ] = await Promise.all([
     loadGraphicFonts(),
@@ -1512,6 +1564,14 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     isFewa && fewaShowLeftBadge && fewaLeftBadgeSrc ? loadImage(fewaLeftBadgeSrc) : Promise.resolve(null),
     isFewa && fewaShowAnfaBadge && fewaRightBadgeSrc ? loadImage(fewaRightBadgeSrc) : Promise.resolve(null),
     resolvedConfig.footer.showQr && qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
+    isHnfc
+      ? Promise.all([
+          loadHnfcFonts(),
+          hnfcShowCrest ? loadImage(hnfcCrestSrc || HNFC_CREST_URL) : Promise.resolve(null),
+          hnfcTitleSp?.logo_url ? loadImage(hnfcTitleSp.logo_url) : Promise.resolve(null),
+          hnfcPartner?.logo_url ? loadImage(hnfcPartner.logo_url) : Promise.resolve(null),
+        ])
+      : Promise.resolve(null),
     loadGraphicSponsors(
       template === 'sponsors' || template === 'spotlight'
         ? graphicSponsors
@@ -1550,6 +1610,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     topFade.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = topFade;
     ctx.fillRect(0, 0, W, H * 0.22);
+  } else if (isHnfc) {
+    drawHnfcBackdrop(ctx, W, H);
   } else {
     paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
   }
@@ -1617,6 +1679,42 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       if (pillH > 0) {
         bodyBottom -= pillH + (format === 'square' ? 12 : format === 'story' ? 22 : 14);
       }
+    }
+  } else if (isHnfc && hnfcAssets) {
+    const [hFonts, hCrest, hPresenter, hPartnerLogo] = hnfcAssets;
+    const nameYear = (tournament.name || '').trim().match(/^(.*?)\s*(\d{4})$/);
+    let top = 24;
+    if (resolvedConfig.header.enabled !== false) {
+      top = drawHnfcTopSection(ctx, W, format, hFonts, {
+        crestImg: hCrest,
+        presenterImg: resolvedConfig.header.showMainSponsor !== false ? hPresenter : null,
+        presenterName: hnfcPresenterName !== undefined ? hnfcPresenterName : (hnfcTitleSp?.name || ''),
+        presents: hnfcPresents !== undefined ? hnfcPresents : hnfcTitleSp ? 'PRESENTS' : '',
+        title: hnfcTitle !== undefined ? hnfcTitle : nameYear ? nameYear[1] : tournament.name,
+        year: hnfcYear !== undefined ? hnfcYear : nameYear ? nameYear[2] : yearText,
+      });
+    }
+    if (hnfcPartner && template !== 'sponsors' && template !== 'spotlight') {
+      const label = hnfcPartnerLabel !== undefined
+        ? hnfcPartnerLabel
+        : isPresetCategory(hnfcPartner.category) && hnfcPartner.category !== 'partner' && hnfcPartner.category !== 'media'
+          ? `${categoryLabel(hnfcPartner.category)} Partner`
+          : categoryLabel(hnfcPartner.category);
+      const boxH = drawHnfcPartnerBox(ctx, W, top + 6, format, hFonts, label, hPartnerLogo, hnfcPartner.name);
+      if (boxH) top += 6 + boxH;
+    }
+    bodyTop = top + (format === 'square' ? 10 : 18);
+    bodyBottom = H - layout.footerMetrics.totalH - (format === 'square' ? 22 : 34);
+    if (resolvedConfig.header.showSubtitle !== false) {
+      const defaultDate = validDate
+        ? validDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+        : '';
+      const barH = drawHnfcDateBar(
+        ctx, W, bodyBottom, format, hFonts,
+        hnfcDate !== undefined ? hnfcDate : defaultDate,
+        hnfcVenue !== undefined ? hnfcVenue : (tournament.venue || club.stadium_name || ''),
+      );
+      if (barH) bodyBottom -= barH + (format === 'square' ? 10 : 18);
     }
   } else {
     drawHeader(
@@ -1695,7 +1793,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         curY += headerH;
       }
 
-      const ringTone = style === 'editorial' ? 'rgba(10, 16, 32, 0.16)' : T.accent;
+      const ringTone = style === 'editorial' || style === 'hnfc' ? 'rgba(10, 16, 32, 0.16)' : T.accent;
       rowChunks.forEach(chunk => {
         const rowW = chunk.length * cellW + Math.max(0, chunk.length - 1) * colGap;
         const rowStartX = (W - rowW) / 2;
@@ -2221,7 +2319,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     }
   } else if (template === 'sponsors') {
     // Dedicated 6-tier logo-first broadcast sponsor pyramid (90% logo stage / 10% sponsor name underneath)
-    const isLight = style === 'editorial';
+    const isLight = style === 'editorial' || style === 'hnfc';
     const pyramid: {
       title: string;
       rail: string;
@@ -2443,7 +2541,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       ctx.textBaseline = 'middle';
       ctx.fillText('ADD A TOURNAMENT SPONSOR TO FEATURE IN THE SPOTLIGHT', W / 2, bodyTop + bodyH / 2);
     } else {
-      const isLight = style === 'editorial';
+      const isLight = style === 'editorial' || style === 'hnfc';
       const sz = sponsorSize(featured);
       const tierInfo =
         featured.placement === 'title'
@@ -2632,7 +2730,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       (featuredTeamName || '').trim() || selectedParticipant?.name || club.name || 'PARTICIPATING TEAM';
     const eyebrowText = (featuredTeamEyebrow || 'PARTICIPATING TEAM').trim().toUpperCase();
     const compact = bodyH < 390;
-    const isLight = style === 'editorial';
+    const isLight = style === 'editorial' || style === 'hnfc';
     const contentW = W - PAD * 2;
 
     // Gold slab-serif eyebrow
@@ -2707,6 +2805,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     loadedGraphicSponsors,
     qrImg,
   );
+  if (isHnfc) drawHnfcGrass(ctx, W, H - layout.footerMetrics.totalH, format);
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Failed to export PNG'))), 'image/png');
