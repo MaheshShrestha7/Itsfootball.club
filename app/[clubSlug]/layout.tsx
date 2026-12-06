@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { clubExists } from '@/lib/supabase/server-data';
-import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
+import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, groundPlaceName, pageMetadata } from '@/lib/seo';
+import { findClubHomeGround } from '@/lib/supabase/grounds-lookup';
 import { findClubBySlug, newsMissing, resolveEventParam, resolveMatchParam, resolveTournamentParam } from '@/lib/supabase/club-lookup';
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
 import { isEventClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
@@ -12,24 +13,29 @@ import ClubLayoutClient from './ClubLayoutClient';
 // The club home page. Every child route sets its own metadata, so this only ever applies to /[clubSlug].
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
   const { clubSlug } = await params;
-  return clubPageMetadata(clubSlug, club => ({
-    // Installing from a club's pages gives that club's app (child pages inherit these two)
-    manifest: `/${club.slug}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: club.short_name || club.name, statusBarStyle: 'default' },
-    ...pageMetadata({
-      title: clubPageTitle(club),
-      description: fitDescription(
-        `Official website of ${club.name}: live match centre, fixtures, results, squad, club news and sponsors.`,
-        club.motto && `${club.motto.replace(/[.!\s]+$/, '')}.`,
-        'Follow the club and join as a member today.',
-        'Join the club today.',
-        'Join today.'
-      ),
-      // Canonical always uses the club's current slug, consolidating old slug aliases
-      path: `/${club.slug}`,
-      ...clubImage(club),
-    }),
-  }));
+  return clubPageMetadata(clubSlug, async club => {
+    const place = groundPlaceName(await findClubHomeGround(club.id));
+    return {
+      // Installing from a club's pages gives that club's app (child pages inherit these two)
+      manifest: `/${club.slug}/manifest.webmanifest`,
+      appleWebApp: { capable: true, title: club.short_name || club.name, statusBarStyle: 'default' },
+      ...pageMetadata({
+        title: clubPageTitle(club, place),
+        description: fitDescription(
+          place
+            ? `${club.name} is a football club in ${place}. Live match centre, fixtures, results, squad, club news and sponsors.`
+            : `Official website of ${club.name}: live match centre, fixtures, results, squad, club news and sponsors.`,
+          club.motto && `${club.motto.replace(/[.!\s]+$/, '')}.`,
+          'Follow the club and join as a member today.',
+          'Join the club today.',
+          'Join today.'
+        ),
+        // Canonical always uses the club's current slug, consolidating old slug aliases
+        path: `/${club.slug}`,
+        ...clubImage(club),
+      }),
+    };
+  });
 }
 
 /**

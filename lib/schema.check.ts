@@ -118,6 +118,15 @@ assert.equal(groundEvent.location['@type'], 'Place');
 assert.ok(groundEvent.location.url.includes('/grounds/austral/craik-park'));
 assert.equal(groundEvent.location.address['@type'], 'PostalAddress');
 assert.equal(groundEvent.location.address.addressLocality, 'Austral');
+assert.equal(groundEvent.location.geo.latitude, -33.93);
+
+// Club with a home ground: full address + map pin for local search
+const localClub = (clubSchema(mockClub, [], [], mockGround) as { '@graph': any[] })['@graph'][0];
+assert.equal(localClub.address.addressLocality, 'Austral');
+assert.equal(localClub.address.addressRegion, 'NSW');
+assert.equal(localClub.geo.longitude, 150.81);
+assert.ok(localClub.location.url.includes('/grounds/austral/craik-park'));
+assert.equal(clubEntity.address, undefined, 'No home ground: no address guessed');
 
 // Founder Person entity E-E-A-T
 import { FOUNDER } from './schema';

@@ -59,6 +59,14 @@ export async function clubsWithHomeGrounds(): Promise<ClubUse[]> {
   return list.filter(isListedClub);
 }
 
+/** The club's home ground from the directory (Admin -> Branding), or null when it has none or it isn't published */
+export async function findClubHomeGround(clubId: string): Promise<GroundRow | null> {
+  const [club] = await rows<{ home_ground_id: string | null }>(`clubs?select=home_ground_id&id=eq.${encodeURIComponent(clubId)}`);
+  if (!club?.home_ground_id) return null;
+  const [ground] = await rows<GroundRow>(`grounds?select=${GROUND_COLUMNS}&id=eq.${encodeURIComponent(club.home_ground_id)}&is_published=eq.true`);
+  return ground || null;
+}
+
 /** How many clubs use each ground (named or not), and the opted-in ones to show by name */
 export function groundUse(clubs: ClubUse[]) {
   const count = new Map<string, number>();
