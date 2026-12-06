@@ -18,15 +18,17 @@ import {
   type CardFormat,
 } from '@/lib/share-card';
 import { POSTER_STYLES, type PosterStyle } from '@/lib/event-fixtures-poster';
-import { titleSponsor, sponsorSize, inOrder, categoryLabel, isPresetCategory, type TournamentSponsor } from '@/lib/tournament-sponsors';
+import { titleSponsor, sponsorSize, inOrder, type TournamentSponsor } from '@/lib/tournament-sponsors';
 import {
+  HNFC_ART_URLS,
   HNFC_CREST_URL,
   drawHnfcBackdrop,
+  drawHnfcBottomArt,
   drawHnfcDateBar,
-  drawHnfcGrass,
-  drawHnfcPartnerBox,
   drawHnfcTopSection,
+  hnfcDateBarGap,
   loadHnfcFonts,
+  type HnfcArt,
 } from '@/lib/graphics/hnfc-template';
 import { DATE_LOCALE } from '@/lib/dates';
 import {
@@ -187,9 +189,6 @@ export interface TournamentGraphicOptions {
   hnfcYear?: string;
   hnfcPresenterName?: string;
   hnfcPresents?: string;
-  /** Sponsor in the partner box: undefined = the first sponsor after the title sponsor, '' = no box */
-  hnfcPartnerId?: string;
-  hnfcPartnerLabel?: string;
   hnfcDate?: string;
   hnfcVenue?: string;
   hnfcShowCrest?: boolean;
@@ -1336,8 +1335,6 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     hnfcYear,
     hnfcPresenterName,
     hnfcPresents,
-    hnfcPartnerId,
-    hnfcPartnerLabel,
     hnfcDate,
     hnfcVenue,
     hnfcShowCrest = true,
@@ -1438,14 +1435,9 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     resolvedConfig.header.showMainSponsor = false;
   }
 
-  // HNFC Template shows the title sponsor and the partner box sponsor up top, so the footer leaves them out
-  const hnfcPartner = style !== 'hnfc' || hnfcPartnerId === ''
-    ? undefined
-    : hnfcPartnerId
-      ? activeSponsors.find(s => s.id === hnfcPartnerId)
-      : activeSponsors.find(s => s.placement !== 'title');
+  // HNFC Template shows the title sponsor up top, so the footer leaves it out
   const hnfcFooterSponsors = style === 'hnfc'
-    ? graphicSponsors.filter(g => g.placement !== 'main' && g.id !== hnfcPartner?.id)
+    ? graphicSponsors.filter(g => g.placement !== 'main')
     : graphicSponsors;
   const headerData = {
     clubName: club.name,
@@ -1569,7 +1561,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
           loadHnfcFonts(),
           hnfcShowCrest ? loadImage(hnfcCrestSrc || HNFC_CREST_URL) : Promise.resolve(null),
           hnfcTitleSp?.logo_url ? loadImage(hnfcTitleSp.logo_url) : Promise.resolve(null),
-          hnfcPartner?.logo_url ? loadImage(hnfcPartner.logo_url) : Promise.resolve(null),
+          Promise.all(Object.entries(HNFC_ART_URLS).map(async ([key, url]) => [key, await loadImage(url)] as const))
+            .then(list => Object.fromEntries(list) as HnfcArt),
         ])
       : Promise.resolve(null),
     loadGraphicSponsors(
@@ -1610,8 +1603,8 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     topFade.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = topFade;
     ctx.fillRect(0, 0, W, H * 0.22);
-  } else if (isHnfc) {
-    drawHnfcBackdrop(ctx, W, H);
+  } else if (isHnfc && hnfcAssets) {
+    drawHnfcBackdrop(ctx, W, H, hnfcAssets[3]);
   } else {
     paintBroadcastBackdrop(ctx, W, H, style, clubPrimary, clubSecondary, photoImg, photoDim, yearText);
   }
@@ -1681,7 +1674,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
       }
     }
   } else if (isHnfc && hnfcAssets) {
-    const [hFonts, hCrest, hPresenter, hPartnerLogo] = hnfcAssets;
+    const [hFonts, hCrest, hPresenter] = hnfcAssets;
     const nameYear = (tournament.name || '').trim().match(/^(.*?)\s*(\d{4})$/);
     let top = 24;
     if (resolvedConfig.header.enabled !== false) {
@@ -1694,17 +1687,10 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         year: hnfcYear !== undefined ? hnfcYear : nameYear ? nameYear[2] : yearText,
       });
     }
-    if (hnfcPartner && template !== 'sponsors' && template !== 'spotlight') {
-      const label = hnfcPartnerLabel !== undefined
-        ? hnfcPartnerLabel
-        : isPresetCategory(hnfcPartner.category) && hnfcPartner.category !== 'partner' && hnfcPartner.category !== 'media'
-          ? `${categoryLabel(hnfcPartner.category)} Partner`
-          : categoryLabel(hnfcPartner.category);
-      const boxH = drawHnfcPartnerBox(ctx, W, top + 6, format, hFonts, label, hPartnerLogo, hnfcPartner.name);
-      if (boxH) top += 6 + boxH;
-    }
     bodyTop = top + (format === 'square' ? 10 : 18);
-    bodyBottom = H - layout.footerMetrics.totalH - (format === 'square' ? 22 : 34);
+    // the poster's grass and bottom swooshes stand on the footer, under the content
+    drawHnfcBottomArt(ctx, W, H - layout.footerMetrics.totalH, hnfcAssets[3]);
+    bodyBottom = H - layout.footerMetrics.totalH - hnfcDateBarGap(W);
     if (resolvedConfig.header.showSubtitle !== false) {
       const defaultDate = validDate
         ? validDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -2805,7 +2791,6 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     loadedGraphicSponsors,
     qrImg,
   );
-  if (isHnfc) drawHnfcGrass(ctx, W, H - layout.footerMetrics.totalH, format);
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Failed to export PNG'))), 'image/png');

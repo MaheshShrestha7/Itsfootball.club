@@ -3,7 +3,7 @@
 // HNFC Template for tournament graphics: a light stadium backdrop with red and navy swooshes, the
 // presenting sponsor and "PRESENTS" at the top, a drawn cup wordmark, a partner box and a red and
 // cream date bar. All drawn in code, so the text stays editable.
-import { drawContain, roundRect, spaced } from '@/lib/share-card';
+import { drawContain, spaced } from '@/lib/share-card';
 
 export type HnfcFormat = 'post' | 'story' | 'square';
 
@@ -121,136 +121,59 @@ export function drawHnfcBall(ctx: CanvasRenderingContext2D, cx: number, cy: numb
   ctx.stroke();
 }
 
-/** Light stadium backdrop: brush texture, floodlight and stand on the left, net on the right, corner swooshes */
-export function drawHnfcBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number) {
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#F3F4F7');
-  bg.addColorStop(0.55, '#ECEEF3');
-  bg.addColorStop(1, '#E4E7EE');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.75);
-  glow.addColorStop(0, 'rgba(255,255,255,0.95)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
+export const HNFC_ART_URLS = {
+  topLeft: '/images/templates/hnfc-tl.png',
+  net: '/images/templates/hnfc-net.png',
+  bottomLeft: '/images/templates/hnfc-bl.png',
+  bottomRight: '/images/templates/hnfc-br.png',
+  grass: '/images/templates/hnfc-grass.png',
+};
+export type HnfcArt = Record<keyof typeof HNFC_ART_URLS, HTMLImageElement | null>;
 
-  // brush strokes
+// Corner art is cut from the HNFC Cup 2026 poster (1122px wide), so it keeps the poster's own swooshes and shine
+const POSTER_W = 1122;
+const BG = '#F9FAFE';
+
+function drawArt(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, k: number, alignRight = false, alignBottom = false) {
+  if (!img) return;
+  const w = img.naturalWidth * k, h = img.naturalHeight * k;
+  ctx.drawImage(img, alignRight ? x - w : x, alignBottom ? y - h : y, w, h);
+}
+
+/** Light backdrop with the poster's top-left swooshes, floodlight and stand, and its goal net on the right */
+export function drawHnfcBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, art: HnfcArt) {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, H);
+  // faint brush strokes, the same every render
   const r = rng(2026);
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 50; i++) {
     const x = r() * W * 1.2 - W * 0.1, y = r() * H;
     const len = 120 + r() * 380;
-    ctx.strokeStyle = r() > 0.5 ? `rgba(160,168,186,${0.05 + r() * 0.08})` : `rgba(255,255,255,${0.35 + r() * 0.4})`;
-    ctx.lineWidth = 2 + r() * 14;
+    ctx.strokeStyle = r() > 0.5 ? `rgba(170,178,196,${0.03 + r() * 0.05})` : `rgba(255,255,255,${0.5 + r() * 0.4})`;
+    ctx.lineWidth = 2 + r() * 12;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + len, y - len * 0.42);
     ctx.stroke();
   }
   ctx.restore();
-
-  // stand + floodlight, left
-  ctx.save();
-  const standFade = ctx.createLinearGradient(0, 0, W * 0.42, 0);
-  standFade.addColorStop(0, 'rgba(150,160,180,0.30)');
-  standFade.addColorStop(1, 'rgba(150,160,180,0)');
-  ctx.fillStyle = standFade;
-  ctx.beginPath();
-  ctx.moveTo(0, H * 0.27);
-  ctx.lineTo(W * 0.42, H * 0.34);
-  ctx.lineTo(W * 0.42, H * 0.42);
-  ctx.lineTo(0, H * 0.52);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(150,160,180,0.22)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8;
-    ctx.beginPath();
-    ctx.moveTo(0, H * (0.29 + t * 0.21));
-    ctx.lineTo(W * 0.4, H * (0.345 + t * 0.07));
-    ctx.stroke();
-  }
-  const px = W * 0.085, top = H * 0.17;
-  ctx.strokeStyle = 'rgba(150,160,180,0.3)';
-  ctx.lineWidth = W * 0.007;
-  ctx.beginPath();
-  ctx.moveTo(px, top + W * 0.06);
-  ctx.lineTo(px, H * 0.34);
-  ctx.stroke();
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 4; col++) {
-      ctx.beginPath();
-      ctx.arc(px - W * 0.036 + col * W * 0.024, top + row * W * 0.02, W * 0.008, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(150,160,180,0.2)';
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-
-  // goal net, right
-  ctx.save();
-  const nx = W * 0.86, ny = H * 0.4, nh = H * 0.27;
-  ctx.strokeStyle = 'rgba(150,160,180,0.28)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i <= 10; i++) {
-    const x = nx + (W - nx + 40) * (i / 10);
-    ctx.beginPath();
-    ctx.moveTo(x, ny + i * 3);
-    ctx.lineTo(x, ny + nh);
-    ctx.stroke();
-  }
-  for (let j = 0; j <= 14; j++) {
-    const y = ny + nh * (j / 14);
-    ctx.beginPath();
-    ctx.moveTo(nx, y);
-    ctx.lineTo(W, y + 12);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-  ctx.shadowColor = 'rgba(100,110,130,0.35)';
-  ctx.shadowBlur = 6;
-  ctx.lineWidth = W * 0.012;
-  ctx.beginPath();
-  ctx.moveTo(W, ny - 6);
-  ctx.lineTo(nx, ny - 6);
-  ctx.lineTo(nx, ny + nh);
-  ctx.stroke();
-  ctx.restore();
-
-  // corner swooshes
-  const s = W / 1080;
-  swoosh(ctx, -20 * s, 250 * s, 120 * s, 60 * s, 380 * s, -20 * s, 46 * s, HNFC_NAVY);
-  swoosh(ctx, -20 * s, 205 * s, 100 * s, 40 * s, 300 * s, -20 * s, 22 * s, HNFC_RED);
-  swoosh(ctx, -20 * s, 300 * s, 140 * s, 110 * s, 470 * s, -20 * s, 9 * s, HNFC_RED);
-  const by = H - 360 * s;
-  swoosh(ctx, W + 20 * s, by, W - 140 * s, by + 190 * s, W - 520 * s, H - 70 * s, -40 * s, HNFC_NAVY);
-  swoosh(ctx, W + 20 * s, by + 60 * s, W - 120 * s, by + 230 * s, W - 430 * s, H - 40 * s, -22 * s, HNFC_RED);
-  swoosh(ctx, -20 * s, H - 330 * s, 90 * s, H - 150 * s, 330 * s, H + 10 * s, 30 * s, HNFC_NAVY);
-  swoosh(ctx, -20 * s, H - 270 * s, 80 * s, H - 110 * s, 250 * s, H + 10 * s, 14 * s, HNFC_RED);
+  const k = W / POSTER_W;
+  drawArt(ctx, art.net, W, H * (520 / 1402), k, true);
+  drawArt(ctx, art.topLeft, 0, 0, k);
 }
 
-/** Grass blades along y, with the ball sitting on it at the right */
-export function drawHnfcGrass(ctx: CanvasRenderingContext2D, W: number, y: number, format: HnfcFormat) {
-  const s = scaleFor(format);
-  const r = rng(19);
-  ctx.save();
-  for (let x = -4; x < W + 4; x += 3) {
-    const h = (14 + r() * 22) * s;
-    const lean = (r() - 0.5) * 10 * s;
-    ctx.strokeStyle = r() > 0.5 ? '#4E9F2F' : r() > 0.5 ? '#77C24A' : '#2F7A1F';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 6);
-    ctx.quadraticCurveTo(x + lean * 0.3, y - h * 0.5, x + lean, y - h);
-    ctx.stroke();
-  }
-  ctx.restore();
-  const br = 62 * s;
-  drawHnfcBall(ctx, W - br * 0.75, y - br * 0.55, br, 0.2);
+/** The poster's grass strip, bottom-left swoosh and bottom-right swooshes + ball, standing on baseY */
+export function drawHnfcBottomArt(ctx: CanvasRenderingContext2D, W: number, baseY: number, art: HnfcArt) {
+  const k = W / POSTER_W;
+  drawArt(ctx, art.grass, 0, baseY, k, false, true);
+  drawArt(ctx, art.bottomLeft, 0, baseY, k, false, true);
+  drawArt(ctx, art.bottomRight, W, baseY, k, true, true);
 }
+
+/** Gap the poster leaves between the date bar and the bottom of the grass */
+export const hnfcDateBarGap = (W: number) => Math.round((1402 - 1336) * (W / POSTER_W));
 
 /** "HNFC CUP" with speed lines and a flying ball, the year in red underneath. Returns its height. */
 function drawWordmark(
@@ -386,85 +309,6 @@ export function drawHnfcTopSection(
   return y;
 }
 
-/** White box with the navy ribbon tag (e.g. "SUPERMARKET PARTNER") and the partner's logo. Returns its height. */
-export function drawHnfcPartnerBox(
-  ctx: CanvasRenderingContext2D, W: number, top: number, format: HnfcFormat, fonts: HnfcFonts,
-  label: string, logo: HTMLImageElement | null, name: string,
-): number {
-  if (!logo && !name) return 0;
-  const s = scaleFor(format);
-  const bw = W - 2 * 92 * s;
-  const bh = format === 'story' ? 260 : format === 'square' ? 124 : 185;
-  const bx = (W - bw) / 2;
-  ctx.save();
-  ctx.shadowColor = 'rgba(22,32,75,0.14)';
-  ctx.shadowBlur = 28 * s;
-  ctx.shadowOffsetY = 8 * s;
-  roundRect(ctx, bx, top, bw, bh, 26 * s);
-  ctx.fillStyle = 'rgba(255,255,255,0.94)';
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(255,255,255,1)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.restore();
-
-  let logoTop = top + 18 * s;
-  const tag = (label || '').trim().toUpperCase();
-  if (tag) {
-    const px = Math.round((format === 'post' ? 23 : 25) * s);
-    ctx.save();
-    ctx.font = `800 ${px}px ${fonts.sans}`;
-    const tw = Math.min(ctx.measureText(tag).width, bw * 0.62);
-    const th = px * 1.65, tagW = tw + px * 2.4, tx = (W - tagW) / 2, ty = top + 16 * s, tip = th * 0.38;
-    // red lines each side
-    ctx.fillStyle = HNFC_RED;
-    ctx.fillRect(bx + 70 * s, ty + th / 2 - 2, tx - bx - 92 * s, 4);
-    ctx.fillRect(tx + tagW + 22 * s, ty + th / 2 - 2, tx - bx - 92 * s, 4);
-    ctx.beginPath();
-    ctx.moveTo(tx, ty + th / 2);
-    ctx.lineTo(tx + tip, ty);
-    ctx.lineTo(tx + tagW - tip, ty);
-    ctx.lineTo(tx + tagW, ty + th / 2);
-    ctx.lineTo(tx + tagW - tip, ty + th);
-    ctx.lineTo(tx + tip, ty + th);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(0, ty, 0, ty + th);
-    g.addColorStop(0, '#2A3A9C');
-    g.addColorStop(0.5, '#1A2470');
-    g.addColorStop(1, '#101752');
-    ctx.fillStyle = g;
-    ctx.shadowColor = 'rgba(16,23,82,0.3)';
-    ctx.shadowBlur = 8;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = '#E3B04B';
-    ctx.lineWidth = 2.5 * s;
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tag, W / 2, ty + th / 2 + 1, bw * 0.62);
-    ctx.restore();
-    logoTop = ty + th + 8 * s;
-  }
-  const areaH = top + bh - 10 * s - logoTop;
-  if (logo) {
-    const iw = logo.naturalWidth || 1, ih = logo.naturalHeight || 1;
-    const k = Math.min((bw * 0.78) / iw, areaH / ih);
-    ctx.drawImage(logo, W / 2 - (iw * k) / 2, logoTop + (areaH - ih * k) / 2, iw * k, ih * k);
-  } else {
-    ctx.save();
-    ctx.fillStyle = HNFC_RED;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 ${Math.round(48 * s)}px ${fonts.sans}`;
-    ctx.fillText(name, W / 2, logoTop + areaH / 2, bw * 0.85);
-    ctx.restore();
-  }
-  return bh;
-}
-
 /** Red date block + cream venue block, drawn with its bottom at `bottom`. Returns its height. */
 export function drawHnfcDateBar(
   ctx: CanvasRenderingContext2D, W: number, bottom: number, format: HnfcFormat, fonts: HnfcFonts,
@@ -473,7 +317,8 @@ export function drawHnfcDateBar(
   const d = (date || '').trim().toUpperCase(), v = (venue || '').trim().toUpperCase();
   if (!d && !v) return 0;
   const s = scaleFor(format);
-  const h = 56 * s, x0 = 70 * s, x1 = W - 120 * s, top = bottom - h, slant = 22 * s;
+  const k = W / POSTER_W;
+  const h = 56 * s, x0 = 125 * k, x1 = 1000 * k, top = bottom - h, slant = 22 * s;
   ctx.save();
   // shrink the type until the date and the venue both fit their blocks
   // Open Sans squeezed sideways: canvas doesn't reliably apply a variable font's width axis
