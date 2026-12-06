@@ -97,6 +97,7 @@ export default function HomeLatestShelves({
         title: n.title,
         clubName: club.short_name || club.name,
         tag: 'Club News',
+        game: null as HomeResultRow | null,
       }];
     });
     const reports = results
@@ -108,10 +109,12 @@ export default function HomeLatestShelves({
           id: `report-${g.id}`,
           at: g.match_date,
           href: matchPath(club.slug, g),
-          image: club.banner_url || DEFAULT_BANNER,
+          // No club photo: the card draws a crests + score cover instead of the empty stock pitch
+          image: club.banner_url || null,
           title: `${g.home_team_name} ${g.home_score}–${g.away_score} ${g.away_team_name} — Match Report`,
           clubName: club.short_name || club.name,
           tag: 'Match Report',
+          game: g,
         }];
       })
       .slice(0, 3);
@@ -254,7 +257,19 @@ export default function HomeLatestShelves({
             {newsCards.map(n => (
               <Link key={n.id} href={n.href} className="lp-shelf-card lp-news-card">
                 <div className="lp-news-cover">
-                  <img src={n.image} alt="" loading="lazy" decoding="async" />
+                  {n.image ? (
+                    <img src={n.image} alt="" loading="lazy" decoding="async" />
+                  ) : n.game && (
+                    <div className="lp-news-score" aria-hidden="true">
+                      <span className="lp-fx-crest">
+                        {n.game.home_team_logo ? <img src={n.game.home_team_logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : <i>{initials(n.game.home_team_name)}</i>}
+                      </span>
+                      <b>{n.game.home_score}<span>–</span>{n.game.away_score}</b>
+                      <span className="lp-fx-crest">
+                        {n.game.away_team_logo ? <img src={n.game.away_team_logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : <i>{initials(n.game.away_team_name)}</i>}
+                      </span>
+                    </div>
+                  )}
                   <span className="lp-news-tag">{n.tag}</span>
                 </div>
                 <div className="lp-news-body">
