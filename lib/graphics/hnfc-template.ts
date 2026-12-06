@@ -127,6 +127,7 @@ export const HNFC_ART_URLS = {
   bottomLeft: '/images/templates/hnfc-bl.png',
   bottomRight: '/images/templates/hnfc-br.png',
   grass: '/images/templates/hnfc-grass.png',
+  wordmark: '/images/templates/hnfc-wordmark.png',
 };
 export type HnfcArt = Record<keyof typeof HNFC_ART_URLS, HTMLImageElement | null>;
 
@@ -246,6 +247,8 @@ function drawWordmark(
 }
 
 export interface HnfcTopOpts {
+  /** The poster's own HNFC CUP 2026 logo, used while the title and year are unchanged */
+  wordmarkImg: HTMLImageElement | null;
   crestImg: HTMLImageElement | null;
   presenterImg: HTMLImageElement | null;
   presenterName: string;
@@ -305,7 +308,16 @@ export function drawHnfcTopSection(
   }
   ctx.restore();
 
-  y += drawWordmark(ctx, W / 2, y, W - pad * 2 - 120 * s, s * (format === 'story' ? 1 : 0.84), fonts, o.title, o.year);
+  const k = s * (format === 'story' ? 1 : 0.84);
+  const img = o.wordmarkImg;
+  if (img && o.title.trim().toUpperCase() === 'HNFC CUP' && o.year.trim() === '2026') {
+    // shortcut: exact poster logo for 2026 only; another title or year falls back to the drawn version
+    const w = 590 * (W / 1122) * (format === 'story' ? 1.12 : format === 'square' ? 0.72 : 1), h = (w * img.naturalHeight) / img.naturalWidth;
+    ctx.drawImage(img, (W - w) / 2, y + 4 * k, w, h);
+    y += h + 18 * k;
+  } else {
+    y += drawWordmark(ctx, W / 2, y, W - pad * 2 - 120 * s, k, fonts, o.title, o.year);
+  }
   return y;
 }
 
