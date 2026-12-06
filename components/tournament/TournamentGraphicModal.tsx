@@ -138,6 +138,24 @@ export default function TournamentGraphicModal({
   const [fewaShowAnfaBadge, setFewaShowAnfaBadge] = useState<boolean>(true);
   const [fewaRightBadgeSrc, setFewaRightBadgeSrc] = useState<string | undefined>(undefined);
 
+  // HNFC Template editable text, starting from the cup name ("HNFC Cup 2026"), its title sponsor, date and venue
+  const [hnfc, setHnfc] = useState(() => {
+    const titleSp = titleSponsor(sponsors);
+    const nameYear = (tournament.name || '').trim().match(/^(.*?)\s*(\d{4})$/);
+    const d = tournament.start_date ? new Date(tournament.start_date) : null;
+    return {
+      title: nameYear ? nameYear[1] : tournament.name || '',
+      year: nameYear ? nameYear[2] : (tournament.season || '').match(/\d{4}/)?.[0] || '',
+      presenterName: titleSp?.name || '',
+      presents: titleSp ? 'PRESENTS' : '',
+      date: d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '',
+      venue: (tournament.venue || club.stadium_name || '').trim(),
+      showCrest: true,
+      crestSrc: undefined as string | undefined,
+    };
+  });
+  const setHnfcField = <K extends keyof typeof hnfc>(key: K, value: (typeof hnfc)[K]) => setHnfc(prev => ({ ...prev, [key]: value }));
+
   const featuredSponsor = useMemo(
     () => activeTournamentSponsors.find(s => s.id === spotlightSponsorId) ?? activeTournamentSponsors[0] ?? null,
     [activeTournamentSponsors, spotlightSponsorId],
@@ -252,6 +270,14 @@ export default function TournamentGraphicModal({
           fewaLeftBadgeSrc,
           fewaShowAnfaBadge,
           fewaRightBadgeSrc,
+          hnfcTitle: hnfc.title,
+          hnfcYear: hnfc.year,
+          hnfcPresenterName: hnfc.presenterName,
+          hnfcPresents: hnfc.presents,
+          hnfcDate: hnfc.date,
+          hnfcVenue: hnfc.venue,
+          hnfcShowCrest: hnfc.showCrest,
+          hnfcCrestSrc: hnfc.crestSrc,
           sectionConfig,
           clubLink: shareLink(club),
         });
@@ -309,6 +335,7 @@ export default function TournamentGraphicModal({
     fewaLeftBadgeSrc,
     fewaShowAnfaBadge,
     fewaRightBadgeSrc,
+    hnfc,
     qrValue,
   ]);
 
@@ -462,6 +489,17 @@ export default function TournamentGraphicModal({
     });
     setFewaShowLeftBadge(true);
     flash('Applied top-left badge');
+  };
+
+  const handleHnfcCrestUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setHnfc(prev => {
+      if (prev.crestSrc?.startsWith('blob:')) URL.revokeObjectURL(prev.crestSrc);
+      return { ...prev, crestSrc: url, showCrest: true };
+    });
+    flash('Applied top-left crest');
   };
 
   const handleFewaRightBadgeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -641,6 +679,65 @@ export default function TournamentGraphicModal({
                         </label>
                         {fewaRightBadgeSrc && (
                           <button type="button" className="tg-pill" onClick={() => setFewaRightBadgeSrc(undefined)}>
+                            Reset default
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </details>
+            )}
+
+            {style === 'hnfc' && (
+              <details open style={{ border: '1px solid var(--border-color)', borderRadius: '0.6rem', padding: '0.6rem 0.7rem', background: 'var(--hc-gold-16)' }}>
+                <summary className="tg-sec-lbl" style={{ cursor: 'pointer', marginBottom: 0 }}>
+                  HNFC template text and crest
+                </summary>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.6rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr', gap: '0.45rem' }}>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-title">Cup title</label>
+                    <input id="tg-hnfc-title" type="text" className="form-input" value={hnfc.title} onChange={e => setHnfcField('title', e.target.value)} placeholder="HNFC CUP" style={compactInputStyle} />
+                  </div>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-year">Year</label>
+                    <input id="tg-hnfc-year" type="text" className="form-input" value={hnfc.year} onChange={e => setHnfcField('year', e.target.value)} placeholder="2026" style={compactInputStyle} />
+                  </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr', gap: '0.45rem' }}>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-presenterName">Presented by</label>
+                    <input id="tg-hnfc-presenterName" type="text" className="form-input" value={hnfc.presenterName} onChange={e => setHnfcField('presenterName', e.target.value)} placeholder="Title sponsor name" style={compactInputStyle} />
+                  </div>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-presents">Sub-header</label>
+                    <input id="tg-hnfc-presents" type="text" className="form-input" value={hnfc.presents} onChange={e => setHnfcField('presents', e.target.value)} placeholder="PRESENTS" style={compactInputStyle} />
+                  </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '0.45rem' }}>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-date">Date</label>
+                    <input id="tg-hnfc-date" type="text" className="form-input" value={hnfc.date} onChange={e => setHnfcField('date', e.target.value)} placeholder="DECEMBER 19, 2026" style={compactInputStyle} />
+                  </div>
+                    <div>
+                    <label className="tg-sec-lbl" htmlFor="tg-hnfc-venue">Venue</label>
+                    <input id="tg-hnfc-venue" type="text" className="form-input" value={hnfc.venue} onChange={e => setHnfcField('venue', e.target.value)} placeholder="North Turramurra Recreation Area (NTRA)" style={compactInputStyle} />
+                  </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color)' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={hnfc.showCrest} onChange={e => setHnfcField('showCrest', e.target.checked)} />
+                      <span>Show top-left crest (HNFC)</span>
+                    </label>
+                    {hnfc.showCrest && (
+                      <div className="tg-pill-row">
+                        <label className="tg-pill" style={{ cursor: 'pointer' }}>
+                          <Upload size={12} aria-hidden="true" /> {hnfc.crestSrc ? 'Change crest' : 'Upload crest'}
+                          <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleHnfcCrestUpload} />
+                        </label>
+                        {hnfc.crestSrc && (
+                          <button type="button" className="tg-pill" onClick={() => setHnfcField('crestSrc', undefined)}>
                             Reset default
                           </button>
                         )}
