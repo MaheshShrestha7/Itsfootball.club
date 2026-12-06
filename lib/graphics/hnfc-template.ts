@@ -185,6 +185,8 @@ export interface HnfcTopOpts {
   presents: string;
   title: string;
   year: string;
+  /** Cup logo size, 1 = the poster's share of the width */
+  logoScale: number;
 }
 
 /** Crest top left, presenting sponsor logo + name + PRESENTS top centre, then the wordmark. Returns the bottom y. */
@@ -239,7 +241,7 @@ export function drawHnfcTopSection(
   ctx.restore();
 
   // same share of the width as the poster's logo (590 of 1122px)
-  const u = (W / 1122) * (format === 'story' ? 1.12 : format === 'square' ? 0.72 : 1);
+  const u = (W / 1122) * (format === 'story' ? 1.12 : format === 'square' ? 0.72 : 1) * o.logoScale;
   y += drawWordmark(ctx, W / 2, y + 4 * u, W - pad * 2 - 40 * s, u, fonts, o.art, o.title, o.year) + 14 * u;
   return y;
 }

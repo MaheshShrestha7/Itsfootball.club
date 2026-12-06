@@ -193,6 +193,8 @@ export interface TournamentGraphicOptions {
   hnfcVenue?: string;
   hnfcShowCrest?: boolean;
   hnfcCrestSrc?: string;
+  /** HNFC cup logo size in percent, 100 = the poster's size */
+  hnfcLogoSize?: number;
   /** Detailed per-section configuration for Top (Header), Content, and Bottom (Footer) */
   sectionConfig?: DeepPartial<GraphicSectionConfig>;
   /** Club domain/link shown in Bottom Section signature bar */
@@ -1339,6 +1341,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
     hnfcVenue,
     hnfcShowCrest = true,
     hnfcCrestSrc,
+    hnfcLogoSize = 75,
     sectionConfig,
     clubLink,
   } = opts;
@@ -1686,6 +1689,7 @@ export async function drawTournamentGraphic(opts: TournamentGraphicOptions): Pro
         presents: hnfcPresents !== undefined ? hnfcPresents : hnfcTitleSp ? 'PRESENTS' : '',
         title: hnfcTitle !== undefined ? hnfcTitle : nameYear ? nameYear[1] : tournament.name,
         year: hnfcYear !== undefined ? hnfcYear : nameYear ? nameYear[2] : yearText,
+        logoScale: Math.min(1.2, Math.max(0.5, hnfcLogoSize / 100)),
       });
     }
     bodyTop = top + (format === 'square' ? 10 : 18);
