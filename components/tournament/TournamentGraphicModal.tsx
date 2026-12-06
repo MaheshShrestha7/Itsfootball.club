@@ -151,6 +151,7 @@ export default function TournamentGraphicModal({
       date: d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '',
       venue: (tournament.venue || club.stadium_name || '').trim(),
       showCrest: true,
+      logoSize: 75,
       crestSrc: undefined as string | undefined,
     };
   });
@@ -278,6 +279,7 @@ export default function TournamentGraphicModal({
           hnfcVenue: hnfc.venue,
           hnfcShowCrest: hnfc.showCrest,
           hnfcCrestSrc: hnfc.crestSrc,
+          hnfcLogoSize: hnfc.logoSize,
           sectionConfig,
           clubLink: shareLink(club),
         });
@@ -725,6 +727,11 @@ export default function TournamentGraphicModal({
                     <input id="tg-hnfc-venue" type="text" className="form-input" value={hnfc.venue} onChange={e => setHnfcField('venue', e.target.value)} placeholder="North Turramurra Recreation Area (NTRA)" style={compactInputStyle} />
                   </div>
                   </div>
+                  <label className="tg-slider-row">
+                    <span>Cup logo size</span>
+                    <input type="range" min={50} max={120} step={5} value={hnfc.logoSize} onChange={e => setHnfcField('logoSize', Number(e.target.value))} />
+                    <span>{hnfc.logoSize}%</span>
+                  </label>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color)' }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', cursor: 'pointer' }}>
                       <input type="checkbox" checked={hnfc.showCrest} onChange={e => setHnfcField('showCrest', e.target.checked)} />
