@@ -107,9 +107,14 @@ export function pageMetadata({ title, description, path, image, imageIsSquare, t
 }
 
 /** Builds a club page title that prioritises the club's full name first for branded search authority */
-export function clubPageTitle(club: ClubMetadataRow): string {
+export function clubPageTitle(club: ClubMetadataRow, place?: string | null): string {
   const hasShort = club.short_name && club.short_name.toLowerCase() !== club.name.toLowerCase();
   const withShort = hasShort ? `${club.name} (${club.short_name})` : club.name;
+  // With a home ground, the suburb goes in the title: local searches ("football club Hornsby") match on it
+  if (place) {
+    const local = [`${withShort}: Football Club in ${place}`, `${club.name}: Football Club in ${place}`, `${club.name}: Football in ${place}`].find(t => t.length <= TITLE_MAX);
+    if (local) return local;
+  }
   const suffix = ': Fixtures, Results & Live Scores';
   if ((withShort + suffix).length <= TITLE_MAX) return `${withShort}${suffix}`;
   if ((club.name + suffix).length <= TITLE_MAX) return `${club.name}${suffix}`;
@@ -117,6 +122,10 @@ export function clubPageTitle(club: ClubMetadataRow): string {
   if ((club.name + shortSuffix).length <= TITLE_MAX) return `${club.name}${shortSuffix}`;
   return fitTitle([withShort, club.name], 'Fixtures, Results & Live Scores', SITE_NAME);
 }
+
+/** 'Hornsby NSW': where a club plays, from its home ground */
+export const groundPlaceName = (ground: { suburb: string; state: string } | null | undefined) =>
+  ground ? `${ground.suburb} ${ground.state}` : null;
 
 /** Club name plus its short name as the fallback when the title runs long */
 export const clubName = (club: ClubMetadataRow): [string, string] => [club.name, club.short_name || club.name];

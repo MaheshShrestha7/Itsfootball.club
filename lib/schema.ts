@@ -217,8 +217,33 @@ export function newsArticleSchema(club: ClubMetadataRow, article: NewsArticleRow
   });
 }
 
-/** Club homepage: the club (SportsClub / SportsOrganization) plus news postings and match fixtures */
-function clubNode(club: ClubMetadataRow) {
+const groundAddress = (ground: GroundRow): Json => ({
+  '@type': 'PostalAddress',
+  ...(ground.address ? { streetAddress: ground.address } : {}),
+  addressLocality: ground.suburb,
+  addressRegion: ground.state,
+  ...(ground.postcode ? { postalCode: ground.postcode } : {}),
+  addressCountry: 'AU',
+});
+
+const groundGeo = (ground: GroundRow): Json | undefined =>
+  ground.lat != null && ground.lng != null ? { '@type': 'GeoCoordinates', latitude: ground.lat, longitude: ground.lng } : undefined;
+
+/** A directory ground as a Place: full address and map pin, linked to its ground page */
+function groundPlace(ground: GroundRow): Json {
+  return {
+    '@type': 'Place',
+    '@id': abs(`${groundPath(ground)}#place`),
+    name: ground.name,
+    url: abs(groundPath(ground)),
+    address: groundAddress(ground),
+    geo: groundGeo(ground),
+  };
+}
+
+/** Club homepage: the club (SportsClub / SportsOrganization) plus news postings and match fixtures.
+ *  With its home ground from the grounds directory, the club gets a full address and map pin for local search. */
+function clubNode(club: ClubMetadataRow, ground?: GroundRow | null) {
   const logo = absUrl(club.logo_url);
   const sameAs = clubSocials(club.config).map(s => s.url);
   return {
@@ -232,9 +257,13 @@ function clubNode(club: ClubMetadataRow) {
     image: absUrl(club.banner_url) || logo,
     description: club.motto,
     foundingDate: club.founded_year ? String(club.founded_year) : undefined,
-    location: club.stadium_name
-      ? { '@type': 'Place', name: club.stadium_name, address: club.stadium_address || club.stadium_name }
-      : undefined,
+    address: ground ? groundAddress(ground) : undefined,
+    geo: ground ? groundGeo(ground) : undefined,
+    location: ground
+      ? groundPlace(ground)
+      : club.stadium_name
+        ? { '@type': 'Place', name: club.stadium_name, address: club.stadium_address || club.stadium_name }
+        : undefined,
     // The club's own social pages (Admin -> Branding), so search engines tie them to this site
     sameAs: sameAs.length ? sameAs : undefined,
   };
@@ -243,20 +272,21 @@ function clubNode(club: ClubMetadataRow) {
 export function clubSchema(
   club: ClubMetadataRow,
   news: NewsMetadataRow[] = [],
-  matches: MatchMetadataRow[] = []
+  matches: MatchMetadataRow[] = [],
+  ground?: GroundRow | null
 ) {
   return graph(
-    clubNode(club),
+    clubNode(club, ground),
     ...news.map(article => articleNode(club, article)),
     ...matches.map(m => matchNode(club, m))
   );
 }
 
 /** A club's /about page: about the club itself */
-export function clubAboutSchema(club: ClubMetadataRow) {
+export function clubAboutSchema(club: ClubMetadataRow, ground?: GroundRow | null) {
   return graph(
     { '@type': 'AboutPage', url: `${clubUrl(club)}/about`, name: `About ${club.name}`, mainEntity: { '@id': clubId(club) } },
-    clubNode(club),
+    clubNode(club, ground),
   );
 }
 
@@ -366,27 +396,7 @@ export function matchNode(club: ClubMetadataRow, match: MatchMetadataRow, ground
 
   let locationNode: Json | undefined = undefined;
   if (ground) {
-    locationNode = {
-      '@type': 'Place',
-      '@id': abs(`${groundPath(ground)}#place`),
-      name: ground.name,
-      url: abs(groundPath(ground)),
-      address: {
-        '@type': 'PostalAddress',
-        ...(ground.address ? { streetAddress: ground.address } : {}),
-        addressLocality: ground.suburb,
-        addressRegion: ground.state,
-        ...(ground.postcode ? { postalCode: ground.postcode } : {}),
-        addressCountry: 'AU',
-      },
-      ...(ground.lat != null && ground.lng != null ? {
-        geo: {
-          '@type': 'GeoCoordinates',
-          latitude: ground.lat,
-          longitude: ground.lng,
-        },
-      } : {}),
-    };
+    locationNode = groundPlace(ground);
   } else if (venue) {
     locationNode = {
       '@type': 'Place',
