@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import GuidePage, { GuideTable } from '@/components/GuidePage';
+import GuidePage, { GuideJoin, GuideTable } from '@/components/GuidePage';
 import { linkStyle } from '@/components/ToolLandingPage';
 import { pageMetadata } from '@/lib/seo';
 import { SOURCES, guideByPath } from '@/lib/guides';
@@ -9,8 +9,8 @@ const PATH = '/guides/how-to-start-a-football-club-in-australia';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'How to Start a Football Club in Australia: 6 Steps',
-  description: 'Start 3 to 6 months out: form a committee, incorporate, join your local association, book council grounds, open a bank account, then open registrations.',
+  title: 'How to Start a Football Club in Australia: Steps and Costs',
+  description: 'Start 3 to 6 months out: form a committee, incorporate ($86 to $220 depending on the state), join your association, book council grounds, then open registrations.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });
@@ -71,6 +71,29 @@ export default function HowToStartClubPage() {
           ),
         },
         {
+          id: 'costs',
+          heading: 'What incorporation costs in each state',
+          body: (
+            <div className="guide-body">
+              <GuideTable
+                caption="Fee to incorporate an association, 2026–27 (checked 7 December 2026)"
+                head={['State', 'With the model rules', 'With your own rules']}
+                rows={[
+                  ['NSW', '$220, or $171 if you reserved the name first', 'Same fee'],
+                  ['VIC', '$86.40', '$518.10'],
+                  ['WA', '$165', '$206'],
+                  ['QLD', <>See the <a href={SOURCES.qldAssocFees.url} target="_blank" rel="noopener" style={linkStyle}>Queensland fees page</a></>, 'Fees rose 3.4% on 1 July 2026'],
+                ]}
+              />
+              <p>
+                Using the model rules is the cheap option in Victoria and WA, and you can change the rules later at a general meeting.
+                Incorporation is the one fixed cost. Association fees, council ground hire, insurance and kit vary a lot from place to place,
+                so ask your association and council for their numbers before you set player fees.
+              </p>
+            </div>
+          ),
+        },
+        {
           id: 'ground-affiliation',
           heading: 'Joining an association and getting a ground',
           body: (
@@ -95,6 +118,10 @@ export default function HowToStartClubPage() {
               <p>
                 At <Link href="/create-club" style={linkStyle}>itsfootball.club/create-club</Link> you can set up a free club website in about 5 minutes, with your colours, logo, fixtures and a match centre that works on phones.
               </p>
+              <GuideJoin title="Run the first season from one place">
+                Players join from your site and pay their fees by card, coaches pick teams from who&apos;s available, and supporters follow
+                scores live. It&apos;s free for the club, so the start-up money goes on balls and kit.
+              </GuideJoin>
             </div>
           ),
         },
@@ -107,7 +134,7 @@ export default function HowToStartClubPage() {
       questions={[
         {
           q: 'How much does it cost to start a football club in Australia?',
-          a: 'Expect around $1,500 to $4,000 to get going. That covers incorporation fees ($150 to $250), the association bond or affiliation fee ($500 to $1,500), training gear and balls ($500 to $1,000), and any deposit the council wants for the ground.',
+          a: 'Incorporation costs $86.40 in Victoria (model rules), $165 in WA (model rules) and $220 in NSW. On top of that come your association’s affiliation fee, council ground hire, insurance, balls and kit, which vary by area, so ask your association and council early.',
         },
         {
           q: 'How many people do you need on a club committee?',
@@ -118,7 +145,7 @@ export default function HowToStartClubPage() {
           a: 'At least 5 to 6 months ahead. For the winter season, council ground applications and association affiliation usually close between October and December.',
         },
       ]}
-      sources={[SOURCES.nswIncorporation, SOURCES.ascGovernance]}
+      sources={[SOURCES.nswIncorporation, SOURCES.nswAssocFees, SOURCES.vicAssocFees, SOURCES.waAssocFees, SOURCES.qldAssocFees, SOURCES.ascGovernance]}
     />
   );
 }

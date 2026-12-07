@@ -45,6 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url('/about'), lastModified: staticDate, changeFrequency: 'yearly', priority: 0.5 },
     { url: url('/create-club'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.7 },
     { url: url('/faq'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.5 },
+    { url: url('/football-club-management-software'), lastModified: new Date('2026-12-07'), changeFrequency: 'monthly', priority: 0.8 },
     { url: url('/live-scores'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.6 },
     { url: url('/tools'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.7 },
     { url: url('/tools/lineup-builder'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.6 },
