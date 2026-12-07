@@ -6,7 +6,8 @@ import { CalendarDays, MapPin, Ticket } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { formatMoney } from '@/lib/finance';
-import { groupByMonth, isPastEvent } from '@/lib/club-lists';
+import { groupByMonth, groupRepeats, isPastEvent } from '@/lib/club-lists';
+import RepeatNote from '@/components/RepeatNote';
 import { useUrlParam } from '@/lib/use-url-tab';
 import type { ClubEvent } from '@/lib/supabase/types';
 import LocalTime from '@/components/LocalTime';
@@ -36,7 +37,9 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
   const past = clubEvents.filter(e => isPastEvent(e)).sort((a, b) => b.start_time.localeCompare(a.start_time));
   // No ?view: open on the past list when nothing is coming up, so visitors and Google see games, not an empty tab
   const view = viewParam === 'upcoming' || viewParam === 'past' ? viewParam : upcoming.length || !past.length ? 'upcoming' : 'past';
-  const list = view === 'upcoming' ? upcoming : past.slice(0, shown);
+  // Weekly sessions show once: the next one coming (or the latest one past) stands for the run
+  const runs = new Map(groupRepeats(view === 'upcoming' ? upcoming : past).map(g => [g.sessions[0].id, g.sessions]));
+  const list = view === 'upcoming' ? upcoming.filter(e => runs.has(e.id)) : past.filter(e => runs.has(e.id)).slice(0, shown);
 
   const card = (e: ClubEvent) => {
     const price = e.ticket_price_cents ?? 0;
@@ -49,6 +52,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
           <div className="text-meta" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem 0.9rem', marginTop: '0.3rem' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><CalendarDays size={14} aria-hidden="true" /><LocalTime value={e.start_time} format="both" options={WHEN} /></span>
             {e.location && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><MapPin size={14} aria-hidden="true" />{e.location}</span>}
+            {(runs.get(e.id)?.length ?? 0) > 1 && <RepeatNote sessions={runs.get(e.id)!} />}
           </div>
         </div>
         <div className="events-list-cta">
@@ -70,7 +74,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
       <MyTickets clubId={club.id} clubSlug={club.slug} />
 
       <div className="club-toolbar">
-        <UpcomingPastTabs view={view} onView={v => { setView(v); setShown(PAGE); }} upcoming={upcoming.length} past={past.length} />
+        <UpcomingPastTabs view={view} onView={v => { setView(v); setShown(PAGE); }} upcoming={groupRepeats(upcoming).length} past={groupRepeats(past).length} />
       </div>
 
       {!isHydrated && upcoming.length + past.length === 0 ? (
@@ -90,7 +94,7 @@ export default function ClubEventsPage({ params }: { params: Promise<{ clubSlug:
         </div>
       )}
 
-      {view === 'past' && past.length > shown && (
+      {view === 'past' && runs.size > shown && (
         <button type="button" className="btn btn-secondary" style={{ marginTop: '1.5rem' }} onClick={() => setShown(n => n + PAGE)}>
           Show older events
         </button>

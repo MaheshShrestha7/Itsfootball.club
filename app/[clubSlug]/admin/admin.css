@@ -1724,3 +1724,28 @@ a.admin-tab { text-decoration: none; }
   .mc-header .admin-match-center-actions:not([data-more='open']) { flex-wrap: nowrap !important; }
   .mc-header .admin-match-center-actions:not([data-more='open']) .mc-actions-more-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* Events: weekly sessions made with Repeat, bundled into one card */
+.ev-series { padding: 1.5rem; display: grid; gap: 1rem; }
+.ev-series-strip { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ev-series-strip li { display: grid; justify-items: center; gap: 2px; min-width: 40px; padding: 5px 4px; border-radius: 8px; border: 1px solid var(--color-rule); font-size: .68rem; line-height: 1.15; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ev-series-strip li b { font-size: .8rem; color: var(--text-primary); }
+.ev-series-strip li.is-done { background: var(--color-paper-3); }
+.ev-series-strip li.is-done b { color: var(--text-muted); }
+.ev-series-strip li.is-next { border-color: var(--club-primary); box-shadow: inset 0 0 0 1px var(--club-primary); }
+.ev-series-strip li.is-next b { color: var(--color-accent-ink); }
+.ev-series-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: .85rem 1rem; border-radius: var(--radius-control); border: 1px solid var(--color-rule); background: var(--color-paper); }
+.ev-series-when { font-size: .78rem; color: var(--text-muted); }
+.ev-series-when b { display: block; font-size: .95rem; font-weight: 600; color: var(--text-primary); }
+.ev-series-label { margin: .75rem 0 .2rem; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.ev-series-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
+.ev-series-list li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--color-rule); font-size: .85rem; }
+.ev-series-day { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ev-series-day small { display: block; font-weight: 400; font-size: .74rem; color: var(--text-muted); }
+.ev-series-state { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .8rem; color: var(--text-muted); }
+.ev-series-icon { min-width: 40px; min-height: 40px; justify-content: center; }
+@media (max-width: 40rem) {
+  .ev-series { padding: 1.1rem; }
+  .ev-series-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ev-series-state { grid-column: 1 / -1; grid-row: 2; }
+}

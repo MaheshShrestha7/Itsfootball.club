@@ -17,6 +17,8 @@ import SponsorShowcase from '@/components/SponsorShowcase';
 import CoverImage from '@/components/CoverImage';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import LocalTime from '@/components/LocalTime';
+import RepeatNote from '@/components/RepeatNote';
+import { groupRepeats } from '@/lib/club-lists';
 import EventCountdown from '@/components/EventCountdown';
 import { DEFAULT_CREST, crestFallbackRef, crestOnError } from '@/lib/crest';
 import {
@@ -1333,7 +1335,7 @@ export default function ClubPublicPage({
             <p className="fx-empty">No upcoming events right now.</p>
           )}
           <div className="club-cards">
-            {upcomingEvents.map(evt => (
+            {groupRepeats(upcomingEvents).map(({ sessions: [evt, ...more] }) => (
               <Link
                 key={evt.id}
                 href={eventPath(club.slug, evt)}
@@ -1353,8 +1355,11 @@ export default function ClubPublicPage({
                     <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 0.75rem' }}>{evt.description}</p>
                   )}
                   <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0 0 0.75rem' }}>
-                    <LocalTime value={evt.start_time} />{evt.location ? `, ${evt.location}` : ''}
+                    {more.length > 0 && <>Next: </>}<LocalTime value={evt.start_time} />{evt.location ? `, ${evt.location}` : ''}
                   </p>
+                  {more.length > 0 && (
+                    <p className="text-meta" style={{ margin: '-0.4rem 0 0.75rem' }}><RepeatNote sessions={[evt, ...more]} /></p>
+                  )}
                   <span style={{ marginTop: 'auto', color: 'var(--club-ink)', fontWeight: 700, fontSize: '0.875rem' }}>View details</span>
                 </div>
               </Link>

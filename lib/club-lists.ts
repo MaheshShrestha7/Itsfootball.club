@@ -81,3 +81,17 @@ export function groupByMonth<T>(items: T[], dateOf: (item: T) => string): { key:
   }
   return groups;
 }
+
+/** Admin list: weekly sessions made with "Repeat" are separate events, so bundle the ones that share a
+ *  name, type, ground, season, weekday and start time. Groups keep the order of the list given (first
+ *  session seen places the group). The time is read in UTC because Repeat adds whole weeks in UTC. */
+export function groupRepeats<T extends Pick<ClubEvent, 'title' | 'category' | 'location' | 'season' | 'start_time'>>(events: T[]): { key: string; sessions: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const e of events) {
+    const d = new Date(e.start_time);
+    const when = Number.isNaN(d.getTime()) ? e.start_time : `${d.getUTCDay()} ${d.toISOString().slice(11, 16)}`;
+    const key = [e.title.trim().toLowerCase(), e.category, (e.location || '').trim().toLowerCase(), e.season || '', when].join('|');
+    groups.set(key, [...(groups.get(key) || []), e]);
+  }
+  return [...groups].map(([key, sessions]) => ({ key, sessions }));
+}
