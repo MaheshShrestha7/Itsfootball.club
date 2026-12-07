@@ -235,7 +235,7 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
                 <span className="lp-tw lp-tag-os" style={{ '--i': 4 } as React.CSSProperties}>operating system.</span>
               </p>
               <p className="lp-hero-sub">
-                Website, live match centre and member passes for grassroots clubs. Free.
+                Free football club management software — website, live match centre and member passes for grassroots clubs.
               </p>
 
               {/* Was the trust bar under the hero: now under the sentence, so the hero has no empty block */}
@@ -336,8 +336,8 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
       >
         <div className="container lp-live-grid">
           <div className="lp-live-copy">
-            <h2 id="lp-live-h" className="hv-h2">Score it from the touchline.</h2>
-            <p>Tap Goal on your phone. Everyone following the club sees it. Try it here.</p>
+            <h2 id="lp-live-h" className="hv-h2">Live football club management software.</h2>
+            <p>Score it from the touchline. Tap Goal on your phone and everyone following the club sees it — soccer club management software built for real matchdays. Try it here.</p>
             <RoleCards />
           </div>
           {/* Right Column: Live Matchday Command Console */}
@@ -500,7 +500,7 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
       <section className="hm-sec" aria-labelledby="hv-free-h">
         <div className="container">
           <div className="hv-free">
-            <h2 id="hv-free-h" className="hv-zero">$0<span>a month, free forever</span></h2>
+            <h2 id="hv-free-h" className="hv-zero">$0<span>a month — free sports club management software, forever</span></h2>
             <ul className="hv-nones" aria-label="What you won't pay for">
               {['Subscription', 'Locked features', 'Ads', 'Bank card to sign up'].map(x => (
                 <li key={x}><s>{x}</s><span className="sr-only"> none</span></li>
@@ -514,7 +514,7 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
       <section className="hm-sec" aria-labelledby="hm-faq-h">
         <div className="container">
           <div className="hv-head">
-            <h2 id="hm-faq-h" className="hv-h2">Questions?</h2>
+            <h2 id="hm-faq-h" className="hv-h2">Soccer club management software FAQ.</h2>
             <Link href="/faq" className="hm-link">All answers</Link>
           </div>
           <div className="hm-faq-list hv-faq">
@@ -539,7 +539,7 @@ export default function PlatformHomePage({ latestNews = [], latestPhotos = [], r
                 <input id="hv-club-name" value={closeName} onChange={e => setCloseName(e.target.value)} placeholder="yourclub" autoComplete="off" maxLength={60} />
                 <button type="submit">Claim it</button>
               </form>
-              <p className="hm-small">$0 a month. No bank card required.</p>
+              <p className="hm-small">Free sports club management software. $0 a month, no bank card required.</p>
             </div>
           </div>
         </div>

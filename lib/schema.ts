@@ -148,7 +148,7 @@ export function homeSchema() {
 export const HOMEPAGE_FAQS = [
   {
     q: 'Is itsfootball.club really free for grassroots clubs?',
-    a: 'Yes. There is no monthly subscription, no setup fee and no paid plan. Every club gets a custom website, live match centre, digital member passes with QR check-in, lineup builder and club shop. The only charge is a booking fee on online card payments, paid by the person paying, not the club.',
+    a: 'Yes. Our football club management software has no monthly subscription, no setup fee and no paid plan. Every club gets a custom website, live match centre, digital member passes with QR check-in, lineup builder and club shop. The only charge is a booking fee on online card payments, paid by the person paying, not the club.',
   },
   {
     q: 'Do supporters or parents need to install an app to follow live matches?',
@@ -160,7 +160,7 @@ export const HOMEPAGE_FAQS = [
   },
   {
     q: 'How does itsfootball.club compare to Pitchero, Spond, or Stack Team App?',
-    a: 'Unlike Pitchero (which charges £38–£99/mo and limits free clubs to 1 team) or Stack Team App (which charges $4.99–$9.99/mo per team to remove ads), itsfootball.club is completely free, ad-free, and includes an open public website and live match centre.',
+    a: 'Unlike other sports club management software such as Pitchero (which charges £38–£99/mo and limits free clubs to 1 team) or Stack Team App (which charges $4.99–$9.99/mo per team to remove ads), itsfootball.club is completely free, ad-free soccer club management software with an open public website and live match centre.',
   },
   {
     q: 'How does matchday live scoring work on mobile?',
