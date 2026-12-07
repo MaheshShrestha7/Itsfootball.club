@@ -13,7 +13,7 @@ import { councilPath, councilPlace } from '@/lib/councils';
 import { h2Style, bodyStyle } from '@/components/ToolLandingPage';
 import { fitDescription, fitTitle, pageMetadata, SITE_URL } from '@/lib/seo';
 import {
-  GROUNDS_PATH, MIN_INDEXABLE_SUBURB_GROUNDS, councilName, groundCouncil, groundListSchema, isIndexableGround, suburbPath, type GroundRow,
+  GROUNDS_PATH, MIN_INDEXABLE_SUBURB_GROUNDS, councilName, nearbyGrounds, groundCouncil, groundListSchema, isIndexableGround, suburbPath, type GroundRow,
 } from '@/lib/grounds';
 import { clubsWithHomeGrounds, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
@@ -23,7 +23,7 @@ async function load(suburb: string) {
   const [all, clubs] = await Promise.all([listGrounds(), clubsWithHomeGrounds()]);
   const grounds = all.filter(g => g.suburb_slug === suburb.toLowerCase()).sort((a, b) => a.name.localeCompare(b.name));
   const { count } = groundUse(clubs);
-  return { grounds, indexable: grounds.filter(g => isIndexableGround(g, count.get(g.id) || 0)) };
+  return { grounds, nearby: nearbyGrounds(grounds, all), indexable: grounds.filter(g => isIndexableGround(g, count.get(g.id) || 0)) };
 }
 
 /** 'Austral NSW', or 'St Marys' when the slug covers more than one state */
@@ -37,7 +37,7 @@ function summary(grounds: GroundRow[]) {
   const councils = [...new Set(grounds.map(councilName).filter(Boolean))];
   const names = grounds.map(g => g.name);
   const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `${grounds.length === 1 ? 'There is 1 soccer ground' : `There are ${grounds.length} soccer grounds`} in ${place} with a guide: ${list}.${councils.length ? ` ${councils.join(' and ')} ${councils.length === 1 ? 'looks' : 'look'} after ${grounds.length === 1 ? 'it' : 'them'}.` : ''}`;
+  return `${grounds.length === 1 ? 'There is 1 soccer field' : `There are ${grounds.length} soccer fields`} in ${place} with a guide: ${list}.${councils.length ? ` ${councils.join(' and ')} ${councils.length === 1 ? 'looks' : 'look'} after ${grounds.length === 1 ? 'it' : 'them'}.` : ''}`;
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!grounds.length) return pageMetadata({ title: 'Grounds not found | itsfootball.club', description: 'No ground guides for this suburb.', path: suburbPath(suburb), noIndex: true });
   const place = placeName(grounds);
   return pageMetadata({
-    title: fitTitle([`Soccer Grounds in ${place}: Parking, Pitches & Wet Weather`, `Soccer Grounds in ${place}`], 'itsfootball.club'),
+    title: fitTitle([`Soccer Fields in ${place}: Parking, Pitches & Wet Weather`, `Soccer Fields in ${place}`], 'itsfootball.club'),
     description: fitDescription(summary(grounds), 'Parking, pitches, toilets and how to check if a ground is closed after rain.'),
     path: suburbPath(grounds[0].suburb_slug),
     noIndex: indexable.length < MIN_INDEXABLE_SUBURB_GROUNDS,
@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function SuburbGroundsPage({ params }: Params) {
   const { suburb } = await params;
-  const { grounds } = await load(suburb);
+  const { grounds, nearby } = await load(suburb);
   if (!grounds.length) notFound();
   const place = placeName(grounds);
   const councils = [...new Map(grounds.map(g => [g.council_key, groundCouncil(g)])).values()].filter(c => !!c);
@@ -66,7 +66,7 @@ export default async function SuburbGroundsPage({ params }: Params) {
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@graph': [
-          groundListSchema(`Soccer grounds in ${place}`, path, grounds),
+          groundListSchema(`Soccer fields in ${place}`, path, grounds),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
@@ -84,7 +84,7 @@ export default async function SuburbGroundsPage({ params }: Params) {
         </nav>
         <header style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div className="badge badge-primary" style={{ marginBottom: '0.75rem' }}>GROUND GUIDES · {place.toUpperCase()}</div>
-          <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.6rem)', fontWeight: 900, lineHeight: 1.1 }}>Soccer grounds in {place}</h1>
+          <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.6rem)', fontWeight: 900, lineHeight: 1.1 }}>Soccer fields in {place}</h1>
         </header>
 
         <section className="glass-panel guide-answer" aria-labelledby="answer">
@@ -112,6 +112,14 @@ export default async function SuburbGroundsPage({ params }: Params) {
           <h2 id="grounds" style={h2Style}>Grounds</h2>
           <GroundList grounds={grounds} showSuburb={false} />
         </section>
+
+        {nearby.length > 0 && (
+          <section style={{ marginTop: '2.5rem' }} aria-labelledby="nearby">
+            <h2 id="nearby" style={h2Style}>Soccer fields near {grounds[0].suburb}</h2>
+            <p style={{ ...bodyStyle, marginBottom: '1rem' }}>The closest grounds in other suburbs, as the crow flies.</p>
+            <GroundList grounds={nearby.map(n => n.ground)} km={new Map(nearby.map(n => [n.ground.id, n.km]))} />
+          </section>
+        )}
 
         <p style={{ ...bodyStyle, marginTop: '2rem', textAlign: 'center' }}>
           <Link href={GROUNDS_PATH} style={{ color: 'var(--club-ink)', fontWeight: 600 }}>All community soccer grounds</Link>

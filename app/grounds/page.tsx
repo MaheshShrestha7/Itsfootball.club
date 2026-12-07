@@ -23,7 +23,7 @@ async function load() {
 
 export async function generateMetadata() {
   return pageMetadata({
-    title: 'Community Soccer Grounds: Parking, Pitches & Wet Weather',
+    title: 'Soccer Fields Near You: Parking, Pitches & Wet Weather',
     description: 'Free guides to community soccer grounds in Australia: where to park, which pitch, toilets and canteen, and how to check if a ground is closed after rain.',
     path: GROUNDS_PATH,
     noIndex: false,
@@ -58,7 +58,7 @@ export default async function GroundsDirectoryPage() {
       <main className="container" style={{ padding: '2.5rem 1rem', flex: 1, maxWidth: '960px' }}>
         <header style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div className="badge badge-primary" style={{ marginBottom: '0.75rem' }}>FREE GROUND GUIDES</div>
-          <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.6rem)', fontWeight: 900, lineHeight: 1.1 }}>Community soccer grounds</h1>
+          <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.6rem)', fontWeight: 900, lineHeight: 1.1 }}>Community soccer fields and grounds</h1>
           <p style={{ ...bodyStyle, marginTop: '0.5rem', maxWidth: 640, marginInline: 'auto' }}>
             Where to park, which pitch, toilets and canteen, and how to check if a ground is closed after rain. Each guide is kept up to
             date by a local club and links to the council&apos;s own wet-weather status page.

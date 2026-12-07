@@ -8,8 +8,8 @@ import { pageMetadata } from '@/lib/seo';
 import { howToSchema } from '@/lib/schema';
 
 export const metadata = pageMetadata({
-  title: 'Free Live Scores for Soccer Clubs | itsfootball.club',
-  description: "Post live scores, goals, cards and subs from your phone at the ground. Supporters follow on your club's website, no app to install. Free for every club.",
+  title: 'Live Score Updates for Amateur Football, Free | itsfootball.club',
+  description: "Post live score updates for amateur and grassroots football from your phone at the ground. Supporters follow goals, cards and subs on your club's site, no app needed.",
   path: '/live-scores',
 });
 
@@ -17,6 +17,7 @@ const QUESTIONS = [
   { q: 'How do community soccer clubs post live scores?', a: "Open Match Centre in your itsfootball.club admin on a phone at the ground and record goals, cards and substitutions as they happen. Supporters follow the club's match page live, with nothing to install." },
   { q: 'Is there a free live score app for grassroots football?', a: "Yes. itsfootball.club's live match centre is free for every club, with no paid plan. Supporters don't need an app. They follow the match on the club's website." },
   { q: 'Can parents follow the game without downloading anything?', a: "Yes. Share the match link and anyone can open it in their phone's browser and watch the score update live." },
+  { q: "Our league doesn't post live scores. Can we still?", a: "Yes. You enter the score yourself, so it works for any amateur game: a weekend league, an over-35s side, a social comp, a friendly or a club cup. Nothing comes from the league, and nothing needs to." },
   { q: 'Can we hide scores for junior teams?', a: 'Yes. Each team has a hide scores setting that keeps goals and the score off the public match page and share graphics, while the lineup and other events still show.' },
   { q: 'Can more than one person run the match centre?', a: 'Yes. The club owner can give any squad member the Club Admin role, so whoever is at the ground can record the match.' },
   { q: 'Does the result update our fixtures and stats?', a: "Yes. The result and goal scorers show on the club's fixtures as you go. At full time, one tap on Save stats now adds each player's goals, assists, cards and minutes to the leaderboard, and you can fix them afterwards." },
@@ -84,11 +85,11 @@ export default function LiveScoresPage() {
         <header style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <div className="badge badge-primary" style={{ marginBottom: '0.75rem' }}>LIVE MATCH CENTRE · FREE FOR EVERY CLUB</div>
           <h1 style={{ fontSize: 'clamp(2rem, 5vw, 2.8rem)', fontWeight: 900, lineHeight: 1.1 }}>
-            Live scores for your club, free
+            Live score updates for amateur football, free
           </h1>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '640px', margin: '0.9rem auto 0', fontSize: '1.05rem', lineHeight: 1.6 }}>
-            Run a live match centre from your phone at the ground. Supporters follow the score, goals, cards and subs on your
-            club&apos;s own website, with nothing to download. No paid plan, no locked features.
+            Post the score from your phone at the ground. Supporters follow goals, cards and subs on your club&apos;s own
+            website, with nothing to download, and it costs the club nothing.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.75rem', marginTop: '1.5rem' }}>
             <Link href="/create-club" className="btn btn-primary btn-lg" style={ctaStyle}>
@@ -160,6 +161,20 @@ export default function LiveScoresPage() {
             different person can run each match. It shows what your club records; it&apos;s not a feed from the league.
           </Feature>
         </div>
+
+        <section className="glass-panel" style={{ padding: '2rem 1.5rem', marginBottom: '1.5rem' }} aria-labelledby="amateur">
+          <h2 id="amateur" style={h2Style}>Made for amateur games</h2>
+          <p style={bodyStyle}>
+            Most amateur and grassroots leagues don&apos;t post live scores, and nobody is filming. So the people at the ground
+            are the only ones who know the score, and the team chat fills up with &ldquo;what&apos;s the score?&rdquo;.
+          </p>
+          <p style={{ ...bodyStyle, marginTop: '0.75rem' }}>
+            Here, one person on the sideline taps in each goal, card and sub, and everyone else watches the match page. It works
+            the same for a Saturday league game, an over-35s side, a social comp, a pre-season friendly or your club cup. Hosting a
+            cup day? The <Link href="/tools/tournament-maker" style={linkStyle}>free tournament maker</Link> puts every score, table
+            and the bracket at one link.
+          </p>
+        </section>
 
         <section className="glass-panel" style={{ padding: '2rem 1.5rem', marginBottom: '2rem', borderTop: '3px solid var(--c-green)' }}>
           <h2 style={h2Style}>What does it cost?</h2>

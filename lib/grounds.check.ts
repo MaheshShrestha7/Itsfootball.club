@@ -5,7 +5,7 @@ import { areaName, matchFromAttributes } from './council-lookup';
 import { COUNCILS, councilPath, councilPlace } from './councils';
 import {
   cleanGroundInput, cleanSuggestion, clubGroundFields, factCount, groundForMatch, groundPath, mergeFixtures, pitchAnchor, venueText, groundQuestions, groundSitemapEntries, groundSummary, isIndexableGround,
-  parseLatLng, pitchSummary, slugify, venueMatchesGround, type GroundRow,
+  distanceKm, nearbyGrounds, parseLatLng, pitchSummary, slugify, venueMatchesGround, type GroundRow,
 } from './grounds';
 
 // Slugs
@@ -153,4 +153,14 @@ console.log('grounds.check: ok');
   // Nothing known about pin, parking or pitches: those club fields are left as they are
   const bare = clubGroundFields({ name: 'Oval', address: null, suburb: 'Leppington', state: 'NSW', postcode: null, lat: null, lng: null, parking: null, pitches: [] } as unknown as GroundRow);
   assert.deepEqual(bare, { stadium_name: 'Oval', stadium_address: 'Leppington NSW' });
+}
+
+// Nearby grounds: other suburbs only, nearest first, capped by distance
+{
+  assert.ok(Math.abs(distanceKm({ lat: -33.93, lng: 150.81 }, { lat: -33.93, lng: 150.91 }) - 9.2) < 0.2);
+  const g = (id: string, suburb_slug: string, lat: number | null, lng: number | null) => ({ id, suburb_slug, lat, lng } as unknown as GroundRow);
+  const here = [g('a', 'austral', -33.93, 150.81)];
+  const all = [here[0], g('b', 'leppington', -33.95, 150.81), g('c', 'bringelly', -33.93, 150.73), g('d', 'far', -34.5, 150.8), g('e', 'nopin', null, null), g('f', 'austral', -33.94, 150.81)];
+  assert.deepEqual(nearbyGrounds(here, all).map(n => n.ground.id), ['b', 'c']);
+  assert.deepEqual(nearbyGrounds([g('x', 'nopin', null, null)], all), []);
 }

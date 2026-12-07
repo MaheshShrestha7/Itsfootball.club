@@ -3900,6 +3900,11 @@ dialog.form-dialog::backdrop {
 .tool-needs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.7rem; color: var(--text-secondary); line-height: 1.6; }
 .tool-needs strong { color: var(--text-primary); }
 .tool-updated { margin-top: 0.7rem; font-size: 0.8rem; color: var(--text-muted); }
+.tool-answer { max-width: 740px; margin: 1.25rem auto 0; padding: 1rem 1.4rem; text-align: left; border-left: 3px solid var(--club-primary); }
+.copy-block { padding: 1rem 1.25rem; display: grid; gap: 0.9rem; justify-items: start; }
+.copy-block-text { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 0.92rem; line-height: 1.65; color: var(--text-secondary); }
+.copy-text-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.tool-answer p { margin: 0; font-size: 1.02rem; line-height: 1.65; font-weight: 500; color: var(--text-primary); }
 .tool-example { margin: 0; padding: 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
 .tool-example img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border-subtle); }
 .tool-example figcaption { font-size: 0.88rem; color: var(--text-secondary); text-align: center; }
