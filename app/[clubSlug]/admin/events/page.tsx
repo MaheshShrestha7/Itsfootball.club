@@ -32,6 +32,9 @@ import {
   Check,
   RotateCcw,
   ImageDown,
+  Repeat,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import EventFixturesModal from '@/components/admin/EventFixturesModal';
@@ -39,7 +42,7 @@ import EventFixturesPoster from '@/components/admin/EventFixturesPoster';
 import { soonestFirst } from '@/lib/fixtures';
 import { useCupFormatReady, useEventFixturesReady } from '@/lib/use-event-fixtures-ready';
 import { defaultSeasonLabel } from '@/lib/season';
-import { byDate, isPastEvent, type DateOrder } from '@/lib/club-lists';
+import { byDate, groupRepeats, isPastEvent, type DateOrder } from '@/lib/club-lists';
 import { EVENT_TYPES } from '@/lib/event-report';
 import { useEventWrapupReady, useEventWriteupReady } from '@/lib/use-match-reviews';
 import CompleteEventModal from '@/components/admin/CompleteEventModal';
@@ -101,6 +104,9 @@ export default function AdminEventsPage({
   }, [clubEvents]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  // "Edit all coming sessions": the form edits the next session and the change is copied to these
+  const [seriesIds, setSeriesIds] = useState<string[] | null>(null);
+  const [openSeries, setOpenSeries] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [seasonFilter, setSeasonFilter] = useState<string>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | EventCategory>('ALL');
@@ -221,6 +227,7 @@ export default function AdminEventsPage({
   // The calendar can prefill the day and start time (training evenings by default)
   const handleOpenAdd = (prefill?: NewItemRequest) => {
     setEditingEventId(null);
+    setSeriesIds(null);
     setForm({
       title: '',
       description: '',
@@ -250,8 +257,9 @@ export default function AdminEventsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canAddEvent]);
 
-  const handleOpenEdit = (evt: ClubEvent) => {
+  const handleOpenEdit = (evt: ClubEvent, series: string[] | null = null) => {
     setEditingEventId(evt.id);
+    setSeriesIds(series);
     setForm({
       title: evt.title,
       description: evt.description,
@@ -302,14 +310,24 @@ export default function AdminEventsPage({
     const flyer = flyersReady && (flyer_url || editing?.flyer_url) ? { flyer_url } : {};
 
     if (editingEventId) {
-      updateEvent(editingEventId, {
-        ...fields,
-        ...flyer,
-        start_time: new Date(start).toISOString(),
-        ticket_price_cents,
-        ...memberPrice,
-        ...cupFormat,
-      });
+      // A series moves by the same amount as the session in the form, so each keeps its own week
+      const shift = editing ? start - Date.parse(editing.start_time) : 0;
+      for (const id of seriesIds || [editingEventId]) {
+        const at = id === editingEventId ? start : Date.parse(clubEvents.find(e => e.id === id)?.start_time || '') + shift;
+        if (Number.isNaN(at)) continue;
+        updateEvent(id, {
+          ...fields,
+          ...flyer,
+          start_time: new Date(at).toISOString(),
+          ticket_price_cents,
+          ...memberPrice,
+          ...cupFormat,
+        });
+      }
+      if (seriesIds) {
+        setToastMessage(`Updated ${seriesIds.length} coming sessions of "${form.title}"`);
+        setTimeout(() => setToastMessage(null), 3500);
+      }
     } else {
       // Weekly sessions are separate events, so one can be moved or cancelled without touching the rest
       for (let week = 0; week < repeat_weeks; week++) {
@@ -338,6 +356,219 @@ export default function AdminEventsPage({
     }
 
     setModalOpen(false);
+  };
+
+  // Pin, Door QR, flyer and check-in before the day; Summary report and Completed after it
+  const dayActions = (evt: ClubEvent) => (
+    <>
+                {isPastEvent(evt, now) ? (
+                  <>
+                    <Link href={`/${club.slug}/admin/events/report?event=${evt.id}`} className={`btn ${evt.completed_at || !wrapupReady ? 'btn-primary' : 'btn-secondary'} btn-sm row`}>
+                      <FileText size={14} aria-hidden="true" />
+                      <span>Summary report</span>
+                    </Link>
+                    {wrapupReady && (evt.completed_at ? (
+                      <button type="button" className="btn btn-secondary btn-sm row" onClick={() => updateEvent(evt.id, { completed_at: '', completed_by_name: '' })}>
+                        <RotateCcw size={14} aria-hidden="true" />
+                        <span>Reopen</span>
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-primary btn-sm row" onClick={() => {
+                        // An event with games gets the write-up questions first
+                        if (clubMatches.some(m => m.event_id === evt.id)) setCompletingId(evt.id);
+                        else markCompleted(evt);
+                      }}>
+                        <Check size={14} aria-hidden="true" />
+                        <span>Mark as completed</span>
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                  {(() => {
+                    const isPinned = club.hero_pinned_items?.some(p => p.type === 'event' && p.target_id === evt.id);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePinEvent(evt)}
+                        className="btn btn-secondary btn-sm"
+                        aria-pressed={!!isPinned}
+                        title={isPinned ? 'On the home page slider. Select to take it off' : 'Show it in the home page slider'}
+                      >
+                        <Pin size={14} aria-hidden="true" />
+                        <span>{isPinned ? 'On the home page' : 'Pin to the home page'}</span>
+                      </button>
+                    );
+                  })()}
+                  <button
+                    type="button"
+                    onClick={() => setQrModalEvent(evt)}
+                    className="btn btn-secondary btn-sm"
+                    title="The QR code people scan to check themselves in"
+                  >
+                    <QrCode size={14} aria-hidden="true" />
+                    <span>Door QR</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFlyerEvent(evt)}
+                    className="btn btn-secondary btn-sm row"
+                    title={`Make a printable flyer for ${evt.title}`}
+                  >
+                    <FileImage size={14} aria-hidden="true" />
+                    <span>Make a flyer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScannerEvent(evt)}
+                    className="btn btn-primary btn-sm row"
+                  >
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>Check people in</span>
+                  </button>
+                  </>
+                )}
+
+                {canLinkFixtures && (
+                  <button
+                    type="button"
+                    onClick={() => setFixturesEventId(evt.id)}
+                    className="btn btn-secondary btn-sm"
+                    title={`Link the games played in ${evt.title}`}
+                  >
+                    <Trophy size={14} aria-hidden="true" />
+                    <span>Fixtures</span>
+                  </button>
+                )}
+
+                {canLinkFixtures && clubMatches.some(m => m.event_id === evt.id) && (
+                  <button
+                    type="button"
+                    onClick={() => setPosterEventId(evt.id)}
+                    className="btn btn-secondary btn-sm row"
+                    title={`Make a poster of the games in ${evt.title}`}
+                  >
+                    <ImageDown size={14} aria-hidden="true" />
+                    <span>Make fixtures poster</span>
+                  </button>
+                )}
+    </>
+  );
+
+  // Weekly sessions made with Repeat: one card, today's buttons on the next session, the rest behind "Show all"
+  const renderSeries = (key: string, group: ClubEvent[]) => {
+    const sessions = [...group].sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+    const coming = sessions.filter(e => !isPastEvent(e, now));
+    const done = sessions.filter(e => isPastEvent(e, now)).reverse();
+    const focus = coming[0] || done[0];
+    const first = sessions[0];
+    const last = sessions[sessions.length - 1];
+    const open = openSeries === key;
+    const time = new Date(first.start_time).toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' });
+    const weekday = new Date(first.start_time).toLocaleDateString(DATE_LOCALE, { weekday: 'long' });
+    const row = (evt: ClubEvent) => (
+      <li key={evt.id} data-item-id={evt.id}>
+        <span className="ev-series-day">{formatShortDay(evt.start_time)}<small>{new Date(evt.start_time).toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' })}</small></span>
+        <span className="ev-series-state">
+          {evt.completed_at
+            ? <span className="admin-pill is-ok"><Check size={11} aria-hidden="true" /> Completed</span>
+            : evt.id === coming[0]?.id ? <span className="admin-pill is-ok">Next</span>
+              : wrapupReady && isPastEvent(evt, now) && <span className="admin-pill is-warn">Date has passed</span>}
+          Checked in: {evt.rsvp_count}{evt.max_capacity > 0 ? ` / ${evt.max_capacity}` : ''}
+        </span>
+        <span className="row">
+          {isPastEvent(evt, now) && (
+            <Link href={`/${club.slug}/admin/events/report?event=${evt.id}`} className="btn btn-secondary btn-sm row">
+              <FileText size={14} aria-hidden="true" />
+              <span>Report</span>
+            </Link>
+          )}
+          <button type="button" onClick={() => handleOpenEdit(evt)} className="btn btn-secondary btn-sm ev-series-icon" title={`Edit ${formatShortDay(evt.start_time)}`} aria-label={`Edit the ${formatShortDay(evt.start_time)} session`}>
+            <Edit2 size={14} aria-hidden="true" />
+          </button>
+          <button data-needs-full type="button" className="btn btn-danger btn-sm ev-series-icon" aria-label={`Delete the ${formatShortDay(evt.start_time)} session`}
+            onClick={async () => {
+              if (await confirmAction({ title: `Delete the ${formatShortDay(evt.start_time)} session?`, message: 'The other sessions stay. This cannot be undone.', confirmLabel: 'Delete session', danger: true })) deleteEvent(evt.id);
+            }}>
+            <Trash2 size={14} aria-hidden="true" />
+          </button>
+        </span>
+      </li>
+    );
+    return (
+      <div key={key} className="glass-panel ev-series">
+        <div>
+          <div className="row row-wrap" style={{ gap: '0.6rem', marginBottom: '0.4rem' }}>
+            <span className="admin-pill" style={{ textTransform: 'capitalize' }}>{first.category}</span>
+            <span className="admin-pill">{seasonOf(first)} Season</span>
+            <span className="admin-pill is-ok"><Repeat size={11} aria-hidden="true" /> Every {weekday}, {sessions.length} sessions</span>
+            {first.flyer_url && <span className="admin-pill"><ImageIcon size={11} aria-hidden="true" /> Flyer</span>}
+          </div>
+          <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem', overflowWrap: 'anywhere' }}>{first.title}</h3>
+          <div className="row row-wrap" style={{ gap: '0.3rem 1.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <span className="row row-tight"><Calendar size={14} aria-hidden="true" />{weekday}s · {time} · {formatShortDay(first.start_time)} to {formatShortDay(last.start_time)}</span>
+            {first.location && <span className="row row-tight"><MapPin size={14} aria-hidden="true" />{first.location}</span>}
+            <span>{done.length} done, {coming.length} to go</span>
+          </div>
+        </div>
+
+        {!open && (
+          <ol className="ev-series-strip" aria-label="Sessions">
+            {sessions.map(evt => {
+              const d = new Date(evt.start_time);
+              const past = isPastEvent(evt, now);
+              return (
+                <li key={evt.id} className={past ? 'is-done' : evt.id === coming[0]?.id ? 'is-next' : undefined}>
+                  <b>{d.getDate()}</b>{d.toLocaleDateString(DATE_LOCALE, { month: 'short' })}
+                  {past ? <span>✓ {evt.rsvp_count}</span> : evt.id === coming[0]?.id ? <span>Next</span> : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <div className="ev-series-next">
+          <div className="ev-series-when">
+            {coming.length ? 'Next session' : 'Last session'}
+            <b>{formatShortDay(focus.start_time, true)}</b>
+            Checked in: {focus.rsvp_count}{focus.max_capacity > 0 ? ` / ${focus.max_capacity}` : ''}
+          </div>
+          <div className="row row-wrap">{dayActions(focus)}</div>
+        </div>
+
+        {open && (
+          <div>
+            {coming.length > 0 && <><p className="ev-series-label">Coming up · {coming.length}</p><ul className="ev-series-list">{coming.map(row)}</ul></>}
+            {done.length > 0 && <><p className="ev-series-label">Done · {done.length}</p><ul className="ev-series-list">{done.map(row)}</ul></>}
+          </div>
+        )}
+
+        <div className="row row-wrap" style={{ justifyContent: 'space-between' }}>
+          <button type="button" className="btn btn-secondary btn-sm row" aria-expanded={open} onClick={() => setOpenSeries(open ? null : key)}>
+            {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            <span>{open ? 'Hide sessions' : `Show all ${sessions.length} sessions`}</span>
+          </button>
+          {coming.length > 0 && (
+            <div className="row row-wrap">
+              <button type="button" className="btn btn-secondary btn-sm row" onClick={() => handleOpenEdit(coming[0], coming.map(e => e.id))}>
+                <Edit2 size={14} aria-hidden="true" />
+                <span>Edit all coming sessions</span>
+              </button>
+              <button data-needs-full type="button" className="btn btn-danger btn-sm ev-series-icon" aria-label={`Delete the ${coming.length} coming sessions of ${first.title}`} title="Delete the coming sessions"
+                onClick={async () => {
+                  if (await confirmAction({ title: `Delete ${coming.length} coming session${coming.length === 1 ? '' : 's'}?`, message: `Every session of "${first.title}" from ${formatShortDay(coming[0].start_time)} on is deleted. Past sessions and their reports stay. This cannot be undone.`, confirmLabel: 'Delete sessions', danger: true })) {
+                    coming.forEach(e => deleteEvent(e.id));
+                  }
+                }}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -391,7 +622,7 @@ export default function AdminEventsPage({
             </p>
           </div>
         ) : (
-          filteredEvents.map(evt => (
+          groupRepeats(filteredEvents).map(({ key, sessions }) => { if (sessions.length > 1) return renderSeries(key, sessions); const evt = sessions[0]; return (
             <div
               key={evt.id}
               data-item-id={evt.id}
@@ -470,99 +701,7 @@ export default function AdminEventsPage({
 
             {/* Action Buttons */}
             <div className="row row-wrap">
-              {isPastEvent(evt, now) ? (
-                <>
-                  <Link href={`/${club.slug}/admin/events/report?event=${evt.id}`} className={`btn ${evt.completed_at || !wrapupReady ? 'btn-primary' : 'btn-secondary'} btn-sm row`}>
-                    <FileText size={14} aria-hidden="true" />
-                    <span>Summary report</span>
-                  </Link>
-                  {wrapupReady && (evt.completed_at ? (
-                    <button type="button" className="btn btn-secondary btn-sm row" onClick={() => updateEvent(evt.id, { completed_at: '', completed_by_name: '' })}>
-                      <RotateCcw size={14} aria-hidden="true" />
-                      <span>Reopen</span>
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-primary btn-sm row" onClick={() => {
-                      // An event with games gets the write-up questions first
-                      if (clubMatches.some(m => m.event_id === evt.id)) setCompletingId(evt.id);
-                      else markCompleted(evt);
-                    }}>
-                      <Check size={14} aria-hidden="true" />
-                      <span>Mark as completed</span>
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <>
-                {(() => {
-                  const isPinned = club.hero_pinned_items?.some(p => p.type === 'event' && p.target_id === evt.id);
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePinEvent(evt)}
-                      className="btn btn-secondary btn-sm"
-                      aria-pressed={!!isPinned}
-                      title={isPinned ? 'On the home page slider. Select to take it off' : 'Show it in the home page slider'}
-                    >
-                      <Pin size={14} aria-hidden="true" />
-                      <span>{isPinned ? 'On the home page' : 'Pin to the home page'}</span>
-                    </button>
-                  );
-                })()}
-                <button
-                  type="button"
-                  onClick={() => setQrModalEvent(evt)}
-                  className="btn btn-secondary btn-sm"
-                  title="The QR code people scan to check themselves in"
-                >
-                  <QrCode size={14} aria-hidden="true" />
-                  <span>Door QR</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFlyerEvent(evt)}
-                  className="btn btn-secondary btn-sm row"
-                  title={`Make a printable flyer for ${evt.title}`}
-                >
-                  <FileImage size={14} aria-hidden="true" />
-                  <span>Make a flyer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setScannerEvent(evt)}
-                  className="btn btn-primary btn-sm row"
-                >
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  <span>Check people in</span>
-                </button>
-                </>
-              )}
-
-              {canLinkFixtures && (
-                <button
-                  type="button"
-                  onClick={() => setFixturesEventId(evt.id)}
-                  className="btn btn-secondary btn-sm"
-                  title={`Link the games played in ${evt.title}`}
-                >
-                  <Trophy size={14} aria-hidden="true" />
-                  <span>Fixtures</span>
-                </button>
-              )}
-
-              {canLinkFixtures && clubMatches.some(m => m.event_id === evt.id) && (
-                <button
-                  type="button"
-                  onClick={() => setPosterEventId(evt.id)}
-                  className="btn btn-secondary btn-sm row"
-                  title={`Make a poster of the games in ${evt.title}`}
-                >
-                  <ImageDown size={14} aria-hidden="true" />
-                  <span>Make fixtures poster</span>
-                </button>
-              )}
+              {dayActions(evt)}
 
               <button
                 type="button"
@@ -591,7 +730,7 @@ export default function AdminEventsPage({
               </button>
             </div>
           </div>
-        )))}
+        );}))}
       </div>
 
       <TrainingAttendance club={club} events={filteredEvents} />
@@ -622,7 +761,7 @@ export default function AdminEventsPage({
           }}>
             <div className="section-head">
               <h3 style={{ fontSize: 'var(--text-xl)', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {editingEventId ? 'Edit event' : 'Add an event'}
+                {seriesIds ? `Edit ${seriesIds.length} coming sessions` : editingEventId ? 'Edit event' : 'Add an event'}
               </h3>
               <button type="button" onClick={() => setModalOpen(false)} className="admin-icon-btn" aria-label="Close">
                 <X size={20} aria-hidden="true" />

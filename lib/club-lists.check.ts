@@ -1,7 +1,7 @@
 // Self-check for the public list helpers (fixtures, events, tournaments: upcoming vs past).
 // Run: npx esbuild lib/club-lists.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { byDate, groupByMonth, isAwaitingResult, isPastEvent, isPastFixture, isPastTournament, seasonOfMatch, seasonOptions } from './club-lists';
+import { byDate, groupByMonth, groupRepeats, isAwaitingResult, isPastEvent, isPastFixture, isPastTournament, seasonOfMatch, seasonOptions } from './club-lists';
 
 const now = Date.parse('2026-11-03T12:00:00Z');
 const HOUR = 3600000;
@@ -53,5 +53,14 @@ const dated = [{ d: '2026-03-01' }, { d: '' }, { d: '2026-11-01T09:00:00Z' }, { 
 assert.deepEqual(byDate(dated, x => x.d).map(x => x.d), ['2026-11-01T09:00:00Z', '2026-03-01', '2025-12-31', '']);
 assert.deepEqual(byDate(dated, x => x.d, 'oldest').map(x => x.d), ['2025-12-31', '2026-03-01', '2026-11-01T09:00:00Z', '']);
 assert.equal(dated[0].d, '2026-03-01', 'the list it was given is left alone');
+
+// Repeat sessions bundle by name, type, ground, season, weekday and time; anything different stays alone
+const sess = (title: string, start: string, location = 'Craik Park') => ({ title, category: 'training' as const, location, season: '2026/27', start_time: start });
+const grouped = groupRepeats([
+  sess('Kids Training', '2027-02-04T07:00:00Z'), sess('AGM', '2027-01-30T07:00:00Z'), sess('kids training ', '2027-01-28T07:00:00Z'),
+  sess('Kids Training', '2027-01-21T08:00:00Z'), sess('Kids Training', '2027-01-14T07:00:00Z', 'Rofe Park'),
+]);
+assert.deepEqual(grouped.map(g => g.sessions.length), [2, 1, 1, 1]);
+assert.equal(grouped[0].sessions[1].start_time, '2027-01-28T07:00:00Z');
 
 console.log('club-lists checks passed');
