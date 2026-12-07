@@ -8,7 +8,7 @@ import { clubPlaysIn, clubResult, kickoff, publicFixtures } from '@/lib/fixtures
 import { groupByMonth, isPastFixture, seasonOfMatch, seasonOptions } from '@/lib/club-lists';
 import { useUrlParam } from '@/lib/use-url-tab';
 import { SITE_URL } from '@/lib/slugs';
-import FixtureRow from '@/components/FixtureRow';
+import FixtureCard, { groundOf } from '@/components/FixtureCard';
 import { useLinkedGames, type LinkedGame } from '@/lib/tournament-links';
 import ClubSubPage, { EmptyState, ListSkeleton, MonthGroup, UpcomingPastTabs } from '@/components/ClubSubPage';
 
@@ -68,8 +68,10 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
     const t = teams.length > 1 && !team ? teamOfMatch(m, clubTeams) : undefined;
     return t ? teamLabel(t) : undefined;
   };
+  // The same game cards as the club home page's Fixtures & results
   const row = (m: (typeof matches)[number]) => (
-    <FixtureRow key={m.id} match={m} clubSlug={(m as Partial<LinkedGame>).hostSlug || club.slug} hideScore={publicScoreHidden(m, clubTeams)} teamLabel={label(m)} />
+    <FixtureCard key={m.id} match={m} clubSlug={(m as Partial<LinkedGame>).hostSlug || club.slug} club={club}
+      hideScore={publicScoreHidden(m, clubTeams)} meta={[m.competition, groundOf(m), label(m)].filter(Boolean).join(', ')} />
   );
   const list = view === 'upcoming' ? upcoming : past.slice(0, shown);
   const seasonName = (s: string) => (s === NO_SEASON ? 'No season set' : s);
@@ -135,7 +137,7 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
           </EmptyState>
         )
       ) : (
-        groupByMonth(list, m => m.match_date).map(g => <MonthGroup key={g.key || 'tbc'} label={g.label}>{g.items.map(row)}</MonthGroup>)
+        groupByMonth(list, m => m.match_date).map(g => <MonthGroup key={g.key || 'tbc'} label={g.label}><div className="fx-card-list">{g.items.map(row)}</div></MonthGroup>)
       )}
 
       {view === 'past' && past.length > shown && (

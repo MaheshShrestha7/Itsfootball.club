@@ -7,12 +7,11 @@ import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import ContactModal from '@/components/ContactModal';
 import ClubContactSection from '@/components/ClubContactSection';
-import MatchGlideLink from '@/components/MatchGlideLink';
 import ClubIdentitySection from '@/components/ClubIdentitySection';
-import MatchdayStrip, { When as MatchWhen, KickoffTime } from '@/components/MatchdayStrip';
+import MatchdayStrip, { When as MatchWhen } from '@/components/MatchdayStrip';
 import PlayerAvatar from '@/components/PlayerAvatar';
-import ResultChip from '@/components/ResultChip';
-import { clubPlaysIn, clubResult, hasKickoffTime, kickoff, latestFirst, publicFixtures, soonestFirst } from '@/lib/fixtures';
+import FixtureCard, { groundOf } from '@/components/FixtureCard';
+import { clubPlaysIn, kickoff, latestFirst, publicFixtures, soonestFirst } from '@/lib/fixtures';
 import SponsorShowcase from '@/components/SponsorShowcase';
 import CoverImage from '@/components/CoverImage';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
@@ -238,11 +237,18 @@ export default function ClubPublicPage({
   const fixturesTab = fixturesTabPicked ?? (upcomingShown.length > 0 ? 'upcoming' : 'results');
   const seasonResults = pastMatches.filter(inFixturesTeam);
   // Same source as Upcoming, so the current view reaches back past a season rollover rather than going empty
-  const recentResults = upcomingSource.filter(m => m.status === 'completed' && inFixturesTeam(m)).sort(latestFirst).slice(0, 5);
-  const fixtureCards = fixturesTab === 'upcoming' ? upcomingShown
+  // A tournament fills the list with its games, so the home list keeps one card per tournament: its latest result
+  // (or its next game on Upcoming, as the lists are already in that order). The card links to the rest.
+  const onePerTournament = <M extends { tournament_id?: string | null }>(list: M[]) => {
+    const seen = new Set<string>();
+    return list.filter(m => !m.tournament_id || (!seen.has(m.tournament_id) && !!seen.add(m.tournament_id)));
+  };
+  const recentResults = onePerTournament(upcomingSource.filter(m => m.status === 'completed' && inFixturesTeam(m)).sort(latestFirst)).slice(0, 5);
+  const seasonCards = onePerTournament(seasonResults);
+  const fixtureCards = fixturesTab === 'upcoming' ? onePerTournament(upcomingShown)
     // Until a tab is picked it's a short list; "All fixtures & results" has the rest
-    : fixturesTabPicked === null ? (seasonResults.length > 0 ? seasonResults.slice(0, 5) : recentResults)
-    : seasonResults;
+    : fixturesTabPicked === null ? (seasonCards.length > 0 ? seasonCards.slice(0, 5) : recentResults)
+    : seasonCards;
   // A club that switched Events or News off (lib/club-features.ts) shows none on its home page
   const eventsOn = featureOn(club, 'events');
   const newsOn = featureOn(club, 'news');
@@ -1183,106 +1189,27 @@ export default function ClubPublicPage({
                 : fixturesTab === 'results' ? 'No results yet this season.' : 'No matches scheduled yet.'}
             </p>
           ) : (() => {
-            // "Ground, Pitch 1" with pitch_label "Pitch 1" is the same ground: the pitch shows in the score box
-            const groundOf = (m: typeof fixtureCards[number]) => {
-              const v = (m.venue || '').trim();
-              const pitch = (m.pitch_label || '').trim();
-              return pitch && v.toLowerCase().endsWith(`, ${pitch.toLowerCase()}`) ? v.slice(0, -(pitch.length + 2)).trim() : v;
-            };
             const clubNames = new Set([club.name, club.short_name].filter(Boolean).map(s => s.toLowerCase()));
-            const isOurSide = (name: string, m: typeof fixtureCards[number], side: 'home' | 'away') => {
-              if (side === 'home' && m.is_club_home) return true;
-              if (side === 'away' && !m.is_club_home) return true;
-              return clubNames.has(name.toLowerCase());
-            };
-
             return (
               // One grid of cards, each carrying its own date, so several games share a row on desktop
               <div className="fx-card-list">
-                        {fixtureCards.map(match => {
-                          const matchTeam = multiTeam ? teamOfMatch(match, clubTeams) : undefined;
-                          const hideScore = publicScoreHidden(match, clubTeams);
-                          const outcome = match.status === 'completed' && !hideScore ? clubResult(match).outcome : null;
-                          const isLive = match.status === 'live' || match.status === 'halftime';
-                          const hasScore = (match.status === 'completed' || isLive) && !hideScore;
-                          const homeUs = isOurSide(match.home_team_name, match, 'home');
-                          const awayUs = isOurSide(match.away_team_name, match, 'away');
-                          const homeLost = hasScore && match.home_score < match.away_score;
-                          const awayLost = hasScore && match.away_score < match.home_score;
-
-                          const teamTag = matchTeam ? teamLabel(matchTeam) : '';
-                          const redundantTeamTag = teamTag && clubNames.has(teamTag.toLowerCase());
-                          const rowExtra = [
-                            competitionName(match),
-                            groundOf(match),
-                            teamTag && !redundantTeamTag ? teamTag : '',
-                            fixturesSeasonFilter === 'ALL' && match.season ? match.season : '',
-                          ].filter(Boolean).join(', ');
-
-                          // The score box: the score once it's started (kick-off time before), then what state it's in, then the pitch
-                          const boxState = isLive ? 'Live'
-                            : match.status === 'postponed' ? 'Postponed'
-                            : match.status === 'completed' ? 'Full time'
-                            : '';
-                          const timeKnown = hasKickoffTime(match) || !!match.match_time;
-                          // Our crest stands in on our side when the fixture has none; anyone else gets the plain shield
-                          const crestOf = (side: 'home' | 'away') =>
-                            (side === 'home' ? match.home_team_logo : match.away_team_logo)
-                            || ((side === 'home' ? homeUs : awayUs) ? club.logo_url : '')
-                            || DEFAULT_CREST;
-                          const team = (side: 'home' | 'away') => (
-                            <div className={`fx-m-team is-${side}${(side === 'home' ? homeUs : awayUs) ? ' is-us' : ''}${(side === 'home' ? homeLost : awayLost) ? ' is-loser' : ''}`}>
-                              <img className="fx-m-crest" src={crestOf(side)} alt="" width={36} height={36} loading="lazy" decoding="async"
-                                ref={crestFallbackRef} onError={crestOnError} />
-                              <span className="fx-m-name">{side === 'home' ? match.home_team_name : match.away_team_name}</span>
-                            </div>
-                          );
-
-                          return (
-                            // data-glide-card: opening the match glides this row into the match page's scoreboard (MatchGlideLink)
-                            <div key={match.id} data-glide-card className="fx-m-row">
-                              <div className="fx-m-top">
-                                <span className="fx-m-when">
-                                  <strong>{match.match_date ? <LocalTime value={match.match_date} options={SHORT_DATE} /> : 'Date TBC'}</strong>
-                                  {rowExtra && <span>{rowExtra}</span>}
-                                </span>
-                                <div className="fx-m-right">
-                                  {match.status === 'upcoming' && isClubAdmin && (
-                                    <Link href={`/${club.slug}/availability`} className="fx-admin">Availability</Link>
-                                  )}
-                                  {outcome && <ResultChip outcome={outcome} />}
-                                  <MatchGlideLink
-                                    matchId={match.id}
-                                    href={matchPath(club.slug, match)}
-                                    className="fx-b-link"
-                                    aria-label={`${match.home_team_name} vs ${match.away_team_name}, ${match.status === 'completed' ? 'Match report' : isLive ? 'Follow live' : 'Match preview'}`}
-                                  >
-                                    <ChevronRight size={16} aria-hidden="true" />
-                                  </MatchGlideLink>
-                                </div>
-                              </div>
-                              <div className="fx-m-body">
-                                {team('home')}
-                                <div className={`fx-m-box${isLive ? ' is-live' : ''}${match.status === 'postponed' ? ' is-warn' : ''}`}>
-                                  {hasScore ? (
-                                    <span data-glide-score className="fx-m-score">
-                                      <span className={homeLost ? 'is-loser' : undefined}>{match.home_score}</span>
-                                      <span className="fx-m-dash" aria-hidden="true">-</span>
-                                      <span className={awayLost ? 'is-loser' : undefined}>{match.away_score}</span>
-                                    </span>
-                                  ) : match.status === 'completed' && hideScore ? (
-                                    <span className="fx-m-score" aria-label="Score not shown">-</span>
-                                  ) : (
-                                    <span className="fx-m-time">{timeKnown ? <KickoffTime m={match} /> : 'TBC'}</span>
-                                  )}
-                                  {boxState && <small className="fx-m-state">{boxState}</small>}
-                                  {match.pitch_label && <small className="fx-m-pitch">{match.pitch_label}</small>}
-                                </div>
-                                {team('away')}
-                              </div>
-                            </div>
-                          );
-                        })}
+                {fixtureCards.map(match => {
+                  const matchTeam = multiTeam ? teamOfMatch(match, clubTeams) : undefined;
+                  const teamTag = matchTeam ? teamLabel(matchTeam) : '';
+                  const meta = [
+                    competitionName(match),
+                    groundOf(match),
+                    teamTag && !clubNames.has(teamTag.toLowerCase()) ? teamTag : '',
+                    fixturesSeasonFilter === 'ALL' && match.season ? match.season : '',
+                  ].filter(Boolean).join(', ');
+                  const cup = match.tournament_id ? tournaments.find(t => t.id === match.tournament_id) : undefined;
+                  return (
+                    <FixtureCard key={match.id} match={match} clubSlug={club.slug} club={club}
+                      hideScore={publicScoreHidden(match, clubTeams)} meta={meta}
+                      cup={cup ? { href: tournamentPath(club.slug, cup), games: clubMatches.filter(m => m.tournament_id === cup.id).length } : undefined}
+                      adminLink={isClubAdmin ? `/${club.slug}/availability` : undefined} />
+                  );
+                })}
               </div>
             );
           })()}
