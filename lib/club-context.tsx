@@ -159,7 +159,7 @@ interface ClubContextType {
   deleteMatchEvent: (eventId: string) => void;
   
   // Events Management
-  addEvent: (eventData: Omit<ClubEvent, 'id' | 'created_at'>) => void;
+  addEvent: (eventData: Omit<ClubEvent, 'id' | 'created_at'>) => ClubEvent;
   updateEvent: (eventId: string, updates: Partial<ClubEvent>) => void;
   deleteEvent: (eventId: string) => void;
   
@@ -1600,6 +1600,7 @@ export function ClubProvider({
       created_at: new Date().toISOString(),
     };
     setEvents(prev => [newEvt, ...prev]);
+    return newEvt;
   }, []);
 
   const updateEvent = useCallback((eventId: string, updates: Partial<ClubEvent>) => {

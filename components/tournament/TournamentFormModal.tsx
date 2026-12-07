@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useClub } from '@/lib/club-context';
-import { Club, TieBreaker, Tournament, TournamentFormat, TournamentParticipant, TournamentPrize } from '@/lib/supabase/types';
+import { Club, HeroSliderPinnedItem, TieBreaker, Tournament, TournamentFormat, TournamentParticipant, TournamentPrize } from '@/lib/supabase/types';
 import { Trophy, X, Save, AlertTriangle, Pencil, Plus, Send } from 'lucide-react';
 import ImageUploadZone from '@/components/ImageUploadZone';
 import CoverPresetPicker from '@/components/CoverPresetPicker';
@@ -22,12 +22,16 @@ import { TeamEditor, type ContactFields } from '@/components/tournament/GuestTea
 import { saveLink, useLinksReady, type LinkPick } from '@/lib/tournament-links';
 import { getAccessToken, getSupabaseClient } from '@/lib/supabase/client';
 import { isEventClub } from '@/lib/public-tournaments';
+import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
+import { tournamentPath } from '@/lib/slugs';
 import '@/components/tournament/hosted.css';
 
 // A team that was already in the tournament keeps its id (and with it its crest, entry link and squad)
 type ParticipantInput = Omit<TournamentParticipant, 'id' | 'tournament_id'> & { id?: string };
 
 /** Create a tournament, or edit one when `tournament` is given */
+const NEW_EVENT = 'new';
+
 export default function TournamentFormModal({
   club,
   tournament,
@@ -46,7 +50,7 @@ export default function TournamentFormModal({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { tournaments, internalTeams, tournamentParticipants, matches, events, createTournament, saveTournament, getActiveSeason, saveNow } = useClub();
+  const { tournaments, internalTeams, tournamentParticipants, matches, events, news, createTournament, saveTournament, addEvent, updateEvent, updateClubBranding, getActiveSeason, saveNow } = useClub();
   const hosted = useHostedTournamentsReady();
   const tieReady = useTieBreakersReady();
   const lengthReady = useTournamentLengthReady();
@@ -108,7 +112,11 @@ export default function TournamentFormModal({
   const [organiser, setOrganiser] = useState(base?.organiser_name ?? '');
   const [orgPhone, setOrgPhone] = useState(base?.organiser_phone ?? '');
   const [orgEmail, setOrgEmail] = useState(base?.organiser_email ?? '');
-  const [eventId, setEventId] = useState(base?.event_id ?? '');
+  // A new cup (not a new age group) gets its own event by default, so it shows in Events and the calendar
+  const offerNewEvent = hosted && !isEdit && !ageGroupOf && !isEventClub(club);
+  const [eventChoice, setEventChoice] = useState(base?.event_id ?? (isEdit || ageGroupOf ? '' : NEW_EVENT));
+  const makeEvent = offerNewEvent && eventChoice === NEW_EVENT;
+  const eventId = eventChoice === NEW_EVENT ? '' : eventChoice;
   const clubEvents = events.filter(ev => ev.club_id === club.id).sort((a, b) => b.start_time.localeCompare(a.start_time)).slice(0, 40);
   const [selectedInternalTeamIds, setSelectedInternalTeamIds] = useState<string[]>(
     isEdit
@@ -280,6 +288,35 @@ export default function TournamentFormModal({
     }
   };
 
+  /** Puts a new cup first on the home page slider. With nothing pinned yet the slider shows the club's
+   *  usual slides, so those are kept behind it (as pinning from Events does). */
+  const pinOnHome = (t: Tournament) => {
+    const current = club.hero_pinned_items?.length ? club.hero_pinned_items : getDefaultHeroPinnedItems(club, matches, news, events);
+    if (current.some(p => p.type === 'tournament' && p.target_id === t.id)) return;
+    const pin: HeroSliderPinnedItem = {
+      id: `pin-tournament-${t.id}`,
+      type: 'tournament',
+      target_id: t.id,
+      title: t.name,
+      subtitle: t.venue || club.stadium_name || '',
+      badge: 'Tournament',
+      image_url: t.banner_url || '',
+      cta_label: 'View tournament',
+      cta_link: tournamentPath(club.slug, t),
+      is_active: true,
+      order: 1,
+    };
+    updateClubBranding(club.id, { hero_pinned_items: [pin, ...current].map((p, i) => ({ ...p, order: i + 1 })) });
+  };
+
+  /** The event made with this cup follows its name, place and dates. An event the club made and
+   *  named itself (its title isn't the cup's old name) is left as it is. */
+  const followEvent = (changes: { title?: string; location?: string; start_time?: string; end_time?: string }) => {
+    const ev = tournament && events.find(e => e.id === eventId);
+    if (!ev || ev.category !== 'tournament' || ev.title !== tournament.name) return;
+    updateEvent(ev.id, Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)));
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const sendInvites = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'send';
@@ -301,6 +338,7 @@ export default function TournamentFormModal({
         } : {}),
       };
       for (const t of family.length ? family : [tournament]) saveTournament(t.id, shared);
+      followEvent({ title: shared.name, location: shared.venue });
       onSaved(`Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.`);
       return;
     }
@@ -356,22 +394,38 @@ export default function TournamentFormModal({
 
     if (!isEdit) {
       const slug = fields.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      // Its own event goes in first: the tournament points at it (events save before tournaments)
+      const newEvent = makeEvent ? addEvent({
+        club_id: club.id,
+        title: fields.name,
+        description: fields.description,
+        category: 'tournament',
+        season: fields.season,
+        start_time: fields.start_date,
+        end_time: fields.end_date,
+        location: fields.venue,
+        max_capacity: 0,
+        rsvp_count: 0,
+        is_public: true,
+      }) : null;
       const created = createTournament(
-        { ...fields, club_id: club.id, slug: `${slug}-${Date.now().toString().slice(-4)}`, status: 'draft' },
+        { ...fields, ...(newEvent ? { event_id: newEvent.id } : {}), club_id: club.id, slug: `${slug}-${Date.now().toString().slice(-4)}`, status: 'draft' },
         participantInputs,
         // The draw waits: clubs enter first, the host presses Make the draw when the teams are in
         { noDraw: true }
       );
       const linkNote = Object.keys(picks).length ? await saveLinks(created.id) : '';
       const emailNote = (askContacts && Object.keys(contacts).length ? await saveContacts(created.id, sendInvites) : '') + linkNote;
+      if (!ageGroupOf && !isEventClub(club)) pinOnHome(created);
       if (ageGroupOf) {
         onSaved(`Added the ${ageGroup.trim() || fields.name} age group. Add its teams on the Teams tab.`);
         return;
       }
+      const homeNote = newEvent ? ' It\'s on your Events page and the home page slider.' : ' It\'s on the home page slider.';
       onSaved(
         participantInputs.length >= 2
-          ? `Created "${fields.name}" with ${participantInputs.length} teams.${emailNote} Open it and press Make the draw when your teams are in.`
-          : `Created "${fields.name}".${emailNote} Add at least 2 teams, then press Make the draw.`
+          ? `Created "${fields.name}" with ${participantInputs.length} teams.${homeNote}${emailNote} Open it and press Make the draw when your teams are in.`
+          : `Created "${fields.name}".${homeNote}${emailNote} Add at least 2 teams, then press Make the draw.`
       );
       return;
     }
@@ -388,6 +442,7 @@ export default function TournamentFormModal({
       return;
     }
     saveTournament(tournament.id, fields, structural ? participantInputs : undefined);
+    if (!tournament.parent_id) followEvent({ title: fields.name, location: fields.venue, start_time: fields.start_date, end_time: fields.end_date });
     // "Use these prizes in every age group"
     const everywhere = prizesReady && prizesEverywhere && others.length > 0;
     if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes });
@@ -685,14 +740,24 @@ export default function TournamentFormModal({
                   </>}
                 </>
               )}
-              {showCup && clubEvents.length > 0 && (
+              {showCup && (offerNewEvent || clubEvents.length > 0) && (
                 <div className="form-group">
-                  <label htmlFor="tfm-event" className="form-label">Part of a club event</label>
-                  <select id="tfm-event" className="form-select" value={eventId} onChange={e => setEventId(e.target.value)}>
-                    <option value="">Not linked</option>
-                    {clubEvents.map(ev => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
+                  <label htmlFor="tfm-event" className="form-label">Club event</label>
+                  <select id="tfm-event" className="form-select" value={eventChoice} onChange={e => setEventChoice(e.target.value)}>
+                    {offerNewEvent && <option value={NEW_EVENT}>Make an event for this tournament</option>}
+                    <option value="">No event</option>
+                    {clubEvents.length > 0 && (
+                      <optgroup label="Part of an event you already have">
+                        {clubEvents.map(ev => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
+                      </optgroup>
+                    )}
                   </select>
-                  <p className="ht-hint">The event page links to the draw, and the event&rsquo;s sponsors show on the tournament page.</p>
+                  <p className="ht-hint">
+                    {makeEvent
+                      ? 'It goes on your Events page and calendar, and opens this tournament when people tap it.'
+                      : 'The event page links to the draw, and the event\u2019s sponsors show on the tournament page.'}
+                    {offerNewEvent && ' The tournament also goes first on your home page slider.'}
+                  </p>
                 </div>
               )}
             </div>

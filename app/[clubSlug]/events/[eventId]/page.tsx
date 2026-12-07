@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useEffect, useState, use } from 'react';
 import LocalTime from '@/components/LocalTime';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
@@ -25,6 +25,7 @@ import CountUp from '@/components/CountUp';
 import { cupWriteupsFor } from '@/lib/cup-writeup';
 import { Shield, MapPin, Users, ArrowLeft, CalendarPlus, MessageCircle, Ticket } from 'lucide-react';
 import { salesOpen } from '@/lib/tickets';
+import { soleCup } from '@/lib/hosted-tournaments';
 import { PageSkeleton } from '@/components/Skeleton';
 import '@/components/tournament/hosted.css';
 
@@ -45,8 +46,13 @@ export default function EventDetailsPage({
   const { hasClubAdminAccess } = useAuth();
   // Read once: whether the event is still ahead decides the countdown and calendar buttons
   const [now] = useState(() => Date.now());
+  // An event made for one tournament is that tournament: its page opens instead
+  const cup = event ? soleCup(event, tournaments, matches) : undefined;
+  const cupHref = club && cup ? tournamentPath(club.slug, cup) : null;
+  useEffect(() => { if (cupHref) router.replace(cupHref); }, [cupHref, router]);
 
   if (!club) return null;
+  if (cupHref) return <PageSkeleton label="Opening the tournament" />;
 
   if (!event) {
     // A saved copy from an earlier visit (or members-only events, which load in the browser) shows first:
