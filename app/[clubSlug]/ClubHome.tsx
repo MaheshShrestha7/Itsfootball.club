@@ -1181,15 +1181,12 @@ export default function ClubPublicPage({
                 : fixturesTab === 'results' ? 'No results yet this season.' : 'No matches scheduled yet.'}
             </p>
           ) : (() => {
-            // Group fixtures by match_date while preserving sort order so repeated date/competition/venue headers show once
-            const dayGroups: { date: string; matches: typeof fixtureCards }[] = [];
-            for (const m of fixtureCards) {
-              const key = m.match_date || 'tbc';
-              const last = dayGroups[dayGroups.length - 1];
-              if (last && last.date === key) last.matches.push(m);
-              else dayGroups.push({ date: key, matches: [m] });
-            }
-
+            // "Ground, Pitch 1" with pitch_label "Pitch 1" is the same ground: the pitch shows in the score box
+            const groundOf = (m: typeof fixtureCards[number]) => {
+              const v = (m.venue || '').trim();
+              const pitch = (m.pitch_label || '').trim();
+              return pitch && v.toLowerCase().endsWith(`, ${pitch.toLowerCase()}`) ? v.slice(0, -(pitch.length + 2)).trim() : v;
+            };
             const clubNames = new Set([club.name, club.short_name].filter(Boolean).map(s => s.toLowerCase()));
             const isOurSide = (name: string, m: typeof fixtureCards[number], side: 'home' | 'away') => {
               if (side === 'home' && m.is_club_home) return true;
@@ -1198,30 +1195,9 @@ export default function ClubPublicPage({
             };
 
             return (
-              <div className="fx-days">
-                {dayGroups.map(group => {
-                  const comps = [...new Set(group.matches.map(m => competitionName(m)).filter(Boolean))];
-                  const sharedComp = comps.length === 1 ? comps[0] : '';
-                  const venues = [...new Set(group.matches.map(m => (m.venue || '').trim()).filter(Boolean))];
-                  const sharedVenue = venues.length === 1 ? venues[0] : '';
-
-                  return (
-                    <div key={group.date} className="fx-day">
-                      <div className="fx-day-head">
-                        <span className="fx-day-date">
-                          {group.date !== 'tbc' ? <LocalTime value={group.date} options={SHORT_DATE} /> : 'Date TBC'}
-                        </span>
-                        {sharedComp && <span className="fx-day-comp">{sharedComp}</span>}
-                      </div>
-                      {sharedVenue && (
-                        <div className="fx-day-venue">
-                          <MapPin size={12} aria-hidden="true" />
-                          <span>{sharedVenue}</span>
-                        </div>
-                      )}
-
-                      <div className="fx-card-list">
-                        {group.matches.map(match => {
+              // One grid of cards, each carrying its own date, so several games share a row on desktop
+              <div className="fx-card-list">
+                        {fixtureCards.map(match => {
                           const matchTeam = multiTeam ? teamOfMatch(match, clubTeams) : undefined;
                           const hideScore = publicScoreHidden(match, clubTeams);
                           const outcome = match.status === 'completed' && !hideScore ? clubResult(match).outcome : null;
@@ -1232,79 +1208,79 @@ export default function ClubPublicPage({
                           const homeLost = hasScore && match.home_score < match.away_score;
                           const awayLost = hasScore && match.away_score < match.home_score;
 
-                          // Only show row-level details that differ from the day header (zero repetition!)
                           const teamTag = matchTeam ? teamLabel(matchTeam) : '';
                           const redundantTeamTag = teamTag && clubNames.has(teamTag.toLowerCase());
                           const rowExtra = [
-                            !sharedComp ? competitionName(match) : '',
-                            !sharedVenue && match.venue ? match.venue : '',
+                            competitionName(match),
+                            groundOf(match),
                             teamTag && !redundantTeamTag ? teamTag : '',
                             fixturesSeasonFilter === 'ALL' && match.season ? match.season : '',
-                          ].filter(Boolean).join(' · ');
+                          ].filter(Boolean).join(', ');
 
-                          const stateTag = isLive
-                            ? 'LIVE'
-                            : match.status === 'postponed'
-                            ? 'POSTPONED'
-                            : match.pitch_label
-                            ? match.pitch_label
-                            : match.status === 'completed'
-                            ? 'FT'
+                          // The score box: the score once it's started (kick-off time before), then what state it's in, then the pitch
+                          const boxState = isLive ? 'Live'
+                            : match.status === 'postponed' ? 'Postponed'
+                            : match.status === 'completed' ? 'Full time'
                             : '';
-
-                          const barTone = isLive ? 'live' : outcome === 'W' ? 'w' : outcome === 'L' ? 'l' : outcome === 'D' ? 'd' : 'up';
+                          const timeKnown = hasKickoffTime(match) || !!match.match_time;
+                          // Our crest stands in on our side when the fixture has none; anyone else gets the plain shield
+                          const crestOf = (side: 'home' | 'away') =>
+                            (side === 'home' ? match.home_team_logo : match.away_team_logo)
+                            || ((side === 'home' ? homeUs : awayUs) ? club.logo_url : '')
+                            || DEFAULT_CREST;
+                          const team = (side: 'home' | 'away') => (
+                            <div className={`fx-m-team is-${side}${(side === 'home' ? homeUs : awayUs) ? ' is-us' : ''}${(side === 'home' ? homeLost : awayLost) ? ' is-loser' : ''}`}>
+                              <img className="fx-m-crest" src={crestOf(side)} alt="" width={36} height={36} loading="lazy" decoding="async"
+                                ref={crestFallbackRef} onError={crestOnError} />
+                              <span className="fx-m-name">{side === 'home' ? match.home_team_name : match.away_team_name}</span>
+                            </div>
+                          );
 
                           return (
                             // data-glide-card: opening the match glides this row into the match page's scoreboard (MatchGlideLink)
-                            <div key={match.id} data-glide-card className={`fx-b-row fx-bar-${barTone}`}>
-                              <div className="fx-b-time">
-                                <span>
-                                  {(hasKickoffTime(match) || match.match_time) ? <KickoffTime m={match} /> : 'TBC'}
+                            <div key={match.id} data-glide-card className="fx-m-row">
+                              <div className="fx-m-top">
+                                <span className="fx-m-when">
+                                  <strong>{match.match_date ? <LocalTime value={match.match_date} options={SHORT_DATE} /> : 'Date TBC'}</strong>
+                                  {rowExtra && <span>{rowExtra}</span>}
                                 </span>
-                                {stateTag && (
-                                  <small className={isLive ? 'is-live' : match.status === 'postponed' ? 'is-warn' : undefined}>
-                                    {stateTag}
-                                  </small>
-                                )}
-                              </div>
-
-                              <div className="fx-b-teams">
-                                <div className={`fx-b-line${homeUs ? ' is-us' : ''}${homeLost ? ' is-loser' : ''}`}>
-                                  <span className="fx-b-name">{match.home_team_name}</span>
-                                  <span data-glide-score className={`fx-b-score${isLive ? ' is-live' : ''}`}>
-                                    {hasScore ? match.home_score : (match.status === 'completed' && hideScore ? '–' : '')}
-                                  </span>
+                                <div className="fx-m-right">
+                                  {match.status === 'upcoming' && isClubAdmin && (
+                                    <Link href={`/${club.slug}/availability`} className="fx-admin">Availability</Link>
+                                  )}
+                                  {outcome && <ResultChip outcome={outcome} />}
+                                  <MatchGlideLink
+                                    matchId={match.id}
+                                    href={matchPath(club.slug, match)}
+                                    className="fx-b-link"
+                                    aria-label={`${match.home_team_name} vs ${match.away_team_name}, ${match.status === 'completed' ? 'Match report' : isLive ? 'Follow live' : 'Match preview'}`}
+                                  >
+                                    <ChevronRight size={16} aria-hidden="true" />
+                                  </MatchGlideLink>
                                 </div>
-                                <div className={`fx-b-line${awayUs ? ' is-us' : ''}${awayLost ? ' is-loser' : ''}`}>
-                                  <span className="fx-b-name">{match.away_team_name}</span>
-                                  <span className={`fx-b-score${isLive ? ' is-live' : ''}`}>
-                                    {hasScore ? match.away_score : (match.status === 'completed' && hideScore ? '–' : '')}
-                                  </span>
-                                </div>
-                                {rowExtra && <div className="fx-b-extra">{rowExtra}</div>}
                               </div>
-
-                              <div className="fx-b-right">
-                                {match.status === 'upcoming' && isClubAdmin && (
-                                  <Link href={`/${club.slug}/availability`} className="fx-admin">Availability</Link>
-                                )}
-                                {outcome && <ResultChip outcome={outcome} />}
-                                <MatchGlideLink
-                                  matchId={match.id}
-                                  href={matchPath(club.slug, match)}
-                                  className="fx-b-link"
-                                  aria-label={`${match.home_team_name} vs ${match.away_team_name} — ${match.status === 'completed' ? 'Match report' : isLive ? 'Follow live' : 'Match preview'}`}
-                                >
-                                  <ChevronRight size={16} aria-hidden="true" />
-                                </MatchGlideLink>
+                              <div className="fx-m-body">
+                                {team('home')}
+                                <div className={`fx-m-box${isLive ? ' is-live' : ''}${match.status === 'postponed' ? ' is-warn' : ''}`}>
+                                  {hasScore ? (
+                                    <span data-glide-score className="fx-m-score">
+                                      <span className={homeLost ? 'is-loser' : undefined}>{match.home_score}</span>
+                                      <span className="fx-m-dash" aria-hidden="true">-</span>
+                                      <span className={awayLost ? 'is-loser' : undefined}>{match.away_score}</span>
+                                    </span>
+                                  ) : match.status === 'completed' && hideScore ? (
+                                    <span className="fx-m-score" aria-label="Score not shown">-</span>
+                                  ) : (
+                                    <span className="fx-m-time">{timeKnown ? <KickoffTime m={match} /> : 'TBC'}</span>
+                                  )}
+                                  {boxState && <small className="fx-m-state">{boxState}</small>}
+                                  {match.pitch_label && <small className="fx-m-pitch">{match.pitch_label}</small>}
+                                </div>
+                                {team('away')}
                               </div>
                             </div>
                           );
                         })}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             );
           })()}
