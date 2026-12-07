@@ -8,9 +8,9 @@ import HomeClient from './HomeClient';
 import { findHomeDemoClub, listHomePulse, listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Free Football & Soccer Club Websites | itsfootball.club',
+  title: 'Football & Soccer Club Management Software | itsfootball.club',
   description: fitDescription(
-    'Free websites for football and soccer clubs, with a live match centre, digital member passes, squad lineups, a club shop and sponsor showcases.',
+    'Free football and soccer club management software with club websites, a live match centre, digital member passes, lineups, a club shop and sponsors.',
     'Create your club free today.'
   ),
   path: '/',
