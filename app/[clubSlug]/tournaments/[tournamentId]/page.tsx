@@ -33,7 +33,7 @@ import { TeamDetail } from '@/components/tournament/HostedPublic';
 import { tournamentOver } from '@/lib/tournament-overview';
 import GettingThere from '@/components/grounds/GettingThere';
 import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
-import { ageGroupFamily } from '@/lib/hosted-tournaments';
+import { ageGroupFamily, soleCup } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMyTeam } from '@/lib/use-my-team';
@@ -126,7 +126,8 @@ export default function PublicTournamentDetailPage({
   // Old ?tab=bracket links: on a group + knockout cup the bracket lives inside the Table tab
   const tab: TournamentTab = activeTab === 'bracket' && tournament.format !== 'knockout' ? 'standings' : activeTab;
   const showName = (n: string) => (tournament.is_junior ? juniorPublicName(n) : n);
-  const linkedEvent = tournament.event_id ? events.find(e => e.id === tournament.event_id) : undefined;
+  // Not an event that only stands for this cup: its page comes straight back here
+  const linkedEvent = tournament.event_id ? events.find(e => e.id === tournament.event_id && !soleCup(e, tournaments, matches)) : undefined;
   const openTeamRow = teamId ? participants.find(p => p.id === teamId) : undefined;
   const writeups = tournamentWriteups(club.slug, tournament, writeupSourceFor({
     clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors,

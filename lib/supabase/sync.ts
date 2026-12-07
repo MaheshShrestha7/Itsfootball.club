@@ -95,6 +95,8 @@ export const ENTITIES: EntityConfig[] = [
   // Visitors read the public view (non-junior squads only); staff get the full table
   { key: 'clubTeamMembers', table: 'club_team_members', extraReadSources: ['club_team_members_public'], clearable: ['jersey_number'] },
   { key: 'internalTeams', table: 'internal_teams' },
+  // Before tournaments and matches: both can point at an event made in the same save
+  { key: 'events', table: 'events' },
   { key: 'tournaments', table: 'tournaments', clearable: ['end_date', 'group_count', 'teams_advancing_per_group'] },
   { key: 'tournamentParticipants', table: 'tournament_participants', scope: 'tournament', clearable: ['seed', 'group'] },
   { key: 'playerStats', table: 'player_stats' },
@@ -105,7 +107,6 @@ export const ENTITIES: EntityConfig[] = [
     clearable: ['winner_side', 'home_penalty_score', 'away_penalty_score', 'next_match_id', 'next_match_slot', 'tournament_group', 'home_team_source', 'away_team_source'],
   },
   { key: 'matchEvents', table: 'match_events' },
-  { key: 'events', table: 'events' },
   // The platform home page shows every club's sponsors
   // Every column but access_key, the sponsor link's secret: staff can't read it (migration 20261138)
   {

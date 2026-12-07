@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ageNumber, alsoInAgeGroups, clubKey, nameForAgeGroup, teamForAgeGroup, colorsClash, entryOpen, fairPlay, kitClashes, packKickoffs, parseEntry, parsePlayers, parseTeamList, teamSummary } from './hosted-tournaments';
+import { ageNumber, alsoInAgeGroups, clubKey, nameForAgeGroup, teamForAgeGroup, colorsClash, entryOpen, fairPlay, kitClashes, packKickoffs, parseEntry, parsePlayers, parseTeamList, soleCup, teamSummary } from './hosted-tournaments';
 import { knockoutTiming } from './tournament-engine';
 import type { Match, MatchEvent, Tournament, TournamentParticipant } from './supabase/types';
 
@@ -125,4 +125,14 @@ const ps = [
 assert.deepEqual(alsoInAgeGroups(ps[0], fam, ps).map(t => t.id), ['u9', 'u11']);
 assert.deepEqual(alsoInAgeGroups(ps[4], fam, ps).map(t => t.id), ['u11']);
 assert.deepEqual(alsoInAgeGroups(ps[3], fam, ps), [], 'only in one age group');
+}
+
+// An event made for one cup opens that cup; tickets, club games or a second cup keep the event page
+{
+const cups = [{ id: 'a', event_id: 'e1' }, { id: 'a2', event_id: 'e1', parent_id: 'a' }, { id: 'b', event_id: 'e2' }, { id: 'c', event_id: 'e2' }] as Tournament[];
+assert.equal(soleCup({ id: 'e1' }, cups, [])?.id, 'a', 'its age groups are one cup');
+assert.equal(soleCup({ id: 'e1', ticket_price_cents: 500 }, cups, []), undefined);
+assert.equal(soleCup({ id: 'e1' }, cups, [{ event_id: 'e1' }]), undefined);
+assert.equal(soleCup({ id: 'e2' }, cups, []), undefined, 'two cups');
+assert.equal(soleCup({ id: 'e3' }, cups, []), undefined);
 }

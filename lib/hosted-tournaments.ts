@@ -4,7 +4,7 @@
 
 import { compareTournamentMatches, fixtureWhenLabel, STAGE_TITLES } from './tournament-engine';
 import { goalScoringSide } from './teams';
-import type { Match, MatchEvent, Tournament, TournamentParticipant } from './supabase/types';
+import type { ClubEvent, Match, MatchEvent, Tournament, TournamentParticipant } from './supabase/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toMinutes = (hhmm: string) => {
@@ -150,6 +150,14 @@ export function ageGroupFamily(tournaments: Tournament[], t: Tournament): Tourna
 export const kickoffLabel = (m: Match) => fixtureWhenLabel(m).replace(' · ', ', ');
 
 /** What a team is called in the age group switch ("Under 11s", or the tournament name) */
+/** The one cup an event stands for (a tournament made with its own event): its page is the tournament.
+ *  None when the event also sells tickets, has club games of its own or holds several cups. */
+export function soleCup(event: Pick<ClubEvent, 'id' | 'ticket_price_cents'>, tournaments: Tournament[], matches: Pick<Match, 'event_id'>[]): Tournament | undefined {
+  if ((event.ticket_price_cents || 0) > 0 || matches.some(m => m.event_id === event.id)) return undefined;
+  const cups = tournaments.filter(t => t.event_id === event.id && !t.parent_id);
+  return cups.length === 1 ? cups[0] : undefined;
+}
+
 export const ageGroupLabel = (t: Tournament) => t.age_group?.trim() || t.name;
 
 // ------------------------------------------------------------------------------
