@@ -373,6 +373,8 @@ export interface ClubEvent {
   writeup_note?: string | null;
   /** How an outside cup is played (migration 20261192); null = not set */
   cup_format?: CupFormat | null;
+  /** Ground guide link (migration 20261207) */
+  ground_id?: string | null;
   created_at?: string;
 }
 

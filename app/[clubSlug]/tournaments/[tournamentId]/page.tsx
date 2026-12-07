@@ -31,7 +31,8 @@ import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { TeamDetail } from '@/components/tournament/HostedPublic';
 import { tournamentOver } from '@/lib/tournament-overview';
-import GettingThere from '@/components/grounds/GettingThere';
+import GettingThere, { useMatchGround } from '@/components/grounds/GettingThere';
+import { groundPath } from '@/lib/grounds';
 import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
 import { ageGroupFamily, soleCup } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
@@ -98,6 +99,8 @@ export default function PublicTournamentDetailPage({
   const { linkOf } = useTournamentLinks(tournament?.id);
   // The visitor's followed team (picked on Overview or Games): its row is marked in the tables
   const [myTeam] = useMyTeam(tournament?.id, tournamentParticipants.filter(p => p.tournament_id === tournament?.id).map(p => p.name));
+  // The ground guide linked in Cup details: the venue in the hero links to it
+  const ground = useMatchGround(tournament?.ground_id ? { club_id: tournament.club_id, ground_id: tournament.ground_id, is_club_home: false, venue: tournament.venue } : undefined);
 
 
   if (!tournament) {
@@ -206,7 +209,10 @@ export default function PublicTournamentDetailPage({
                 {tournament.venue && (
                   <div className="tp-hero-fact">
                     <span className="tp-hero-fact-icon" aria-hidden="true"><MapPin size={18} /></span>
-                    <div><b>{tournament.venue}</b></div>
+                    <div>
+                      <b>{ground ? <Link href={groundPath(ground)} className="ground-link">{tournament.venue}</Link> : tournament.venue}</b>
+                      {ground && <span>{ground.suburb} {ground.state}</span>}
+                    </div>
                     <a className="tp-hero-dir" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tournament.venue)}`} target="_blank" rel="noopener noreferrer"
                       aria-label={`Directions to ${tournament.venue}`}>Directions</a>
                   </div>

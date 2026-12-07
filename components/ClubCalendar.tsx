@@ -9,6 +9,7 @@ import {
   startOfDay, weekDays, type CalendarItem, type CalendarKind,
 } from '@/lib/admin-calendar';
 import { DATE_LOCALE } from '@/lib/dates';
+import { useGroundPath } from '@/lib/use-ground-path';
 import type { ClubTeam } from '@/lib/supabase/types';
 
 type View = 'month' | 'week' | 'list';
@@ -420,6 +421,7 @@ function ItemPopover({ item, rect, title, teamName, links, onClose }: {
   const when = item.allDay
     ? sameDay(item.start, lastDay) || lastDay < item.start ? fmtDay(item.start) : `${fmtDay(item.start)} to ${fmtDay(lastDay)}`
     : `${fmtDay(item.start)}, ${fmtTime(item.start)}${sameDay(item.start, item.end) ? ` to ${fmtTime(item.end)}` : ''}`;
+  const groundHref = useGroundPath(item.groundId);
   const status = item.status ? item.status[0].toUpperCase() + item.status.slice(1).replace(/_/g, ' ') : undefined;
 
   return (
@@ -434,7 +436,7 @@ function ItemPopover({ item, rect, title, teamName, links, onClose }: {
       <span className="admin-cal-pop-tag">{KIND_LABEL[item.kind]}{teamName ? `, ${teamName}` : ''}</span>
       <h3>{title}</h3>
       <p><Clock size={14} aria-hidden="true" />{when}</p>
-      {item.place && <p><MapPin size={14} aria-hidden="true" />{item.place}</p>}
+      {item.place && <p><MapPin size={14} aria-hidden="true" />{groundHref ? <Link href={groundHref} className="ground-link">{item.place}</Link> : item.place}</p>}
       {(status || item.score) && (
         <p className="admin-cal-pop-status">
           {status}
