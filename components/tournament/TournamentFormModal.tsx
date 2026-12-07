@@ -112,9 +112,10 @@ export default function TournamentFormModal({
   const [organiser, setOrganiser] = useState(base?.organiser_name ?? '');
   const [orgPhone, setOrgPhone] = useState(base?.organiser_phone ?? '');
   const [orgEmail, setOrgEmail] = useState(base?.organiser_email ?? '');
-  // A new cup (not a new age group) gets its own event by default, so it shows in Events and the calendar
-  const offerNewEvent = hosted && !isEdit && !ageGroupOf && !isEventClub(club);
-  const [eventChoice, setEventChoice] = useState(base?.event_id ?? (isEdit || ageGroupOf ? '' : NEW_EVENT));
+  // A cup with no event yet (a new one, or one made before this) gets its own by default, so it shows in
+  // Events and the calendar. Not a new age group: it shares the cup's event.
+  const offerNewEvent = hosted && showCup && !ageGroupOf && !isEventClub(club) && !base?.event_id && !tournament?.parent_id;
+  const [eventChoice, setEventChoice] = useState(base?.event_id ?? (offerNewEvent ? NEW_EVENT : ''));
   const makeEvent = offerNewEvent && eventChoice === NEW_EVENT;
   const eventId = eventChoice === NEW_EVENT ? '' : eventChoice;
   const clubEvents = events.filter(ev => ev.club_id === club.id).sort((a, b) => b.start_time.localeCompare(a.start_time)).slice(0, 40);
@@ -288,6 +289,21 @@ export default function TournamentFormModal({
     }
   };
 
+  /** The cup's own event, when the form says to make one */
+  const makeCupEvent = (f: { name: string; description?: string; season: string; start?: string; end?: string; venue?: string }) => makeEvent ? addEvent({
+    club_id: club.id,
+    title: f.name,
+    description: f.description || '',
+    category: 'tournament',
+    season: f.season,
+    start_time: f.start || new Date().toISOString(),
+    end_time: f.end,
+    location: f.venue || '',
+    max_capacity: 0,
+    rsvp_count: 0,
+    is_public: true,
+  }) : null;
+
   /** Puts a new cup first on the home page slider. With nothing pinned yet the slider shows the club's
    *  usual slides, so those are kept behind it (as pinning from Events does). */
   const pinOnHome = (t: Tournament) => {
@@ -337,9 +353,13 @@ export default function TournamentFormModal({
           organiser_email: orgEmail.trim().slice(0, 200) || null,
         } : {}),
       };
+      // Events save before tournaments, so the cup can point at an event made in this save
+      const cupEvent = makeCupEvent({ name: shared.name!, description: shared.description, season, start: tournament.start_date, end: tournament.end_date, venue: shared.venue });
+      if (cupEvent) shared.event_id = cupEvent.id;
       for (const t of family.length ? family : [tournament]) saveTournament(t.id, shared);
       followEvent({ title: shared.name, location: shared.venue });
-      onSaved(`Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.`);
+      if (cupEvent) pinOnHome({ ...tournament, ...shared } as Tournament);
+      onSaved(`Saved the cup details for ${family.length > 1 ? `all ${family.length} age groups` : `"${shared.name}"`}.${cupEvent ? ' It\'s now on your Events page and the home page slider.' : ''}`);
       return;
     }
     const start = new Date(startAt);
@@ -395,19 +415,7 @@ export default function TournamentFormModal({
     if (!isEdit) {
       const slug = fields.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
       // Its own event goes in first: the tournament points at it (events save before tournaments)
-      const newEvent = makeEvent ? addEvent({
-        club_id: club.id,
-        title: fields.name,
-        description: fields.description,
-        category: 'tournament',
-        season: fields.season,
-        start_time: fields.start_date,
-        end_time: fields.end_date,
-        location: fields.venue,
-        max_capacity: 0,
-        rsvp_count: 0,
-        is_public: true,
-      }) : null;
+      const newEvent = makeCupEvent({ name: fields.name, description: fields.description, season: fields.season, start: fields.start_date, end: fields.end_date, venue: fields.venue });
       const created = createTournament(
         { ...fields, ...(newEvent ? { event_id: newEvent.id } : {}), club_id: club.id, slug: `${slug}-${Date.now().toString().slice(-4)}`, status: 'draft' },
         participantInputs,
@@ -441,13 +449,18 @@ export default function TournamentFormModal({
     if (structural && played && !(await confirmAction({ title: 'Regenerate all fixtures?', message: 'Changing the format or teams regenerates all fixtures and clears recorded results.', confirmLabel: 'Save and regenerate', danger: true }))) {
       return;
     }
-    saveTournament(tournament.id, fields, structural ? participantInputs : undefined);
+    const cupEvent = makeCupEvent({ name: fields.name, description: fields.description, season: fields.season, start: fields.start_date, end: fields.end_date, venue: fields.venue });
+    // Its age groups share the cup's event
+    if (cupEvent) for (const t of others) saveTournament(t.id, { event_id: cupEvent.id });
+    saveTournament(tournament.id, cupEvent ? { ...fields, event_id: cupEvent.id } : fields, structural ? participantInputs : undefined);
+    if (cupEvent) pinOnHome({ ...tournament, ...fields } as Tournament);
+    const eventNote = cupEvent ? ' It\'s now on your Events page and the home page slider.' : '';
     if (!tournament.parent_id) followEvent({ title: fields.name, location: fields.venue, start_time: fields.start_date, end_time: fields.end_date });
     // "Use these prizes in every age group"
     const everywhere = prizesReady && prizesEverywhere && others.length > 0;
     if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes });
-    if (everywhere) return onSaved(`Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.`);
-    onSaved(structural ? `Saved "${fields.name}" and made the draw again.` : `Saved "${fields.name}".`);
+    if (everywhere) return onSaved(`Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.${eventNote}`);
+    onSaved(structural ? `Saved "${fields.name}" and made the draw again.${eventNote}` : `Saved "${fields.name}".${eventNote}`);
   };
 
   const formatSummary =
@@ -756,7 +769,7 @@ export default function TournamentFormModal({
                     {makeEvent
                       ? 'It goes on your Events page and calendar, and opens this tournament when people tap it.'
                       : 'The event page links to the draw, and the event\u2019s sponsors show on the tournament page.'}
-                    {offerNewEvent && ' The tournament also goes first on your home page slider.'}
+                    {makeEvent && ' The tournament also goes first on your home page slider.'}
                   </p>
                 </div>
               )}
