@@ -18,7 +18,7 @@ import CoverImage from '@/components/CoverImage';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import LocalTime from '@/components/LocalTime';
 import RepeatNote from '@/components/RepeatNote';
-import { groupRepeats } from '@/lib/club-lists';
+import { groupRepeats, isPastEvent } from '@/lib/club-lists';
 import EventCountdown from '@/components/EventCountdown';
 import { DEFAULT_CREST, crestFallbackRef, crestOnError } from '@/lib/crest';
 import {
@@ -390,7 +390,10 @@ export default function ClubPublicPage({
           })];
         }
         if (item.type === 'event') {
-          const pinnedEvent = events.find(x => x.id === item.target_id);
+          const pinnedOne = events.find(x => x.id === item.target_id);
+          // A pinned weekly session that has passed hands over to the next session of its run
+          const run = pinnedOne && isPastEvent(pinnedOne, nowMs) ? groupRepeats(clubEvents).find(g => g.sessions.includes(pinnedOne)) : undefined;
+          const pinnedEvent = run ? run.sessions.filter(x => !isPastEvent(x, nowMs)).sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time))[0] || pinnedOne : pinnedOne;
           const e = pinnedEvent || nextEvent;
           if (!e) return [];
           // The pinned event is gone (deleted or a cup's event): the next event shows under its own name

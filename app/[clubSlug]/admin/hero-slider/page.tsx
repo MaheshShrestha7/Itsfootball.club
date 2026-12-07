@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { getLiveMinuteLabel } from '@/lib/match-clock';
 import { DATE_LOCALE } from '@/lib/dates';
+import { groupRepeats, isPastEvent } from '@/lib/club-lists';
 
 export default function AdminHeroSliderPage({
   params,
@@ -54,6 +55,11 @@ export default function AdminHeroSliderPage({
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
 
   const clubEvents = useMemo(() => events.filter(e => e.club_id === club?.id), [events, club?.id]);
+  // Weekly sessions made with Repeat show once, as their next session (or the last one once all have passed)
+  const eventRuns = useMemo(() => groupRepeats(clubEvents).map(({ sessions }) => {
+    const sorted = [...sessions].sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+    return { evt: sorted.find(e => !isPastEvent(e)) || sorted[sorted.length - 1], sessions: sorted };
+  }), [clubEvents]);
   const clubMatches = useMemo(() => matches.filter(m => m.club_id === club?.id), [matches, club?.id]);
   const clubNews = useMemo(() => news.filter(n => n.club_id === club?.id), [news, club?.id]);
   const clubTournaments = useMemo(() => tournaments.filter(t => t.club_id === club?.id), [tournaments, club?.id]);
@@ -692,7 +698,7 @@ export default function AdminHeroSliderPage({
           }}>
             {[
               { type: 'tournament' as const, label: 'Tournaments', icon: Trophy, count: clubTournaments.length },
-              { type: 'event' as const, label: 'Events', icon: Calendar, count: clubEvents.length },
+              { type: 'event' as const, label: 'Events', icon: Calendar, count: eventRuns.length },
               { type: 'fixture' as const, label: 'Fixtures', icon: Radio, count: clubMatches.length },
               { type: 'news' as const, label: 'News', icon: FileText, count: clubNews.length },
               { type: 'image' as const, label: 'Custom Banner', icon: ImageIcon, count: null },
@@ -808,8 +814,10 @@ export default function AdminHeroSliderPage({
               {clubEvents.length === 0 ? (
                 <p className="text-note">No events found for this club.</p>
               ) : (
-                clubEvents.map(evt => {
-                  const isPinned = pinnedItems.some(p => p.type === 'event' && p.target_id === evt.id);
+                eventRuns.map(({ evt, sessions }) => {
+                  // A weekly run is one row: pinning it pins the next session, and the home page moves on with the run
+                  const pinnedSession = sessions.find(e => pinnedItems.some(p => p.type === 'event' && p.target_id === e.id));
+                  const isPinned = !!pinnedSession;
                   return (
                     <div
                       key={evt.id}
@@ -831,6 +839,7 @@ export default function AdminHeroSliderPage({
                             {evt.category}
                           </span>
                           <span className="text-meta">
+                            {sessions.length > 1 && `Every ${new Date(evt.start_time).toLocaleDateString(DATE_LOCALE, { weekday: 'long' })}, ${sessions.length} sessions · next `}
                             {new Date(evt.start_time).toLocaleDateString(DATE_LOCALE, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
@@ -843,7 +852,7 @@ export default function AdminHeroSliderPage({
                       </div>
 
                       <button
-                        onClick={() => handlePinEvent(evt)}
+                        onClick={() => handlePinEvent(pinnedSession || evt)}
                         className={`btn btn-sm ${isPinned ? 'btn-secondary' : 'btn-primary'}`}
                         style={{
                           display: 'flex',
