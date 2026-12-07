@@ -2047,6 +2047,9 @@ textarea {
 }
 .fx-m-when strong { font-size: 0.86rem; font-weight: 800; color: var(--text-primary); }
 .fx-m-when > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Above the card's full-size match link, so it stays its own tap target */
+.fx-m-cup { position: relative; z-index: 1; align-self: flex-start; margin-top: 2px; font-weight: 700; color: var(--club-ink); }
+.fx-m-cup:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
 .fx-m-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

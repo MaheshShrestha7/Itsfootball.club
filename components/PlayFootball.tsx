@@ -1,7 +1,7 @@
 // Club home "Play football in {suburb}" block (mockup mockups/near-me-local): who the club fields, where,
-// the next public training or trial, and the cheapest membership, all from the club's own data. Rendered on
+// the next public training or trial, all from the club's own data. Rendered on
 // the server (app/[clubSlug]/page.tsx) so crawlers that skip JavaScript read the sentence under the heading.
-// Lines with no data are left out; with no teams, ground or price there is nothing to say and it renders nothing.
+// Lines with no data are left out; with no teams or ground there is nothing to say and it renders nothing.
 import Link from 'next/link';
 import { groundPath } from '@/lib/grounds';
 import { playSentence } from '@/lib/local-clubs';
@@ -18,7 +18,7 @@ const when = (iso: string, timeZone: string) => {
 export default function PlayFootball({ club, local, timeZone }: { club: { name: string; slug: string; stadium_name?: string | null }; local: ClubLocal; timeZone: string }) {
   const g = local.ground;
   const groundName = g?.name || club.stadium_name || null;
-  if (!local.chips.length && !groundName && !local.price) return null;
+  if (!local.chips.length && !groundName) return null;
   const heading = local.place ? `Play football in ${g!.suburb}` : `Play football with ${club.name}`;
   const t = local.training && when(local.training.start_time, timeZone);
 
@@ -27,7 +27,7 @@ export default function PlayFootball({ club, local, timeZone }: { club: { name: 
       <div className="container play-block">
         <div>
           <h2 id="play">{heading}</h2>
-          <p className="play-lead">{playSentence({ name: club.name, place: local.place, chips: local.chips, ground: groundName, price: local.price })}</p>
+          <p className="play-lead">{playSentence({ name: club.name, place: local.place, chips: local.chips, ground: groundName })}</p>
           <div className="council-actions">
             <Link className="btn btn-primary" href={`/${club.slug}/member`}>Join the club</Link>
             <a className="btn btn-outline" href="#contact">Message the club</a>
@@ -57,13 +57,6 @@ export default function PlayFootball({ club, local, timeZone }: { club: { name: 
               <h3>Next {local.training!.category === 'trial' ? 'trial' : 'training'}</h3>
               <p className="play-big">{t.big}</p>
               <p className="play-sub">{t.date}{local.training!.location ? ` at ${local.training!.location}` : ''}</p>
-            </div>
-          )}
-          {local.price && (
-            <div className="glass-panel play-wide">
-              <h3>Cost</h3>
-              <p className="play-big">From {local.price}</p>
-              <p className="play-sub">Pay online when you join. See all plans on the <Link href={`/${club.slug}/member`}>Join page</Link>.</p>
             </div>
           )}
         </div>
