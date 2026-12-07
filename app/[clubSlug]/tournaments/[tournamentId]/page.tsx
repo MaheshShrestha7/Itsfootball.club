@@ -31,6 +31,7 @@ import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { useTournamentLinks } from '@/lib/tournament-links';
 import { TeamDetail } from '@/components/tournament/HostedPublic';
 import { tournamentOver } from '@/lib/tournament-overview';
+import GettingThere from '@/components/grounds/GettingThere';
 import AgeGroupSlider, { AgeGroupCaption } from '@/components/tournament/AgeGroupSlider';
 import { ageGroupFamily } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
@@ -253,6 +254,12 @@ export default function PublicTournamentDetailPage({
             members={members.filter(m => m.club_id === club.id)} clubSlug={club.slug} host={club} writeups={writeups}
             standings={g => getTournamentStandings(tournament.id, g)} showName={showName} onTeam={showTeamGames} onTab={showTab}
             ageGroups={ageGroups ? ageGroupFamily(tournaments, tournament).map(t => ({ tournament: t, href: tournamentPath(club.slug, t) })) : []} />
+        )}
+        {/* The ground guide the host linked in Cup details: directions, parking, council wet weather */}
+        {tab === 'overview' && !tournamentOver(tournament, tourneyMatches) && tournament.ground_id && (
+          <div style={{ marginTop: '1.5rem' }}>
+            <GettingThere match={{ club_id: club.id, ground_id: tournament.ground_id, is_club_home: false, venue: tournament.venue }} />
+          </div>
         )}
 
         {/* Tab 1: Bracket */}
