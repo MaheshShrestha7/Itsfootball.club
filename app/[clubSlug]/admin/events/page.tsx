@@ -40,7 +40,9 @@ import Link from 'next/link';
 import EventFixturesModal from '@/components/admin/EventFixturesModal';
 import EventFixturesPoster from '@/components/admin/EventFixturesPoster';
 import { soonestFirst } from '@/lib/fixtures';
-import { useCupFormatReady, useEventFixturesReady } from '@/lib/use-event-fixtures-ready';
+import { useCupFormatReady, useEventFixturesReady, useEventGroundReady } from '@/lib/use-event-fixtures-ready';
+import MatchGroundPicker from '@/components/grounds/MatchGroundPicker';
+import { venueText } from '@/lib/grounds';
 import { defaultSeasonLabel } from '@/lib/season';
 import { byDate, groupRepeats, isPastEvent, type DateOrder } from '@/lib/club-lists';
 import { EVENT_TYPES } from '@/lib/event-report';
@@ -92,6 +94,7 @@ export default function AdminEventsPage({
   const posterEvent = clubEvents.find(e => e.id === posterEventId) || null;
   // How an outside cup is played (migration 20261192): hidden and never sent until it has run
   const cupFormatReady = useCupFormatReady();
+  const groundReady = useEventGroundReady();
   // "No, we're out" from Match Centre (?complete=<event>): open Mark as completed once the event has loaded
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('complete');
@@ -214,6 +217,7 @@ export default function AdminEventsPage({
     season: activeSeason?.name || defaultSeasonLabel(),
     start_time: toDateTimeLocal(new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString()),
     location: club.stadium_name,
+    ground_id: '',
     max_capacity: 0, // 0 = no limit
     is_public: true,
     door_qr_checkin_enabled: true,
@@ -235,6 +239,7 @@ export default function AdminEventsPage({
       season: activeSeason?.name || defaultSeasonLabel(),
       start_time: prefill ? `${prefill.date}T${prefill.time || '19:00'}` : toDateTimeLocal(new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString()),
       location: club.stadium_name,
+      ground_id: '',
       max_capacity: 0, // 0 = no limit
       is_public: true,
       door_qr_checkin_enabled: true,
@@ -268,6 +273,7 @@ export default function AdminEventsPage({
       // Local time, as the input shows it (an ISO slice shows UTC and shifted the event on every save)
       start_time: toDateTimeLocal(evt.start_time),
       location: evt.location,
+      ground_id: evt.ground_id || '',
       max_capacity: evt.max_capacity,
       is_public: evt.is_public,
       door_qr_checkin_enabled: evt.door_qr_checkin_enabled ?? true,
@@ -286,7 +292,9 @@ export default function AdminEventsPage({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title) return;
-    const { ticket_price, ticket_member_price, repeat_weeks, flyer_url, cup_format, ...fields } = form;
+    const { ticket_price, ticket_member_price, repeat_weeks, flyer_url, cup_format, ground_id, ...fields } = form;
+    // The ground guide link (migration 20261207); the free-text location stays as typed
+    const ground = groundReady ? { ground_id: ground_id || null } : {};
     // Only tournaments have a format; sent once the column exists
     const cupFormat = cupFormatReady ? { cup_format: form.category === 'tournament' && cup_format ? cup_format : null } : {};
     const ticket_price_cents = Math.max(0, Math.round((Number(ticket_price) || 0) * 100));
@@ -322,6 +330,7 @@ export default function AdminEventsPage({
           ticket_price_cents,
           ...memberPrice,
           ...cupFormat,
+          ...ground,
         });
       }
       if (seriesIds) {
@@ -347,6 +356,7 @@ export default function AdminEventsPage({
           ...memberPrice,
           ...flyer,
           ...cupFormat,
+          ...ground,
         });
       }
       if (repeat_weeks > 1) {
@@ -859,6 +869,12 @@ export default function AdminEventsPage({
                   />
                 </div>
               </div>
+
+              {/* Same ground search as fixtures; picking a ground fills the location (still editable) */}
+              {groundReady && (
+                <MatchGroundPicker clubId={club.id} groundId={form.ground_id} pitch="" page="event" preferHome={!editingEventId}
+                  onChange={g => setForm(f => ({ ...f, ground_id: g?.id || '', location: g ? venueText(g.name, '') : f.location }))} />
+              )}
 
               <div className="form-group">
                 <label htmlFor="events-description-instructions" className="form-label">Description & Instructions</label>

@@ -36,6 +36,8 @@ export interface CalendarItem {
   title: string;
   /** Venue or location */
   place?: string;
+  /** The ground guide the place is linked to (fixtures, cups, events) */
+  groundId?: string | null;
   start: Date;
   /** Exclusive end; all-day items end at midnight after their last day */
   end: Date;
@@ -157,6 +159,7 @@ export function buildCalendarItems(p: {
       kind: 'match',
       title: matchTitle(m),
       place: m.venue || undefined,
+      groundId: m.ground_id,
       start: when.start,
       end: when.timeKnown ? new Date(when.start.getTime() + MATCH_LENGTH) : addDays(startOfDay(when.start), 1),
       allDay: !when.timeKnown,
@@ -185,6 +188,7 @@ export function buildCalendarItems(p: {
       kind: 'tournament',
       title: t.name,
       place: t.venue || undefined,
+      groundId: t.ground_id,
       start: first,
       end: addDays(last, 1),
       allDay: true,
@@ -215,6 +219,7 @@ export function buildCalendarItems(p: {
       kind: EVENT_KIND[e.category] || 'social',
       title: e.title,
       place: e.location || undefined,
+      groundId: e.ground_id,
       start,
       end,
       allDay: false,

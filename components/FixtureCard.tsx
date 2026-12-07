@@ -12,6 +12,7 @@ import LocalTime from '@/components/LocalTime';
 import ResultChip from '@/components/ResultChip';
 import MatchGlideLink from '@/components/MatchGlideLink';
 import { KickoffTime } from '@/components/MatchdayStrip';
+import { useGroundPath } from '@/lib/use-ground-path';
 
 const SHORT_DATE = { weekday: 'short', day: 'numeric', month: 'short' } as const;
 
@@ -58,6 +59,11 @@ export default function FixtureCard({ match, clubSlug, club, hideScore, meta, cu
     : isAwaitingResult(match) ? 'Result to come'
     : '';
   const timeKnown = hasKickoffTime(match) || !!match.match_time;
+  // A linked ground guide turns the ground's name in the meta line into a link to its page
+  const groundHref = useGroundPath(match.ground_id);
+  const ground = groundOf(match);
+  const at = groundHref && ground && meta ? meta.indexOf(ground) : -1;
+  const metaNode = at < 0 ? meta : <>{meta!.slice(0, at)}<Link href={groundHref!} className="ground-link">{ground}</Link>{meta!.slice(at + ground.length)}</>;
 
   const team = (side: 'home' | 'away') => {
     const us = isUs(side);
@@ -78,7 +84,7 @@ export default function FixtureCard({ match, clubSlug, club, hideScore, meta, cu
       <div className="fx-m-top">
         <span className="fx-m-when">
           <strong>{match.match_date ? <LocalTime value={match.match_date} options={SHORT_DATE} /> : 'Date TBC'}</strong>
-          {meta && <span>{meta}</span>}
+          {meta && <span>{metaNode}</span>}
           {cup && cup.games > 1 && <Link href={cup.href} className="fx-m-cup">All {cup.games} games</Link>}
         </span>
         <div className="fx-m-right">

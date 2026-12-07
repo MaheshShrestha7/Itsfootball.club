@@ -45,5 +45,8 @@ export const useTournamentPrizesReady = () => useColumnReady('tournaments', 'pri
 /** True once a tournament can link to a ground guide (tournaments.ground_id, migration 20261206) */
 export const useTournamentGroundReady = () => useColumnReady('tournaments', 'ground_id');
 
+/** True once an event can link to a ground guide (events.ground_id, migration 20261207) */
+export const useEventGroundReady = () => useColumnReady('events', 'ground_id');
+
 /** True once a fixture's opponent can be linked to their club on itsfootball.club (matches.opponent_club_id, migration 20261204) */
 export const useOpponentClubReady = () => useColumnReady('matches', 'opponent_club_id');

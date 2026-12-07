@@ -9,6 +9,8 @@ import ArticleBody from '@/components/ArticleBody';
 import Link from 'next/link';
 import ClubContactSection from '@/components/ClubContactSection';
 import ClubSubPage from '@/components/ClubSubPage';
+import { useMatchGround } from '@/components/grounds/GettingThere';
+import { groundPath } from '@/lib/grounds';
 
 /** The club's About page: its story (written on the Branding page), home ground, contacts and committee */
 export default function AboutPage({ params }: { params: Promise<{ clubSlug: string }> }) {
@@ -21,6 +23,8 @@ export default function AboutPage({ params }: { params: Promise<{ clubSlug: stri
     .filter(m => m.club_id === club.id && m.is_executive)
     .sort((a, b) => (a.executive_order || 99) - (b.executive_order || 99));
   const ground = [club.stadium_address, club.stadium_pitch_type].filter(Boolean);
+  // The home ground's guide in the grounds directory (Branding, Home ground), when it is published
+  const guide = useMatchGround(club.stadium_name ? { club_id: club.id, is_club_home: true, venue: club.stadium_name } : undefined);
 
   return (
     <ClubSubPage
@@ -58,12 +62,17 @@ export default function AboutPage({ params }: { params: Promise<{ clubSlug: stri
                 <MapPin size={20} color="var(--club-primary)" /> Home ground
               </h2>
               <div className="glass-panel" style={{ padding: '1.25rem 1.5rem' }}>
-                {club.stadium_name && <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '1.1rem' }}>{club.stadium_name}</div>}
+                {club.stadium_name && <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '1.1rem' }}>{guide ? <Link href={groundPath(guide)} className="ground-link">{club.stadium_name}</Link> : club.stadium_name}</div>}
                 {ground.map(line => (
                   <div key={line} style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>{line}</div>
                 ))}
                 {club.stadium_parking_info && (
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.5rem' }}>Parking: {club.stadium_parking_info}</div>
+                )}
+                {guide && (
+                  <Link href={groundPath(guide)} style={{ display: 'inline-block', marginTop: '0.75rem', color: 'var(--club-ink)', fontWeight: 700, fontSize: '0.9rem' }}>
+                    Parking, pitches and wet weather
+                  </Link>
                 )}
               </div>
             </section>

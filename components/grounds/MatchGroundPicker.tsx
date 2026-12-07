@@ -23,8 +23,8 @@ interface Props {
   pitch: string;
   /** A new home fixture: start on the club's home ground */
   preferHome: boolean;
-  /** Where the directions show; a tournament has no single pitch, so it leaves pitches out */
-  page?: 'match' | 'cup';
+  /** Where the directions show; a tournament or event has no single pitch, so it leaves pitches out */
+  page?: 'match' | 'cup' | 'event';
   onChange: (ground: GroundRow | null, pitch: string) => void;
 }
 
@@ -124,12 +124,12 @@ export default function MatchGroundPicker({ clubId, groundId, pitch, preferHome,
 
       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
         {selected ? (
-          <>{page === 'cup' ? 'Teams and families' : 'Players and away teams'} get directions, parking and the council&apos;s wet-weather link on the {page === 'cup' ? 'cup' : 'match'} page.{' '}
+          <>{page === 'cup' ? 'Teams and families' : page === 'event' ? 'Everyone coming' : 'Players and away teams'} get directions, parking and the council&apos;s wet-weather link on the {page} page.{' '}
             <a href={groundPath(selected)} target="_blank" rel="noopener" style={{ color: 'var(--club-ink)', fontWeight: 600, display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
               View guide <ExternalLink size={12} />
             </a>
           </>
-        ) : `Link the ground to show directions, parking and wet-weather info on the ${page === 'cup' ? 'cup' : 'match'} page.`}
+        ) : `Link the ground to show directions, parking and wet-weather info on the ${page} page.`}
       </p>
     </div>
   );

@@ -2050,6 +2050,10 @@ textarea {
 /* Above the card's full-size match link, so it stays its own tap target */
 .fx-m-cup { position: relative; z-index: 1; align-self: flex-start; margin-top: 2px; font-weight: 700; color: var(--club-ink); }
 .fx-m-cup:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
+/* A place linked to its ground guide (fixture cards, event page, cup hero, About); sits above a card's own link */
+.ground-link { position: relative; z-index: 1; color: inherit; text-decoration: underline; text-decoration-color: rgba(var(--tint-rgb), 0.35); text-underline-offset: 2px; }
+.ground-link:hover { color: var(--club-ink); text-decoration-color: currentColor; }
+.ground-link:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
 .fx-m-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

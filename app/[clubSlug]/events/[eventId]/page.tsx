@@ -28,6 +28,8 @@ import { salesOpen } from '@/lib/tickets';
 import { soleCup } from '@/lib/hosted-tournaments';
 import { PageSkeleton } from '@/components/Skeleton';
 import '@/components/tournament/hosted.css';
+import GettingThere, { useMatchGround } from '@/components/grounds/GettingThere';
+import { groundPath } from '@/lib/grounds';
 
 // How long an event with no end time is treated as running
 const DEFAULT_LENGTH = 3 * 3600000;
@@ -50,6 +52,9 @@ export default function EventDetailsPage({
   const cup = event ? soleCup(event, tournaments, matches) : undefined;
   const cupHref = club && cup ? tournamentPath(club.slug, cup) : null;
   useEffect(() => { if (cupHref) router.replace(cupHref); }, [cupHref, router]);
+  // The ground guide the admin linked (events.ground_id), else the home ground when the location names it
+  const groundFor = event && club ? { club_id: club.id, ground_id: event.ground_id, is_club_home: true, venue: event.location || club.stadium_name } : undefined;
+  const ground = useMatchGround(groundFor);
 
   if (!club) return null;
   if (cupHref) return <PageSkeleton label="Opening the tournament" />;
@@ -177,7 +182,7 @@ export default function EventDetailsPage({
 
             {!over && place && (
               <dl className="evp-facts">
-                <div><dt>Where</dt><dd>{place}</dd></div>
+                <div><dt>Where</dt><dd>{ground ? <Link href={groundPath(ground)} className="ground-link">{place}</Link> : place}</dd></div>
               </dl>
             )}
 
@@ -211,6 +216,8 @@ export default function EventDetailsPage({
             </div>
           </div>
         </header>
+
+        {!over && groundFor && ground && <GettingThere match={groundFor} />}
 
         <div className={`evp-body${writeups.length > 0 && side ? ' has-side' : ''}`}>
           {writeups.length > 0 && (

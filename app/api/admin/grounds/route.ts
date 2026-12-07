@@ -62,9 +62,9 @@ async function searchGrounds(db: NonNullable<ReturnType<typeof getServiceClient>
   return NextResponse.json({ results: data || [] });
 }
 
-/** The match form's ground picker: Fixtures editors use it, so it doesn't need Branding access */
+/** The ground picker on fixtures, events and tournaments: their editors use it, so it doesn't need Branding access */
 async function venues(req: NextRequest) {
-  const a = await authorise(req, req.nextUrl.searchParams.get('clubId'), 'edit', ['matches']);
+  const a = await authorise(req, req.nextUrl.searchParams.get('clubId'), 'edit', ['matches', 'events', 'tournaments']);
   if ('error' in a) return a.error;
   const { db, clubId } = a;
   const q = (req.nextUrl.searchParams.get('q') || '').trim();
