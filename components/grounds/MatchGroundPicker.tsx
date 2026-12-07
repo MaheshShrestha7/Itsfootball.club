@@ -23,10 +23,12 @@ interface Props {
   pitch: string;
   /** A new home fixture: start on the club's home ground */
   preferHome: boolean;
+  /** Where the directions show; a tournament has no single pitch, so it leaves pitches out */
+  page?: 'match' | 'cup';
   onChange: (ground: GroundRow | null, pitch: string) => void;
 }
 
-export default function MatchGroundPicker({ clubId, groundId, pitch, preferHome, onChange }: Props) {
+export default function MatchGroundPicker({ clubId, groundId, pitch, preferHome, page = 'match', onChange }: Props) {
   const [ready, setReady] = useState(false);
   const [options, setOptions] = useState<GroundRow[]>([]);
   const [homeId, setHomeId] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export default function MatchGroundPicker({ clubId, groundId, pitch, preferHome,
             <option value={FIND}>Find another ground…</option>
           </select>
         </div>
-        {selected && (selected.pitches || []).length > 0 && (
+        {page === 'match' && selected && (selected.pitches || []).length > 0 && (
           <div className="form-group" style={{ margin: 0 }}>
             <label className="form-label" htmlFor="form-pitch">Pitch</label>
             <select id="form-pitch" className="form-input" value={pitch} onChange={e => pick(selected, e.target.value)}>
@@ -122,12 +124,12 @@ export default function MatchGroundPicker({ clubId, groundId, pitch, preferHome,
 
       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
         {selected ? (
-          <>Players and away teams get directions, parking and the council&apos;s wet-weather link on the match page.{' '}
+          <>{page === 'cup' ? 'Teams and families' : 'Players and away teams'} get directions, parking and the council&apos;s wet-weather link on the {page === 'cup' ? 'cup' : 'match'} page.{' '}
             <a href={groundPath(selected)} target="_blank" rel="noopener" style={{ color: 'var(--club-ink)', fontWeight: 600, display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
               View guide <ExternalLink size={12} />
             </a>
           </>
-        ) : 'Link the ground to show directions, parking and wet-weather info on the match page.'}
+        ) : `Link the ground to show directions, parking and wet-weather info on the ${page === 'cup' ? 'cup' : 'match'} page.`}
       </p>
     </div>
   );

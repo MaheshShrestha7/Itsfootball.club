@@ -259,6 +259,8 @@ function baseMatch(tournament: Tournament, fields: Partial<Match>): Match {
     match_type: 'tournament',
     is_club_home: true,
     venue: tournament.venue || 'Home Stadium Arena',
+    // The cup's ground guide, so each game page shows Getting there too
+    ...(tournament.ground_id ? { ground_id: tournament.ground_id } : {}),
     status: 'upcoming',
     home_score: 0,
     away_score: 0,

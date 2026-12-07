@@ -11,7 +11,9 @@ import { COVER_PRESETS } from '@/lib/cover-presets';
 import { defaultSeasonLabel } from '@/lib/season';
 import { FORMAT_NAMES, STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
 import { ageGroupFamily, ageGroupLabel, packKickoffs, shortCode } from '@/lib/hosted-tournaments';
-import { useHostedTournamentsReady, useTieBreakersReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
+import { useHostedTournamentsReady, useTieBreakersReady, useTournamentGroundReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
+import MatchGroundPicker from '@/components/grounds/MatchGroundPicker';
+import { venueText } from '@/lib/grounds';
 import HalfLengthField, { parseHalfMinutes } from '@/components/HalfLengthField';
 import TieBreakersEditor from '@/components/tournament/TieBreakersEditor';
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -49,6 +51,7 @@ export default function TournamentFormModal({
   const tieReady = useTieBreakersReady();
   const lengthReady = useTournamentLengthReady();
   const prizesReady = useTournamentPrizesReady();
+  const groundReady = useTournamentGroundReady();
   // A new age group copies the event's settings; its teams start empty
   const base = tournament ?? ageGroupOf;
   const clubInternalTeams = internalTeams.filter(t => t.club_id === club.id);
@@ -70,6 +73,7 @@ export default function TournamentFormModal({
   const [season, setSeason] = useState(base?.season ?? (getActiveSeason(club.id)?.name || defaultSeasonLabel()));
   const [format, setFormat] = useState<TournamentFormat>(base?.format ?? 'group_knockout');
   const [venue, setVenue] = useState(base?.venue ?? club.stadium_name ?? '');
+  const [groundId, setGroundId] = useState(base?.ground_id ?? '');
   const [bannerUrl, setBannerUrl] = useState(base?.banner_url ?? COVER_PRESETS[0].url);
   const [startAt, setStartAt] = useState(toDateTimeLocal(base?.start_date ?? startDefault.toISOString()));
   const [endAt, setEndAt] = useState(
@@ -286,6 +290,7 @@ export default function TournamentFormModal({
         name: name.trim(),
         season,
         venue: venue.trim(),
+        ...(groundReady ? { ground_id: groundId || null } : {}),
         description: description.trim(),
         banner_url: bannerUrl.trim() || COVER_PRESETS[0].url,
         ...(hosted ? { team_info: teamInfo.trim().slice(0, 4000) || null, event_id: eventId || null } : {}),
@@ -333,6 +338,8 @@ export default function TournamentFormModal({
       start_date: start.toISOString(),
       end_date: end ? end.toISOString() : undefined,
       venue: venue.trim(),
+      // Migration 20261206
+      ...(groundReady ? { ground_id: groundId || null } : {}),
       description: description.trim(),
       banner_url: bannerUrl.trim() || COVER_PRESETS[0].url,
       // Only once the database has these columns: sending them before would fail the whole save
@@ -492,6 +499,11 @@ export default function TournamentFormModal({
               <input id="tournamentformmodal-venue" className="form-input" type="text" placeholder="e.g. Club Ground" value={venue} onChange={e => setVenue(e.target.value)} />
             </div>}
           </div>
+          {/* Same ground search as fixtures; picking a ground fills the venue (still editable) */}
+          {showCup && groundReady && (
+            <MatchGroundPicker clubId={club.id} groundId={groundId} pitch="" page="cup" preferHome={!base}
+              onChange={g => { setGroundId(g?.id || ''); if (g) setVenue(venueText(g.name, '')); }} />
+          )}
           {showAge && <p style={{ margin: '0 0 1rem 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             {/* With per-game kick-offs the timetable below decides the times instead */}
             {!(hosted && timed) && 'Rounds are spread evenly from the start to the end date at the start kick-off time. For a cup over several days, move the end date. '}

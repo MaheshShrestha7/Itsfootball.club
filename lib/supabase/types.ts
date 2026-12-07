@@ -914,6 +914,8 @@ export interface Tournament {
   organiser_name?: string | null;
   organiser_phone?: string | null;
   organiser_email?: string | null;
+  /** Ground guide link (migration 20261206) */
+  ground_id?: string | null;
   created_at?: string;
   updated_at?: string;
 }
