@@ -17,7 +17,7 @@ import CoverImage from '@/components/CoverImage';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import LocalTime from '@/components/LocalTime';
 import RepeatNote from '@/components/RepeatNote';
-import { groupRepeats } from '@/lib/club-lists';
+import { groupRepeats, isPastEvent } from '@/lib/club-lists';
 import EventCountdown from '@/components/EventCountdown';
 import { DEFAULT_CREST, crestFallbackRef, crestOnError } from '@/lib/crest';
 import {
@@ -376,26 +376,37 @@ export default function ClubPublicPage({
     if (activePins.length > 0) {
       const pinned = activePins.flatMap((item, idx): HomeHeroSlide[] => {
         if (item.type === 'fixture') {
-          const m = clubMatches.find(x => x.id === item.target_id) || liveMatch || upcomingMatches[0];
+          const pinnedGame = clubMatches.find(x => x.id === item.target_id);
+          const m = pinnedGame || liveMatch || upcomingMatches[0];
           if (!m) return [];
-          const slide = fixtureSlide(m, item.id || `pin-fixture-${idx}`, shortTab(item.title, 'Fixture'), item.title);
+          // The pinned game is gone: the stand-in game keeps its own name, never the pin's old wording
+          const label = pinnedGame ? item.title : undefined;
+          const slide = fixtureSlide(m, item.id || `pin-fixture-${idx}`, shortTab(label, 'Fixture'), label);
           return [item.image_url ? { ...slide, bgImage: item.image_url } : slide];
         }
         if (item.type === 'news') {
-          const a = news.find(n => n.id === item.target_id) || featuredArticle;
+          const pinnedStory = news.find(n => n.id === item.target_id);
+          const a = pinnedStory || featuredArticle;
           if (!a) return [];
-          return [newsSlide(a, item.id || `pin-news-${idx}`, shortTab(item.title, 'News'), {
-            title: item.title || a.title,
-            subtitle: item.subtitle || a.summary || '',
+          const own = pinnedStory ? item : undefined;
+          return [newsSlide(a, item.id || `pin-news-${idx}`, shortTab(own?.title || a.title, 'News'), {
+            title: own?.title || a.title,
+            subtitle: own?.subtitle || a.summary || '',
             bgImage: item.image_url || a.cover_image_url || club.banner_url || '',
           })];
         }
         if (item.type === 'event') {
-          const e = events.find(x => x.id === item.target_id) || nextEvent;
+          const pinnedOne = events.find(x => x.id === item.target_id);
+          // A pinned weekly session that has passed hands over to the next session of its run
+          const run = pinnedOne && isPastEvent(pinnedOne, nowMs) ? groupRepeats(clubEvents).find(g => g.sessions.includes(pinnedOne)) : undefined;
+          const pinnedEvent = run ? run.sessions.filter(x => !isPastEvent(x, nowMs)).sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time))[0] || pinnedOne : pinnedOne;
+          const e = pinnedEvent || nextEvent;
           if (!e) return [];
-          return [eventSlide(e, item.id || `pin-event-${idx}`, shortTab(item.title, 'Event'), {
-            title: item.title || e.title,
-            subtitle: item.subtitle || e.description || e.location || club.stadium_name || '',
+          // The pinned event is gone (deleted or a cup's event): the next event shows under its own name
+          const own = pinnedEvent ? item : undefined;
+          return [eventSlide(e, item.id || `pin-event-${idx}`, shortTab(own?.title || e.title, 'Event'), {
+            title: own?.title || e.title,
+            subtitle: own?.subtitle || e.description || e.location || club.stadium_name || '',
             bgImage: e.flyer_url || item.image_url || club.banner_url || '',
           })];
         }
