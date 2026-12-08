@@ -316,7 +316,7 @@ export default function TournamentMatchesList({
                   borderRadius: '6px',
                   border: 0,
                   background: viewMode === 'cards' ? 'var(--club-primary)' : 'transparent',
-                  color: viewMode === 'cards' ? 'var(--club-on-primary, #fff)' : 'var(--text-secondary)',
+                  color: viewMode === 'cards' ? 'var(--club-primary-contrast, var(--text-on-primary, #fff))' : 'var(--text-secondary)',
                   fontSize: '0.74rem',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -338,7 +338,7 @@ export default function TournamentMatchesList({
                   borderRadius: '6px',
                   border: 0,
                   background: viewMode === 'grid' ? 'var(--club-primary)' : 'transparent',
-                  color: viewMode === 'grid' ? 'var(--club-on-primary, #fff)' : 'var(--text-secondary)',
+                  color: viewMode === 'grid' ? 'var(--club-primary-contrast, var(--text-on-primary, #fff))' : 'var(--text-secondary)',
                   fontSize: '0.74rem',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -382,11 +382,11 @@ export default function TournamentMatchesList({
         }
 
         return (
-          <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: `${120 + visiblePitches.length * 210}px`, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+          <div className="glass-panel" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: `${104 + visiblePitches.length * 220}px`, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
               <thead>
                 <tr style={{ background: 'rgba(var(--shade-rgb), 0.35)', borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                  <th style={{ padding: '0.75rem 1rem', width: '110px', fontWeight: 700 }}>Time</th>
+                  <th style={{ padding: '0.75rem 0.85rem', width: '96px', fontWeight: 700, position: 'sticky', left: 0, zIndex: 2, background: 'rgb(var(--dk-15-23-42))', borderRight: '1px solid rgba(var(--tint-rgb), 0.08)' }}>Time</th>
                   {visiblePitches.map(p => (
                     <th key={p} style={{ padding: '0.75rem 0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>{p}</th>
                   ))}
@@ -395,13 +395,13 @@ export default function TournamentMatchesList({
               <tbody>
                 {slots.map(([key, slot]) => (
                   <tr key={key} style={{ borderBottom: '1px solid rgba(var(--tint-rgb), 0.06)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '0.75rem 0.85rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)', verticalAlign: 'top', whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: 'rgb(var(--dk-15-23-42))', borderRight: '1px solid rgba(var(--tint-rgb), 0.08)' }}>
                       {slot.label}
                     </td>
                     {visiblePitches.map(p => {
                       const cellGames = slot.games.filter(g => (g.pitch_label || '').trim() === p);
                       return (
-                        <td key={p} style={{ padding: '0.55rem 0.65rem', verticalAlign: 'top' }}>
+                        <td key={p} style={{ padding: '0.55rem 0.65rem', verticalAlign: 'top', minWidth: '210px' }}>
                           {cellGames.length === 0 ? (
                             <div style={{ height: '54px', borderRadius: '8px', border: '1px dashed rgba(var(--tint-rgb), 0.08)', display: 'grid', placeItems: 'center', color: 'var(--text-muted)', opacity: 0.45 }}>
                               —
@@ -443,13 +443,13 @@ export default function TournamentMatchesList({
                                       ) : null}
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontWeight: 700, fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.home_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
+                                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.home_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
                                         {m.home_team_name}
                                       </span>
                                       <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, flexShrink: 0, padding: '0.08rem 0.4rem', borderRadius: '5px', background: 'rgba(var(--tint-rgb), 0.07)' }}>
                                         {isDone || isLive ? `${m.home_score}–${m.away_score}` : 'vs'}
                                       </span>
-                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right', color: m.away_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
+                                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right', color: m.away_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
                                         {m.away_team_name}
                                       </span>
                                     </div>

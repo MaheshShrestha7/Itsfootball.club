@@ -182,7 +182,7 @@ export default function TournamentStandingsTable({
                   </td>
 
                   {/* Team Crest & Name */}
-                  <td style={{ padding: '0.85rem 1rem' }}>
+                  <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>
                     <div className="row row-loose" style={{ flexWrap: 'nowrap' }}>
                       <img className="ht-crest" loading="lazy" decoding="async" width={26} height={26}
                         src={team.logo_url || DEFAULT_CREST}
@@ -205,8 +205,9 @@ export default function TournamentStandingsTable({
                           style={{
                             fontSize: '0.64rem',
                             fontWeight: 800,
+                            lineHeight: 1.2,
                             letterSpacing: '0.04em',
-                            padding: '0.08rem 0.35rem',
+                            padding: '0.1rem 0.35rem',
                             borderRadius: '4px',
                             color: 'var(--c-green)',
                             background: 'rgba(16, 185, 129, 0.12)',
@@ -223,8 +224,9 @@ export default function TournamentStandingsTable({
                           style={{
                             fontSize: '0.64rem',
                             fontWeight: 700,
+                            lineHeight: 1.2,
                             letterSpacing: '0.04em',
-                            padding: '0.08rem 0.35rem',
+                            padding: '0.1rem 0.35rem',
                             borderRadius: '4px',
                             color: 'var(--text-muted)',
                             background: 'rgba(var(--tint-rgb), 0.05)',
@@ -244,6 +246,7 @@ export default function TournamentStandingsTable({
                             gap: '0.25rem',
                             fontSize: '0.62rem',
                             fontWeight: 700,
+                            lineHeight: 1.2,
                             letterSpacing: '0.05em',
                             textTransform: 'uppercase',
                             color: 'var(--c-red)',

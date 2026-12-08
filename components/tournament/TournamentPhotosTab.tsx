@@ -111,8 +111,8 @@ export default function TournamentPhotosTab({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))',
-          gap: '0.85rem',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 155px), 1fr))',
+          gap: '0.75rem',
         }}
       >
         {filtered.map((photo, idx) => (

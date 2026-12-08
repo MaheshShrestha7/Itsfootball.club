@@ -66,11 +66,11 @@ export default function TournamentMatchdayNotice({
         alignItems: compact ? 'center' : 'flex-start',
         justifyContent: 'space-between',
         gap: '0.75rem',
-        padding: compact ? '0.6rem 1.25rem' : '0.85rem 1.1rem',
-        borderRadius: compact ? 0 : '12px',
+        padding: compact ? '0.6rem 1rem' : '0.85rem 1.1rem',
+        borderRadius: compact ? '10px' : '12px',
         background: `color-mix(in oklab, ${meta.color} 11%, rgb(var(--dk-15-23-42)))`,
-        border: compact ? 'none' : `1px solid color-mix(in oklab, ${meta.color} 35%, transparent)`,
-        borderBottom: compact ? `1px solid color-mix(in oklab, ${meta.color} 35%, transparent)` : undefined,
+        border: `1px solid color-mix(in oklab, ${meta.color} 35%, transparent)`,
+        marginTop: compact ? '0.85rem' : 0,
         marginBottom: compact ? 0 : '1.15rem',
       }}
     >
@@ -120,6 +120,7 @@ export default function TournamentMatchdayNotice({
               fontWeight: 600,
               color: 'var(--text-primary)',
               lineHeight: 1.45,
+              overflowWrap: 'anywhere',
             }}
           >
             {message}
@@ -134,6 +135,8 @@ export default function TournamentMatchdayNotice({
           aria-label="Dismiss matchday notice"
           style={{
             flex: 'none',
+            minWidth: 32,
+            minHeight: 32,
             background: 'transparent',
             border: 0,
             color: 'var(--text-muted)',
