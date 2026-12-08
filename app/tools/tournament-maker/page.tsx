@@ -10,8 +10,8 @@ import { ORGANIZATION_ID, WEBSITE_ID, howToSchema } from '@/lib/schema';
 import { MAKER_PATH } from '@/lib/public-tournaments';
 import { toolOgImage } from '@/lib/tool-pages';
 
-const TITLE = 'Free Soccer Tournament Maker | Live Bracket & Fixtures';
-const DESCRIPTION = 'Create live soccer tournament brackets, round robins and knockout cups. Fixtures and group tables update live as you enter scores. Free, no sign-up.';
+const TITLE = 'Free Soccer Tournament Maker: Brackets, Groups & Live Scores';
+const DESCRIPTION = 'Make a soccer tournament for free: knockout, round robin or groups then knockouts, up to 32 teams. Teams follow live scores at one link, no app needed.';
 
 export const metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: MAKER_PATH, image: toolOgImage(MAKER_PATH) });
 
@@ -111,19 +111,11 @@ export default function TournamentMakerPage() {
             Free soccer tournament maker
           </h1>
           {/* Answer first: the sentence search and AI engines lift as the summary */}
-          <div
-            className="glass-panel"
-            style={{
-              maxWidth: '740px',
-              margin: '1.25rem auto 0',
-              padding: '1rem 1.4rem',
-              textAlign: 'left',
-              borderLeft: '4px solid var(--club-green, #10b981)',
-              background: 'rgba(255, 255, 255, 0.03)',
-            }}
-          >
-            <p style={{ color: 'var(--text-primary)', margin: 0, fontSize: '1.02rem', lineHeight: 1.65, fontWeight: 500 }}>
-              Run soccer tournaments across knockout, round robin league, or group stage formats for up to 32 teams. A knockout bracket requires N − 1 matches (e.g. 16 teams = 15 matches), while a round robin requires N × (N − 1) ÷ 2 matches (e.g. 8 teams = 28 matches). Generate your live updating tournament schedule below.
+          <div className="glass-panel tool-answer">
+            <p>
+              Set up a soccer tournament for free: a knockout cup, a round robin league, or groups then knockouts, for up to 32 teams.
+              Paste your teams and the draw, fixtures and bracket are worked out for you. Teams and parents follow the scores at one link
+              without an app or an account. Only the organiser signs in, to publish and enter results.
             </p>
           </div>
           <ToolUpdated />

@@ -86,6 +86,26 @@ export function slugify(text: string): string {
 export const groundPath = (g: Pick<GroundRow, 'suburb_slug' | 'slug'>) => `${GROUNDS_PATH}/${g.suburb_slug}/${g.slug}`;
 export const suburbPath = (suburbSlug: string) => `${GROUNDS_PATH}/${suburbSlug}`;
 
+/** Straight-line distance in km between two pins (haversine) */
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Grounds in other suburbs closest to any pinned ground in `here`, nearest first, within maxKm */
+export function nearbyGrounds(here: GroundRow[], all: GroundRow[], limit = 6, maxKm = 15): { ground: GroundRow; km: number }[] {
+  const pins = here.filter((g): g is GroundRow & { lat: number; lng: number } => g.lat != null && g.lng != null);
+  if (!pins.length) return [];
+  const suburbs = new Set(here.map(g => g.suburb_slug));
+  return all
+    .filter((g): g is GroundRow & { lat: number; lng: number } => !suburbs.has(g.suburb_slug) && g.lat != null && g.lng != null)
+    .map(g => ({ ground: g as GroundRow, km: Math.min(...pins.map(p => distanceKm(p, g))) }))
+    .filter(n => n.km <= maxKm)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, limit);
+}
+
 const clean = (s: string | null | undefined) => (s || '').trim();
 
 /** The council's display name ('other' councils carry their own) */

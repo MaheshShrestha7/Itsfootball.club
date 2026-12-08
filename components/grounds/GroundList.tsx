@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { MapPin } from 'lucide-react';
 import { councilName, factTags, groundPath, type GroundRow } from '@/lib/grounds';
 
-export default function GroundList({ grounds, showSuburb = true }: { grounds: GroundRow[]; showSuburb?: boolean }) {
+/** km: distance to show on each card, by ground id (the "near X" list) */
+export default function GroundList({ grounds, showSuburb = true, km }: { grounds: GroundRow[]; showSuburb?: boolean; km?: Map<string, number> }) {
   return (
     <ul className="tool-links" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))' }}>
       {grounds.map(g => (
@@ -12,7 +13,7 @@ export default function GroundList({ grounds, showSuburb = true }: { grounds: Gr
             <strong>{g.name}</strong>
             {showSuburb && (
               <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
-                <MapPin size={13} aria-hidden="true" /> {g.suburb} {g.state}
+                <MapPin size={13} aria-hidden="true" /> {g.suburb} {g.state}{km?.has(g.id) && `, ${km.get(g.id)!.toFixed(1)} km away`}
               </span>
             )}
             {factTags(g) && <span>{factTags(g)}</span>}

@@ -6,8 +6,8 @@ import { pageMetadata } from '@/lib/seo';
 import { PLAYING_TIME_FORMAT_PAGES, toolOgImage } from '@/lib/tool-pages';
 
 const PATH = '/tools/equal-playing-time-calculator';
-const TITLE = 'Equal Playing Time Calculator: Free Soccer Sub Planner';
-const DESCRIPTION = 'Players on the pitch × match length ÷ squad size = minutes each. Enter your squad and get a fair sub plan for 5, 7, 9 or 11-a-side. Free, no sign-up.';
+const TITLE = 'Equal Playing Time Calculator for Junior Soccer (Free)';
+const DESCRIPTION = 'Players on the pitch × match length ÷ squad size = minutes each. Get a fair sub plan for your junior soccer team at 5, 7, 9 or 11-a-side. Free, no sign-up.';
 
 export const metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: PATH, image: toolOgImage(PATH) });
 
@@ -38,8 +38,8 @@ export default function EqualPlayingTimeCalculatorPage() {
     <ToolLandingPage
       path={PATH}
       badge="FREE TOOL · NO SIGN-UP"
-      h1="Equal playing time calculator"
-      intro="For equal playing time in football, multiply the number of players on the pitch by the match length and divide by your squad size. In 9-a-side over 60 minutes with 13 players, that's 9 × 60 ÷ 13 = 41.5 min each. In 7-a-side over 40 minutes with 10 players, it's 7 × 40 ÷ 10 = 28.0 min each. The free rotation planner below turns that into a fair substitution schedule."
+      h1="Equal playing time calculator for junior soccer"
+      intro="For equal playing time in junior football, multiply the number of players on the pitch by the match length and divide by your squad size. In 9-a-side over 60 minutes with 13 players, that's 9 × 60 ÷ 13 = 41.5 min each. In 7-a-side over 40 minutes with 10 players, it's 7 × 40 ÷ 10 = 28.0 min each. The free rotation planner below turns that into a fair substitution schedule."
       description={DESCRIPTION}
       appName="Equal Playing Time Calculator"
       alternateNames={['Soccer substitution calculator', 'Sub rotation planner', 'Fair playing time calculator', 'Youth soccer playing time calculator', 'Football substitution planner']}
@@ -80,6 +80,23 @@ export default function EqualPlayingTimeCalculatorPage() {
               <div style={{ marginTop: '1rem' }}>
                 <WorkedExample onField={9} periods={2} periodMinutes={30} squad={13} keeper="fixed" />
               </div>
+            </>
+          ),
+        },
+        {
+          id: 'junior-rules',
+          heading: 'What junior soccer rules say about game time',
+          body: (
+            <>
+              <p style={bodyStyle}>
+                Football Australia&apos;s Game Time Policy template asks for equal playing time in every MiniRoos match (under 6 to
+                under 11), and at least half of each game for youth players (under 12 to under 18). Clubs adopt and adapt the
+                template, so your own club&apos;s policy is the one that counts.
+              </p>
+              <p style={{ ...bodyStyle, marginTop: '0.75rem' }}>
+                The <Link href="/guides/equal-playing-time-junior-football" style={linkStyle}>junior equal playing time guide</Link> has
+                the policy wording, minutes by squad size for each MiniRoos format, and the sources.
+              </p>
             </>
           ),
         },

@@ -4,18 +4,39 @@ import { linkStyle } from '@/components/ToolLandingPage';
 import { pageMetadata } from '@/lib/seo';
 import { SOURCES, guideByPath } from '@/lib/guides';
 import { toolOgImage } from '@/lib/tool-pages';
+import CopyTextButton from '@/components/CopyTextButton';
 
 const PATH = '/guides/football-club-agm-agenda-template';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'Football Club AGM Agenda Template and Rules (NSW, VIC, QLD)',
-  description: 'Running your football club’s AGM: when to hold it, the notice members need, an agenda to copy, and what to lodge with Fair Trading or Consumer Affairs.',
+  title: 'Soccer Club AGM Agenda Template (Australia): Notice and Rules',
+  description: 'An AGM agenda and notice for Australian soccer and football clubs, ready to copy, plus the deadlines and notice rules for NSW, VIC and QLD.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });
 
 const ANSWER = 'An incorporated football club has to hold its AGM within 6 months of the end of its financial year in NSW and Queensland, and within 5 months in Victoria. Give members at least 14 days’ notice under the model rules (21 days in NSW and Victoria if there’s a special resolution), present the financial statements and elect the committee. In NSW and Victoria the annual paperwork is due with the regulator within a month of the meeting.';
+
+const NOTICE = `Notice of Annual General Meeting
+
+[Club name] Inc. will hold its Annual General Meeting on [day, date] at [time] at [place, or the online meeting link].
+
+Business
+1. Confirm the minutes of the last AGM
+2. President's report
+3. Treasurer's report and the financial statements for the year ending [date]
+4. Election of the committee
+5. [Special resolution, word for word, if there is one]
+6. General business
+
+Nominations for committee positions close on [date]. Send them to [name, email].
+[Proxy votes are / are not allowed. Say how to lodge one.]
+
+Every member is welcome. We need [quorum number] members there to make decisions.
+
+[Name]
+Secretary, [Club name] Inc.`;
 
 const AGENDA = [
   'Welcome, attendance and apologies. Confirm there’s a quorum',
@@ -35,7 +56,7 @@ export default function AgmGuidePage() {
     <GuidePage
       path={PATH}
       badge="CLUB COMMITTEE · GOVERNANCE"
-      h1="Running your football club AGM: deadlines, notice and an agenda you can copy"
+      h1="Soccer club AGM agenda template for Australia, with the notice and deadlines"
       answer={ANSWER}
       answerMore={
         <p>
@@ -71,10 +92,11 @@ export default function AgmGuidePage() {
           body: (
             <div className="guide-body">
               <p>This running order covers everything the model rules require. Copy it into your notice and fill in the blanks.</p>
-              <div className="glass-panel" style={{ padding: '1rem 1.25rem' }}>
+              <div className="glass-panel copy-block">
                 <ol style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.75, color: 'var(--text-secondary)' }}>
                   {AGENDA.map(item => <li key={item}>{item}</li>)}
                 </ol>
+                <CopyTextButton label="Copy agenda" text={AGENDA.map((item, i) => `${i + 1}. ${item}`).join('\n')} />
               </div>
               <p>
                 One thing the rules are strict about: nothing can be decided without a quorum, so check your constitution for the number and count heads before you
@@ -96,6 +118,11 @@ export default function AgmGuidePage() {
                 <li>How nominations for committee positions work, and the deadline if your constitution has one.</li>
                 <li>Whether proxy votes are allowed, and how. Your constitution decides this.</li>
               </ul>
+              <p>Here is a notice you can copy and fill in. Swap in your own rules where your constitution says something different.</p>
+              <div className="glass-panel copy-block">
+                <pre className="copy-block-text">{NOTICE}</pre>
+                <CopyTextButton label="Copy notice" text={NOTICE} />
+              </div>
               <GuideJoin title="Send the AGM notice to every member at once">
                 On a free club site you can add the AGM as a club event, email the notice to every member from one place, and show the new committee on the
                 club&apos;s About page once the votes are in.

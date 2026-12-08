@@ -1,11 +1,13 @@
 import LineupBuilderTool from '@/components/LineupBuilderTool';
-import ToolLandingPage, { bodyStyle } from '@/components/ToolLandingPage';
+import Link from 'next/link';
+import ToolLandingPage, { bodyStyle, linkStyle } from '@/components/ToolLandingPage';
+import { GuideTable } from '@/components/GuidePage';
 import { pageMetadata } from '@/lib/seo';
-import { LINEUP_TOOL, toolOgImage } from '@/lib/tool-pages';
+import { LINEUP_TOOL, PLAYING_TIME_FORMAT_PAGES, toolOgImage } from '@/lib/tool-pages';
 
 const PATH = '/tools/9-a-side-lineup-builder';
-const TITLE = 'Free 9-a-Side Lineup Builder | 3-3-2 Soccer Formation Maker';
-const DESCRIPTION = 'Plan your 9-a-side football team on a pitch: start from 3-3-2, try 3-2-3 or 4-3-1, name your players and download the team sheet image. Free, no sign-up.';
+const TITLE = '9 a Side Soccer Lineup Builder (Free) | 3-3-2 Formation Maker';
+const DESCRIPTION = 'Plan your 9 a side soccer team on a pitch: start from 3-3-2, try 3-2-3 or 4-3-1, name your players and download the team sheet image. Free, no sign-up.';
 
 export const metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: PATH, image: toolOgImage(PATH) });
 
@@ -17,6 +19,8 @@ const SHAPES = [
   { shape: '2-4-2', note: 'Two up front and two at the back, for teams that press high.' },
   { shape: '4-2-2', note: 'A flat back four for teams moving up to 11-a-side.' },
 ];
+
+const SUBS_9 = PLAYING_TIME_FORMAT_PAGES.find(p => p.path.includes('/9-a-side'))!;
 
 const QUESTIONS = [
   { q: 'What is the best 9-a-side formation?', a: '3-3-2 is the most balanced 9-a-side formation: three defenders, three midfielders and two strikers, with a goalkeeper. 3-2-3 suits a team with quick wingers, and 4-3-1 is safer if you are conceding a lot.' },
@@ -33,11 +37,11 @@ export default function NineASideLineupBuilderPage() {
       path={PATH}
       parent={LINEUP_TOOL}
       badge="FREE TOOL · 9-A-SIDE"
-      h1="9-a-side lineup builder"
+      h1="9-a-side soccer lineup builder"
       intro="Make a 9-a-side soccer starting lineup in one of 6 formations, including 3-3-2, 3-2-3 and 4-3-1. It's set up for Under 10 and Under 11 MiniRoos teams. Add shirt numbers, positions, a bench of up to 20 players and sponsor logos, then download a high-resolution PNG (1080 × 1350 post or 1080 × 1920 story). You don't need to sign up."
       description={DESCRIPTION}
       appName="Free 9-a-Side Lineup Builder"
-      alternateNames={['9v9 formation maker', '9-a-side team sheet maker', '9 a side football lineup tool']}
+      alternateNames={['9 a side soccer lineup builder', '9v9 formation maker', '9-a-side team sheet maker', '9 a side football lineup tool']}
       features={['Opens on 9-a-side in a 3-3-2', '6 nine-a-side formations plus free form', 'Names, shirt numbers, positions and captain', 'Team colour and your own badge', 'Pitch or list layout', 'Post and story PNG download', 'No sign-up, nothing uploaded']}
       tool={<LineupBuilderTool defaultFormat="9v9" defaultShape="3-3-2" />}
       sections={[
@@ -55,6 +59,36 @@ export default function NineASideLineupBuilderPage() {
                 It is also an easy shape to teach young players, because every position has a clear partner: defender to wide
                 midfielder, midfielder to striker. When your team is ready for more width, move to 3-2-3; when you need to hold
                 a lead, drop a striker into midfield for 3-4-1.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'miniroos',
+          heading: '9-a-side for under 10s and under 11s',
+          body: (
+            <>
+              <p style={bodyStyle}>
+                In Football Australia&apos;s MiniRoos formats, under 10s and under 11s play 9 v 9. These are the national numbers;
+                your association can change some of them, so check its rules too.
+              </p>
+              <div style={{ marginTop: '1rem' }}>
+                <GuideTable
+                  caption="MiniRoos 9 v 9 (under 10 and under 11)"
+                  head={['', '9 v 9']}
+                  rows={[
+                    ['On the field', '9, including a goalkeeper'],
+                    ['Substitutes', 'Up to 5, rolling'],
+                    ['Match length', '2 × 25 minutes'],
+                    ['Pitch', '65 × 45 m (60 × 40 to 70 × 50)'],
+                    ['Ball', 'Size 4'],
+                  ]}
+                />
+              </div>
+              <p style={{ ...bodyStyle, marginTop: '0.9rem' }}>
+                With five on the bench, use the <Link href={SUBS_9.path} style={linkStyle}>9-a-side substitution planner</Link> to
+                share the 450 player-minutes evenly. The <Link href="/guides/miniroos-rules-by-age" style={linkStyle}>MiniRoos rules by age</Link> guide
+                has the sources.
               </p>
             </>
           ),
