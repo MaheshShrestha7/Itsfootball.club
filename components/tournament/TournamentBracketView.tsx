@@ -4,8 +4,18 @@ import React from 'react';
 import { Match } from '@/lib/supabase/types';
 import { STAGE_TITLES, fixtureWhenLabel } from '@/lib/tournament-engine';
 
-// "Winner M#13" is the engine's code for a slot; on screen it reads "Winner of game 13", and only until the team is known
-const sourceLabel = (src: string) => src.replace(/^(Winner|Loser) M#(\d+)$/, (_, w: string, n: string) => `${w} of game ${n}`);
+// "Winner M#13" -> "Winner of game 13", "Group A #1" -> "1st Group A"
+const sourceLabel = (src: string) => {
+  const m = src.match(/^(Winner|Loser) M#(\d+)$/);
+  if (m) return `${m[1]} of game ${m[2]}`;
+  const g = src.match(/^Group ([A-Z]) #(\d+)$/i);
+  if (g) {
+    const n = Number(g[2]);
+    const ord = n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
+    return `${ord} Group ${g[1].toUpperCase()}`;
+  }
+  return src;
+};
 import { Trophy, Edit3, Award } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
@@ -14,12 +24,15 @@ interface TournamentBracketViewProps {
   matches: Match[];
   onSelectMatch?: (match: Match) => void;
   isAdmin?: boolean;
+  /** The visitor's followed team: its matches and projected knockout path are subtly highlighted */
+  highlightTeam?: string | null;
 }
 
 export default function TournamentBracketView({
   matches,
   onSelectMatch,
   isAdmin = false,
+  highlightTeam,
 }: TournamentBracketViewProps) {
   // Filter only knockout stages (exclude group matches)
   const koMatches = matches.filter(
@@ -27,6 +40,31 @@ export default function TournamentBracketView({
   );
 
   const thirdPlaceMatch = matches.find(m => m.tournament_stage === 'third_place');
+
+  // Trace the followed team's current and projected path through the bracket
+  const byId = new Map(koMatches.map(m => [m.id, m]));
+  const directIds = new Set<string>();
+  const pathIds = new Set<string>();
+  if (highlightTeam) {
+    for (const m of koMatches) {
+      if (m.home_team_name === highlightTeam || m.away_team_name === highlightTeam) {
+        directIds.add(m.id);
+        const lost =
+          m.status === 'completed' &&
+          ((m.home_team_name === highlightTeam && m.winner_side === 'away') ||
+            (m.away_team_name === highlightTeam && m.winner_side === 'home'));
+        if (!lost) {
+          let nextId = m.next_match_id;
+          let guard = 0;
+          while (nextId && guard < 8) {
+            pathIds.add(nextId);
+            nextId = byId.get(nextId)?.next_match_id;
+            guard += 1;
+          }
+        }
+      }
+    }
+  }
 
   if (koMatches.length === 0) {
     return (
@@ -79,6 +117,12 @@ export default function TournamentBracketView({
 
   return (
     <div className="w-full">
+      {highlightTeam && directIds.size > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+          <span aria-hidden="true" style={{ width: '3px', height: '14px', borderRadius: '2px', background: 'var(--club-primary)' }} />
+          <span>Tracking <strong style={{ color: 'var(--text-primary)' }}>{highlightTeam}</strong>&apos;s path through the bracket</span>
+        </div>
+      )}
       {/* Visual Bracket Container with Horizontal Scroll */}
       <div
         style={{
@@ -160,6 +204,17 @@ export default function TournamentBracketView({
                     // A winner only counts once the game is finished (a reset game can keep an old winner_side)
                     const isHomeWinner = isCompleted && match.winner_side === 'home';
                     const isAwayWinner = isCompleted && match.winner_side === 'away';
+                    const isMyMatch = directIds.has(match.id);
+                    const isOnMyPath = !isMyMatch && pathIds.has(match.id);
+                    const isHomeMine = Boolean(highlightTeam && match.home_team_name === highlightTeam);
+                    const isAwayMine = Boolean(highlightTeam && match.away_team_name === highlightTeam);
+                    const baseBorder = isLive
+                      ? '1.5px solid var(--c-red)'
+                      : isMyMatch
+                        ? '1px solid rgba(var(--club-primary-rgb), 0.65)'
+                        : isOnMyPath
+                          ? '1px solid rgba(var(--club-primary-rgb), 0.35)'
+                          : '1px solid var(--border-medium)';
 
                     return (
                       <div
@@ -167,7 +222,8 @@ export default function TournamentBracketView({
                         onClick={() => onSelectMatch && onSelectMatch(match)}
                         style={{
                           background: 'rgb(var(--dk-17-24-39))',
-                          border: isLive ? '1.5px solid var(--c-red)' : '1px solid var(--border-medium)',
+                          border: baseBorder,
+                          boxShadow: isMyMatch ? 'inset 3px 0 0 var(--club-primary)' : undefined,
                           borderRadius: '12px',
                           overflow: 'hidden',
                           cursor: onSelectMatch ? 'pointer' : 'default',
@@ -183,7 +239,13 @@ export default function TournamentBracketView({
                         onMouseLeave={e => {
                           if (onSelectMatch) {
                             e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.borderColor = isLive ? 'var(--c-red)' : 'var(--border-medium)';
+                            e.currentTarget.style.borderColor = isLive
+                              ? 'var(--c-red)'
+                              : isMyMatch
+                                ? 'rgba(var(--club-primary-rgb), 0.65)'
+                                : isOnMyPath
+                                  ? 'rgba(var(--club-primary-rgb), 0.35)'
+                                  : 'var(--border-medium)';
                           }
                         }}
                       >
@@ -199,8 +261,13 @@ export default function TournamentBracketView({
                             fontSize: '0.7rem',
                           }}
                         >
-                          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
-                            {match.tournament_match_number ? `Game ${match.tournament_match_number}` : ''}
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <span>{match.tournament_match_number ? `Game ${match.tournament_match_number}` : ''}</span>
+                            {isOnMyPath && (
+                              <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--club-ink)' }}>
+                                · Path
+                              </span>
+                            )}
                           </span>
 
                           <div className="row">
@@ -243,7 +310,11 @@ export default function TournamentBracketView({
                               justifyContent: 'space-between',
                               padding: '0.35rem 0.45rem',
                               borderRadius: '6px',
-                              background: isHomeWinner ? 'rgba(var(--club-primary-rgb), 0.08)' : 'transparent',
+                              background: isHomeMine
+                                ? 'rgba(var(--club-primary-rgb), 0.14)'
+                                : isHomeWinner
+                                  ? 'rgba(var(--club-primary-rgb), 0.08)'
+                                  : 'transparent',
                               marginBottom: '2px',
                             }}
                           >
@@ -257,8 +328,8 @@ export default function TournamentBracketView({
                                 <div
                                   style={{
                                     fontSize: '0.8rem',
-                                    fontWeight: isHomeWinner ? 800 : 600,
-                                    color: isHomeWinner ? 'var(--text-primary)' : isCompleted ? 'rgba(var(--tint-rgb), 0.6)' : 'var(--text-primary)',
+                                    fontWeight: isHomeWinner || isHomeMine ? 800 : 600,
+                                    color: isHomeMine ? 'var(--club-ink)' : isHomeWinner ? 'var(--text-primary)' : isCompleted ? 'rgba(var(--tint-rgb), 0.6)' : 'var(--text-primary)',
                                     overflowWrap: 'anywhere',
                                     lineHeight: 1.25,
                                   }}
@@ -303,7 +374,11 @@ export default function TournamentBracketView({
                               justifyContent: 'space-between',
                               padding: '0.35rem 0.45rem',
                               borderRadius: '6px',
-                              background: isAwayWinner ? 'rgba(var(--club-primary-rgb), 0.08)' : 'transparent',
+                              background: isAwayMine
+                                ? 'rgba(var(--club-primary-rgb), 0.14)'
+                                : isAwayWinner
+                                  ? 'rgba(var(--club-primary-rgb), 0.08)'
+                                  : 'transparent',
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
@@ -316,8 +391,8 @@ export default function TournamentBracketView({
                                 <div
                                   style={{
                                     fontSize: '0.8rem',
-                                    fontWeight: isAwayWinner ? 800 : 600,
-                                    color: isAwayWinner ? 'var(--text-primary)' : isCompleted ? 'rgba(var(--tint-rgb), 0.6)' : 'var(--text-primary)',
+                                    fontWeight: isAwayWinner || isAwayMine ? 800 : 600,
+                                    color: isAwayMine ? 'var(--club-ink)' : isAwayWinner ? 'var(--text-primary)' : isCompleted ? 'rgba(var(--tint-rgb), 0.6)' : 'var(--text-primary)',
                                     overflowWrap: 'anywhere',
                                     lineHeight: 1.25,
                                   }}

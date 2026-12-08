@@ -314,7 +314,7 @@ interface ClubContextType {
   progressKnockoutStage: (tournamentId: string) => void;
   /** Upgrades a club's tournaments built by older versions (safe to call repeatedly) */
   repairTournaments: (clubId: string) => void;
-  getTournamentStandings: (tournamentId: string, group?: string) => TournamentStanding[];
+  getTournamentStandings: (tournamentId: string, group?: string, includeLive?: boolean) => TournamentStanding[];
   getTournamentMatches: (tournamentId: string) => Match[];
 }
 
@@ -3658,7 +3658,7 @@ export function ClubProvider({
     setMatches(prev => resolveTournament(prev, tourney, tournamentParticipants.filter(p => p.tournament_id === tournamentId), matchEvents));
   }, [tournaments, tournamentParticipants, matchEvents]);
 
-  const getTournamentStandings = useCallback((tournamentId: string, group?: string) => {
+  const getTournamentStandings = useCallback((tournamentId: string, group?: string, includeLive = true) => {
     const tourney = tournaments.find(t => t.id === tournamentId);
     const tourneyMatches = matches.filter(m => m.tournament_id === tournamentId);
     const participants = tournamentParticipants.filter(p => p.tournament_id === tournamentId);
@@ -3670,6 +3670,7 @@ export function ClubProvider({
       tieBreakers: tourney?.tie_breakers,
       cardPoints: cardPointsByTeam(tourneyMatches, matchEvents),
       lotSeed: tournamentId,
+      includeLive,
     });
   }, [tournaments, matches, tournamentParticipants, matchEvents]);
 

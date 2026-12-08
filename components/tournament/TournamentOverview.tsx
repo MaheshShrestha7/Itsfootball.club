@@ -9,6 +9,7 @@ import { Award, BadgeDollarSign, CalendarPlus, Building2, Flag, History, Info, M
 import LocalTime from '@/components/LocalTime';
 import EventCountdown from '@/components/EventCountdown';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
+import TournamentRulesCard from '@/components/tournament/TournamentRulesCard';
 import { TeamCrest } from '@/components/tournament/TournamentTeamsTab';
 import { ChampionBanner, OnNowStrip } from '@/components/tournament/HostedPublic';
 import { formatLines, STAGES, tournamentPhase } from '@/lib/tournament-overview';
@@ -93,6 +94,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
         {matches.length
           ? <OnNowStrip matches={matches} clubSlug={clubSlug} showName={showName} title="First games" />
           : <p className="ht-empty">The draw hasn&apos;t been made yet. The games show here once it is.</p>}
+        <TournamentRulesCard tournament={tournament} />
         <Contact tournament={tournament} host={host} />
       </div>
     );
@@ -177,6 +179,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
         </div>
         {latestWriteup && <WriteupRow w={latestWriteup} />}
         <Prizes tournament={tournament} others={ageGroups} />
+        <TournamentRulesCard tournament={tournament} />
         <Contact tournament={tournament} host={host} />
       </div>
     );

@@ -1,7 +1,7 @@
 // Self-check for the tournament engine: plays every format end to end.
 // Run: npx esbuild lib/tournament-engine.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
+import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, computeQualificationStatus, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
 import type { ClubMember, InternalTeam, Match, Tournament, TournamentFormat, TournamentParticipant } from './supabase/types';
 
 function play(format: TournamentFormat, teams: number, groupCount = 2, advancing = 2, thirdPlace = true) {
@@ -362,3 +362,42 @@ console.log('tournament engine: run sheet on the day OK');
   assert.equal(isGameDay([{ match_date: '2026-12-05', status: 'cancelled' }], noon), false);
   assert.equal(isGameDay([], noon), false);
 }
+
+// Live vs official standings + mathematical Q/E qualification status
+{
+  const parts = ['A', 'B', 'C', 'D'].map((name, i) => ({
+    id: `q${i}`, tournament_id: 'tq', team_type: 'external', name, short_name: name, group: 'A',
+  })) as TournamentParticipant[];
+  const ms = [
+    // Round 1 & 2 completed: A has 6 pts, B has 4 pts, C has 1 pt, D has 0 pts
+    { id: '1', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'completed', home_team_name: 'A', away_team_name: 'C', home_score: 2, away_score: 0 },
+    { id: '2', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'completed', home_team_name: 'B', away_team_name: 'D', home_score: 2, away_score: 0 },
+    { id: '3', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'completed', home_team_name: 'A', away_team_name: 'D', home_score: 1, away_score: 0 },
+    { id: '4', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'completed', home_team_name: 'B', away_team_name: 'C', home_score: 1, away_score: 1 },
+    // Round 3: A vs B live (0-0), C vs D upcoming
+    { id: '5', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'live', home_team_name: 'A', away_team_name: 'B', home_score: 0, away_score: 0 },
+    { id: '6', tournament_id: 'tq', tournament_stage: 'group', tournament_group: 'Group A', status: 'upcoming', home_team_name: 'C', away_team_name: 'D', home_score: 0, away_score: 0 },
+  ] as Match[];
+
+  const official = computeStandings(ms, parts, { group: 'A', includeLive: false });
+  assert.equal(official.find(s => s.name === 'A')!.points, 6, 'official ignores live draw');
+  assert.equal(official.find(s => s.name === 'B')!.points, 4);
+
+  const officialQual = computeQualificationStatus(official, ms, 2, { group: 'A', includeLive: false });
+  // Official: A has 6 (C max 4, D max 3) => A is strictly Q; D max 3 < B(4) and A(6) => D is strictly E; B(4) could tie C(max 4) => not yet Q
+  assert.equal(officialQual.get('A'), 'Q');
+  assert.equal(officialQual.get('D'), 'E');
+  assert.equal(officialQual.get('B'), undefined);
+  assert.equal(officialQual.get('C'), undefined);
+
+  const live = computeStandings(ms, parts, { group: 'A', includeLive: true });
+  assert.equal(live.find(s => s.name === 'A')!.points, 7, 'live includes 0-0 draw');
+  assert.equal(live.find(s => s.name === 'B')!.points, 5);
+  const liveQual = computeQualificationStatus(live, ms, 2, { group: 'A', includeLive: true });
+  // With live draw, B has 5 pts and C max is 4 => both A and B are Q, both C and D are E
+  assert.equal(liveQual.get('A'), 'Q');
+  assert.equal(liveQual.get('B'), 'Q');
+  assert.equal(liveQual.get('C'), 'E');
+  assert.equal(liveQual.get('D'), 'E');
+}
+console.log('tournament engine: live standings & qualification status OK');

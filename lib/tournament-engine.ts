@@ -700,11 +700,14 @@ export function computeStandings(
     cardPoints?: Map<string, number>;
     /** The tournament id, for drawing lots */
     lotSeed?: string;
+    /** Include live/halftime scores as-it-stands (default true) */
+    includeLive?: boolean;
   }
 ): TournamentStanding[] {
   const ptsWin = options?.pointsWin ?? 3;
   const ptsDraw = options?.pointsDraw ?? 1;
   const ptsLoss = options?.pointsLoss ?? 0;
+  const includeLive = options?.includeLive ?? true;
 
   // Filter participants
   const targetParticipants = options?.group
@@ -740,8 +743,9 @@ export function computeStandings(
     if (options?.group && m.tournament_group && m.tournament_group !== `Group ${options.group}` && m.tournament_group !== options.group) {
       return false;
     }
-    // Only count completed or live matches with scores
-    return m.status === 'completed' || m.status === 'live' || m.status === 'halftime';
+    // Only count completed matches, plus live/halftime when includeLive is true
+    if (m.status === 'completed') return true;
+    return includeLive && (m.status === 'live' || m.status === 'halftime');
   });
 
   // Sort matches in the order they were played for the Form column: a one-day cup has every game on
@@ -835,6 +839,65 @@ export function computeStandings(
   };
 
   return rank(standings, ['points', ...tieBreakerOrder(options?.tieBreakers)]);
+}
+
+/**
+ * Determines which teams in a group standings table have mathematically clinched ('Q')
+ * a top-N advancing spot or been mathematically eliminated ('E') from reaching top-N.
+ * Conservative: ties are treated as undecided so tie-breakers never cause false badges.
+ */
+export function computeQualificationStatus(
+  standings: TournamentStanding[],
+  matches: Match[],
+  advancingCount: number,
+  options?: { group?: string; pointsWin?: number; includeLive?: boolean }
+): Map<string, 'Q' | 'E'> {
+  const result = new Map<string, 'Q' | 'E'>();
+  if (advancingCount <= 0 || standings.length <= advancingCount) return result;
+
+  const ptsWin = options?.pointsWin ?? 3;
+  const includeLive = options?.includeLive ?? true;
+  const groupMatches = matches.filter(m => {
+    if (m.tournament_stage && m.tournament_stage !== 'group') return false;
+    if (options?.group && m.tournament_group && m.tournament_group !== `Group ${options.group}` && m.tournament_group !== options.group) {
+      return false;
+    }
+    return true;
+  });
+
+  // Require at least one match played in the group before showing Q/E
+  const anyPlayed = standings.some(s => s.played > 0);
+  if (!anyPlayed) return result;
+
+  const remaining = new Map<string, number>();
+  standings.forEach(s => remaining.set(s.name, 0));
+
+  for (const m of groupMatches) {
+    if (m.status === 'cancelled' || m.status === 'completed') continue;
+    if (includeLive && (m.status === 'live' || m.status === 'halftime')) continue;
+    if (remaining.has(m.home_team_name)) remaining.set(m.home_team_name, (remaining.get(m.home_team_name) || 0) + 1);
+    if (remaining.has(m.away_team_name)) remaining.set(m.away_team_name, (remaining.get(m.away_team_name) || 0) + 1);
+  }
+
+  const maxPts = new Map<string, number>();
+  standings.forEach(s => maxPts.set(s.name, s.points + (remaining.get(s.name) || 0) * ptsWin));
+
+  for (const t of standings) {
+    const tMax = maxPts.get(t.name) ?? t.points;
+    // Clinched: fewer than advancingCount other teams can reach or exceed t's current points
+    const canCatchOrBeat = standings.filter(o => o.name !== t.name && (maxPts.get(o.name) ?? o.points) >= t.points).length;
+    if (canCatchOrBeat < advancingCount) {
+      result.set(t.name, 'Q');
+      continue;
+    }
+    // Eliminated: at least advancingCount other teams already have strictly more points than t can ever reach
+    const strictlyAhead = standings.filter(o => o.name !== t.name && o.points > tMax).length;
+    if (strictlyAhead >= advancingCount) {
+      result.set(t.name, 'E');
+    }
+  }
+
+  return result;
 }
 
 /**

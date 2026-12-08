@@ -13,7 +13,7 @@ import { WRITEUP_LABELS, type tournamentWriteups } from '@/lib/tournament-writeu
 import type { Match, MatchEvent, TournamentParticipant } from '@/lib/supabase/types';
 import '@/components/tournament/hosted.css';
 
-export type TournamentTab = 'overview' | 'bracket' | 'standings' | 'fixtures' | 'stats' | 'news' | 'teams';
+export type TournamentTab = 'overview' | 'bracket' | 'standings' | 'fixtures' | 'stats' | 'news' | 'teams' | 'photos';
 
 /** One line of short tab names; scrolls sideways on a narrow phone */
 export function TournamentTabRow({ tabs, active, onChange }: {

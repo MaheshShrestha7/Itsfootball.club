@@ -38,7 +38,10 @@ import { ageGroupFamily, soleCup } from '@/lib/hosted-tournaments';
 import { usePublicSquads } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMyTeam } from '@/lib/use-my-team';
-import { GROUP_LETTERS, formatName, knockoutStarted, parseTournamentDate } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, computeQualificationStatus, formatName, knockoutStarted, parseTournamentDate } from '@/lib/tournament-engine';
+import TournamentMatchdayNotice from '@/components/tournament/TournamentMatchdayNotice';
+import TournamentSyncIndicator from '@/components/tournament/TournamentSyncIndicator';
+import TournamentPhotosTab from '@/components/tournament/TournamentPhotosTab';
 
 export default function PublicTournamentDetailPage({
   params,
@@ -56,6 +59,7 @@ export default function PublicTournamentDetailPage({
     getTournamentStandings,
     matchEvents,
     events,
+    gallery,
   } = useClub();
 
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
@@ -65,6 +69,8 @@ export default function PublicTournamentDetailPage({
   const [activeTab, setActiveTab] = useState<TournamentTab>('overview');
   // Group + knockout cups: the Table tab holds both the groups and the knockout bracket
   const [tableView, setTableView] = useState<'groups' | 'knockout' | null>(null);
+  // Live "As It Stands" vs completed-only table toggle (only shown while group/league games are live)
+  const [liveStandings, setLiveStandings] = useState(true);
   // ?team=<id> opens one team's page (the link in its entry email and the share card)
   const [teamId, setTeamId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -73,8 +79,8 @@ export default function PublicTournamentDetailPage({
     const q = new URLSearchParams(window.location.search);
     const id = q.get('team');
     if (id) { setTeamId(id); setActiveTab('teams'); }
-    // ?tab=news: the way back from a write-up
-    else if (q.get('tab') === 'news' || q.get('tab') === 'stats') setActiveTab(q.get('tab') as TournamentTab);
+    // ?tab=news|stats|photos: deep links into tabs
+    else if (q.get('tab') === 'news' || q.get('tab') === 'stats' || q.get('tab') === 'photos') setActiveTab(q.get('tab') as TournamentTab);
     else if (q.get('tab') === 'bracket') { setActiveTab('bracket'); setTableView('knockout'); }
   }, []);
   const showTab = (t: TournamentTab) => {
@@ -120,7 +126,13 @@ export default function PublicTournamentDetailPage({
   const participants = tournamentParticipants.filter(p => p.tournament_id === tournament.id);
   const tourneyMatches = matches.filter(m => m.tournament_id === tournament.id);
   // Half-time is still on: the LIVE badge shouldn't vanish for the break
-  const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
+  const liveMatches = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime');
+  const liveCount = liveMatches.length;
+  const liveGroupMatches = liveMatches.filter(m => !m.tournament_stage || m.tournament_stage === 'group');
+  const liveTeams = new Set(liveGroupMatches.flatMap(m => [m.home_team_name, m.away_team_name]));
+  const tourneyPhotos = gallery.filter(
+    g => g.club_id === club.id && g.media_type === 'image' && (g.tournament_id === tournament.id || (tournament.event_id && g.event_id === tournament.event_id))
+  );
   // Two or more age groups: the slider docks on the hero edge (one age group: no switch at all)
   const ageGroups = ageGroupFamily(tournaments, tournament).length > 1;
   const anyPlayed = tourneyMatches.some(m => m.status === 'completed' || m.status === 'live' || m.status === 'halftime');
@@ -159,6 +171,7 @@ export default function PublicTournamentDetailPage({
               <span>All tournaments</span>
             </Link>
             <div className="tp-hero-actions">
+              <TournamentSyncIndicator hasLive={liveCount > 0} />
               <Link href={`/${club.slug}/tournaments/${tournament.id}/board`} className="tp-hero-ibtn" aria-label="TV board" title="TV board for the clubhouse screen">
                 <Tv size={18} aria-hidden="true" />
               </Link>
@@ -241,12 +254,13 @@ export default function PublicTournamentDetailPage({
 
       {/* Main Tabs and Content */}
       <main style={{ maxWidth: '1300px', margin: '0 auto', padding: '1.35rem 1.25rem 4rem 1.25rem' }}>
+        <TournamentMatchdayNotice tournament={tournament} />
         {ageGroups && (
           <div className="tp-agcap">
             <AgeGroupCaption tournaments={tournaments} tournament={tournament} matches={matches} participants={tournamentParticipants} />
           </div>
         )}
-        {/* Stats and News only once they have something in them */}
+        {/* Stats, News and Photos only once they have something in them */}
         <TournamentTabRow active={tab} onChange={setActiveTab} tabs={[
           { key: 'overview', label: 'Overview' },
           { key: 'teams', label: 'Teams', count: participants.length },
@@ -254,6 +268,7 @@ export default function PublicTournamentDetailPage({
           tournament.format === 'knockout' ? { key: 'bracket' as const, label: 'Bracket' } : { key: 'standings' as const, label: 'Table' },
           ...(anyPlayed ? [{ key: 'stats' as const, label: 'Stats' }] : []),
           ...(writeups.length ? [{ key: 'news' as const, label: 'News', count: writeups.length }] : []),
+          ...(tourneyPhotos.length ? [{ key: 'photos' as const, label: 'Photos', count: tourneyPhotos.length }] : []),
         ]} />
 
         {tab === 'overview' && (
@@ -272,44 +287,66 @@ export default function PublicTournamentDetailPage({
         {/* Tab 1: Bracket */}
         {tab === 'bracket' && (
           <div>
-            <TournamentBracketView matches={tourneyMatches} isAdmin={false} />
+            <TournamentBracketView matches={tourneyMatches} isAdmin={false} highlightTeam={myTeam} />
           </div>
         )}
 
         {/* Tab 2: Standings */}
-        {tab === 'standings' && tournament.format === 'group_knockout' && (
-          <div className="ht-seg tp-switch" role="group" aria-label="Show">
-            <button type="button" aria-pressed={table === 'groups'} onClick={() => setTableView('groups')}>Groups</button>
-            <button type="button" aria-pressed={table === 'knockout'} onClick={() => setTableView('knockout')}>Knockout</button>
+        {tab === 'standings' && (tournament.format === 'group_knockout' || liveGroupMatches.length > 0) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1rem' }}>
+            {tournament.format === 'group_knockout' ? (
+              <div className="ht-seg tp-switch" role="group" aria-label="Show" style={{ margin: 0 }}>
+                <button type="button" aria-pressed={table === 'groups'} onClick={() => setTableView('groups')}>Groups</button>
+                <button type="button" aria-pressed={table === 'knockout'} onClick={() => setTableView('knockout')}>Knockout</button>
+              </div>
+            ) : <div />}
+
+            {!(tournament.format === 'group_knockout' && table === 'knockout') && liveGroupMatches.length > 0 && (
+              <div className="ht-seg" role="group" aria-label="Table calculation">
+                <button type="button" aria-pressed={liveStandings} onClick={() => setLiveStandings(true)}>Live table</button>
+                <button type="button" aria-pressed={!liveStandings} onClick={() => setLiveStandings(false)}>Official</button>
+              </div>
+            )}
           </div>
         )}
         {tab === 'standings' && tournament.format === 'group_knockout' && table === 'knockout' && (
-          <TournamentBracketView matches={tourneyMatches} isAdmin={false} />
+          <TournamentBracketView matches={tourneyMatches} isAdmin={false} highlightTeam={myTeam} />
         )}
         {tab === 'standings' && !(tournament.format === 'group_knockout' && table === 'knockout') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             {tournament.format === 'group_knockout' ? (
               GROUP_LETTERS.slice(0, tournament.group_count ?? 1).map(groupLetter => {
-                const groupStandings = getTournamentStandings(tournament.id, groupLetter);
+                const advancing = tournament.teams_advancing_per_group ?? 2;
+                const groupStandings = getTournamentStandings(tournament.id, groupLetter, liveStandings);
+                const qual = computeQualificationStatus(groupStandings, tourneyMatches, advancing, {
+                  group: groupLetter,
+                  pointsWin: tournament.points_win ?? 3,
+                  includeLive: liveStandings,
+                });
                 return (
                   <div key={groupLetter}>
                     <TournamentStandingsTable tieBreakers={tournament.tie_breakers ?? null}
                       standings={groupStandings}
                       groupTitle={tournament.group_count === 1 ? 'Group Stage Standings' : `Group ${groupLetter} Standings`}
-                      advancingCount={tournament.teams_advancing_per_group ?? 2}
+                      advancingCount={advancing}
                       onTeamClick={showTeamGames}
                       highlight={myTeam}
+                      qualification={qual}
+                      liveTeams={liveTeams}
+                      isLiveTable={liveStandings && liveGroupMatches.length > 0}
                     />
                   </div>
                 );
               })
             ) : (
               <TournamentStandingsTable tieBreakers={tournament.tie_breakers ?? null}
-                standings={getTournamentStandings(tournament.id)}
+                standings={getTournamentStandings(tournament.id, undefined, liveStandings)}
                 groupTitle={`${tournament.name} Standings`}
                 advancingCount={0}
                 onTeamClick={showTeamGames}
                 highlight={myTeam}
+                liveTeams={liveTeams}
+                isLiveTable={liveStandings && liveGroupMatches.length > 0}
               />
             )}
           </div>
@@ -331,6 +368,8 @@ export default function PublicTournamentDetailPage({
         )}
 
         {tab === 'news' && <TournamentNewsTab writeups={writeups} />}
+
+        {tab === 'photos' && <TournamentPhotosTab photos={tourneyPhotos} isJunior={tournament.is_junior} />}
 
         {tab === 'teams' && openTeamRow && (
           <TeamDetail team={openTeamRow} tournament={tournament} matches={tourneyMatches} events={matchEvents}
