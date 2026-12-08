@@ -26,6 +26,10 @@ export interface Competitor {
   slug: string;
   alternativeSlug: string;
   name: string;
+  /** How people type the name in search (e.g. "TeamApp"), used in the page title and heading when set */
+  searchName?: string;
+  /** Who the page is for in its title and heading, e.g. "Soccer Clubs" (default "Football Clubs") */
+  audience?: string;
   tagline: string;
   /** One honest line under the page title */
   summary: string;
@@ -42,6 +46,8 @@ export interface Competitor {
    */
   unchecked?: boolean;
   rows: Row[];
+  /** Steps for a club moving across from this product; only facts about our side */
+  switching?: { name: string; text: string }[];
   featureHighlights: FeatureHighlight[];
   /** Where they're stronger: keeps the page fair and believable */
   theirStrengths: string[];
@@ -255,6 +261,8 @@ export const COMPETITORS: Competitor[] = [
     slug: 'teamapp',
     alternativeSlug: 'teamapp-alternative',
     name: 'Stack Team App',
+    searchName: 'TeamApp',
+    audience: 'Soccer Clubs',
     tagline: 'A Stack Team App alternative without ads, built for football',
     summary: 'Team App is free and funded by ads in its app. itsfootball.club is free for clubs too, with no third-party ads and live scores in the browser instead of an app.',
     aiOverview: `Stack Team App is free for clubs to create and use, funded by mobile ads; a member can remove the ads for AUD $4.49 a year, and a club can remove them for all members (price not published). It includes a free website and live scores, and works for many sports. itsfootball.club is free for clubs with no third-party ads, built only for football, and supporters follow live scores in the browser. Card payers pay ${FEE_PHRASE}.`,
@@ -264,7 +272,14 @@ export const COMPETITORS: Competitor[] = [
       'Team App works for many sports. itsfootball.club is built only for football: lineups on a pitch, rolling subs, tournaments.',
       'Supporters follow live scores in the browser here, with nothing to install.',
     ],
-    checkedOn: '2026-10-22',
+    checkedOn: '2026-12-07',
+    switching: [
+      { name: 'Create the club', text: 'Pick your name, colours and crest. The site is live at itsfootball.club/your-club straight away, and you can move it to your own domain later.' },
+      { name: 'Bring your members', text: 'Add players and members from a CSV file (a PlayFootball export or your own spreadsheet works), or send your join link and let them sign up.' },
+      { name: 'Add fixtures and teams', text: 'Enter this season’s games for each team. Results and live scores go on the same fixtures.' },
+      { name: 'Move your sponsors', text: 'Add each sponsor with its logo, tier and link. Their logos show on the club site and match pages, and the club can send each sponsor a report of views and clicks.' },
+      { name: 'Tell everyone', text: 'Post the club link in your Team App group and team chats. Supporters open it in a browser, so there is nothing to install.' },
+    ],
     rows: [
       { label: 'Price for the club', us: FREE, them: { mark: 'yes', text: '"Completely free to create and use", no setup fees', source: 0 } },
       { label: 'Ads', us: NO_ADS, them: { mark: 'part', text: 'Funded by mobile ads. Members can remove them for AUD $4.49/year; clubs can remove them for everyone (price not published)', source: 2 } },

@@ -5608,3 +5608,39 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 .play-sub a { color: var(--club-ink); font-weight: 700; text-decoration: none; }
 @media (max-width: 896px) { .play-block { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; } }
 @media (max-width: 640px) { .play-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* /football-club-management-software */
+.cms-page { padding: 3rem 1rem 4rem; flex: 1; max-width: 1040px; display: grid; gap: 3rem; }
+.cms-page h2 { font-size: clamp(1.3rem, 3.2vw, 1.6rem); font-weight: 900; margin-bottom: 1rem; overflow-wrap: break-word; min-width: 0; }
+.cms-hero { padding: 2rem 0 0.5rem; max-width: 720px; }
+.cms-hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: break-word; min-width: 0; }
+.cms-hero p { margin-top: 1rem; font-size: 1.15rem; line-height: 1.6; color: var(--text-secondary); }
+.cms-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.cms-actions .btn { display: inline-flex; align-items: center; gap: 0.45rem; }
+.cms-jobs { padding: 2rem 1.75rem; }
+.cms-jobs dl { margin: 0; display: grid; }
+.cms-jobs dl > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 1.25rem; padding: 1rem 0; border-top: 1px solid var(--border-subtle); }
+.cms-jobs dt { font-weight: 800; color: var(--text-primary); }
+.cms-jobs dd { margin: 0; color: var(--text-secondary); line-height: 1.65; }
+.cms-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 2.5rem; align-items: start; }
+.cms-price p { color: var(--text-secondary); line-height: 1.65; }
+.cms-price .cms-zero { font-size: clamp(4.5rem, 12vw, 7rem); font-weight: 900; line-height: 1; color: var(--club-ink); margin: 0 0 0.75rem; }
+.cms-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; }
+.cms-list li { color: var(--text-secondary); line-height: 1.6; padding-left: 1rem; border-left: 2px solid var(--club-primary); }
+.cms-list a, .cms-compare a strong { color: var(--club-ink); font-weight: 600; }
+.cms-compare { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; }
+.cms-compare a { display: grid; gap: 0.4rem; padding: 1.1rem 1.25rem; height: 100%; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.55; text-decoration: none; transition: transform 0.15s ease; }
+.cms-compare a:hover { transform: translateY(-2px); }
+.cms-page a:focus-visible, .cms-faq summary:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
+.cms-faq { display: grid; gap: 0.75rem; }
+.cms-faq details { padding: 1rem 1.25rem; }
+.cms-faq summary { font-weight: 700; cursor: pointer; }
+.cms-faq p { margin-top: 0.5rem; color: var(--text-secondary); line-height: 1.65; }
+.cms-close { padding: 2.25rem 1.75rem; text-align: center; }
+.cms-close p { color: var(--text-secondary); margin: 0 auto 1.25rem; max-width: 520px; }
+.cms-close .btn { display: inline-flex; align-items: center; gap: 0.45rem; }
+@media (max-width: 720px) {
+  .cms-split { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .cms-jobs dl > div { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .cms-compare a, .cms-compare a:hover { transition: none; transform: none; } }

@@ -40,7 +40,9 @@ type Props = { params: Promise<{ slug: string }> };
 const titleFor = (c: Competitor) =>
   c.closed
     ? fitTitle(`${c.name} Alternative After ${c.name} Closed`, SITE_NAME)
-    : fitTitle(`Free ${c.name} Alternative: ${SITE_NAME} vs ${c.name}`);
+    : c.audience
+      ? fitTitle(`Free ${c.searchName ?? c.name} Alternative for ${c.audience}`, SITE_NAME)
+      : fitTitle(`Free ${c.name} Alternative: ${SITE_NAME} vs ${c.name}`);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = competitorBySlugOrAlternative((await params).slug);
@@ -139,7 +141,7 @@ export default async function CompareAlternativePage({ params }: Props) {
             {c.closed ? (
               <>Looking for a Free Alternative to <span style={{ color: 'var(--c-amber)' }}>{c.name}</span>?</>
             ) : (
-              <>A Free <span style={{ color: 'var(--club-ink)' }}>{c.name}</span> Alternative for Football Clubs</>
+              <>A Free <span style={{ color: 'var(--club-ink)' }}>{c.searchName ?? c.name}</span> Alternative for {c.audience ?? 'Football Clubs'}</>
             )}
           </h1>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '680px', margin: '1.1rem auto 0', fontSize: '1.1rem', lineHeight: 1.65 }}>
@@ -276,6 +278,15 @@ export default async function CompareAlternativePage({ params }: Props) {
             <ul style={{ color: 'var(--text-secondary)', lineHeight: 1.7, paddingLeft: '1.2rem', margin: 0 }}>
               {c.theirStrengths.map((s, idx) => <li key={idx}>{s}</li>)}
             </ul>
+          </section>
+        )}
+
+        {c.switching && (
+          <section className="glass-panel" aria-labelledby="switching" style={{ padding: '2rem 1.75rem', marginBottom: '3rem' }}>
+            <h2 id="switching" style={{ fontSize: '1.5rem', fontWeight: 900, marginBottom: '1rem' }}>Moving across from {c.searchName ?? c.name}</h2>
+            <ol className="vs-steps" style={{ maxWidth: 'none', margin: 0 }}>
+              {c.switching.map(step => <li key={step.name}><span><strong>{step.name}.</strong> {step.text}</span></li>)}
+            </ol>
           </section>
         )}
 
