@@ -5,7 +5,6 @@
 // table and the pinned cup. All real data from app/page.tsx; each part hides when it has nothing.
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 import CountUp from '@/components/CountUp';
 import LocalTime from '@/components/LocalTime';
 import { Lamps } from '@/components/StadiumBoard';
@@ -187,8 +186,7 @@ export function ScoresBoard({ games, limit, moreHref }: { games: ScoreGame[]; li
       </div>
       {moreHref && (
         <div className="sc-foot">
-          <span>Scored from the touchline</span>
-          <Link href={moreHref} className="hm-link">All scores <ArrowRight size={14} aria-hidden="true" /></Link>
+          <Link href={moreHref} className="hm-link">All scores</Link>
         </div>
       )}
     </div>

@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/auth-context';
 import { FOOTBALL_COLOR_PALETTES, evaluateColorContrast } from '@/lib/theme-utils';
 import { DEFAULT_CREST } from '@/lib/crest';
 import './home.css';
-import { ArrowRight, AlertCircle, Check, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2 } from 'lucide-react';
 import { trackPlatformVisit } from '@/lib/platform-tracking';
 import { HOMEPAGE_FAQS } from '@/lib/schema';
 import type { HomeDemoClub, HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
@@ -199,7 +199,7 @@ export default function PlatformHomePage({
               </div>
               {demoClub && (
                 <Link href={`/${demoClub.slug}`} className="lp-demo">
-                  Not ready to claim? Look around {demoClub.name}&apos;s live club site <ArrowRight size={14} />
+                  Not ready to claim? Look around {demoClub.name}&apos;s live club site
                 </Link>
               )}
               {isAuthenticated && user ? (
@@ -220,7 +220,7 @@ export default function PlatformHomePage({
             <div className="lp-hero-right lp-hero-scores">
               {boardGames.length > 0
                 ? <ScoresBoard games={boardGames} limit={5} moreHref="/scores" />
-                : <div className="sc-board lp-scores-empty"><p>No games this weekend yet.</p><Link href="/scores" className="hm-link">All scores <ArrowRight size={14} /></Link></div>}
+                : <div className="sc-board lp-scores-empty"><p>No games this weekend yet.</p><Link href="/scores" className="hm-link">All scores</Link></div>}
             </div>
           </div>
 

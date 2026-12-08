@@ -1,34 +1,54 @@
+/* Hallmark · redesign: polish (owner asked 2026-12-09) · genre: playful · site look kept: brand green, Outfit + Plus Jakarta Sans · tokens below */
+/* critique: scores read first; one tab panel, no eyebrow labels, no glued arrows, no decorative dots */
 /* Score sections of the platform home page and /scores (components/HomeScores.tsx), prefixed sc-.
    Colours come from the site's theme variables, so light and dark both follow the rest of the page. */
 
+:root {
+  --sc-white: #F8FAFC;
+  --sc-crest-ink: #0F172A;
+  --sc-live: #F87171;
+  --sc-live-dot: #EF4444;
+  --sc-amber: #F59E0B;
+  --sc-on-primary: #070A0F;
+  --sc-win-bg: rgba(16, 185, 129, 0.15);
+  --sc-live-soft: #FCA5A5;
+  --sc-yellow-card: #FACC15;
+  --sc-btn: #10B981;
+  --sc-btn-ink: #04120C;
+  --sc-btn-hover: #34D399;
+  --sc-lamp-bg: #07090C;
+  --sc-lamp-rule: rgba(255, 255, 255, 0.08);
+  --sc-lamp: #FFB81C;
+  --sc-lamp-glow: rgba(255, 184, 28, 0.4);
+  --sc-lamp-label: #A9B2BF;
+}
+
 .sc-crest {
-  border-radius: 9999px; background: #FFFFFF; padding: 2px; flex-shrink: 0; overflow: hidden;
+  border-radius: 9999px; background: var(--sc-white); padding: 2px; flex-shrink: 0; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .sc-crest img { width: 100%; height: 100%; object-fit: contain; border-radius: 9999px; }
-.sc-crest i { font: 800 0.55rem/1 var(--font-heading); font-style: normal; color: #0F172A; }
+.sc-crest i { font: 800 0.55rem/1 var(--font-heading); font-style: normal; color: var(--sc-crest-ink); }
 
 .sc-state {
   display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;
   font: 700 0.7rem/1.2 var(--font-mono); color: var(--text-muted);
 }
-.sc-state.is-live { color: #F87171; }
-.sc-state.is-live::before { content: ''; width: 6px; height: 6px; border-radius: 9999px; background: #EF4444; animation: sc-pulse 1.4s ease-in-out infinite; }
+.sc-state.is-live { color: var(--sc-live); }
 .sc-state.is-up { color: var(--club-ink); }
-@keyframes sc-pulse { 50% { opacity: 0.25; } }
 
 /* HP-1: a game in the top strip */
 .lp-rail-item.sc-chip { gap: 10px; height: 44px; padding: 4px 12px; }
 .sc-chip-teams { display: grid; gap: 1px; font-size: 0.74rem; line-height: 1.2; }
 .sc-chip-teams > span { display: flex; justify-content: space-between; gap: 12px; }
 .sc-chip-teams > span.is-dim { color: var(--text-muted); }
-.sc-chip-teams b { font-family: var(--font-mono); color: var(--c-amber, #F59E0B); }
+.sc-chip-teams b { font-family: var(--font-mono); color: var(--c-amber, var(--sc-amber)); }
 
 /* HP-3: the line under each crest */
 .sc-form { display: block; font: 700 0.64rem/1.2 var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 .sc-form.is-w { color: var(--c-green); }
 .sc-form.is-l { color: var(--text-muted); }
-.sc-form.is-live { color: #F87171; }
+.sc-form.is-live { color: var(--sc-live); }
 
 /* HP-2: the board and the Game of the week, side by side on desktop */
 .sc-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 1.5rem; align-items: start; }
@@ -43,15 +63,16 @@
   color: var(--text-secondary); font: 700 0.85rem var(--font-heading); transition: background-color 150ms ease, color 150ms ease;
 }
 .sc-tabs button:hover { color: var(--text-primary); }
-.sc-tabs button.is-active { background: var(--club-primary); color: var(--club-primary-contrast, #070A0F); }
+.sc-tabs button:focus-visible, .sc-row:focus-visible, .sc-foot a:focus-visible { outline: 2px solid var(--club-primary); outline-offset: 2px; transition: none; }
+.sc-tabs button.is-active { background: var(--club-primary); color: var(--club-primary-contrast, var(--sc-on-primary)); }
 .sc-tabs button span { font: 600 0.7rem var(--font-mono); opacity: 0.75; margin-left: 6px; }
-.sc-day { padding: 14px 16px 6px; font: 800 0.7rem/1 var(--font-heading); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.sc-day { padding: 16px 16px 8px; font: 700 0.8rem/1 var(--font-body); color: var(--text-muted); }
 .sc-row {
   display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 12px;
   padding: 10px 16px; border-top: 1px solid var(--border-subtle); color: var(--text-primary); text-decoration: none;
   transition: background-color 150ms ease;
 }
-.sc-row:hover, .sc-row:focus-visible { background: rgba(var(--tint-rgb), 0.04); outline: none; }
+.sc-row:hover, .sc-row:focus-visible { background: rgba(var(--tint-rgb), 0.04); }
 .sc-teams { display: grid; gap: 6px; min-width: 0; }
 .sc-team { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; font-size: 0.9rem; }
 .sc-team.is-dim { color: var(--text-muted); font-weight: 500; }
@@ -60,10 +81,10 @@
   width: 30px; height: 26px; border-radius: 6px; flex-shrink: 0; display: grid; place-items: center;
   background: rgba(var(--tint-rgb), 0.06); font: 700 0.95rem var(--font-mono); color: var(--text-primary);
 }
-.sc-score.is-win { background: rgba(16, 185, 129, 0.15); color: var(--c-green); }
+.sc-score.is-win { background: var(--sc-win-bg); color: var(--c-green); }
 .sc-meta { display: grid; justify-items: end; gap: 4px; max-width: 120px; }
 .sc-meta small { font-size: 0.7rem; font-weight: 600; color: var(--text-muted); border: 1px solid var(--border-subtle); border-radius: 5px; padding: 1px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 12px 16px; border-top: 1px solid var(--border-subtle); font-size: 0.84rem; color: var(--text-muted); }
+.sc-foot { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; padding: 12px 16px; border-top: 1px solid var(--border-subtle); font-size: 0.84rem; color: var(--text-muted); }
 .sc-foot .hm-link { display: inline-flex; align-items: center; gap: 4px; }
 
 /* Game of the week: the match page's stadium board (.stb in globals.css), with a short timeline */
@@ -74,36 +95,36 @@
 .sc-gotw .stb-main { gap: 0.6rem; padding: 1.25rem 0.75rem 1.1rem; }
 .sc-gotw .stb-team, .sc-gotw .stb-team.is-home { grid-template-columns: minmax(0, 1fr); justify-content: initial; justify-items: center; text-align: center; }
 .sc-gotw .sc-state { color: var(--stb-soft); }
-.sc-gotw .sc-state.is-live { color: #FCA5A5; }
+.sc-gotw .sc-state.is-live { color: var(--sc-live-soft); }
 .sc-vs { font: 800 1.1rem var(--font-heading); color: var(--stb-soft); }
 .sc-timeline { list-style: none; margin: 0; padding: 0.25rem 1rem 0.75rem; display: grid; gap: 8px; font-size: 0.84rem; color: var(--stb-soft); }
 .sc-timeline li { display: grid; grid-template-columns: 40px 14px minmax(0, 1fr); align-items: center; gap: 8px; }
 .sc-timeline b { font: 700 0.78rem var(--font-mono); color: var(--stb-ink); }
-.sc-ev { width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF; }
-.sc-ev.is-yellow_card { width: 9px; height: 13px; border-radius: 2px; background: #FACC15; }
-.sc-ev.is-red_card { width: 9px; height: 13px; border-radius: 2px; background: #EF4444; }
+.sc-ev { width: 12px; height: 12px; border-radius: 50%; background: var(--sc-white); }
+.sc-ev.is-yellow_card { width: 9px; height: 13px; border-radius: 2px; background: var(--sc-yellow-card); }
+.sc-ev.is-red_card { width: 9px; height: 13px; border-radius: 2px; background: var(--sc-live-dot); }
 .sc-gotw-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem 1rem; border-top: 1px solid var(--stb-rule); }
 .sc-gotw-foot small { color: var(--stb-soft); }
 .stb .sc-btn {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px;
-  background: #10B981; color: #04120C; font: 700 0.9rem var(--font-heading); text-decoration: none;
+  background: var(--sc-btn); color: var(--sc-btn-ink); font: 700 0.9rem var(--font-heading); text-decoration: none;
   transition: transform 120ms ease, background-color 150ms ease;
 }
-.stb .sc-btn:hover { background: #34D399; transform: translateY(-1px); }
+.stb .sc-btn:hover { background: var(--sc-btn-hover); transform: translateY(-1px); }
 .stb .sc-btn:active { transform: translateY(1px); }
 
 /* HP-5: counters in lamp amber on the scoreboard black */
 .sc-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 1.75rem; }
-.sc-count { background: #07090C; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 20px; }
-.sc-count b { display: block; font: 700 clamp(2rem, 4vw, 2.6rem)/1 var(--font-mono); color: #FFB81C; text-shadow: 0 0 14px rgba(255, 184, 28, 0.4); letter-spacing: -0.02em; }
-.sc-count span { display: block; margin-top: 10px; font: 600 0.88rem var(--font-heading); color: #A9B2BF; }
+.sc-count { background: var(--sc-lamp-bg); border: 1px solid var(--sc-lamp-rule); border-radius: 14px; padding: 20px; }
+.sc-count b { display: block; font: 700 clamp(2rem, 4vw, 2.6rem)/1 var(--font-mono); color: var(--sc-lamp); text-shadow: 0 0 14px var(--sc-lamp-glow); letter-spacing: -0.02em; }
+.sc-count span { display: block; margin-top: 10px; font: 600 0.88rem var(--font-heading); color: var(--sc-lamp-label); }
 
 /* HP-6, HP-7: tables */
 .sc-panel h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0; padding: 16px; font: 700 1.1rem/1.2 var(--font-heading); }
 .sc-panel h3 small { font: 600 0.76rem var(--font-body); color: var(--text-muted); }
 .sc-cup-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .sc-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-.sc-table th { padding: 8px 10px; text-align: right; font: 700 0.68rem var(--font-heading); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.sc-table th { padding: 8px 12px; text-align: right; font: 600 0.78rem var(--font-body); color: var(--text-muted); }
 .sc-table td { padding: 9px 10px; border-top: 1px solid var(--border-subtle); text-align: right; font: 600 0.82rem var(--font-mono); color: var(--text-secondary); }
 .sc-table th:first-child, .sc-table td:first-child { padding-left: 16px; text-align: left; width: 28px; }
 .sc-table th:nth-child(2), .sc-table td:nth-child(2) { text-align: left; }
@@ -133,7 +154,6 @@
 }
 @keyframes sc-rise { from { opacity: 0; transform: translateY(14px); } }
 @media (prefers-reduced-motion: reduce) {
-  .sc-state.is-live::before { animation: none; }
   .stb .sc-btn, .sc-row, .sc-tabs button { transition: none; }
 }
 .sc-gotw .stb-team .stb-name { font-size: clamp(0.72rem, 100cqi / (var(--longest, 9) * 0.85), 0.92rem); }
