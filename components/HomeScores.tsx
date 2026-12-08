@@ -274,7 +274,7 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
     <section className="sc-panel" aria-labelledby="sc-table-h">
       <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
       <table className="sc-table">
-        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
+        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
         <tbody>
           {listed.map((r, i) => {
             const c = byId.get(r.club_id)!;
@@ -285,6 +285,8 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
                 <td><Link href={`/${c.slug}`}><Crest src={c.logo_url || DEFAULT_CREST} name={c.name} size={20} /><span>{c.name}</span></Link></td>
                 <td>{r.played}</td>
                 <td>{r.won}</td>
+                <td>{r.drawn}</td>
+                <td>{r.lost}</td>
                 <td>{gd > 0 ? `+${gd}` : gd}</td>
                 <td><b>{r.points}</b></td>
               </tr>

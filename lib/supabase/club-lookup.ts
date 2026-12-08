@@ -9,6 +9,7 @@ import {
   type PulseTournamentRow,
 } from '../home-pulse';
 import { fetchPaged } from '../paged';
+import { SITE_TIME_ZONE, zonedTimeToIso } from '../dates';
 import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
 import type { ClubMember, ClubTeam, ClubTeamMember, MatchType } from './types';
@@ -490,18 +491,38 @@ export type HomeUpcomingRow =
   | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; venue: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null };
 
-/** Upcoming club games (not in-house or tournament) and public events across every club, soonest first */
+// Knockout slots not filled yet ("TBD", "1st Group A", "Winner M#3")
+const SLOT_NAME = /^(tbd|tbc|winner|loser|runner|\d+(st|nd|rd|th)\b)/i;
+
+/** Tournament games keep the day as midnight UTC plus a local "14:30" match_time; the site's clock is Sydney */
+function tournamentKickoff(m: { match_date: string; match_time?: string | null }): string | null {
+  const d = new Date(m.match_date);
+  if (Number.isNaN(d.getTime())) return null;
+  if (d.getUTCHours() || d.getUTCMinutes()) return d.toISOString();
+  return zonedTimeToIso(m.match_date.slice(0, 10), m.match_time || '00:00');
+}
+
+/** Upcoming club games, tournament games with both teams known, and public events across every club, soonest first */
 export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
   const eventSlug = (await slugsReady('events')) ? 'slug,' : '';
-  const [games, events] = await Promise.all([
-    publicRows<{ id: string; club_id: string; slug?: string | null; match_date: string; home_team_name: string; away_team_name: string; venue: string | null }>(
+  type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; home_team_name: string; away_team_name: string; venue: string | null };
+  const [games, cupGames, events] = await Promise.all([
+    publicRows<GameRow>(
       `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
+    publicRows<GameRow>(
+      `matches?select=id,club_id,slug,match_date,match_time,home_team_name,away_team_name,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
     publicRows<{ id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null }>(
       `events?select=id,${eventSlug}club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120),
   ]);
+  const cup = (cupGames || []).flatMap(g => {
+    const at = tournamentKickoff(g);
+    if (!at || at < now || !g.home_team_name?.trim() || !g.away_team_name?.trim() || SLOT_NAME.test(g.home_team_name.trim()) || SLOT_NAME.test(g.away_team_name.trim())) return [];
+    return [{ ...g, match_date: at }];
+  });
   return [
-    ...(games || []).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
+    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
     ...(events || []).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
