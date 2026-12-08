@@ -62,7 +62,8 @@ export async function listClubTable(): Promise<ClubTableRow[]> {
 // ---------- One row per real game ----------
 
 type GameLike = { state: string; at: string; home: string; away: string; homeScore: number; awayScore: number };
-const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+// "St. Georges Friends FC" = "St George Friends FC": no punctuation, no plural s on any word
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).map(w => w.replace(/s$/, '')).join('');
 const sameTeam = (a: string, b: string) => { const x = nameKey(a), y = nameKey(b); return !!x && !!y && (x.startsWith(y) || y.startsWith(x)); };
 const sameGame = (a: GameLike, b: GameLike) => a.state === b.state && a.at.slice(0, 10) === b.at.slice(0, 10) && (
   (sameTeam(a.home, b.home) && sameTeam(a.away, b.away) && a.homeScore === b.homeScore && a.awayScore === b.awayScore) ||

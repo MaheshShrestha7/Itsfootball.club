@@ -1055,3 +1055,31 @@ button.mw-role { background: transparent; font: inherit; font-weight: 600; font-
 @keyframes lp-tw-line { from { transform: scaleX(0); } }
 @keyframes lp-tw-fade { from { opacity: 0; } }
 @keyframes lp-h1-in { from { transform: translateY(100%); clip-path: inset(0 -5% 100% -5%); } to { transform: none; clip-path: inset(-10% -5% -25% -5%); } }
+
+/* ---------- Hero, 2026-12-09 markup: headline across the top; player (turned right) + address box left; live scores tab right ---------- */
+.lp-hero-upper {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-areas: "text text" "play scores" "play trust";
+  grid-template-rows: auto auto 1fr;
+  align-items: start; row-gap: 1rem;
+}
+.lp-hero-left { display: contents; }
+.lp-hero-text { grid-area: text; }
+.lp-hero-play { grid-area: play; display: flex; flex-direction: column; min-width: 0; }
+.lp-hero-play .lp-claim { max-width: none; position: relative; z-index: 2; margin-top: -6px; }
+.lp-hero-play .lp-claim-status:empty { min-height: 0; margin: 0; }
+.lp-hero-trust { grid-area: trust; }
+.lp-hero-scores { grid-area: scores; padding-top: 2.5rem; }
+.lp-h1-stack { font-size: clamp(2.6rem, 5.6vw, 5rem); margin-bottom: 0.6rem; }
+.lp-h1-stack span { display: inline; }
+.lp-hero-text .lp-hero-sub { margin-bottom: 0; }
+.lp-hero-scores .sc-board { box-shadow: var(--shadow-md); }
+.lp-scores-empty { display: grid; gap: 0.75rem; padding: 1.5rem; color: var(--text-muted); }
+/* He stands left of centre and looks right, toward the scores */
+.lp-hero-play .fb-hero { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+@media (max-width: 1024px) {
+  .lp-hero-upper { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "scores" "play" "trust"; grid-template-rows: none; }
+  .lp-hero-scores { padding-top: 0.25rem; }
+  .lp-hero-scores { padding-top: 0.5rem; }
+  .lp-hero-play, .lp-hero-trust, .lp-hero-scores { order: 0; }
+}

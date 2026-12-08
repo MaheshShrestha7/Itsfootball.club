@@ -100,7 +100,7 @@ export default function PlatformHomePage({
   return (
     <div className="lp" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
-      <HomeNewsRail items={pulse} scores={shown.slice(0, 12)} />
+      <HomeNewsRail items={pulse} />
 
       {/* ================= HERO ================= */}
       <section
@@ -115,6 +115,7 @@ export default function PlatformHomePage({
         <div className="container lp-hero-stage">
           <div className="lp-hero-upper">
             <div className="lp-hero-left">
+              <div className="lp-hero-text">
               {/* No hidden keyword text in the H1 (Google treats it as hidden text); the definition below carries the keywords */}
               <h1 className="lp-h1 lp-h1-stack">
                 <span>Football.</span> <span>Community.</span> <span>Passion.</span>
@@ -130,35 +131,10 @@ export default function PlatformHomePage({
               <p className="lp-hero-sub">
                 Free football club management software — website, live match centre and member passes for grassroots clubs.
               </p>
-
-              {/* Was the trust bar under the hero: now under the sentence, so the hero has no empty block */}
-              <div className="lp-hero-trust">
-              <div className="lp-hero-meta">
-                <span className="lp-free"><Check size={15} /> $0 a month, free forever</span>
-                <span><Check size={15} /> Your crest, colours &amp; domain</span>
-                <span><Check size={15} /> Nothing for supporters to install</span>
               </div>
-              {demoClub && (
-                <Link href={`/${demoClub.slug}`} className="lp-demo">
-                  Not ready to claim? Look around {demoClub.name}&apos;s live club site <ArrowRight size={14} />
-                </Link>
-              )}
-              {isAuthenticated && user ? (
-                <div className="lp-hero-signin">
-                  Welcome back, {user.full_name.split(' ')[0]}.{' '}
-                  <Link href="/my-clubs" className="lp-linkbtn">Go to my clubs</Link>
-                </div>
-              ) : (
-                <div className="lp-hero-signin">
-                  Already run a club here?{' '}
-                  <button type="button" className="lp-linkbtn" onClick={() => openAuth('login')}>Sign in</button>
-                </div>
-              )}
-              </div>
-            </div>
 
-            {/* Right: the 3D player, with the address box under him */}
-            <div className="lp-hero-right">
+              {/* 2026-12-09 markup: the player moves under the sentence, turned to face the live scores */}
+              <div className="lp-hero-play">
               <FootballBand kit={palette.primary} />
               {/* Claim URL */}
               <form className="lp-claim" onSubmit={claim}>
@@ -212,6 +188,39 @@ export default function PlatformHomePage({
                 </div>
 
               </div>
+              </div>
+
+              {/* Was the trust bar under the hero: now under the sentence, so the hero has no empty block */}
+              <div className="lp-hero-trust">
+              <div className="lp-hero-meta">
+                <span className="lp-free"><Check size={15} /> $0 a month, free forever</span>
+                <span><Check size={15} /> Your crest, colours &amp; domain</span>
+                <span><Check size={15} /> Nothing for supporters to install</span>
+              </div>
+              {demoClub && (
+                <Link href={`/${demoClub.slug}`} className="lp-demo">
+                  Not ready to claim? Look around {demoClub.name}&apos;s live club site <ArrowRight size={14} />
+                </Link>
+              )}
+              {isAuthenticated && user ? (
+                <div className="lp-hero-signin">
+                  Welcome back, {user.full_name.split(' ')[0]}.{' '}
+                  <Link href="/my-clubs" className="lp-linkbtn">Go to my clubs</Link>
+                </div>
+              ) : (
+                <div className="lp-hero-signin">
+                  Already run a club here?{' '}
+                  <button type="button" className="lp-linkbtn" onClick={() => openAuth('login')}>Sign in</button>
+                </div>
+              )}
+              </div>
+            </div>
+
+            {/* Right: live scores in a tab panel (moved up from "This weekend's scores.") */}
+            <div className="lp-hero-right lp-hero-scores">
+              {boardGames.length > 0
+                ? <ScoresBoard games={boardGames} limit={5} moreHref="/scores" />
+                : <div className="sc-board lp-scores-empty"><p>No games this weekend yet.</p><Link href="/scores" className="hm-link">All scores <ArrowRight size={14} /></Link></div>}
             </div>
           </div>
 
@@ -222,15 +231,14 @@ export default function PlatformHomePage({
       <HomeClubsStrip clubs={clubs} liveClubIds={liveClubIds} form={form} />
 
       {/* ================= SCORES (HP-2): this weekend's games + the Game of the week picked in Mission Control ================= */}
-      {(games.length > 0 || (gameOfWeek && gotwClub)) && (
+      {gameOfWeek && gotwClub && (
         <section className="hm-sec" aria-labelledby="sc-h">
           <div className="container">
             <div className="hv-head">
-              <h2 id="sc-h" className="hv-h2">This weekend&apos;s scores.</h2>
+              <h2 id="sc-h" className="hv-h2">Game of the week.</h2>
             </div>
-            <div className={`sc-grid${gameOfWeek && gotwClub && boardGames.length ? '' : ' is-one'}`}>
-              {boardGames.length > 0 && <ScoresBoard games={boardGames} limit={8} moreHref="/scores" />}
-              {gameOfWeek && gotwClub && <GameOfWeek game={gameOfWeek} club={gotwClub} />}
+            <div className="sc-grid is-one">
+              <GameOfWeek game={gameOfWeek} club={gotwClub} />
             </div>
           </div>
         </section>

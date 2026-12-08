@@ -28,4 +28,5 @@ const shown = uniqueGames([
   sg('Tamang Recreational Club', 'Hornsby North FC', 1, 2, '2026-11-21T03:00:00Z'), // another day
 ]);
 assert.equal(shown.length, 3);
+assert.equal(uniqueGames([sg('St. Georges Friends FC', 'Hornsby North FC 40+', 1, 0), sg('St George Friends FC', 'Hornsby North FC', 1, 0)]).length, 1);
 console.log('home-scores: ok');

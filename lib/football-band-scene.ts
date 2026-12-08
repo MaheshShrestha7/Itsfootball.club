@@ -210,7 +210,7 @@ export async function mountFootballBand({ band, host, kit }: Els): Promise<() =>
   const RHYTHM: [Touch, number][] = [['rf', 0.72], ['lf', 0.72], ['rf', 0.72], ['rk', 0.8], ['rf', 0.95], ['h', 0.6], ['lf', 0.72], ['rf', 0.72], ['lf', 0.72]];
   const contact = {} as Record<Touch, THREE.Vector3>;
   function measureContacts() {
-    player.rotation.y = phone() ? -0.55 : -0.8; player.updateMatrixWorld(true);
+    player.rotation.y = phone() ? 0.55 : 0.8; // turned to his left, so he faces the live scores on the hero's right player.updateMatrixWorld(true);
     for (const kind of Object.keys(PEAK) as Touch[]) {
       applyPose(blendPose([[kind, 1]]));
       const p = EFFECTOR[kind](); p.y += BALL_R * 0.95;
