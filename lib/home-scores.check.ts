@@ -11,12 +11,12 @@ const teams = [team('a1', 'A', true), team('a2', 'A', false), team('b1', 'B', tr
 const rows = clubTable([
   g('A', 'a1', 2, 0),          // A first team wins at home
   g('A', null, 1, 3, false),   // no team = the default team; away 3-1 win
-  g('A', 'a2', 0, 5),          // A's other team: left out
+  g('A', 'a2', 0, 5),          // A's other team counts too: a 5-0 loss
   g('B', 'b1', 9, 0),          // B's first team hides scores: left out
   g('C', null, 1, 1),          // C has no teams set up: its one side, a draw
 ], teams);
 
 assert.deepEqual(rows.map(r => r.club_id), ['A', 'C']);
-assert.deepEqual(rows[0], { club_id: 'A', played: 2, won: 2, drawn: 0, lost: 0, goals_for: 5, goals_against: 1, points: 6 });
+assert.deepEqual(rows[0], { club_id: 'A', played: 3, won: 2, drawn: 0, lost: 1, goals_for: 5, goals_against: 6, points: 6 });
 assert.equal(rows[1].points, 1);
 console.log('home-scores: ok');

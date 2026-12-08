@@ -24,18 +24,15 @@ export interface ClubTableGame {
 export interface ClubTableRow { club_id: string; played: number; won: number; drawn: number; lost: number; goals_for: number; goals_against: number; points: number }
 
 /**
- * Each club's main team (is_default, the first team) over finished club games, 3 points a win.
- * Junior/other teams are left out so a club with ten teams doesn't top it, and so do teams that
- * hide their scores. Sorted by points, goal difference, goals scored.
+ * Every finished club game of every team, 3 points a win (owner 2026-12-09: no first-team filter).
+ * Only teams that hide their scores are left out. Sorted by points, goal difference, goals scored.
  */
 export function clubTable(games: ClubTableGame[], teams: ClubTeam[]): ClubTableRow[] {
   const by = new Map<string, ClubTableRow>();
   for (const g of games) {
     if (g.home_score == null || g.away_score == null) continue;
     const team = teamOfMatch({ club_id: g.club_id, team_id: g.team_id, match_type: g.match_type ?? undefined, tournament_id: g.tournament_id ?? undefined }, teams);
-    if (team && (!team.is_default || team.hide_public_scores)) continue;
-    // A club with teams always resolves one; no team at all = a club that never set teams up (its one side)
-    if (!team && teams.some(t => t.club_id === g.club_id)) continue;
+    if (team?.hide_public_scores) continue;
     const home = g.is_club_home !== false;
     const gf = home ? g.home_score : g.away_score;
     const ga = home ? g.away_score : g.home_score;

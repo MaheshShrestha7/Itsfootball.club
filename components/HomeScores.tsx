@@ -270,7 +270,7 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
   if (listed.length < 2) return null;
   return (
     <section className="sc-panel" aria-labelledby="sc-table-h">
-      <h3 id="sc-table-h">Club table<small>First teams, last 12 months</small></h3>
+      <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
       <table className="sc-table">
         <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
         <tbody>

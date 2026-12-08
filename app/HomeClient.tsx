@@ -71,6 +71,8 @@ export default function PlatformHomePage({
   const games = useMemo(() => scoreGames(clubs, results, upcoming), [clubs, results, upcoming]);
   const form = useMemo(() => clubForm(games), [games]);
   const gotwClub = gameOfWeek ? clubs.find(c => c.id === gameOfWeek.club_id) : undefined;
+  // The Game of the week sits beside the board, so the board doesn't list it again
+  const boardGames = gameOfWeek && gotwClub ? games.filter(g => g.id !== gameOfWeek.id) : games;
 
   const claim = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,8 +227,8 @@ export default function PlatformHomePage({
             <div className="hv-head">
               <h2 id="sc-h" className="hv-h2">This weekend&apos;s scores.</h2>
             </div>
-            <div className={`sc-grid${gameOfWeek && gotwClub && games.length ? '' : ' is-one'}`}>
-              {games.length > 0 && <ScoresBoard games={games} limit={8} moreHref="/scores" />}
+            <div className={`sc-grid${gameOfWeek && gotwClub && boardGames.length ? '' : ' is-one'}`}>
+              {boardGames.length > 0 && <ScoresBoard games={boardGames} limit={8} moreHref="/scores" />}
               {gameOfWeek && gotwClub && <GameOfWeek game={gameOfWeek} club={gotwClub} />}
             </div>
           </div>
