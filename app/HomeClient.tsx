@@ -22,7 +22,7 @@ import HomeClubsStrip from '@/components/HomeClubsStrip';
 import HomeLatestShelves from '@/components/HomeLatestShelves';
 import HomeNewsRail from '@/components/HomeNewsRail';
 import RoleCards from '@/components/RoleCards';
-import { ClubTable, CupCard, GameOfWeek, HomeCounters, ScoresBoard, clubForm, scoreGames } from '@/components/HomeScores';
+import { ClubTable, CupCard, GameOfWeek, HomeCounters, ScoresBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
 
 /** Club blocks shown before "See all clubs" takes the last slot */
@@ -70,9 +70,10 @@ export default function PlatformHomePage({
   // Scores across every listed club (HP-1..HP-3): live, then results, then kick-offs
   const games = useMemo(() => scoreGames(clubs, results, upcoming), [clubs, results, upcoming]);
   const form = useMemo(() => clubForm(games), [games]);
+  const shown = useMemo(() => uniqueGames(games), [games]);
   const gotwClub = gameOfWeek ? clubs.find(c => c.id === gameOfWeek.club_id) : undefined;
   // The Game of the week sits beside the board, so the board doesn't list it again
-  const boardGames = gameOfWeek && gotwClub ? games.filter(g => g.id !== gameOfWeek.id) : games;
+  const boardGames = gameOfWeek && gotwClub ? shown.filter(g => g.id !== gameOfWeek.id) : shown;
 
   const claim = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +100,7 @@ export default function PlatformHomePage({
   return (
     <div className="lp" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
-      <HomeNewsRail items={pulse} scores={games.slice(0, 12)} />
+      <HomeNewsRail items={pulse} scores={shown.slice(0, 12)} />
 
       {/* ================= HERO ================= */}
       <section

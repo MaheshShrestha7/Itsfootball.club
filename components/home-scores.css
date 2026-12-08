@@ -123,6 +123,13 @@
   .sc-meta:empty { display: none; }
   .sc-tabs button { flex: 1; padding: 0 8px; }
 }
+/* Counters and table rows rise in as they scroll into view (browsers without view timelines show them as is) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sc-count, .sc-table tbody tr { animation: sc-rise linear both; animation-timeline: view(); animation-range: entry 10% entry 70%; }
+  }
+}
+@keyframes sc-rise { from { opacity: 0; transform: translateY(14px); } }
 @media (prefers-reduced-motion: reduce) {
   .sc-state.is-live::before { animation: none; }
   .stb .sc-btn, .sc-row, .sc-tabs button { transition: none; }

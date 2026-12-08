@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import CountUp from '@/components/CountUp';
 import LocalTime from '@/components/LocalTime';
 import { Lamps } from '@/components/StadiumBoard';
 import { DEFAULT_CREST } from '@/lib/crest';
@@ -13,6 +14,7 @@ import { SITE_TIME_ZONE } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
 import type { HomeResultRow, HomeUpcomingRow } from '@/lib/supabase/club-lookup';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
+export { uniqueGames } from '@/lib/home-scores';
 import './home-scores.css';
 
 export interface ScoreClub { id: string; name: string; short_name?: string | null; slug: string; logo_url?: string | null }
@@ -253,9 +255,9 @@ export function HomeCounters({ counts, clubs }: { counts: HomeCounts; clubs: num
   if (items.length < 2) return null;
   return (
     <div className="sc-counts">
-      {items.map(([n, label]) => (
+      {items.map(([n, label], i) => (
         <div key={label} className="sc-count">
-          <b>{n.toLocaleString('en-AU')}</b>
+          <b><CountUp value={n} delay={i * 120} duration={1100} /></b>
           <span>{label}</span>
         </div>
       ))}

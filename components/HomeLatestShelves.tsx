@@ -58,11 +58,17 @@ export default function HomeLatestShelves({
   const clubMap = useMemo(() => new Map(clubs.map(c => [c.id, c])), [clubs]);
 
   // Scores and fixtures moved to the scores board (components/HomeScores.tsx); events stay here
+  // One card per club + title (soonest session), like the top ticker, so a weekly run shows once
   const eventCards = useMemo(() => {
+    const seen = new Set<string>();
     return upcoming
       .flatMap(u => {
         const club = clubMap.get(u.club_id);
-        return club && u.kind === 'event' ? [{ item: u, club }] : [];
+        if (!club || u.kind !== 'event') return [];
+        const key = `${u.club_id}|${u.title.trim().toLowerCase()}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ item: u, club }];
       })
       .slice(0, 10);
   }, [upcoming, clubMap]);
