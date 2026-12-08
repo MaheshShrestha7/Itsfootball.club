@@ -62,4 +62,26 @@ assert.equal(dashain.clubLogo, '/dc.png');
 // New club, event, and news are all included in newest-first order with source club logo
 assert.deepEqual(items.map(i => i.kind), ['winner', 'club', 'tournament', 'event', 'news']);
 
+// A weekly repeat (13 rows, no series id) shows once, linking the next session
+const weekly = (n: number) => ({
+  id: `k${n}`, slug: `kids-training-${n}`, club_id: 'c1', title: 'Kids Football Training', category: 'training', location: 'Oval',
+  start_time: new Date(Date.UTC(2026, 11, 3 + 7 * n, 6)).toISOString(), created_at: '2026-12-01T10:00:00Z',
+});
+const repeat = buildHomePulse({
+  clubs: [{ id: 'c1', name: 'Himalayan FC', short_name: 'HFC', slug: 'himalayan-fc', logo_url: null, created_at: '2026-01-01T00:00:00Z' }],
+  tournaments: [], finals: [], news: [],
+  events: Array.from({ length: 13 }, (_, n) => weekly(n)),
+  now: Date.UTC(2026, 11, 8),
+});
+assert.equal(repeat.filter(i => i.kind === 'event').length, 1);
+assert.equal(repeat[0].href, '/himalayan-fc/events/kids-training-1');
+// Once the run is over, it still shows once (its last session)
+const over = buildHomePulse({
+  clubs: [{ id: 'c1', name: 'Himalayan FC', short_name: 'HFC', slug: 'himalayan-fc', logo_url: null, created_at: '2026-01-01T00:00:00Z' }],
+  tournaments: [], finals: [], news: [],
+  events: Array.from({ length: 3 }, (_, n) => weekly(n)),
+  now: Date.UTC(2027, 5, 1),
+});
+assert.deepEqual(over.filter(i => i.kind === 'event').map(i => i.href), ['/himalayan-fc/events/kids-training-2']);
+
 console.log('home-pulse checks passed');

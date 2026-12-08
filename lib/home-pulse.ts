@@ -1,4 +1,6 @@
+import type { ClubEvent } from './supabase/types';
 import { isEventClub, isHiddenClub, tournamentPagePath } from './public-tournaments';
+import { groupRepeats } from './club-lists';
 import { eventPath, newsPath, tournamentPath } from './slugs';
 
 export type HomePulseKind = 'club' | 'tournament' | 'winner' | 'event' | 'news';
@@ -64,6 +66,9 @@ export interface PulseEventRow {
   title: string;
   start_time?: string | null;
   created_at?: string | null;
+  category?: string | null;
+  location?: string | null;
+  season?: string | null;
 }
 
 export interface PulseNewsRow {
@@ -84,6 +89,8 @@ export interface BuildHomePulseInput {
   limit?: number;
   /** Maximum items of any single kind so one category doesn't crowd out the others */
   maxPerKind?: number;
+  /** Today, for picking a weekly run's next session (tests pass a fixed time) */
+  now?: number;
 }
 
 /** Resolves the winning team name of a completed final (goals, then penalties, then winner_side). */
@@ -114,6 +121,7 @@ export function buildHomePulse({
   news,
   limit = 14,
   maxPerKind = 4,
+  now = Date.now(),
 }: BuildHomePulseInput): HomePulseItem[] {
   const clubById = new Map<string, PulseClubRow>();
   for (const c of clubs) {
@@ -180,8 +188,20 @@ export function buildHomePulse({
     });
   }
 
-  // 4. Public event announcements
-  for (const e of events) {
+  // 4. Public event announcements. A weekly "Repeat" is many rows (no series id), so show each run
+  //    once and link its next session, or its last one once the run is over.
+  const nowIso = new Date(now).toISOString();
+  const runs = groupRepeats(events.map(row => ({
+    row,
+    title: `${row.club_id} ${row.title}`,
+    category: (row.category ?? '') as ClubEvent['category'],
+    location: row.location ?? '',
+    season: row.season ?? undefined,
+    start_time: row.start_time || '',
+  })));
+  for (const { sessions } of runs) {
+    const dated = sessions.map(s => s.row).sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
+    const e = dated.find(s => (s.start_time || '') >= nowIso) ?? dated[dated.length - 1];
     const club = clubById.get(e.club_id);
     if (!club || isEventClub(club)) continue;
     raw.push({
