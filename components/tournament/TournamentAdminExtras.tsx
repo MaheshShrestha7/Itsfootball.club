@@ -171,8 +171,8 @@ export function TournamentMatchdayAdminBar({
               maxWidth: '100%',
             }}
           >
-            <span style={{ fontWeight: 700, color: activeMeta.color }}>{activeMeta.label}:</span>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '340px' }}>
+            <span style={{ fontWeight: 700, color: activeMeta.color, flexShrink: 0 }}>{activeMeta.label}:</span>
+            <span style={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {tournament.notice_message}
             </span>
             <button
@@ -517,7 +517,7 @@ export function TournamentPhotosAdmin({
                   aria-label="Delete photo"
                   title="Delete photo"
                   className="ht-icon-btn is-danger"
-                  style={{ position: 'absolute', top: 6, right: 6, width: 30, height: 30, background: 'rgba(9, 13, 22, 0.78)' }}
+                  style={{ position: 'absolute', top: 6, right: 6, width: 30, height: 30, background: 'rgba(9, 13, 22, 0.78)', color: '#fff' }}
                 >
                   <Trash2 size={14} />
                 </button>

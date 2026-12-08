@@ -171,7 +171,6 @@ export default function PublicTournamentDetailPage({
               <span>All tournaments</span>
             </Link>
             <div className="tp-hero-actions">
-              <TournamentSyncIndicator hasLive={liveCount > 0} />
               <Link href={`/${club.slug}/tournaments/${tournament.id}/board`} className="tp-hero-ibtn" aria-label="TV board" title="TV board for the clubhouse screen">
                 <Tv size={18} aria-hidden="true" />
               </Link>
@@ -287,12 +286,17 @@ export default function PublicTournamentDetailPage({
         {/* Tab 1: Bracket */}
         {tab === 'bracket' && (
           <div>
+            {(anyPlayed || liveCount > 0) && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
+                <TournamentSyncIndicator hasLive={liveCount > 0} />
+              </div>
+            )}
             <TournamentBracketView matches={tourneyMatches} isAdmin={false} highlightTeam={myTeam} />
           </div>
         )}
 
         {/* Tab 2: Standings */}
-        {tab === 'standings' && (tournament.format === 'group_knockout' || liveGroupMatches.length > 0) && (
+        {tab === 'standings' && (tournament.format === 'group_knockout' || liveGroupMatches.length > 0 || anyPlayed) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1rem' }}>
             {tournament.format === 'group_knockout' ? (
               <div className="ht-seg tp-switch" role="group" aria-label="Show" style={{ margin: 0 }}>
@@ -301,12 +305,24 @@ export default function PublicTournamentDetailPage({
               </div>
             ) : <div />}
 
-            {!(tournament.format === 'group_knockout' && table === 'knockout') && liveGroupMatches.length > 0 && (
-              <div className="ht-seg" role="group" aria-label="Table calculation">
-                <button type="button" aria-pressed={liveStandings} onClick={() => setLiveStandings(true)}>Live table</button>
-                <button type="button" aria-pressed={!liveStandings} onClick={() => setLiveStandings(false)}>Official</button>
-              </div>
-            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', marginLeft: 'auto' }}>
+              {!(tournament.format === 'group_knockout' && table === 'knockout') && liveGroupMatches.length > 0 && (
+                <div
+                  className="ht-seg"
+                  role="group"
+                  aria-label="Table calculation"
+                  style={{ display: 'inline-grid', width: 'auto', minWidth: '188px' }}
+                >
+                  <button type="button" aria-pressed={liveStandings} onClick={() => setLiveStandings(true)} style={{ minHeight: 34, padding: '0.3rem 0.7rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                    Live table
+                  </button>
+                  <button type="button" aria-pressed={!liveStandings} onClick={() => setLiveStandings(false)} style={{ minHeight: 34, padding: '0.3rem 0.7rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                    Official
+                  </button>
+                </div>
+              )}
+              {(anyPlayed || liveCount > 0) && <TournamentSyncIndicator hasLive={liveCount > 0} />}
+            </div>
           </div>
         )}
         {tab === 'standings' && tournament.format === 'group_knockout' && table === 'knockout' && (
@@ -354,13 +370,20 @@ export default function PublicTournamentDetailPage({
 
         {/* Tab 3: Fixtures */}
         {tab === 'fixtures' && (
-          <TournamentMatchesList
-            matches={tourneyMatches}
-            clubSlug={club.slug}
-            isAdmin={false}
-            participants={participants}
-            tournamentId={tournament.id}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {tourneyMatches.length > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <TournamentSyncIndicator hasLive={liveCount > 0} />
+              </div>
+            )}
+            <TournamentMatchesList
+              matches={tourneyMatches}
+              clubSlug={club.slug}
+              isAdmin={false}
+              participants={participants}
+              tournamentId={tournament.id}
+            />
+          </div>
         )}
 
         {tab === 'stats' && (
