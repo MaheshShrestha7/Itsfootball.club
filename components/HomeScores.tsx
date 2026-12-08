@@ -1,0 +1,332 @@
+'use client';
+
+// Score sections of the platform home page (HP-1..HP-7, 2026-12-08): the scores in the top strip, the
+// crest row's last result, "This weekend's scores." board + Game of the week, the counters, the club
+// table and the pinned cup. All real data from app/page.tsx; each part hides when it has nothing.
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import CountUp from '@/components/CountUp';
+import LocalTime from '@/components/LocalTime';
+import { Lamps } from '@/components/StadiumBoard';
+import { DEFAULT_CREST } from '@/lib/crest';
+import { SITE_TIME_ZONE } from '@/lib/dates';
+import { matchPath } from '@/lib/slugs';
+import type { HomeResultRow, HomeUpcomingRow } from '@/lib/supabase/club-lookup';
+import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
+export { uniqueGames } from '@/lib/home-scores';
+import './home-scores.css';
+
+export interface ScoreClub { id: string; name: string; short_name?: string | null; slug: string; logo_url?: string | null }
+
+/** One game for the strip, the crest row and the board */
+export interface ScoreGame {
+  id: string;
+  href: string;
+  club_id: string;
+  state: 'live' | 'ht' | 'ft' | 'up';
+  minute: number | null;
+  at: string;
+  home: string;
+  away: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  homeScore: number;
+  awayScore: number;
+  /** Junior team that keeps scores off the public site */
+  hidden: boolean;
+  team: string | null;
+  venue: string | null;
+  /** This club's own side, for W/D/L (club games only) */
+  ourSide: 'home' | 'away' | null;
+}
+
+/** Live first, then finished newest first, then coming up soonest first; listed clubs only */
+export function scoreGames(clubs: ScoreClub[], results: HomeResultRow[], upcoming: HomeUpcomingRow[]): ScoreGame[] {
+  const byId = new Map(clubs.map(c => [c.id, c]));
+  const played = results.flatMap(r => {
+    const club = byId.get(r.club_id);
+    if (!club) return [];
+    const state: ScoreGame['state'] = r.status === 'halftime' ? 'ht' : r.status === 'live' ? 'live' : 'ft';
+    return [{
+      id: r.id, href: matchPath(club.slug, r), club_id: r.club_id, state, minute: r.current_minute, at: r.match_date,
+      home: r.home_team_name, away: r.away_team_name, homeLogo: r.home_team_logo, awayLogo: r.away_team_logo,
+      homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, hidden: r.scores_hidden, team: r.team_name, venue: null,
+      ourSide: r.tournament_id ? null : r.is_club_home === false ? 'away' as const : 'home' as const,
+    }];
+  });
+  const next = upcoming.flatMap(u => {
+    const club = byId.get(u.club_id);
+    if (!club || u.kind !== 'match') return [];
+    return [{
+      id: u.id, href: matchPath(club.slug, u), club_id: u.club_id, state: 'up' as const, minute: null, at: u.at,
+      home: u.home_team_name, away: u.away_team_name, homeLogo: null, awayLogo: null,
+      homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, ourSide: null,
+    }];
+  });
+  const live = played.filter(g => g.state === 'live' || g.state === 'ht');
+  return [...live, ...played.filter(g => g.state === 'ft'), ...next];
+}
+
+const isLive = (g: ScoreGame) => g.state === 'live' || g.state === 'ht';
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+function Crest({ src, name, size = 22 }: { src: string | null | undefined; name: string; size?: number }) {
+  return (
+    <span className="sc-crest" style={{ width: size, height: size }}>
+      {src ? <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" /> : <i>{initials(name)}</i>}
+    </span>
+  );
+}
+
+function StateTag({ g }: { g: ScoreGame }) {
+  if (g.state === 'live') return <span className="sc-state is-live">{g.minute ? `${g.minute}'` : 'Live'}</span>;
+  if (g.state === 'ht') return <span className="sc-state is-live">HT</span>;
+  if (g.state === 'ft') return <span className="sc-state">FT</span>;
+  return <span className="sc-state is-up"><LocalTime value={g.at} options={{ weekday: 'short' }} /> <LocalTime value={g.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></span>;
+}
+
+/** HP-1: a game in the top strip (rendered inside HomeNewsRail) */
+export function ScoreChip({ g, active }: { g: ScoreGame; active?: boolean }) {
+  const winner = g.state === 'ft' && !g.hidden ? Math.sign(g.homeScore - g.awayScore) : 0;
+  return (
+    <Link href={g.href} className={`lp-rail-item sc-chip${active ? ' is-active' : ''}`}>
+      <StateTag g={g} />
+      <span className="sc-chip-teams">
+        <span className={winner < 0 ? 'is-dim' : undefined}>{g.home}{g.state !== 'up' && !g.hidden && <b>{g.homeScore}</b>}</span>
+        <span className={winner > 0 ? 'is-dim' : undefined}>{g.away}{g.state !== 'up' && !g.hidden && <b>{g.awayScore}</b>}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** HP-3: what the crest row says under each club: its live score, last result, or next kick-off */
+export function clubForm(games: ScoreGame[]): Map<string, ScoreGame> {
+  const out = new Map<string, ScoreGame>();
+  for (const g of games) if (g.ourSide || g.state === 'up') if (!out.has(g.club_id)) out.set(g.club_id, g);
+  return out;
+}
+
+export function FormLine({ g }: { g: ScoreGame }) {
+  if (g.state === 'up') return <span className="sc-form"><LocalTime value={g.at} options={{ weekday: 'short' }} /> <LocalTime value={g.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></span>;
+  if (g.hidden) return <span className="sc-form">{isLive(g) ? 'Live' : 'Played'}</span>;
+  const us = g.ourSide === 'away' ? g.awayScore : g.homeScore;
+  const them = g.ourSide === 'away' ? g.homeScore : g.awayScore;
+  if (isLive(g)) return <span className="sc-form is-live">{g.state === 'ht' ? 'HT' : 'Live'} {us}-{them}</span>;
+  const r = us > them ? 'W' : us < them ? 'L' : 'D';
+  return <span className={`sc-form is-${r.toLowerCase()}`}>{r} {us}-{them}</span>;
+}
+
+// The day a game is on, in the site's zone on the server and the client alike (no hydration mismatch)
+const dayKey = (at: string) => new Date(at).toLocaleDateString('en-CA', { timeZone: SITE_TIME_ZONE });
+
+function BoardRow({ g }: { g: ScoreGame }) {
+  const winner = g.state === 'ft' && !g.hidden ? Math.sign(g.homeScore - g.awayScore) : 0;
+  const side = (name: string, logo: string | null, score: number, dim: boolean, win: boolean) => (
+    <span className={`sc-team${dim ? ' is-dim' : ''}`}>
+      <Crest src={logo} name={name} />
+      <span className="sc-name">{name}</span>
+      {g.state !== 'up' && !g.hidden && <b className={`sc-score${win ? ' is-win' : ''}`}>{score}</b>}
+    </span>
+  );
+  return (
+    <Link href={g.href} className="sc-row">
+      <StateTag g={g} />
+      <span className="sc-teams">
+        {side(g.home, g.homeLogo, g.homeScore, winner < 0, winner > 0)}
+        {side(g.away, g.awayLogo, g.awayScore, winner > 0, winner < 0)}
+      </span>
+      <span className="sc-meta">
+        {g.team && <small>{g.team}</small>}
+        {g.hidden && <small>Scores hidden</small>}
+        {g.state === 'up' && g.venue && <small>{g.venue}</small>}
+      </span>
+    </Link>
+  );
+}
+
+const TABS = [['live', 'Live'], ['results', 'Results'], ['up', 'Coming up']] as const;
+type Tab = typeof TABS[number][0];
+
+/** HP-2: Live / Results / Coming up, by day. `limit` rows per tab (the /scores page passes none). */
+export function ScoresBoard({ games, limit, moreHref }: { games: ScoreGame[]; limit?: number; moreHref?: string }) {
+  const lists: Record<Tab, ScoreGame[]> = useMemo(() => ({
+    live: games.filter(isLive),
+    results: games.filter(g => g.state === 'ft'),
+    up: games.filter(g => g.state === 'up'),
+  }), [games]);
+  const [tab, setTab] = useState<Tab>(() => (lists.live.length ? 'live' : lists.results.length ? 'results' : 'up'));
+  const rows = limit ? lists[tab].slice(0, limit) : lists[tab];
+  const days = useMemo(() => {
+    const out: { key: string; at: string; games: ScoreGame[] }[] = [];
+    for (const g of rows) {
+      const key = dayKey(g.at);
+      const last = out[out.length - 1];
+      if (last?.key === key) last.games.push(g);
+      else out.push({ key, at: g.at, games: [g] });
+    }
+    return out;
+  }, [rows]);
+
+  return (
+    <div className="sc-board">
+      <div className="sc-tabs" role="tablist" aria-label="Scores">
+        {TABS.map(([k, label]) => lists[k].length > 0 && (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : undefined} onClick={() => setTab(k)}>
+            {label}<span>{lists[k].length}</span>
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">
+        {days.map(d => (
+          <div key={d.key}>
+            <div className="sc-day">{tab === 'live' ? 'Live now' : <LocalTime value={d.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />}</div>
+            {d.games.map(g => <BoardRow key={g.id} g={g} />)}
+          </div>
+        ))}
+      </div>
+      {moreHref && (
+        <div className="sc-foot">
+          <span>Scored from the touchline</span>
+          <Link href={moreHref} className="hm-link">All scores <ArrowRight size={14} aria-hidden="true" /></Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const EVENT_LABEL = { goal: 'Goal', penalty: 'Penalty', own_goal: 'Own goal', yellow_card: 'Yellow card', red_card: 'Red card' } as const;
+
+/** HP-2: the game picked in Mission Control, on the match page's stadium board */
+export function GameOfWeek({ game, club }: { game: HomeGameOfWeek; club: ScoreClub }) {
+  const live = game.status === 'live' || game.status === 'halftime';
+  const played = live || game.status === 'completed';
+  const side = (name: string, logo: string | null) => (
+    <div className="stb-team">
+      <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>
+      <span className="stb-name" style={{ '--longest': Math.max(...name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}>{name}</span>
+    </div>
+  );
+  return (
+    <div className={`stb sc-gotw${live ? ' is-live' : ''}`}>
+      <div className="stb-top">
+        <span className="stb-top-comp">Game of the week</span>
+        <span className={`sc-state${live ? ' is-live' : ''}`}>
+          {game.status === 'halftime' ? 'HT' : live ? (game.current_minute ? `Live ${game.current_minute}'` : 'Live')
+            : game.status === 'completed' ? 'Full time' : <LocalTime value={game.match_date} format="both" options={{ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }} />}
+        </span>
+      </div>
+      <div className="stb-main">
+        {side(game.home_team_name, game.home_team_logo)}
+        <div className="stb-centre">
+          {played
+            ? <span className="stb-lamps" role="img" aria-label={`${game.home_score} to ${game.away_score}`}><Lamps text={`${game.home_score}-${game.away_score}`} /></span>
+            : <span className="sc-vs">vs</span>}
+        </div>
+        {side(game.away_team_name, game.away_team_logo)}
+      </div>
+      {game.events.length > 0 && (
+        <ul className="sc-timeline">
+          {game.events.slice(0, 5).map((e, i) => (
+            <li key={i}>
+              <b>{e.minute}{e.added_minute ? `+${e.added_minute}` : ''}&apos;</b>
+              <span className={`sc-ev is-${e.event_type}`} aria-hidden="true" />
+              {EVENT_LABEL[e.event_type]}{e.team_side ? `, ${e.team_side === 'home' ? game.home_team_name : game.away_team_name}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sc-gotw-foot">
+        <Link href={matchPath(club.slug, game)} className="sc-btn">{live ? 'Follow the match' : played ? 'Match report' : 'Match page'}</Link>
+        {game.venue && !played && <small>{game.venue}</small>}
+      </div>
+    </div>
+  );
+}
+
+/** HP-5: real totals. A count Supabase didn't give is left out, and so is the section under two counts. */
+export function HomeCounters({ counts, clubs }: { counts: HomeCounts; clubs: number }) {
+  const items = ([
+    [counts.games, 'Games played'],
+    [counts.goals, 'Goals logged'],
+    [counts.news, 'News stories'],
+    [clubs || null, 'Clubs'],
+  ] as const).filter(([n]) => n != null && n > 0) as [number, string][];
+  if (items.length < 2) return null;
+  return (
+    <div className="sc-counts">
+      {items.map(([n, label], i) => (
+        <div key={label} className="sc-count">
+          <b><CountUp value={n} delay={i * 120} duration={1100} /></b>
+          <span>{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** HP-6: clubs ranked on their first team's results */
+export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreClub[] }) {
+  const byId = new Map(clubs.map(c => [c.id, c]));
+  const listed = rows.filter(r => byId.has(r.club_id)).slice(0, 8);
+  if (listed.length < 2) return null;
+  return (
+    <section className="sc-panel" aria-labelledby="sc-table-h">
+      <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
+      <table className="sc-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
+        <tbody>
+          {listed.map((r, i) => {
+            const c = byId.get(r.club_id)!;
+            const gd = r.goals_for - r.goals_against;
+            return (
+              <tr key={r.club_id}>
+                <td>{i + 1}</td>
+                <td><Link href={`/${c.slug}`}><Crest src={c.logo_url || DEFAULT_CREST} name={c.name} size={20} /><span>{c.name}</span></Link></td>
+                <td>{r.played}</td>
+                <td>{r.won}</td>
+                <td>{r.drawn}</td>
+                <td>{r.lost}</td>
+                <td>{gd > 0 ? `+${gd}` : gd}</td>
+                <td><b>{r.points}</b></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** HP-7: the pinned cup's group table and next game */
+export function CupCard({ cup }: { cup: HomeCup }) {
+  if (!cup.standings.length) return null;
+  return (
+    <section className="sc-panel" aria-labelledby="sc-cup-h">
+      <h3 id="sc-cup-h">
+        <span className="sc-cup-name"><Crest src={cup.club.logo_url || DEFAULT_CREST} name={cup.club.name} size={20} />{cup.name}{cup.group ? `, Group ${cup.group}` : ''}</span>
+        <Link href={cup.href} className="hm-link">Open cup</Link>
+      </h3>
+      <table className="sc-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
+        <tbody>
+          {cup.standings.map((s, i) => (
+            <tr key={s.team_id} className={i < cup.advancing ? 'is-through' : undefined}>
+              <td>{i + 1}</td>
+              <td><span className="sc-cell"><Crest src={s.logo_url || null} name={s.name} size={20} /><span>{s.name}</span></span></td>
+              <td>{s.played}</td>
+              <td>{s.goal_difference > 0 ? `+${s.goal_difference}` : s.goal_difference}</td>
+              <td><b>{s.points}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {cup.next && (
+        <div className="sc-next">
+          <span>{cup.next.label ? `${cup.next.label}, ` : 'Next, '}<LocalTime value={cup.next.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} /></span>
+          <b>{cup.next.home} vs {cup.next.away}</b>
+        </div>
+      )}
+    </section>
+  );
+}

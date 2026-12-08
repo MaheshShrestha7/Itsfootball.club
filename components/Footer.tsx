@@ -287,6 +287,7 @@ export default function Footer({ club, sponsors, compact = false }: FooterProps)
                   <Link href="/clubs" style={{ color: 'var(--text-secondary)' }}>Explore Clubs</Link>
                   <Link href="/create-club" style={{ color: 'var(--text-secondary)' }}>Launch a New Club</Link>
                   <Link href="/live-scores" style={{ color: 'var(--text-secondary)' }}>Live Match Centre</Link>
+                  <Link href="/scores" style={{ color: 'var(--text-secondary)' }}>Scores</Link>
                   <Link href="/football-club-management-software" style={{ color: 'var(--text-secondary)' }}>Club Management Software</Link>
                   <Link href={`/${fallbackSlug}/member`} style={{ color: 'var(--text-secondary)' }}>Digital Pass Showcase</Link>
                 </>

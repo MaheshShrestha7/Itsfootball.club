@@ -104,7 +104,7 @@ export function finalWinnerName(m: PulseFinalMatchRow): string | null {
   return null;
 }
 
-const tournamentHref = (club: PulseClubRow, t: PulseTournamentRow) =>
+export const tournamentHref = (club: PulseClubRow, t: Pick<PulseTournamentRow, 'id' | 'slug' | 'previous_slugs'>) =>
   isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t);
 
 const clubDisplayName = (club: PulseClubRow) => club.short_name || club.name;

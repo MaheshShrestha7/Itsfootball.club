@@ -10,7 +10,7 @@ import AuthModal from '@/components/AuthModal';
 import { createPortal } from 'react-dom';
 import ThemeToggle from '@/components/ThemeToggle';
 import { BrandWordmark } from '@/components/BrandLogo';
-import { Shield, Trophy, PlusCircle, ChevronDown, User, UserCog, LogOut, Menu, X, HelpCircle, Gauge, BookOpen, MapPin, Scale, Tag } from 'lucide-react';
+import { Shield, Trophy, PlusCircle, ChevronDown, User, UserCog, LogOut, Menu, X, HelpCircle, Gauge, BookOpen, MapPin, Scale, Tag, Goal } from 'lucide-react';
 import { ToolsMenuDesktop, ToolsMenuMobile } from '@/components/ToolsMenu';
 
 export default function PlatformNavbar() {
@@ -415,6 +415,24 @@ export default function PlatformNavbar() {
                 >
                   <Trophy size={18} color="var(--c-amber)" />
                   <span>Clubs Directory</span>
+                </Link>
+                <Link
+                  href="/scores"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    padding: '0.75rem 0.85rem',
+                    borderRadius: '8px',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '0.95rem',
+                    background: 'rgba(var(--tint-rgb), 0.03)',
+                  }}
+                >
+                  <Goal size={18} color="var(--c-green)" />
+                  <span>Scores</span>
                 </Link>
                 <ToolsMenuMobile
                   onNavigate={() => setMobileDrawerOpen(false)}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Calendar, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
@@ -35,8 +35,8 @@ function ShelfArrows({ targetRef, label }: { targetRef: React.RefObject<HTMLDivE
 }
 
 /**
- * Redesigned "Latest from our clubs." section: three horizontally scrollable editorial shelves
- * (Fixtures & Results with filter pill, Latest News & Match Reports, and Matchday Gallery albums).
+ * "Latest from our clubs." section: three horizontally scrollable shelves (Latest News & Match
+ * Reports, Coming up club events, Matchday Gallery albums). Scores live on the scores board above it.
  */
 export default function HomeLatestShelves({
   clubs,
@@ -51,39 +51,27 @@ export default function HomeLatestShelves({
   latestNews: LatestNewsRow[];
   latestPhotos: LatestPhotoRow[];
 }) {
-  const [fxFilter, setFxFilter] = useState<'all' | 'results' | 'upcoming'>('all');
   const fxRef = useRef<HTMLDivElement | null>(null);
   const newsRef = useRef<HTMLDivElement | null>(null);
   const galleryRef = useRef<HTMLDivElement | null>(null);
 
   const clubMap = useMemo(() => new Map(clubs.map(c => [c.id, c])), [clubs]);
 
-  const resultCards = useMemo(() => {
-    return results
-      .flatMap(game => {
-        const club = clubMap.get(game.club_id);
-        return club ? [{ kind: 'result' as const, game, club }] : [];
-      })
-      .slice(0, 10);
-  }, [results, clubMap]);
-
-  const upcomingCards = useMemo(() => {
+  // Scores and fixtures moved to the scores board (components/HomeScores.tsx); events stay here
+  // One card per club + title (soonest session), like the top ticker, so a weekly run shows once
+  const eventCards = useMemo(() => {
+    const seen = new Set<string>();
     return upcoming
       .flatMap(u => {
         const club = clubMap.get(u.club_id);
-        return club ? [{ kind: 'upcoming' as const, item: u, club }] : [];
+        if (!club || u.kind !== 'event') return [];
+        const key = `${u.club_id}|${u.title.trim().toLowerCase()}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ item: u, club }];
       })
       .slice(0, 10);
   }, [upcoming, clubMap]);
-
-  const fixtureCards = useMemo(() => {
-    if (fxFilter === 'results') return resultCards;
-    if (fxFilter === 'upcoming') return upcomingCards;
-    // "All": live games first, then upcoming soonest, then recent completed results
-    const live = resultCards.filter(r => r.game.status === 'live' || r.game.status === 'halftime');
-    const done = resultCards.filter(r => r.game.status === 'completed');
-    return [...live, ...done.slice(0, 6), ...upcomingCards.slice(0, 6)];
-  }, [fxFilter, resultCards, upcomingCards]);
 
   const newsCards = useMemo(() => {
     const articles = latestNews.flatMap(n => {
@@ -148,105 +136,11 @@ export default function HomeLatestShelves({
     return Array.from(groups.values());
   }, [latestPhotos, clubMap]);
 
-  const hasFixtures = resultCards.length > 0 || upcomingCards.length > 0;
-  if (!hasFixtures && newsCards.length === 0 && galleryAlbums.length === 0) return null;
+  if (eventCards.length === 0 && newsCards.length === 0 && galleryAlbums.length === 0) return null;
 
   return (
     <div className="lp-shelves">
-      {/* 1. FIXTURES & RESULTS SHELF */}
-      {hasFixtures && (
-        <div className="lp-shelf-block">
-          <div className="lp-shelf-head">
-            <div className="lp-shelf-title-row">
-              <h3 className="lp-shelf-kicker">Fixtures &amp; Results</h3>
-              {resultCards.length > 0 && upcomingCards.length > 0 && (
-                <div className="lp-fx-pills" role="tablist" aria-label="Filter fixtures and results">
-                  {(['all', 'results', 'upcoming'] as const).map(mode => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="tab"
-                      aria-selected={fxFilter === mode}
-                      className={`lp-fx-pill${fxFilter === mode ? ' is-active' : ''}`}
-                      onClick={() => setFxFilter(mode)}
-                    >
-                      {mode === 'all' ? 'All' : mode === 'results' ? 'Results' : 'Upcoming'}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <ShelfArrows targetRef={fxRef} label="fixtures and results" />
-          </div>
-
-          <div ref={fxRef} className="lp-shelf">
-            {fixtureCards.map(entry => {
-              if (entry.kind === 'result') {
-                const { game, club } = entry;
-                const live = game.status === 'live' || game.status === 'halftime';
-                const hidden = game.scores_hidden;
-                const homeWon = game.home_score > game.away_score;
-                const awayWon = game.away_score > game.home_score;
-                const renderSide = (name: string, logo: string | null, score: number, dim: boolean) => (
-                  <div className={`lp-fx-team${dim ? ' is-dim' : ''}`}>
-                    <span className="lp-fx-crest">
-                      {logo ? <img src={logo} alt="" width={22} height={22} loading="lazy" decoding="async" /> : <i>{initials(name)}</i>}
-                    </span>
-                    <span className="lp-fx-name">{name}</span>
-                    {!hidden && <b className="lp-fx-score">{score}</b>}
-                  </div>
-                );
-                return (
-                  <Link key={`r-${game.id}`} href={matchPath(club.slug, game)} className="lp-shelf-card lp-fx-card">
-                    <div className="lp-fx-top">
-                      <span className="lp-fx-club">{game.team_name || club.short_name || club.name}</span>
-                      {live ? (
-                        <span className="lp-fx-live">
-                          <span className="lp-fx-live-dot" aria-hidden="true" />
-                          {game.status === 'halftime' ? 'HT' : `Live ${game.current_minute ?? ''}'`}
-                        </span>
-                      ) : (
-                        <span className="lp-fx-when"><LocalTime value={game.match_date} options={{ day: 'numeric', month: 'short' }} /></span>
-                      )}
-                    </div>
-                    <div className="lp-fx-teams">
-                      {renderSide(game.home_team_name, game.home_team_logo, game.home_score, !hidden && !live && awayWon)}
-                      {renderSide(game.away_team_name, game.away_team_logo, game.away_score, !hidden && !live && homeWon)}
-                    </div>
-                    {hidden && <span className="lp-fx-hidden">Scores hidden</span>}
-                  </Link>
-                );
-              }
-
-              const { item, club } = entry;
-              const href = item.kind === 'match' ? matchPath(club.slug, item) : eventPath(club.slug, item);
-              const where = item.kind === 'match' ? item.venue : item.location;
-              return (
-                <Link key={`u-${item.kind}-${item.id}`} href={href} className="lp-shelf-card lp-fx-card is-upcoming">
-                  <div className="lp-fx-top">
-                    <span className="lp-fx-club">{club.short_name || club.name}</span>
-                    <span className="lp-fx-when is-up">
-                      <LocalTime value={item.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />
-                    </span>
-                  </div>
-                  <div className="lp-up-title">
-                    {item.kind === 'match' ? `${item.home_team_name} v ${item.away_team_name}` : item.title}
-                  </div>
-                  <div className="lp-up-meta">
-                    <Calendar size={12} aria-hidden="true" />
-                    <span>
-                      <LocalTime value={item.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} />
-                      {where ? ` · ${where}` : ''}
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 2. LATEST NEWS & MATCH REPORTS SHELF */}
+      {/* 1. LATEST NEWS & MATCH REPORTS SHELF (first: the words Google reads) */}
       {newsCards.length > 0 && (
         <div className="lp-shelf-block">
           <div className="lp-shelf-head">
@@ -280,6 +174,39 @@ export default function HomeLatestShelves({
                 </div>
               </Link>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2. COMING UP: public club events */}
+      {eventCards.length > 0 && (
+        <div className="lp-shelf-block">
+          <div className="lp-shelf-head">
+            <h3 className="lp-shelf-kicker">Coming up</h3>
+            <ShelfArrows targetRef={fxRef} label="events" />
+          </div>
+          <div ref={fxRef} className="lp-shelf">
+            {eventCards.map(({ item, club }) => {
+              if (item.kind !== 'event') return null;
+              return (
+                <Link key={`u-${item.id}`} href={eventPath(club.slug, item)} className="lp-shelf-card lp-fx-card is-upcoming">
+                  <div className="lp-fx-top">
+                    <span className="lp-fx-club">{club.short_name || club.name}</span>
+                    <span className="lp-fx-when is-up">
+                      <LocalTime value={item.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />
+                    </span>
+                  </div>
+                  <div className="lp-up-title">{item.title}</div>
+                  <div className="lp-up-meta">
+                    <Calendar size={12} aria-hidden="true" />
+                    <span>
+                      <LocalTime value={item.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} />
+                      {item.location ? ` · ${item.location}` : ''}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       )}
