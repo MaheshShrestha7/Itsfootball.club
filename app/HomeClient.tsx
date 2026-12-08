@@ -338,7 +338,7 @@ export default function PlatformHomePage({
                 <input id="hv-club-name" value={closeName} onChange={e => setCloseName(e.target.value)} placeholder="yourclub" autoComplete="off" maxLength={60} />
                 <button type="submit">Claim it</button>
               </form>
-              <p className="hm-small">Free sports club management software. $0 a month, no bank card required.</p>
+              <p className="hm-small">No bank card required.</p>
             </div>
           </div>
         </div>
