@@ -1,6 +1,4 @@
-import type { ClubEvent } from './supabase/types';
 import { isEventClub, isHiddenClub, tournamentPagePath } from './public-tournaments';
-import { groupRepeats } from './club-lists';
 import { eventPath, newsPath, tournamentPath } from './slugs';
 
 export type HomePulseKind = 'club' | 'tournament' | 'winner' | 'event' | 'news';
@@ -66,9 +64,6 @@ export interface PulseEventRow {
   title: string;
   start_time?: string | null;
   created_at?: string | null;
-  category?: string | null;
-  location?: string | null;
-  season?: string | null;
 }
 
 export interface PulseNewsRow {
@@ -188,19 +183,17 @@ export function buildHomePulse({
     });
   }
 
-  // 4. Public event announcements. A weekly "Repeat" is many rows (no series id), so show each run
-  //    once and link its next session, or its last one once the run is over.
+  // 4. Public event announcements. A weekly "Repeat" is many rows (no series id), and a club can run
+  //    the same session on two weekdays or move its time, so the ticker shows a club's title once and
+  //    links its next session, or its last one once they're all over.
   const nowIso = new Date(now).toISOString();
-  const runs = groupRepeats(events.map(row => ({
-    row,
-    title: `${row.club_id} ${row.title}`,
-    category: (row.category ?? '') as ClubEvent['category'],
-    location: row.location ?? '',
-    season: row.season ?? undefined,
-    start_time: row.start_time || '',
-  })));
-  for (const { sessions } of runs) {
-    const dated = sessions.map(s => s.row).sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
+  const runs = new Map<string, PulseEventRow[]>();
+  for (const row of events) {
+    const key = `${row.club_id}|${row.title.trim().toLowerCase()}`;
+    runs.set(key, [...(runs.get(key) || []), row]);
+  }
+  for (const sessions of runs.values()) {
+    const dated = [...sessions].sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
     const e = dated.find(s => (s.start_time || '') >= nowIso) ?? dated[dated.length - 1];
     const club = clubById.get(e.club_id);
     if (!club || isEventClub(club)) continue;

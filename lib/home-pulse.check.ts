@@ -70,7 +70,8 @@ const weekly = (n: number) => ({
 const repeat = buildHomePulse({
   clubs: [{ id: 'c1', name: 'Himalayan FC', short_name: 'HFC', slug: 'himalayan-fc', logo_url: null, created_at: '2026-01-01T00:00:00Z' }],
   tournaments: [], finals: [], news: [],
-  events: Array.from({ length: 13 }, (_, n) => weekly(n)),
+  // plus the same session on a second weekday at another time
+  events: [...Array.from({ length: 13 }, (_, n) => weekly(n)), { ...weekly(20), id: 'sat', slug: 'kids-training-sat', start_time: '2026-12-12T23:00:00Z' }],
   now: Date.UTC(2026, 11, 8),
 });
 assert.equal(repeat.filter(i => i.kind === 'event').length, 1);
