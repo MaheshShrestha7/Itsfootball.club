@@ -103,7 +103,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MATCH_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The rows of a public REST query; null when Supabase couldn't be asked or didn't answer */
-async function publicRows<T>(path: string, revalidate = 30): Promise<T[] | null> {
+export async function publicRows<T>(path: string, revalidate = 30): Promise<T[] | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -131,7 +131,7 @@ async function publicRowMissing(path: string): Promise<boolean> {
 /** Whether a table has its slug columns yet (matches: 20261117_match_slugs.sql; events, tournaments:
  *  20261203_event_tournament_slugs.sql). Until then a select naming them fails, so every lookup below
  *  leaves them out and those URLs stay on the id. */
-async function slugsReady(table: 'matches' | 'events' | 'tournaments'): Promise<boolean> {
+export async function slugsReady(table: 'matches' | 'events' | 'tournaments'): Promise<boolean> {
   return (await publicRows(`${table}?select=slug,previous_slugs&limit=1`, 300)) !== null;
 }
 export const matchSlugsReady = () => slugsReady('matches');
@@ -451,17 +451,19 @@ export interface HomeResultRow {
   away_team_logo: string | null;
   match_date: string;
   current_minute: number | null;
+  /** The club's own side in a club game (false = away) */
+  is_club_home?: boolean | null;
   /** The club team playing it ('Under 9s'), when the club has teams */
   team_name: string | null;
   /** The team keeps its scores off the public site (junior rules): show the game, never the score */
   scores_hidden: boolean;
 }
 
-const RESULT_COLUMNS = 'id,club_id,slug,team_id,match_type,tournament_id,status,home_score,away_score,home_team_name,away_team_name,home_team_logo,away_team_logo,match_date,current_minute';
+export const RESULT_COLUMNS = 'id,club_id,slug,team_id,match_type,tournament_id,status,home_score,away_score,home_team_name,away_team_name,home_team_logo,away_team_logo,match_date,current_minute,is_club_home';
 // Non-internal games (club fixtures + tournament matches); in-house scrimmages stay off the platform board
-const PUBLIC_RESULTS_FILTER = 'or=(match_type.is.null,match_type.neq.internal)';
+export const PUBLIC_RESULTS_FILTER = 'or=(match_type.is.null,match_type.neq.internal)';
 // Upcoming fixtures on the homepage still exclude internal scrimmages and unscheduled tournament slots
-const CLUB_GAMES = 'tournament_id=is.null&or=(match_type.is.null,match_type.neq.internal)';
+export const CLUB_GAMES = 'tournament_id=is.null&or=(match_type.is.null,match_type.neq.internal)';
 
 /**
  * Live games first, then the latest finished ones, across every club, for the platform home page.

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
+import { FormLine, type ScoreGame } from '@/components/HomeScores';
 
 export interface StripClub {
   id: string;
@@ -24,7 +25,7 @@ const initials = (name: string) =>
  * with a gentle auto slow scroll that pauses on hover/focus/touch/wheel and loops seamlessly
  * whenever the row overflows its container.
  */
-export default function HomeClubsStrip({ clubs, liveClubIds }: { clubs: StripClub[]; liveClubIds: Set<string> }) {
+export default function HomeClubsStrip({ clubs, liveClubIds, form }: { clubs: StripClub[]; liveClubIds: Set<string>; form?: Map<string, ScoreGame> }) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const [overflows, setOverflows] = useState(false);
 
@@ -150,6 +151,8 @@ export default function HomeClubsStrip({ clubs, liveClubIds }: { clubs: StripClu
               {isClubLive && <span className="lp-club-orb-live" aria-label={dup ? undefined : 'Live match'} />}
             </span>
             <span className="lp-club-orb-name">{label}</span>
+            {/* HP-3: its live score, last result or next kick-off, so two "FFC"s can be told apart */}
+            {form?.get(c.id) && <FormLine g={form.get(c.id)!} />}
           </Link>
         );
       })}

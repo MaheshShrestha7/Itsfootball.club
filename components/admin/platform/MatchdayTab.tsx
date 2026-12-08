@@ -3,7 +3,7 @@
 // Mission Control -> Matchday (MCF-1): every club's games for a day or weekend, which are live, and
 // which finished without a score. get_platform_matchday(), migration 20261177.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, ExternalLink } from 'lucide-react';
+import { RefreshCw, ExternalLink, Star } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { matchStart } from '@/lib/admin-calendar';
 import { gameState, matchdayRange as rangeFor, type MatchdayState as State, type MatchdayWhen as When } from '@/lib/mission-control';
@@ -37,6 +37,22 @@ export default function MatchdayTab({ clubs, onSelectClub, onEmail }: {
   const [loading, setLoading] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [now, setNow] = useState(() => Date.now());
+  // The home page's Game of the week (migration 20261209); undefined = that migration hasn't run
+  const [gotw, setGotw] = useState<string | null | undefined>(undefined);
+  const [gotwError, setGotwError] = useState('');
+
+  useEffect(() => {
+    const client = getSupabaseClient();
+    client?.from('platform_home_demo').select('gotw_match_id').maybeSingle()
+      .then(({ data, error: e }) => setGotw(e ? undefined : (data?.gotw_match_id as string | null) ?? null));
+  }, []);
+  const pickGotw = async (id: string | null) => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { error: e } = await client.rpc('platform_set_home_gotw', { p_match_id: id });
+    setGotwError(e ? e.message : '');
+    if (!e) setGotw(id);
+  };
 
   const load = useCallback(async () => {
     const client = getSupabaseClient();
@@ -140,12 +156,14 @@ export default function MatchdayTab({ clubs, onSelectClub, onEmail }: {
                 <div><b className={`num${count('unscored') ? ' mc-md-warn' : ''}`}>{count('unscored')}</b><small>finished, no score yet</small></div>
               </div>
             )}
+            {gotwError && <div className="mc-empty" role="alert">{gotwError}</div>}
+            {gotw === undefined && games && <p className="mc-muted" style={{ margin: '0 0 8px' }}>Run migration 20261209_home_game_of_week.sql to pick the home page&apos;s Game of the week here.</p>}
             {games && rows.length === 0 && <div className="mc-empty">No games in this range. Clubs add fixtures from their admin area.</div>}
             {!games && <div className="mc-empty">Loading…</div>}
             {rows.length > 0 && (
               <div className="mc-md-scroll">
                 <table className="mc-table">
-                  <thead><tr><th>Club</th><th>Game</th><th>Kick off</th><th>Score</th><th>State</th></tr></thead>
+                  <thead><tr><th>Club</th><th>Game</th><th>Kick off</th><th>Score</th><th>State</th>{gotw !== undefined && <th>Home page</th>}</tr></thead>
                   <tbody>
                     {rows.slice(0, shown).map(({ g, state }) => {
                       const c = club(g.club_id);
@@ -161,6 +179,21 @@ export default function MatchdayTab({ clubs, onSelectClub, onEmail }: {
                           <td className="num">{kickoff(g)}</td>
                           <td className="num">{score(g, state)}</td>
                           <td>{stateFlag(g, state)}</td>
+                          {gotw !== undefined && (
+                            <td>
+                              {g.match_type !== 'internal' && (
+                                <button
+                                  type="button"
+                                  className={`mc-pill-btn${gotw === g.id ? '' : ' ghost'}`}
+                                  aria-pressed={gotw === g.id}
+                                  title={gotw === g.id ? 'Take it off the home page' : 'Show this game big on the itsfootball.club home page'}
+                                  onClick={() => pickGotw(gotw === g.id ? null : g.id)}
+                                >
+                                  <Star size={12} aria-hidden="true" fill={gotw === g.id ? 'currentColor' : 'none'} /> {gotw === g.id ? 'Game of the week' : 'Pick'}
+                                </button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { clubTable, type ClubTableGame } from './home-scores';
+import type { ClubTeam } from './supabase/types';
+
+const team = (id: string, club_id: string, is_default: boolean, hide = false) =>
+  ({ id, club_id, name: id, is_default, hide_public_scores: hide } as ClubTeam);
+const g = (club_id: string, team_id: string | null, hs: number, as: number, is_club_home = true): ClubTableGame =>
+  ({ club_id, team_id, match_type: 'friendly', tournament_id: null, is_club_home, home_score: hs, away_score: as });
+
+const teams = [team('a1', 'A', true), team('a2', 'A', false), team('b1', 'B', true, true)];
+const rows = clubTable([
+  g('A', 'a1', 2, 0),          // A first team wins at home
+  g('A', null, 1, 3, false),   // no team = the default team; away 3-1 win
+  g('A', 'a2', 0, 5),          // A's other team: left out
+  g('B', 'b1', 9, 0),          // B's first team hides scores: left out
+  g('C', null, 1, 1),          // C has no teams set up: its one side, a draw
+], teams);
+
+assert.deepEqual(rows.map(r => r.club_id), ['A', 'C']);
+assert.deepEqual(rows[0], { club_id: 'A', played: 2, won: 2, drawn: 0, lost: 0, goals_for: 5, goals_against: 1, points: 6 });
+assert.equal(rows[1].points, 1);
+console.log('home-scores: ok');
