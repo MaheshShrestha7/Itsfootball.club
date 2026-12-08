@@ -18,6 +18,12 @@ interface TournamentStandingsTableProps {
   onTeamClick?: (teamId: string) => void;
   /** The visitor's followed team: its row is marked */
   highlight?: string | null;
+  /** Mathematically qualified ('Q') or eliminated ('E') status keyed by team name */
+  qualification?: Map<string, 'Q' | 'E'>;
+  /** Team names currently playing a live/halftime match */
+  liveTeams?: Set<string>;
+  /** True when live scores are included in this table */
+  isLiveTable?: boolean;
 }
 
 export default function TournamentStandingsTable({
@@ -28,6 +34,9 @@ export default function TournamentStandingsTable({
   tieBreakers,
   onTeamClick,
   highlight,
+  qualification,
+  liveTeams,
+  isLiveTable = false,
 }: TournamentStandingsTableProps) {
   if (!standings || standings.length === 0) {
     return (
@@ -48,6 +57,10 @@ export default function TournamentStandingsTable({
     );
   }
 
+  const hasQ = qualification ? Array.from(qualification.values()).includes('Q') : false;
+  const hasE = qualification ? Array.from(qualification.values()).includes('E') : false;
+  const hasLiveInGroup = Boolean(isLiveTable && liveTeams && standings.some(s => liveTeams.has(s.name)));
+
   return (
     <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
       {/* Table Header / Title */}
@@ -59,10 +72,33 @@ export default function TournamentStandingsTable({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
           }}
         >
-          <div className="row">
+          <div className="row" style={{ gap: '0.55rem' }}>
             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>{groupTitle}</span>
+            {hasLiveInGroup && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: 'var(--c-red)',
+                  padding: '0.12rem 0.45rem',
+                  borderRadius: '999px',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.28)',
+                }}
+              >
+                <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--c-red)', animation: 'pulse 1.5s infinite' }} />
+                Live table
+              </span>
+            )}
           </div>
           <div className="text-meta">
             3 points for a win, 1 for a draw
@@ -109,13 +145,25 @@ export default function TournamentStandingsTable({
             {standings.map((team, idx) => {
               const rank = idx + 1;
               const isAdvancing = advancingCount > 0 && rank <= advancingCount;
+              const isCutoffRow = advancingCount > 0 && rank === advancingCount && rank < standings.length;
               const mine = !!highlight && team.name === highlight;
+              const status = qualification?.get(team.name);
+              const playingNow = Boolean(isLiveTable && liveTeams?.has(team.name));
+              const barColor = status === 'Q'
+                ? 'var(--c-green)'
+                : status === 'E'
+                  ? 'rgba(239, 68, 68, 0.5)'
+                  : isAdvancing
+                    ? 'var(--club-primary)'
+                    : undefined;
 
               return (
                 <tr
                   key={team.team_id || team.name}
                   style={{
-                    borderBottom: '1px solid rgba(var(--tint-rgb), 0.04)',
+                    borderBottom: isCutoffRow
+                      ? '1px solid rgba(var(--tint-rgb), 0.18)'
+                      : '1px solid rgba(var(--tint-rgb), 0.04)',
                     background: mine ? 'rgba(var(--club-primary-rgb), 0.12)' : 'transparent',
                     transition: 'background 0.15s ease',
                   }}
@@ -124,18 +172,18 @@ export default function TournamentStandingsTable({
                     (e.currentTarget.style.background = mine ? 'rgba(var(--club-primary-rgb), 0.12)' : 'transparent')
                   }
                 >
-                  {/* Position / Rank */}
-                  {/* Teams going through get a bar in the club's colour (explained under the table) */}
+                  {/* Position / Rank with broadcast-style 3px left status rail */}
                   <td style={{
-                    padding: '0.85rem 1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600,
-                    color: 'var(--text-secondary)', boxShadow: isAdvancing ? 'inset 3px 0 0 var(--club-primary)' : undefined,
+                    padding: '0.85rem 1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700,
+                    color: status === 'Q' ? 'var(--c-green)' : status === 'E' ? 'var(--text-muted)' : isAdvancing ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    boxShadow: barColor ? `inset 3px 0 0 ${barColor}` : undefined,
                   }}>
                     {rank}
                   </td>
 
                   {/* Team Crest & Name */}
                   <td style={{ padding: '0.85rem 1rem' }}>
-                    <div className="row row-loose">
+                    <div className="row row-loose" style={{ flexWrap: 'nowrap' }}>
                       <img className="ht-crest" loading="lazy" decoding="async" width={26} height={26}
                         src={team.logo_url || DEFAULT_CREST}
                         alt={`${team.name} crest`}
@@ -150,6 +198,61 @@ export default function TournamentStandingsTable({
                       <span style={{ fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                         {team.name}
                       </span>
+                      )}
+                      {status === 'Q' && (
+                        <span
+                          title="Qualified for knockout stage"
+                          style={{
+                            fontSize: '0.64rem',
+                            fontWeight: 800,
+                            letterSpacing: '0.04em',
+                            padding: '0.08rem 0.35rem',
+                            borderRadius: '4px',
+                            color: 'var(--c-green)',
+                            background: 'rgba(16, 185, 129, 0.12)',
+                            border: '1px solid rgba(16, 185, 129, 0.28)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          Q
+                        </span>
+                      )}
+                      {status === 'E' && (
+                        <span
+                          title="Eliminated from knockout contention"
+                          style={{
+                            fontSize: '0.64rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.04em',
+                            padding: '0.08rem 0.35rem',
+                            borderRadius: '4px',
+                            color: 'var(--text-muted)',
+                            background: 'rgba(var(--tint-rgb), 0.05)',
+                            border: '1px solid rgba(var(--tint-rgb), 0.12)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          E
+                        </span>
+                      )}
+                      {playingNow && (
+                        <span
+                          title="Currently playing"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.05em',
+                            textTransform: 'uppercase',
+                            color: 'var(--c-red)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--c-red)', animation: 'pulse 1.5s infinite' }} />
+                          Live
+                        </span>
                       )}
                     </div>
                   </td>
@@ -244,10 +347,26 @@ export default function TournamentStandingsTable({
           </tbody>
         </table>
       </div>
-      {advancingCount > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.7rem 1.25rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          <span aria-hidden="true" style={{ width: '3px', height: '14px', borderRadius: '2px', background: 'var(--club-primary)' }} />
-          Top {advancingCount} go through to the knockouts
+      {(advancingCount > 0 || hasQ || hasE) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem 1.15rem', padding: '0.7rem 1.25rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+          {advancingCount > 0 && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <span aria-hidden="true" style={{ width: '3px', height: '13px', borderRadius: '2px', background: 'var(--club-primary)' }} />
+              Top {advancingCount} advance
+            </span>
+          )}
+          {hasQ && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span aria-hidden="true" style={{ width: '3px', height: '13px', borderRadius: '2px', background: 'var(--c-green)' }} />
+              <strong>Q</strong> Qualified
+            </span>
+          )}
+          {hasE && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span aria-hidden="true" style={{ width: '3px', height: '13px', borderRadius: '2px', background: 'rgba(239, 68, 68, 0.5)' }} />
+              <strong>E</strong> Eliminated
+            </span>
+          )}
         </div>
       )}
       {tieBreakers !== undefined && (

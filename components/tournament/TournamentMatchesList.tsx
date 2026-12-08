@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Match, TournamentParticipant } from '@/lib/supabase/types';
-import { Calendar, MapPin, Edit3, ArrowRight, Star } from 'lucide-react';
+import { Calendar, MapPin, Edit3, ArrowRight, Star, LayoutGrid, Table2 } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
 import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
@@ -33,13 +33,19 @@ export default function TournamentMatchesList({
 }: TournamentMatchesListProps) {
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [pitchFilter, setPitchFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'grid'>('cards');
   // The visitor's followed team, saved on this phone and shared with the Overview and Table
   const [followed, follow] = useMyTeam(isAdmin ? undefined : tournamentId, participants.map(p => p.name));
   const myTeam = followed ?? 'all';
   const pickTeam = (name: string) => follow(name === 'all' ? null : name);
 
-  // Extract available stages (in tournament order)
+  // Extract available stages (in tournament order) and pitches (natural numeric sort)
   const availableStages = Array.from(new Set([...matches].sort(compareTournamentMatches).map(m => m.tournament_stage || 'group')));
+  const availablePitches = Array.from(
+    new Set(matches.map(m => (m.pitch_label || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const hasPitchGrid = availablePitches.length >= 2;
 
   const teamMatches = myTeam === 'all'
     ? matches
@@ -56,6 +62,7 @@ export default function TournamentMatchesList({
     .filter(m => {
       if (stageFilter !== 'all' && (m.tournament_stage || 'group') !== stageFilter) return false;
       if (statusFilter !== 'all' && (statusFilter === 'live' ? m.status !== 'live' && m.status !== 'halftime' : m.status !== statusFilter)) return false;
+      if (pitchFilter !== 'all' && (m.pitch_label || '').trim() !== pitchFilter) return false;
       return true;
     })
     .sort(compareTournamentMatches);
@@ -227,9 +234,255 @@ export default function TournamentMatchesList({
             </button>
           ))}
         </div>
+
+        {/* Pitch Filter & Time-by-Pitch Grid Toggle (shown when 2+ pitches exist) */}
+        {hasPitchGrid && (
+          <div
+            style={{
+              width: '100%',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.6rem',
+              paddingTop: '0.65rem',
+              borderTop: '1px solid rgba(var(--tint-rgb), 0.08)',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }} role="group" aria-label="Filter by pitch">
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700, marginRight: '0.2rem' }}>Pitch:</span>
+              <button
+                data-view-ok
+                type="button"
+                onClick={() => setPitchFilter('all')}
+                aria-pressed={pitchFilter === 'all'}
+                style={{
+                  padding: '0.3rem 0.65rem',
+                  borderRadius: '7px',
+                  border: pitchFilter === 'all' ? '1px solid var(--club-primary)' : '1px solid rgba(var(--tint-rgb), 0.1)',
+                  background: pitchFilter === 'all' ? 'rgba(var(--club-primary-rgb), 0.15)' : 'rgba(var(--tint-rgb), 0.04)',
+                  color: pitchFilter === 'all' ? 'var(--club-ink)' : 'var(--text-primary)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                All pitches
+              </button>
+              {availablePitches.map(pitch => (
+                <button
+                  data-view-ok
+                  key={pitch}
+                  type="button"
+                  onClick={() => setPitchFilter(pitch)}
+                  aria-pressed={pitchFilter === pitch}
+                  style={{
+                    padding: '0.3rem 0.65rem',
+                    borderRadius: '7px',
+                    border: pitchFilter === pitch ? '1px solid var(--club-primary)' : '1px solid rgba(var(--tint-rgb), 0.1)',
+                    background: pitchFilter === pitch ? 'rgba(var(--club-primary-rgb), 0.15)' : 'rgba(var(--tint-rgb), 0.04)',
+                    color: pitchFilter === pitch ? 'var(--club-ink)' : 'var(--text-primary)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pitch}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Schedule layout"
+              style={{
+                display: 'inline-flex',
+                padding: '2px',
+                borderRadius: '8px',
+                border: '1px solid rgba(var(--tint-rgb), 0.12)',
+                background: 'rgba(var(--shade-rgb), 0.4)',
+              }}
+            >
+              <button
+                data-view-ok
+                type="button"
+                onClick={() => setViewMode('cards')}
+                aria-pressed={viewMode === 'cards'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.3rem 0.65rem',
+                  borderRadius: '6px',
+                  border: 0,
+                  background: viewMode === 'cards' ? 'var(--club-primary)' : 'transparent',
+                  color: viewMode === 'cards' ? 'var(--club-on-primary, #fff)' : 'var(--text-secondary)',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <LayoutGrid size={13} aria-hidden="true" />
+                Cards
+              </button>
+              <button
+                data-view-ok
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-pressed={viewMode === 'grid'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.3rem 0.65rem',
+                  borderRadius: '6px',
+                  border: 0,
+                  background: viewMode === 'grid' ? 'var(--club-primary)' : 'transparent',
+                  color: viewMode === 'grid' ? 'var(--club-on-primary, #fff)' : 'var(--text-secondary)',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Table2 size={13} aria-hidden="true" />
+                Pitch Grid
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Matches Grid */}
+      {/* Time-by-Pitch Grid View */}
+      {hasPitchGrid && viewMode === 'grid' ? (() => {
+        const visiblePitches = pitchFilter === 'all' ? availablePitches : [pitchFilter];
+        const multiDay = new Set(filteredMatches.map(m => (m.match_date || '').slice(0, 10)).filter(Boolean)).size > 1;
+        const slotKey = (m: Match) => `${(m.match_date || '').slice(0, 10)}|${m.match_time || ''}`;
+        const slotMap = new Map<string, { label: string; games: Match[] }>();
+        for (const m of filteredMatches) {
+          const key = slotKey(m);
+          const existing = slotMap.get(key);
+          if (existing) existing.games.push(m);
+          else {
+            const label = multiDay
+              ? fixtureWhenLabel(m) || 'TBC'
+              : m.match_time
+                ? fixtureWhenLabel({ match_date: '', match_time: m.match_time }) || m.match_time
+                : fixtureWhenLabel(m) || 'TBC';
+            slotMap.set(key, { label, games: [m] });
+          }
+        }
+        const slots = Array.from(slotMap.entries());
+
+        if (slots.length === 0) {
+          return (
+            <div className="glass-panel" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+              No games match the selected filters.
+            </div>
+          );
+        }
+
+        return (
+          <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: `${120 + visiblePitches.length * 210}px`, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+              <thead>
+                <tr style={{ background: 'rgba(var(--shade-rgb), 0.35)', borderBottom: '1px solid rgba(var(--tint-rgb), 0.08)', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
+                  <th style={{ padding: '0.75rem 1rem', width: '110px', fontWeight: 700 }}>Time</th>
+                  {visiblePitches.map(p => (
+                    <th key={p} style={{ padding: '0.75rem 0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>{p}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {slots.map(([key, slot]) => (
+                  <tr key={key} style={{ borderBottom: '1px solid rgba(var(--tint-rgb), 0.06)' }}>
+                    <td style={{ padding: '0.75rem 1rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
+                      {slot.label}
+                    </td>
+                    {visiblePitches.map(p => {
+                      const cellGames = slot.games.filter(g => (g.pitch_label || '').trim() === p);
+                      return (
+                        <td key={p} style={{ padding: '0.55rem 0.65rem', verticalAlign: 'top' }}>
+                          {cellGames.length === 0 ? (
+                            <div style={{ height: '54px', borderRadius: '8px', border: '1px dashed rgba(var(--tint-rgb), 0.08)', display: 'grid', placeItems: 'center', color: 'var(--text-muted)', opacity: 0.45 }}>
+                              —
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                              {cellGames.map(m => {
+                                const isLive = m.status === 'live' || m.status === 'halftime';
+                                const isHalf = m.status === 'halftime' || (m.status === 'live' && m.period === 'halftime');
+                                const isDone = m.status === 'completed';
+                                const isMine = myTeam !== 'all' && (m.home_team_name === myTeam || m.away_team_name === myTeam);
+                                const stage = m.tournament_group || (m.tournament_stage ? STAGE_TITLES[m.tournament_stage] : '');
+                                const inner = (
+                                  <div
+                                    style={{
+                                      padding: '0.55rem 0.7rem',
+                                      borderRadius: '9px',
+                                      background: isMine
+                                        ? 'rgba(var(--club-primary-rgb), 0.12)'
+                                        : isLive
+                                          ? 'rgba(239, 68, 68, 0.08)'
+                                          : 'rgba(var(--dk-15-23-42), 0.65)',
+                                      border: isLive
+                                        ? '1px solid rgba(239, 68, 68, 0.5)'
+                                        : isMine
+                                          ? '1px solid rgba(var(--club-primary-rgb), 0.45)'
+                                          : '1px solid rgba(var(--tint-rgb), 0.08)',
+                                      boxShadow: isMine ? 'inset 3px 0 0 var(--club-primary)' : undefined,
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontSize: '0.68rem', marginBottom: '0.35rem' }}>
+                                      <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{stage || 'Match'}</span>
+                                      {isLive ? (
+                                        <span style={{ color: 'var(--c-red)', fontWeight: 800 }}>
+                                          {isHalf ? 'HT' : <><LiveMinute match={m} />&apos;</>}
+                                        </span>
+                                      ) : isDone ? (
+                                        <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>FT</span>
+                                      ) : null}
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontWeight: 700, fontSize: '0.78rem', color: 'var(--text-primary)' }}>
+                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.home_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
+                                        {m.home_team_name}
+                                      </span>
+                                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, flexShrink: 0, padding: '0.08rem 0.4rem', borderRadius: '5px', background: 'rgba(var(--tint-rgb), 0.07)' }}>
+                                        {isDone || isLive ? `${m.home_score}–${m.away_score}` : 'vs'}
+                                      </span>
+                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right', color: m.away_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
+                                        {m.away_team_name}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                                if (isAdmin && onSelectMatch) {
+                                  return (
+                                    <button key={m.id} type="button" onClick={() => onSelectMatch(m)} style={{ padding: 0, border: 0, background: 'none', textAlign: 'left', cursor: 'pointer', width: '100%' }}>
+                                      {inner}
+                                    </button>
+                                  );
+                                }
+                                return linkToMatch ? (
+                                  <Link key={m.id} href={matchPath(clubSlug, m)} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+                                    {inner}
+                                  </Link>
+                                ) : (
+                                  <div key={m.id}>{inner}</div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })() : (
+      /* Matches Grid */
       <div
         style={{
           display: 'grid',
@@ -455,6 +708,7 @@ export default function TournamentMatchesList({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

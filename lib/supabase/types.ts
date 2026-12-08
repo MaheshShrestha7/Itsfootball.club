@@ -478,6 +478,8 @@ export interface MediaGalleryItem {
   is_album_cover?: boolean;
   /** The club event these photos are from; migration 20261171 */
   event_id?: string | null;
+  /** The tournament these photos are from; migration 20261208 */
+  tournament_id?: string | null;
   created_at?: string;
 }
 
@@ -918,8 +920,26 @@ export interface Tournament {
   organiser_email?: string | null;
   /** Ground guide link (migration 20261206) */
   ground_id?: string | null;
+  /** Pinned matchday notice shown on public page and TV board (migration 20261208) */
+  notice_message?: string | null;
+  notice_kind?: TournamentNoticeKind | null;
+  notice_updated_at?: string | null;
+  /** Structured matchday rules & practical info (migration 20261208) */
+  rules_info?: TournamentRulesInfo | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export type TournamentNoticeKind = 'delay' | 'urgent' | 'info';
+
+export interface TournamentRulesInfo {
+  substitutions?: string;
+  knockout_draws?: string;
+  offside?: string;
+  kit_clash?: string;
+  canteen?: string;
+  parking?: string;
+  extra_rules?: string;
 }
 
 export interface TournamentPrize { label: string; prize: string }

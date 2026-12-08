@@ -12,7 +12,7 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, tournamentMatchLabel, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
@@ -33,6 +33,7 @@ import TournamentGraphicModal from '@/components/tournament/TournamentGraphicMod
 import { TournamentSponsorsAdmin } from '@/components/tournament/TournamentSponsors';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import FairPlayTable from '@/components/tournament/FairPlayTable';
+import { TournamentMatchdayAdminBar, TournamentPhotosAdmin } from '@/components/tournament/TournamentAdminExtras';
 import { topScorers } from '@/lib/tournament-stats';
 import { getDefaultHeroPinnedItems } from '@/lib/hero-slider-utils';
 import { SITE_URL, tournamentPath } from '@/lib/slugs';
@@ -48,7 +49,7 @@ const pill = (tone: string): React.CSSProperties => ({
 });
 
 /** A tournament's admin screen: on a club's admin pages, and on /tournaments/{slug}/manage for public tournaments */
-const TAB_IDS = ['bracket', 'standings', 'fixtures', 'teams', 'fairplay', 'sponsors'] as const;
+const TAB_IDS = ['bracket', 'standings', 'fixtures', 'teams', 'fairplay', 'sponsors', 'photos'] as const;
 type TabId = typeof TAB_IDS[number];
 
 export default function TournamentAdminScreen({ clubSlug, tournamentId }: { clubSlug: string; tournamentId: string }) {
@@ -61,6 +62,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     matches,
     news,
     events,
+    gallery,
     updateMatch,
     addMatch,
     addMatchEvent,
@@ -253,6 +255,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const status = tournament.status === 'draft' && tourneyMatches.length ? { label: 'Draw made', tone: 'var(--text-secondary)' }
     : STATUS[tournament.status] || { label: tournament.status, tone: 'var(--text-secondary)' };
   const liveCount = tourneyMatches.filter(m => m.status === 'live' || m.status === 'halftime').length;
+  const photoCount = gallery.filter(
+    g => g.club_id === club.id && g.media_type === 'image' && (g.tournament_id === tournament.id || (tournament.event_id && g.event_id === tournament.event_id))
+  ).length;
   const tabs = ([
     // Same names and order as the public tabs: Teams, Games, Table, Bracket
     { id: 'teams', label: `Teams (${participants.length})`, Icon: Users, show: true },
@@ -260,6 +265,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     { id: 'standings', label: 'Table', Icon: Layers, show: tournament.format !== 'knockout' },
     { id: 'bracket', label: 'Bracket', Icon: Trophy, show: tournament.format !== 'league' },
     { id: 'sponsors', label: `Sponsors (${sponsorApi.sponsors.length})`, Icon: Handshake, show: sponsorApi.ready && !isEvent },
+    { id: 'photos', label: `Photos (${photoCount})`, Icon: Camera, show: !isEvent },
     { id: 'fairplay', label: 'Fair play', Icon: ShieldCheck, show: hosted },
   ] as const).filter(t => t.show);
   // Age groups of a hosted tournament (one tournament each); not on free public tournaments
@@ -631,6 +637,14 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
         />
       )}
 
+      {!isEvent && (
+        <TournamentMatchdayAdminBar
+          tournament={tournament}
+          onSave={updates => updateTournament(tournament.id, updates)}
+          onFeedback={showFeedback}
+        />
+      )}
+
       {/* Tabs: an underlined row that scrolls sideways on a phone */}
       <div role="tablist" aria-label="Tournament" style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '1.5rem', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {tabs.map(({ id, label, Icon }) => {
@@ -732,6 +746,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       )}
 
       {activeTab === 'sponsors' && sponsorApi.ready && <TournamentSponsorsAdmin clubId={club.id} api={sponsorApi} ageGroups={family} currentId={tournament.id} />}
+      {activeTab === 'photos' && !isEvent && <TournamentPhotosAdmin clubId={club.id} tournament={tournament} />}
 
       {activeTab === 'fairplay' && hosted && (
         <FairPlayTable matches={tourneyMatches} events={matchEvents} participants={participants} />

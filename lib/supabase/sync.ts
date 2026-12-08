@@ -97,7 +97,7 @@ export const ENTITIES: EntityConfig[] = [
   { key: 'internalTeams', table: 'internal_teams' },
   // Before tournaments and matches: both can point at an event made in the same save
   { key: 'events', table: 'events' },
-  { key: 'tournaments', table: 'tournaments', clearable: ['end_date', 'group_count', 'teams_advancing_per_group'] },
+  { key: 'tournaments', table: 'tournaments', clearable: ['end_date', 'group_count', 'teams_advancing_per_group', 'notice_message', 'notice_kind', 'notice_updated_at', 'rules_info'] },
   { key: 'tournamentParticipants', table: 'tournament_participants', scope: 'tournament', clearable: ['seed', 'group'] },
   { key: 'playerStats', table: 'player_stats' },
   {
@@ -114,7 +114,7 @@ export const ENTITIES: EntityConfig[] = [
     select: 'id, club_id, event_id, name, logo_url, website_url, tier, label, size_scale, display_order, is_active, contact_name, contact_email, contact_phone, package_value, package_status, season, ends_on, link_sent_at, link_kind, went_live_at, change_reviewed, change_reviewed_at, pending_logo_url, pending_website_url, pending_sent_at, package_id, created_at',
   },
   { key: 'news', table: 'news_articles' },
-  { key: 'gallery', table: 'media_gallery' },
+  { key: 'gallery', table: 'media_gallery', clearable: ['event_id', 'tournament_id'] },
   { key: 'clubScoreRules', table: 'clubscore_rules' },
   { key: 'clubScoreProfiles', table: 'member_clubscore_profiles' },
   { key: 'activityLogs', table: 'gamification_activity_log' },

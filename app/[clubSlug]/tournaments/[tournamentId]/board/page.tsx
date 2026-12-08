@@ -14,6 +14,7 @@ import { SITE_URL } from '@/lib/seo';
 import { GROUP_LETTERS, STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
 import { topScorers } from '@/lib/tournament-stats';
 import { juniorPublicName } from '@/lib/teams';
+import TournamentMatchdayNotice from '@/components/tournament/TournamentMatchdayNotice';
 import '@/components/tournament/hosted.css';
 
 const SLIDE_MS = 10000;
@@ -145,6 +146,8 @@ export default function TournamentTvBoardPage({
           </button>
         </div>
       </header>
+
+      <TournamentMatchdayNotice tournament={tournament} compact />
 
       {/* Main Rotating Canvas */}
       <main className="tvb-body">
