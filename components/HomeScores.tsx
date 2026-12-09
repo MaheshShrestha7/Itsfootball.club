@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import CountUp from '@/components/CountUp';
 import LocalTime from '@/components/LocalTime';
-import { Lamps } from '@/components/StadiumBoard';
+import { Lamps, useKickoffParts } from '@/components/StadiumBoard';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { SITE_TIME_ZONE } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
@@ -146,6 +146,74 @@ function BoardRow({ g }: { g: ScoreGame }) {
 
 const TABS = [['live', 'Live'], ['results', 'Results'], ['up', 'Coming up']] as const;
 type Tab = typeof TABS[number][0];
+
+/**
+ * Hero (2026-12-09 markup): the match page's stadium board (.stb, amber lamp digits). One game leads in lamps;
+ * the rest of the tab sit under it as board rows, and tapping a row puts that game on the lamps.
+ */
+export function HeroBoard({ games, moreHref }: { games: ScoreGame[]; moreHref: string }) {
+  const lists: Record<Tab, ScoreGame[]> = useMemo(() => ({
+    live: games.filter(isLive),
+    results: games.filter(g => g.state === 'ft'),
+    up: games.filter(g => g.state === 'up'),
+  }), [games]);
+  const [tab, setTab] = useState<Tab>(() => (lists.live.length ? 'live' : lists.results.length ? 'results' : 'up'));
+  const [pick, setPick] = useState(0);
+  const list = lists[tab].slice(0, 5);
+  const lead = list[Math.min(pick, list.length - 1)];
+  const kickoff = useKickoffParts(lead?.state === 'up' ? lead.at : undefined);
+  if (!lead) return null;
+  const live = isLive(lead);
+  const side = (name: string, logo: string | null) => (
+    <div className="stb-team">
+      <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>
+      <span className="stb-name" style={{ '--longest': Math.max(...name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}>{name}</span>
+    </div>
+  );
+  return (
+    <div className={`stb sc-gotw sc-hb${live ? ' is-live' : ''}`}>
+      <div className="sc-hb-tabs" role="tablist" aria-label="Scores">
+        {TABS.map(([k, label]) => lists[k].length > 0 && (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : undefined} onClick={() => { setTab(k); setPick(0); }}>
+            {label} <span>{lists[k].length}</span>
+          </button>
+        ))}
+      </div>
+      <Link href={lead.href} className="stb-main sc-hb-lead" aria-label={`${lead.home} ${lead.hidden || lead.state === 'up' ? 'vs' : `${lead.homeScore} ${lead.awayScore}`} ${lead.away}`}>
+        {side(lead.home, lead.homeLogo)}
+        <div className="stb-centre">
+          {lead.state === 'up'
+            ? (kickoff ? <span className="stb-lamps sc-hb-ko"><Lamps text={kickoff.clock} /><span className="stb-suffix">{kickoff.suffix}</span></span> : <span className="sc-vs">vs</span>)
+            : lead.hidden ? <span className="sc-vs">{live ? 'Live' : 'Played'}</span>
+              : <span className="stb-lamps"><Lamps text={`${lead.homeScore}-${lead.awayScore}`} /></span>}
+          <span className={`sc-hb-state${live ? ' is-live' : ''}`}>
+            {lead.state === 'ht' ? 'Half time' : lead.state === 'live' ? (lead.minute ? `${lead.minute}'` : 'Live')
+              : lead.state === 'ft' ? 'Full time' : <LocalTime value={lead.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />}
+          </span>
+        </div>
+        {side(lead.away, lead.awayLogo)}
+      </Link>
+      {list.length > 1 && (
+        <ul className="sc-hb-list">
+          {list.map((g, i) => (
+            <li key={g.id}>
+              <button type="button" className={g === lead ? 'is-on' : undefined} aria-pressed={g === lead} onClick={() => setPick(i)}>
+                <span className="sc-hb-when">{g.state === 'up' ? <LocalTime value={g.at} options={{ weekday: 'short' }} /> : g.state === 'ht' ? 'HT' : g.state === 'live' ? (g.minute ? `${g.minute}'` : 'Live') : 'FT'}</span>
+                <span className={`sc-hb-name${g.state === 'ft' && !g.hidden && g.homeScore > g.awayScore ? ' is-win' : ''}`}>{g.home}</span>
+                <b>{g.state === 'up' || g.hidden ? 'v' : `${g.homeScore}-${g.awayScore}`}</b>
+                <span className={`sc-hb-name${g.state === 'ft' && !g.hidden && g.awayScore > g.homeScore ? ' is-win' : ''}`}>{g.away}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sc-gotw-foot">
+        <Link href={lead.href} className="sc-btn">{live ? 'Follow the match' : lead.state === 'ft' ? 'Match page' : 'Match preview'}</Link>
+        <Link href={moreHref} className="sc-hb-more">All scores</Link>
+      </div>
+    </div>
+  );
+}
 
 /** HP-2: Live / Results / Coming up, by day. `limit` rows per tab (the /scores page passes none). */
 export function ScoresBoard({ games, limit, moreHref }: { games: ScoreGame[]; limit?: number; moreHref?: string }) {

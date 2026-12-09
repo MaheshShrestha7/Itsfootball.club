@@ -157,3 +157,40 @@
   .stb .sc-btn, .sc-row, .sc-tabs button { transition: none; }
 }
 .sc-gotw .stb-team .stb-name { font-size: clamp(0.72rem, 100cqi / (var(--longest, 9) * 0.85), 0.92rem); }
+
+/* Hero board (2026-12-09): the match page's stadium board in the hero, one game in lamps, the rest as board rows */
+.stb.sc-hb { --lamp: 8px; --lamp-gap: 2px; }
+.sc-hb .stb-lamps, .sc-hb .stb-lamps.is-wide { --lamp: 8px; }
+.sc-hb-tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--stb-rule); }
+.sc-hb-tabs button {
+  min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  color: var(--stb-soft); font: 700 0.85rem var(--font-heading); transition: background-color 150ms ease, color 150ms ease;
+}
+.sc-hb-tabs button:hover { color: var(--stb-ink); }
+.sc-hb-tabs button.is-active { background: var(--stb-lamp-off); color: var(--stb-lamp-on); box-shadow: inset 0 0 0 1px var(--stb-lamp-off); }
+.sc-hb-tabs button span { font-family: var(--font-mono); opacity: 0.7; }
+.stb a.sc-hb-lead { color: inherit; text-decoration: none; }
+/* The match page draws a team-colour bar under each name from 820px; the home cards have no team colours */
+.sc-gotw .stb-team .stb-name { border-bottom: 0; padding-bottom: 0; }
+.sc-hb-lead { transition: background-color 150ms ease; }
+.sc-hb-lead:hover { background: var(--sc-lamp-rule); }
+.sc-hb .stb-centre { display: grid; justify-items: center; gap: 8px; }
+.sc-hb-ko { display: inline-flex; align-items: flex-end; gap: 4px; }
+.sc-hb-state { font: 700 0.8rem var(--font-heading); color: var(--stb-lamp-on); }
+.sc-hb-state.is-live { color: var(--stb-live); }
+.sc-hb-list { list-style: none; margin: 0; padding: 4px 0; border-top: 1px solid var(--stb-rule); }
+.sc-hb-list button {
+  width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) 44px minmax(0, 1fr); align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 16px; border: 0; background: transparent; cursor: pointer; color: var(--stb-soft);
+  font: 600 0.84rem var(--font-body); text-align: left; transition: background-color 150ms ease, color 150ms ease;
+}
+.sc-hb-list button:hover { background: var(--sc-lamp-rule); color: var(--stb-ink); }
+.sc-hb-list button.is-on { color: var(--stb-ink); background: var(--sc-lamp-rule); }
+.sc-hb-list b { font: 700 0.9rem var(--font-mono); color: var(--stb-lamp-on); text-align: center; font-variant-numeric: tabular-nums; }
+.sc-hb-list .sc-hb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-hb-list .sc-hb-name:last-child { text-align: right; }
+.sc-hb-list .is-win { color: var(--stb-ink); font-weight: 700; }
+.sc-hb-when { font: 700 0.72rem var(--font-mono); color: var(--stb-soft); }
+.sc-hb-more { color: var(--stb-ink); font-weight: 700; font-size: 0.88rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--stb-rule); }
+.sc-hb-tabs button:focus-visible, .sc-hb-lead:focus-visible, .sc-hb-list button:focus-visible, .sc-hb-more:focus-visible { outline: 2px solid var(--stb-lamp-on); outline-offset: -2px; transition: none; }
+@media (prefers-reduced-motion: reduce) { .sc-hb-tabs button, .sc-hb-lead, .sc-hb-list button { transition: none; } }

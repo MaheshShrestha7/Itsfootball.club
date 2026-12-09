@@ -22,7 +22,7 @@ import HomeClubsStrip from '@/components/HomeClubsStrip';
 import HomeLatestShelves from '@/components/HomeLatestShelves';
 import HomeNewsRail from '@/components/HomeNewsRail';
 import RoleCards from '@/components/RoleCards';
-import { ClubTable, CupCard, GameOfWeek, HomeCounters, ScoresBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
+import { ClubTable, CupCard, GameOfWeek, HomeCounters, HeroBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
 
 /** Club blocks shown before "See all clubs" takes the last slot */
@@ -219,7 +219,7 @@ export default function PlatformHomePage({
             {/* Right: live scores in a tab panel (moved up from "This weekend's scores.") */}
             <div className="lp-hero-right lp-hero-scores">
               {boardGames.length > 0
-                ? <ScoresBoard games={boardGames} limit={5} moreHref="/scores" />
+                ? <HeroBoard games={boardGames} moreHref="/scores" />
                 : <div className="sc-board lp-scores-empty"><p>No games this weekend yet.</p><Link href="/scores" className="hm-link">All scores</Link></div>}
             </div>
           </div>
