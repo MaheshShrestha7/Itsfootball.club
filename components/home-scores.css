@@ -115,9 +115,11 @@
 
 /* HP-5: counters in lamp amber on the scoreboard black */
 .sc-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 1.75rem; }
-.sc-count { background: var(--sc-lamp-bg); border: 1px solid var(--sc-lamp-rule); border-radius: 14px; padding: 20px; }
-.sc-count b { display: block; font: 700 clamp(2rem, 4vw, 2.6rem)/1 var(--font-mono); color: var(--sc-lamp); text-shadow: 0 0 14px var(--sc-lamp-glow); letter-spacing: -0.02em; }
-.sc-count span { display: block; margin-top: 10px; font: 600 0.88rem var(--font-heading); color: var(--sc-lamp-label); }
+/* Owner 2026-12-09: the counters on the match page's lamp board; lamps sized so the widest number fits the card */
+.stb.sc-count { margin: 0; padding: 0 16px 16px; container-type: inline-size; box-shadow: none; }
+.stb.sc-count::before { margin: 0 -16px 16px; width: calc(100% + 32px); }
+.sc-count .stb-lamps { display: inline-flex; --lamp: clamp(3px, calc(100cqi / (var(--digits, 2) * 9.5)), 8px); --lamp-gap: 1px; }
+.sc-count > span:last-child { display: block; margin-top: 12px; font: 600 0.88rem var(--font-heading); color: var(--stb-soft); }
 
 /* HP-6, HP-7: tables */
 .sc-panel h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0; padding: 16px; font: 700 1.1rem/1.2 var(--font-heading); }
@@ -131,8 +133,11 @@
 .sc-table th:last-child, .sc-table td:last-child { padding-right: 16px; }
 .sc-table td:nth-child(2) { font: 600 0.88rem var(--font-body); color: var(--text-primary); width: 100%; max-width: 0; }
 .sc-table td:nth-child(2) a, .sc-cell { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
+/* Long names wrap inside their cell, in full, instead of running over P W D L (owner 2026-12-09) */
+.sc-table td:nth-child(2) a { display: flex; max-width: 100%; }
+.sc-table td:nth-child(2) a > :first-child { flex: none; }
 .sc-table td:nth-child(2) a:hover span { text-decoration: underline; }
-.sc-table td:nth-child(2) a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-table td:nth-child(2) a span { min-width: 0; overflow-wrap: break-word; line-height: 1.25; }
 .sc-table td b { color: var(--text-primary); }
 .sc-table tr.is-through td:first-child { box-shadow: inset 3px 0 0 var(--c-green); }
 .sc-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 1rem; padding: 12px 16px; border-top: 1px solid var(--border-subtle); background: rgba(var(--tint-rgb), 0.03); font-size: 0.84rem; color: var(--text-secondary); }
