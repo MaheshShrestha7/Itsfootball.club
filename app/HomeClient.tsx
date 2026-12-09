@@ -47,7 +47,7 @@ export default function PlatformHomePage({
     const ids = new Set(clubs.map(c => c.id));
     return (
       results.some(r => ids.has(r.club_id) && r.status === 'completed' && !r.scores_hidden) ||
-      upcoming.some(u => ids.has(u.club_id) && u.kind === 'event') ||
+      upcoming.some(u => ids.has(u.club_id) && u.kind !== 'match') ||
       latestNews.some(n => ids.has(n.club_id)) ||
       latestPhotos.some(p => ids.has(p.club_id))
     );

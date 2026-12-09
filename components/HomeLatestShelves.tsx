@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Calendar, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import { DEFAULT_BANNER, DEFAULT_CREST } from '@/lib/crest';
-import { eventPath, matchPath, newsPath } from '@/lib/slugs';
+import { eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
 import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 
 export interface ShelfClub {
@@ -64,7 +64,7 @@ export default function HomeLatestShelves({
     return upcoming
       .flatMap(u => {
         const club = clubMap.get(u.club_id);
-        if (!club || u.kind !== 'event') return [];
+        if (!club || u.kind === 'match') return [];
         const key = `${u.club_id}|${u.title.trim().toLowerCase()}`;
         if (seen.has(key)) return [];
         seen.add(key);
@@ -178,7 +178,7 @@ export default function HomeLatestShelves({
         </div>
       )}
 
-      {/* 2. COMING UP: public club events */}
+      {/* 2. COMING UP: public club events and tournaments */}
       {eventCards.length > 0 && (
         <div className="lp-shelf-block">
           <div className="lp-shelf-head">
@@ -187,22 +187,26 @@ export default function HomeLatestShelves({
           </div>
           <div ref={fxRef} className="lp-shelf">
             {eventCards.map(({ item, club }) => {
-              if (item.kind !== 'event') return null;
+              const cup = item.kind === 'cup';
               return (
-                <Link key={`u-${item.id}`} href={eventPath(club.slug, item)} className="lp-shelf-card lp-fx-card is-upcoming">
-                  <div className="lp-fx-top">
-                    <span className="lp-fx-club">{club.short_name || club.name}</span>
-                    <span className="lp-fx-when is-up">
-                      <LocalTime value={item.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />
-                    </span>
+                <Link key={`u-${item.id}`} href={cup ? tournamentPath(club.slug, item) : eventPath(club.slug, item)} className="lp-shelf-card lp-news-card is-upcoming">
+                  {/* Owner 2026-12-09: every card has a picture: the flyer or cup banner, else the club's crest */}
+                  <div className={`lp-news-cover${item.image ? '' : ' is-crest'}`}>
+                    {item.image
+                      ? <img src={item.image} alt="" loading="lazy" decoding="async" />
+                      : <span className="lp-fx-crest"><img src={club.logo_url || DEFAULT_CREST} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
+                    <span className="lp-news-tag">{cup ? 'Tournament' : 'Event'}</span>
                   </div>
-                  <div className="lp-up-title">{item.title}</div>
-                  <div className="lp-up-meta">
-                    <Calendar size={12} aria-hidden="true" />
-                    <span>
-                      <LocalTime value={item.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} />
-                      {item.location ? ` · ${item.location}` : ''}
-                    </span>
+                  <div className="lp-news-body">
+                    <b className="lp-news-title">{item.title}</b>
+                    <small className="lp-news-meta lp-up-meta">
+                      <Calendar size={12} aria-hidden="true" />
+                      <span>
+                        {club.short_name || club.name} · <LocalTime value={item.at} options={{ weekday: 'short', day: 'numeric', month: 'short' }} />
+                        {!cup && <>, <LocalTime value={item.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></>}
+                        {item.location ? ` · ${item.location}` : ''}
+                      </span>
+                    </small>
                   </div>
                 </Link>
               );
