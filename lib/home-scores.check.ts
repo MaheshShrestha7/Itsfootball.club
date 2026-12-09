@@ -17,7 +17,7 @@ const rows = clubTable([
 ], teams);
 
 assert.deepEqual(rows.map(r => r.club_id), ['A', 'C']);
-assert.deepEqual(rows[0], { club_id: 'A', played: 3, won: 2, drawn: 0, lost: 1, goals_for: 5, goals_against: 6, points: 6 });
+assert.deepEqual(rows[0], { club_id: 'A', played: 3, won: 2, drawn: 0, lost: 1, goals_for: 5, goals_against: 6, points: 6, form: 'WWL' });
 assert.equal(rows[1].points, 1);
 const sg = (home: string, away: string, hs: number, as: number, at = '2026-11-28T03:00:00Z', state = 'ft') => ({ state, at, home, away, homeScore: hs, awayScore: as });
 const shown = uniqueGames([

@@ -227,11 +227,9 @@
 .lp-shelf-kicker {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-secondary);
 }
 .lp-shelf-arrows { display: none; align-items: center; gap: 0.35rem; flex-shrink: 0; }
 .lp-shelf-arrow {
@@ -302,20 +300,12 @@
 .lp-news-card { width: 256px; overflow: hidden; display: flex; flex-direction: column; }
 .lp-news-cover { position: relative; height: 122px; background: #0B111C; overflow: hidden; }
 .lp-news-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lp-news-score {
-  height: 100%; display: flex; align-items: center; justify-content: center; gap: 1.1rem; padding-bottom: 1.4rem;
-  background: radial-gradient(120% 90% at 50% 0%, rgba(var(--club-primary-rgb), 0.35), transparent 70%), #0B111C;
-}
-.lp-news-score .lp-fx-crest { width: 48px; height: 48px; padding: 3px; }
-.lp-news-score .lp-fx-crest i { font-size: 0.9rem; }
-.lp-news-score b { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 900; color: #FFFFFF; font-variant-numeric: tabular-nums; }
-.lp-news-score b span { margin: 0 0.35rem; opacity: 0.6; }
 .lp-news-tag {
   position: absolute; left: 0.65rem; bottom: 0.6rem;
   padding: 0.16rem 0.5rem; border-radius: 6px;
   background: rgba(7, 10, 15, 0.72); color: #FFFFFF;
-  font-family: var(--font-heading); font-size: 0.64rem; font-weight: 800;
-  letter-spacing: 0.06em; text-transform: uppercase; backdrop-filter: blur(4px);
+  font-family: var(--font-heading); font-size: 0.74rem; font-weight: 700;
+  backdrop-filter: blur(4px);
 }
 .lp-news-body { padding: 0.85rem 0.95rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.5rem; flex: 1; }
 .lp-news-title { font-size: 0.86rem; font-weight: 700; line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -496,14 +486,6 @@
 .lp-hero-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 1.75rem; font-size: 0.82rem; color: var(--text-muted); }
 .lp-hero-meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .lp-hero-meta svg { color: #10B981; }
-.lp-hero-signin { margin-top: 0.9rem; font-size: 0.85rem; color: var(--text-muted); }
-.lp-demo { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 1rem; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--border-medium); text-underline-offset: 4px; transition: color 0.2s ease; }
-.lp-demo svg { transition: transform 0.2s var(--ease-out); }
-@media (hover: hover) and (pointer: fine) {
-  .lp-demo:hover { color: var(--text-primary); }
-  .lp-demo:hover svg { transform: translateX(3px); }
-}
-.lp-linkbtn { background: none; border: 0; padding: 0; color: #34D399; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @keyframes lpGoalFlash {
   0% { filter: brightness(1); box-shadow: inset 0 0 0px transparent; }
   35% { filter: brightness(1.25); box-shadow: inset 0 0 40px color-mix(in srgb, var(--lp-a) 45%, transparent), 0 0 28px color-mix(in srgb, var(--lp-a) 30%, transparent); }
@@ -540,22 +522,6 @@
 }
 .lp-hero-footer-bar .lp-hero-meta {
   margin-top: 0;
-}
-.lp-hero-footer-bar .lp-demo {
-  margin-top: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-.lp-hero-footer-bar .lp-demo:hover {
-  color: #fff;
-}
-.lp-hero-footer-bar .lp-hero-signin {
-  margin-top: 0;
-  font-size: 0.82rem;
-  color: var(--text-muted);
 }
 
 /* ---------- How matchday works: three real steps ---------- */
@@ -642,7 +608,6 @@
 
 /* Existing Light theme tokens */
 [data-theme='light'] .lp-hero-meta svg { color: #047857; }
-[data-theme='light'] .lp-linkbtn,
 [data-theme='light'] .lp-claim-status.ok { color: #047857; }
 [data-theme='light'] .lp-claim-status.bad { color: #B45309; }
 [data-theme='light'] .lp-hero::after { background: rgba(15, 23, 42, 0.025); border-color: var(--border-subtle); }
@@ -652,16 +617,6 @@
 [data-theme='light'] .lp-hero-meta {
   color: #334155;
   font-weight: 500;
-}
-[data-theme='light'] .lp-hero-signin {
-  color: #334155;
-}
-[data-theme='light'] .lp-demo {
-  color: #1E293B;
-  text-decoration-color: rgba(15, 23, 42, 0.3);
-}
-[data-theme='light'] .lp-demo:hover {
-  color: #0F172A;
 }
 
 /* Mobile & Tablet Responsive Enhancements */
@@ -795,19 +750,6 @@
 .hv-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
 .hv-example { font-size: 0.75rem; line-height: 1rem; color: var(--text-muted); }
 
-/* The week: four pictures on the hero's pitch */
-
-/* Who it's for: one line each */
-
-/* This weekend: newest club posts beside their latest games */
-
-/* $0 */
-.hv-free { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.5rem 2rem; border-radius: 1.5rem; background: var(--bg-surface); border: 1px solid var(--border-subtle); }
-.hv-zero { margin: 0; font-family: var(--font-heading); font-weight: 700; font-size: 4.5rem; line-height: 1; letter-spacing: -0.04em; color: var(--club-ink, var(--c-green)); font-variant-numeric: tabular-nums; }
-.hv-zero span { display: block; margin-top: 0.25rem; font-weight: 600; font-size: 1rem; line-height: 1.5rem; letter-spacing: 0; color: var(--text-primary); }
-.hv-nones { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.hv-nones li { padding: 0.5rem 1rem; border-radius: 9999px; border: 1px solid var(--border-medium); font-weight: 600; font-size: 0.875rem; line-height: 1.25rem; }
-.hv-nones s { color: var(--text-muted); text-decoration-thickness: 2px; text-decoration-color: var(--c-red); }
 
 /* Tagline: two lines, each word lights up on scroll */
 
@@ -830,8 +772,6 @@
 @media (max-width: 720px) {
   .hv-h2 { font-size: 1.875rem; line-height: 2.25rem; }
   .hv-head { margin-bottom: 1.5rem; }
-  .hv-free { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 1.5rem; border-radius: 1rem; }
-  .hv-zero { font-size: 4rem; }
   .hv-faq { grid-template-columns: minmax(0, 1fr); }
   .hv-faq details:nth-last-child(2) { border-bottom: 0; }
   .hv-close { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 2rem 1.5rem; border-radius: 1rem; }
@@ -958,8 +898,6 @@
 .lp-h1-stack span { display: block; }
 .lp-h1-stack span:nth-child(2) { color: var(--lp-p); transition: color 400ms var(--ease-out); }
 .lp-hero-trust .lp-hero-meta { margin-top: 0; flex-direction: column; gap: 0.4rem; font-size: 0.9rem; }
-.lp-hero-trust .lp-demo { margin-top: 0.75rem; }
-.lp-hero-trust .lp-hero-signin { margin-top: 0.6rem; }
 .lp-hero-right { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
 .lp-hero-right .lp-claim { max-width: none; position: relative; z-index: 2; margin-top: -6px; }
 .lp-hero-right .lp-claim-status:empty { min-height: 0; margin: 0; }
@@ -1090,3 +1028,9 @@ button.mw-role { background: transparent; font: inherit; font-weight: 600; font-
 .lp-news-cover.is-crest { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #16202E, #0B111C 70%); }
 .lp-news-cover.is-crest .lp-fx-crest { width: 64px; height: 64px; padding: 4px; }
 .lp-news-cover.is-crest .lp-fx-crest img { width: 100%; height: 100%; object-fit: contain; }
+
+/* "Find your part" row under the club crests (2026-12-09) */
+.lp-roles-row { padding-top: 0.5rem; }
+/* The price, once, in the closing block (the $0 band is gone) */
+.hv-price { margin: 0.75rem 0 0; font-size: 0.95rem; font-weight: 600; color: var(--hm-block-soft); }
+.hv-price b { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 800; color: inherit; margin-right: 0.15rem; }

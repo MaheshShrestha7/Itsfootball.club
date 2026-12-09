@@ -91,20 +91,6 @@ function StateTag({ g }: { g: ScoreGame }) {
   return <span className="sc-state is-up"><LocalTime value={g.at} options={{ weekday: 'short' }} /> <LocalTime value={g.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></span>;
 }
 
-/** HP-1: a game in the top strip (rendered inside HomeNewsRail) */
-export function ScoreChip({ g, active }: { g: ScoreGame; active?: boolean }) {
-  const winner = g.state === 'ft' && !g.hidden ? Math.sign(g.homeScore - g.awayScore) : 0;
-  return (
-    <Link href={g.href} className={`lp-rail-item sc-chip${active ? ' is-active' : ''}`}>
-      <StateTag g={g} />
-      <span className="sc-chip-teams">
-        <span className={winner < 0 ? 'is-dim' : undefined}>{g.home}{g.state !== 'up' && !g.hidden && <b>{g.homeScore}</b>}</span>
-        <span className={winner > 0 ? 'is-dim' : undefined}>{g.away}{g.state !== 'up' && !g.hidden && <b>{g.awayScore}</b>}</span>
-      </span>
-    </Link>
-  );
-}
-
 /** HP-3: what the crest row says under each club: its live score, last result, or next kick-off */
 export function clubForm(games: ScoreGame[]): Map<string, ScoreGame> {
   const out = new Map<string, ScoreGame>();
@@ -439,12 +425,12 @@ export function GameOfWeek({ game, club }: { game: HomeGameOfWeek; club: ScoreCl
 }
 
 /** HP-5: real totals. A count Supabase didn't give is left out, and so is the section under two counts. */
-export function HomeCounters({ counts, clubs }: { counts: HomeCounts; clubs: number }) {
+export function HomeCounters({ counts }: { counts: HomeCounts }) {
+  // No Clubs count: "All N clubs" sits just above it
   const items = ([
     [counts.games, 'Games played'],
     [counts.goals, 'Goals logged'],
     [counts.news, 'News stories'],
-    [clubs || null, 'Clubs'],
   ] as const).filter(([n]) => n != null && n > 0) as [number, string][];
   if (items.length < 2) return null;
   return (
@@ -500,8 +486,8 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
   return (
     <section className="sc-panel" aria-labelledby="sc-table-h">
       <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
-      <table className="sc-table">
-        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
+      <table className="sc-table sc-club-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th><th scope="col" className="sc-form-col">Form</th></tr></thead>
         <tbody>
           {listed.map((r, i) => {
             const c = byId.get(r.club_id)!;
@@ -516,6 +502,12 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
                 <td>{r.lost}</td>
                 <td>{gd > 0 ? `+${gd}` : gd}</td>
                 <td><b>{r.points}</b></td>
+                <td className="sc-form-col">
+                  {/* Oldest to newest, left to right, like a league table's form guide */}
+                  <span className="sc-dots" aria-label={`Last ${r.form.length}: ${r.form.split('').reverse().join(' ')}`}>
+                    {r.form.split('').reverse().map((x, j) => <i key={j} className={`is-${x.toLowerCase()}`} aria-hidden="true">{x}</i>)}
+                  </span>
+                </td>
               </tr>
             );
           })}
