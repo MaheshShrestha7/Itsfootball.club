@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Award } from 'lucide-react';
 import SponsorLogo from '@/components/SponsorLogo';
 import { DATE_LOCALE, SITE_TIME_ZONE } from '@/lib/dates';
 import { lampRows } from '@/lib/lamp-digits';
@@ -191,4 +192,59 @@ export function useGoalSequence(host: React.RefObject<HTMLElement | null>, goal:
       cv.remove();
     })();
   }, [goal?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export interface TickerPartner { id: string; name: string; logoUrl?: string; websiteUrl?: string; tier?: string }
+
+/** The pitchside partner ticker under the board (match page, home hero): logos scroll in one loop */
+export function PartnerTicker({ label, items }: { label: string; items: TickerPartner[] }) {
+  if (!items.length) return null;
+  const repeat = items.length <= 2 ? 4 : 2;
+  const looped = Array.from({ length: repeat }, () => items).flat();
+  return (
+    <div className="stb-ticker" aria-label={label}>
+      <span className="stb-ticker-label">
+        <Award size={12} aria-hidden="true" className="stb-ticker-ico" />
+        <span>{label}</span>
+      </span>
+      <div className="stb-ticker-marquee">
+        <div className="stb-ticker-track">
+          {looped.map((partner, idx) => {
+            const initials = partner.name.split(/\s+/).filter(Boolean).slice(0, 3).map(w => w[0]).join('').toUpperCase();
+            const inner = (
+              <>
+                <span className="stb-ticker-logo">
+                  {partner.logoUrl ? (
+                    <img src={partner.logoUrl} alt="" loading="lazy" decoding="async" />
+                  ) : (
+                    <span className="stb-ticker-badge">{initials}</span>
+                  )}
+                </span>
+                <span className="stb-ticker-name">{partner.name}</span>
+                {partner.tier && <span className="stb-ticker-tier">{partner.tier}</span>}
+              </>
+            );
+            const isDup = idx >= items.length;
+            return partner.websiteUrl ? (
+              <a
+                key={`${partner.id}-${idx}`}
+                href={partner.websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="stb-ticker-item"
+                tabIndex={isDup ? -1 : undefined}
+                aria-hidden={isDup || undefined}
+              >
+                {inner}
+              </a>
+            ) : (
+              <span key={`${partner.id}-${idx}`} className="stb-ticker-item" aria-hidden={isDup || undefined}>
+                {inner}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }

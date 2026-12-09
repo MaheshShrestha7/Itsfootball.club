@@ -3,15 +3,20 @@
 // Score sections of the platform home page (HP-1..HP-7, 2026-12-08): the scores in the top strip, the
 // crest row's last result, "This weekend's scores." board + Game of the week, the counters, the club
 // table and the pinned cup. All real data from app/page.tsx; each part hides when it has nothing.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import CountUp from '@/components/CountUp';
 import LocalTime from '@/components/LocalTime';
-import { Lamps, useKickoffParts } from '@/components/StadiumBoard';
+import { Lamps, PartnerTicker, useGoalSequence, useKickoffParts, type TickerPartner } from '@/components/StadiumBoard';
+import { getSupabaseClient } from '@/lib/supabase/client';
+import { sortSponsorsByTier, sponsorLabel } from '@/lib/sponsors';
+import { categoryLabel, sponsorSize } from '@/lib/tournament-sponsors';
+import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { SITE_TIME_ZONE } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
 import type { HomeResultRow, HomeUpcomingRow } from '@/lib/supabase/club-lookup';
+import type { Sponsor } from '@/lib/supabase/types';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
 export { uniqueGames } from '@/lib/home-scores';
 import './home-scores.css';
@@ -38,6 +43,7 @@ export interface ScoreGame {
   venue: string | null;
   /** This club's own side, for W/D/L (club games only) */
   ourSide: 'home' | 'away' | null;
+  tournamentId: string | null;
 }
 
 /** Live first, then finished newest first, then coming up soonest first; listed clubs only */
@@ -52,6 +58,7 @@ export function scoreGames(clubs: ScoreClub[], results: HomeResultRow[], upcomin
       home: r.home_team_name, away: r.away_team_name, homeLogo: r.home_team_logo, awayLogo: r.away_team_logo,
       homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, hidden: r.scores_hidden, team: r.team_name, venue: null,
       ourSide: r.tournament_id ? null : r.is_club_home === false ? 'away' as const : 'home' as const,
+      tournamentId: r.tournament_id ?? null,
     }];
   });
   const next = upcoming.flatMap(u => {
@@ -60,7 +67,7 @@ export function scoreGames(clubs: ScoreClub[], results: HomeResultRow[], upcomin
     return [{
       id: u.id, href: matchPath(club.slug, u), club_id: u.club_id, state: 'up' as const, minute: null, at: u.at,
       home: u.home_team_name, away: u.away_team_name, homeLogo: null, awayLogo: null,
-      homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, ourSide: null,
+      homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, ourSide: null, tournamentId: u.tournament_id ?? null,
     }];
   });
   const live = played.filter(g => g.state === 'live' || g.state === 'ht');
@@ -151,7 +158,8 @@ type Tab = typeof TABS[number][0];
  * Hero (2026-12-09 markup): the match page's stadium board (.stb, amber lamp digits). One game leads in lamps;
  * the rest of the tab sit under it as board rows, and tapping a row puts that game on the lamps.
  */
-export function HeroBoard({ games, moreHref }: { games: ScoreGame[]; moreHref: string }) {
+export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; moreHref: string }) {
+  const [games, setGames] = useState(initial);
   const lists: Record<Tab, ScoreGame[]> = useMemo(() => ({
     live: games.filter(isLive),
     results: games.filter(g => g.state === 'ft'),
@@ -162,6 +170,67 @@ export function HeroBoard({ games, moreHref }: { games: ScoreGame[]; moreHref: s
   const list = lists[tab].slice(0, 5);
   const lead = list[Math.min(pick, list.length - 1)];
   const kickoff = useKickoffParts(lead?.state === 'up' ? lead.at : undefined);
+
+  // Live games: ask for their scores every 20 s while the tab is open; a new goal plays the match page's lamp sequence
+  const board = useRef<HTMLDivElement>(null);
+  const gamesNow = useRef(games);
+  useEffect(() => { gamesNow.current = games; }, [games]);
+  const [goal, setGoal] = useState<{ key: number; teamName: string } | null>(null);
+  const liveIds = games.filter(g => isLive(g) && !g.hidden).map(g => g.id).join(',');
+  useEffect(() => {
+    const db = getSupabaseClient();
+    if (!db || !liveIds) return;
+    const poll = async () => {
+      if (document.hidden) return;
+      const { data } = await db.from('matches').select('id,status,home_score,away_score,current_minute').in('id', liveIds.split(','));
+      if (!data?.length) return;
+      let scored: { g: ScoreGame; side: 'home' | 'away' } | null = null;
+      const next = gamesNow.current.map(g => {
+        const row = data.find(r => r.id === g.id);
+        if (!row) return g;
+        const homeScore = row.home_score ?? g.homeScore, awayScore = row.away_score ?? g.awayScore;
+        if (homeScore > g.homeScore) scored = { g, side: 'home' };
+        else if (awayScore > g.awayScore) scored = { g, side: 'away' };
+        const state: ScoreGame['state'] = row.status === 'halftime' ? 'ht' : row.status === 'live' ? 'live' : row.status === 'completed' ? 'ft' : g.state;
+        return { ...g, homeScore, awayScore, state, minute: row.current_minute ?? g.minute };
+      });
+      setGames(next);
+      if (scored) {
+        const { g, side } = scored as { g: ScoreGame; side: 'home' | 'away' };
+        setTab('live'); setPick(Math.max(0, next.filter(isLive).findIndex(x => x.id === g.id)));
+        setGoal({ key: Date.now(), teamName: side === 'home' ? g.home : g.away });
+      }
+    };
+    const t = setInterval(poll, 20_000);
+    return () => clearInterval(t);
+  }, [liveIds]);
+  useGoalSequence(board, goal);
+
+  // Under the board, like the match page: the cup's sponsors when it's a tournament game, else the club's
+  const { sponsors: cupSponsors } = useTournamentSponsors(lead?.tournamentId ?? undefined);
+  const [clubSponsors, setClubSponsors] = useState<{ club: string; items: TickerPartner[] }>({ club: '', items: [] });
+  const leadClub = lead?.club_id;
+  const leadCup = lead?.tournamentId;
+  useEffect(() => {
+    const db = getSupabaseClient();
+    if (!db || !leadClub) return;
+    let live = true;
+    db.from('sponsors_public').select('*').eq('club_id', leadClub).then(({ data }) => {
+      if (!live) return;
+      const rows = sortSponsorsByTier(((data || []) as { id: string; name: string; logo_url: string | null; website_url: string | null; tier: Sponsor['tier']; label?: string | null; display_order: number; event_id?: string | null }[]).filter(r => !r.event_id));
+      setClubSponsors({ club: leadClub, items: rows.map(r => ({ id: r.id, name: r.name, logoUrl: r.logo_url || undefined, websiteUrl: r.website_url || undefined, tier: sponsorLabel(r) })) });
+    }, () => undefined);
+    return () => { live = false; };
+  }, [leadClub]);
+  const partners = useMemo(() => {
+    const cup = cupSponsors.filter(s => s.is_active).sort((a, b) => {
+      const rank = (x: typeof a) => (x.placement === 'title' ? 0 : ({ platinum: 1, gold: 2, silver: 3 } as Record<string, number>)[sponsorSize(x)] ?? 4);
+      return rank(a) - rank(b) || a.display_order - b.display_order;
+    });
+    if (leadCup && cup.length) return { label: 'Tournament sponsors', items: cup.map(s => ({ id: s.id, name: s.name, logoUrl: s.logo_url || undefined, websiteUrl: s.website_url || undefined, tier: categoryLabel(s.category) })) };
+    return clubSponsors.club === leadClub ? { label: 'Club sponsors', items: clubSponsors.items } : { label: '', items: [] };
+  }, [cupSponsors, clubSponsors, leadCup, leadClub]);
+
   if (!lead) return null;
   const live = isLive(lead);
   const side = (name: string, logo: string | null) => (
@@ -171,7 +240,7 @@ export function HeroBoard({ games, moreHref }: { games: ScoreGame[]; moreHref: s
     </div>
   );
   return (
-    <div className={`stb sc-gotw sc-hb${live ? ' is-live' : ''}`}>
+    <div ref={board} className={`stb sc-gotw sc-hb${live ? ' is-live' : ''}`}>
       <div className="sc-hb-tabs" role="tablist" aria-label="Scores">
         {TABS.map(([k, label]) => lists[k].length > 0 && (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : undefined} onClick={() => { setTab(k); setPick(0); }}>
@@ -207,6 +276,7 @@ export function HeroBoard({ games, moreHref }: { games: ScoreGame[]; moreHref: s
           ))}
         </ul>
       )}
+      <PartnerTicker label={partners.label} items={partners.items} />
       <div className="sc-gotw-foot">
         <Link href={lead.href} className="sc-btn">{live ? 'Follow the match' : lead.state === 'ft' ? 'Match page' : 'Match preview'}</Link>
         <Link href={moreHref} className="sc-hb-more">All scores</Link>
