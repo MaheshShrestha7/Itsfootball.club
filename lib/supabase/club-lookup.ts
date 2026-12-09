@@ -488,7 +488,7 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
-  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; venue: string | null }
+  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; venue: string | null; tournament_id?: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null };
 
 // Knockout slots not filled yet ("TBD", "1st Group A", "Winner M#3")
@@ -507,12 +507,12 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
   const eventSlug = (await slugsReady('events')) ? 'slug,' : '';
-  type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; home_team_name: string; away_team_name: string; venue: string | null };
+  type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; tournament_id?: string | null; home_team_name: string; away_team_name: string; venue: string | null };
   const [games, cupGames, events] = await Promise.all([
     publicRows<GameRow>(
       `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
     publicRows<GameRow>(
-      `matches?select=id,club_id,slug,match_date,match_time,home_team_name,away_team_name,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
+      `matches?select=id,club_id,slug,match_date,match_time,tournament_id,home_team_name,away_team_name,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
     publicRows<{ id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null }>(
       `events?select=id,${eventSlug}club_id,title,start_time,location&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120),
   ]);
@@ -522,7 +522,7 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
     return [{ ...g, match_date: at }];
   });
   return [
-    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue })),
+    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue, tournament_id: g.tournament_id ?? null })),
     ...(events || []).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }

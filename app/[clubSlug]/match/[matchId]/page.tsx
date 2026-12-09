@@ -7,7 +7,7 @@ import LocalTime from '@/components/LocalTime';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
-import { GOAL_RIBBON_MS, GOAL_SEQUENCE_MS, GOAL_STINGER_MS, GoalSponsorRibbon, GoalSponsorStinger, Lamps, type StingerPhase, useGoalSequence, useKickoffParts } from '@/components/StadiumBoard';
+import { GOAL_RIBBON_MS, GOAL_SEQUENCE_MS, GOAL_STINGER_MS, GoalSponsorRibbon, GoalSponsorStinger, Lamps, PartnerTicker, type StingerPhase, useGoalSequence, useKickoffParts } from '@/components/StadiumBoard';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import SponsorMarquee from '@/components/SponsorMarquee';
 import { isSponsorOnSite, sponsorLabel, topTierSponsors } from '@/lib/sponsors';
@@ -763,56 +763,7 @@ export default function MatchCenterPage({
             </dl>
           )}
 
-          {boardPartners.items.length > 0 && (() => {
-            const repeat = boardPartners.items.length <= 2 ? 4 : 2;
-            const looped = Array.from({ length: repeat }, () => boardPartners.items).flat();
-            return (
-              <div className="stb-ticker" aria-label={boardPartners.label}>
-                <span className="stb-ticker-label">
-                  <Award size={12} aria-hidden="true" className="stb-ticker-ico" />
-                  <span>{boardPartners.label}</span>
-                </span>
-                <div className="stb-ticker-marquee">
-                  <div className="stb-ticker-track">
-                    {looped.map((partner, idx) => {
-                      const initials = partner.name.split(/\s+/).filter(Boolean).slice(0, 3).map(w => w[0]).join('').toUpperCase();
-                      const inner = (
-                        <>
-                          <span className="stb-ticker-logo">
-                            {partner.logoUrl ? (
-                              <img src={partner.logoUrl} alt="" loading="lazy" decoding="async" />
-                            ) : (
-                              <span className="stb-ticker-badge">{initials}</span>
-                            )}
-                          </span>
-                          <span className="stb-ticker-name">{partner.name}</span>
-                          {partner.tier && <span className="stb-ticker-tier">{partner.tier}</span>}
-                        </>
-                      );
-                      const isDup = idx >= boardPartners.items.length;
-                      return partner.websiteUrl ? (
-                        <a
-                          key={`${partner.id}-${idx}`}
-                          href={partner.websiteUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="stb-ticker-item"
-                          tabIndex={isDup ? -1 : undefined}
-                          aria-hidden={isDup || undefined}
-                        >
-                          {inner}
-                        </a>
-                      ) : (
-                        <span key={`${partner.id}-${idx}`} className="stb-ticker-item" aria-hidden={isDup || undefined}>
-                          {inner}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
+          <PartnerTicker label={boardPartners.label} items={boardPartners.items} />
         </section>
 
         {/* Directions, parking and wet weather from the ground guide, before and during the match */}
