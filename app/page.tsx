@@ -6,7 +6,7 @@ import { homeSchema } from '@/lib/schema';
 import JsonLd from '@/components/JsonLd';
 import HomeClient from './HomeClient';
 import { findGameOfWeek, findHomeCup, listClubTable, listHomeCounts } from '@/lib/home-scores';
-import { listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
+import { listHomePulse, listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Football & Soccer Club Management Software | itsfootball.club',
@@ -21,10 +21,11 @@ export default async function Page() {
   // The hero background is the page's largest paint; fetch the one for the current theme early (same cookie as the root layout)
   const light = (await cookies()).get('theme')?.value === 'light';
   preload(light ? '/images/stadium_hero_daytime.webp' : '/images/stadium_hero_bg.webp', { as: 'image', fetchPriority: 'high' });
-  const [latest, results, upcoming, gameOfWeek, counts, clubTable, cup] = await Promise.all([
+  const [latest, results, upcoming, pulse, gameOfWeek, counts, clubTable, cup] = await Promise.all([
     listLatestClubContent(),
     listLatestResults(),
     listUpcoming(),
+    listHomePulse(),
     findGameOfWeek(),
     listHomeCounts(),
     listClubTable(),
@@ -33,7 +34,7 @@ export default async function Page() {
   return (
     <>
       <JsonLd data={homeSchema()} />
-      <HomeClient latestNews={latest.news} latestPhotos={latest.photos} results={results} upcoming={upcoming}
+      <HomeClient latestNews={latest.news} latestPhotos={latest.photos} results={results} upcoming={upcoming} pulse={pulse}
         gameOfWeek={gameOfWeek} counts={counts} clubTable={clubTable} cup={cup} />
     </>
   );

@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DEFAULT_CREST } from '@/lib/crest';
 import type { HomePulseItem } from '@/lib/home-pulse';
-import { ScoreChip, type ScoreGame } from '@/components/HomeScores';
 
 const INITIAL_DELAY_MS = 2000;
 const HOLD_PER_CARD_MS = 3000;
@@ -16,9 +15,9 @@ const END_HOLD_MS = 5000;
  * pausing on hover/focus/touch: waits 2s, holds 3s per card before gliding smoothly to the next,
  * and after reaching the end holds 5s then returns smoothly to card #1 and rests.
  */
-export default function HomeNewsRail({ items, scores = [] }: { items: HomePulseItem[]; scores?: ScoreGame[] }) {
-  // Scores lead the strip (HP-1): live games, then results, then kick-offs; then the club news as before
-  const total = scores.length + items.length;
+export default function HomeNewsRail({ items }: { items: HomePulseItem[] }) {
+  // No scores here (owner 2026-12-09): the hero board has them
+  const total = items.length;
   const railRef = useRef<HTMLDivElement | null>(null);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const [activeIndex, setActiveIndex] = useState(0);
@@ -103,16 +102,15 @@ export default function HomeNewsRail({ items, scores = [] }: { items: HomePulseI
       <nav
         ref={railRef}
         className="lp-rail"
-        aria-label="Scores and the latest club, tournament and event updates"
+        aria-label="The latest club, tournament and event updates"
       >
-        {scores.map((g, i) => <ScoreChip key={`score-${g.id}`} g={g} active={i === activeIndex} />)}
         {items.map((item, i) => {
           const src = item.clubLogo && !failedLogos[item.id] ? item.clubLogo : DEFAULT_CREST;
           return (
             <Link
               key={item.id}
               href={item.href}
-              className={`lp-rail-item${i + scores.length === activeIndex ? ' is-active' : ''}`}
+              className={`lp-rail-item${i === activeIndex ? ' is-active' : ''}`}
             >
               <span className="lp-rail-crest" title={item.clubName}>
                 <img

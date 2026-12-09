@@ -17,6 +17,8 @@ import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } fr
 import FootballBand from '@/components/FootballBand';
 import HomeClubsStrip from '@/components/HomeClubsStrip';
 import HomeLatestShelves from '@/components/HomeLatestShelves';
+import HomeNewsRail from '@/components/HomeNewsRail';
+import type { HomePulseItem } from '@/lib/home-pulse';
 import RoleCards from '@/components/RoleCards';
 import { ClubTable, CupCard, GameOfWeek, HomeCounters, HeroBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
@@ -25,10 +27,10 @@ import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/ho
 const HOME_CLUB_BLOCKS = 12;
 
 export default function PlatformHomePage({
-  latestNews = [], latestPhotos = [], results = [], upcoming = [],
+  latestNews = [], latestPhotos = [], results = [], upcoming = [], pulse = [],
   gameOfWeek = null, counts = { games: null, goals: null, news: null }, clubTable = [], cup = null,
 }: {
-  latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[];
+  latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[]; pulse?: HomePulseItem[];
   gameOfWeek?: HomeGameOfWeek | null; counts?: HomeCounts; clubTable?: ClubTableRow[]; cup?: HomeCup | null;
 }) {
   const router = useRouter();
@@ -86,6 +88,7 @@ export default function PlatformHomePage({
   return (
     <div className="lp" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
+      <HomeNewsRail items={pulse} />
 
       {/* ================= HERO ================= */}
       <section

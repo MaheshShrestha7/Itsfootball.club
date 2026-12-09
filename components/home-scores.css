@@ -38,11 +38,6 @@
 .sc-state.is-up { color: var(--club-ink); }
 
 /* HP-1: a game in the top strip */
-.lp-rail-item.sc-chip { gap: 10px; height: 44px; padding: 4px 12px; }
-.sc-chip-teams { display: grid; gap: 1px; font-size: 0.74rem; line-height: 1.2; }
-.sc-chip-teams > span { display: flex; justify-content: space-between; gap: 12px; }
-.sc-chip-teams > span.is-dim { color: var(--text-muted); }
-.sc-chip-teams b { font-family: var(--font-mono); color: var(--c-amber, var(--sc-amber)); }
 
 /* HP-3: the line under each crest */
 .sc-form { display: block; font: 700 0.64rem/1.2 var(--font-mono); color: var(--text-muted); white-space: nowrap; }

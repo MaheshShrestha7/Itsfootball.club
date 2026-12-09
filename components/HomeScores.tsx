@@ -91,20 +91,6 @@ function StateTag({ g }: { g: ScoreGame }) {
   return <span className="sc-state is-up"><LocalTime value={g.at} options={{ weekday: 'short' }} /> <LocalTime value={g.at} format="time" options={{ hour: 'numeric', minute: '2-digit' }} /></span>;
 }
 
-/** HP-1: a game in the top strip (rendered inside HomeNewsRail) */
-export function ScoreChip({ g, active }: { g: ScoreGame; active?: boolean }) {
-  const winner = g.state === 'ft' && !g.hidden ? Math.sign(g.homeScore - g.awayScore) : 0;
-  return (
-    <Link href={g.href} className={`lp-rail-item sc-chip${active ? ' is-active' : ''}`}>
-      <StateTag g={g} />
-      <span className="sc-chip-teams">
-        <span className={winner < 0 ? 'is-dim' : undefined}>{g.home}{g.state !== 'up' && !g.hidden && <b>{g.homeScore}</b>}</span>
-        <span className={winner > 0 ? 'is-dim' : undefined}>{g.away}{g.state !== 'up' && !g.hidden && <b>{g.awayScore}</b>}</span>
-      </span>
-    </Link>
-  );
-}
-
 /** HP-3: what the crest row says under each club: its live score, last result, or next kick-off */
 export function clubForm(games: ScoreGame[]): Map<string, ScoreGame> {
   const out = new Map<string, ScoreGame>();
