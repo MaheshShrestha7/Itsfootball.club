@@ -176,6 +176,7 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
   const gamesNow = useRef(games);
   useEffect(() => { gamesNow.current = games; }, [games]);
   const [goal, setGoal] = useState<{ key: number; teamName: string } | null>(null);
+  const [scoredId, setScoredId] = useState<string | null>(null);
   const liveIds = games.filter(g => isLive(g) && !g.hidden).map(g => g.id).join(',');
   useEffect(() => {
     const db = getSupabaseClient();
@@ -199,12 +200,34 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
         const { g, side } = scored as { g: ScoreGame; side: 'home' | 'away' };
         setTab('live'); setPick(Math.max(0, next.filter(isLive).findIndex(x => x.id === g.id)));
         setGoal({ key: Date.now(), teamName: side === 'home' ? g.home : g.away });
+        setScoredId(g.id);
       }
     };
     const t = setInterval(poll, 20_000);
     return () => clearInterval(t);
   }, [liveIds]);
   useGoalSequence(board, goal);
+
+  // Owner 2026-12-09: the arrow folds the board to one game (live first, else the newest result) and its latest update
+  const [open, setOpen] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem('sc-hb-closed') === '1') setOpen(false); } catch { /* private mode */ } }, []);
+  const toggle = () => { const next = !open; setOpen(next); try { localStorage.setItem('sc-hb-closed', next ? '0' : '1'); } catch { /* private mode */ } };
+  const mini = lists.live.find(g => g.id === scoredId) || lists.live[0] || lists.results[0] || lists.up[0];
+  const miniKey = !open && mini && !mini.hidden && mini.state !== 'up' ? `${mini.id}|${mini.homeScore}-${mini.awayScore}|${mini.state}` : '';
+  const [update, setUpdate] = useState<{ key: string; text: string } | null>(null);
+  const [mId, mHome, mAway] = [mini?.id, mini?.home, mini?.away];
+  useEffect(() => {
+    const db = getSupabaseClient();
+    if (!db || !miniKey || !mId) return;
+    let on = true;
+    db.from('match_events').select('minute,added_minute,event_type,team_side').eq('match_id', mId)
+      .in('event_type', Object.keys(EVENT_LABEL)).order('minute', { ascending: false }).order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => {
+        const e = data?.[0] as { minute: number; added_minute?: number | null; event_type: keyof typeof EVENT_LABEL; team_side: 'home' | 'away' } | undefined;
+        if (on && e) setUpdate({ key: miniKey, text: `${EVENT_LABEL[e.event_type]}, ${e.team_side === 'home' ? mHome : mAway} ${e.minute}${e.added_minute ? `+${e.added_minute}` : ''}'` });
+      }, () => undefined);
+    return () => { on = false; };
+  }, [miniKey, mId, mHome, mAway]);
 
   // Under the board, like the match page: the cup's sponsors when it's a tournament game, else the club's
   const { sponsors: cupSponsors } = useTournamentSponsors(lead?.tournamentId ?? undefined);
@@ -239,6 +262,39 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
       <span className="stb-name" style={{ '--longest': Math.max(...name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}>{name}</span>
     </div>
   );
+  const arrow = (
+    <button type="button" className="sc-hb-toggle" aria-expanded={open} aria-controls="sc-hb-all" onClick={toggle}
+      aria-label={open ? 'Show one game' : 'Show all scores'} title={open ? 'Show one game' : 'Show all scores'}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
+  );
+  if (!open && mini) {
+    const mLive = isLive(mini);
+    const crest = (name: string, logo: string | null) => <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>;
+    return (
+      <div ref={board} className={`stb sc-gotw sc-hb is-mini${mLive ? ' is-live' : ''}`}>
+        <div className="sc-hb-bar">
+          <span className={`sc-hb-kicker${mLive ? ' is-live' : ''}`}>
+            {mini.state === 'ht' ? 'Half time' : mLive ? (mini.minute ? `Live ${mini.minute}'` : 'Live') : mini.state === 'ft' ? 'Latest result' : 'Next game'}
+          </span>
+          {arrow}
+        </div>
+        <Link href={mini.href} id="sc-hb-all" className="sc-hb-mini" aria-label={`${mini.home} ${mini.hidden || mini.state === 'up' ? 'vs' : `${mini.homeScore} ${mini.awayScore}`} ${mini.away}`}>
+          {crest(mini.home, mini.homeLogo)}
+          <span className="sc-hb-mname">{mini.home}</span>
+          {mini.state === 'up' || mini.hidden ? <span className="sc-vs">vs</span> : <span className="stb-lamps"><Lamps text={`${mini.homeScore}-${mini.awayScore}`} /></span>}
+          <span className="sc-hb-mname">{mini.away}</span>
+          {crest(mini.away, mini.awayLogo)}
+          <span className="sc-hb-update">
+            {mini.state === 'up' ? <LocalTime value={mini.at} format="both" options={{ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }} />
+              : update?.key === miniKey ? update.text
+              : mini.state === 'ft' ? <LocalTime value={mini.at} options={{ weekday: 'long', day: 'numeric', month: 'short' }} />
+              : mini.homeScore + mini.awayScore === 0 ? 'No goals yet' : null}
+          </span>
+        </Link>
+      </div>
+    );
+  }
   return (
     <div ref={board} className={`stb sc-gotw sc-hb${live ? ' is-live' : ''}`}>
       <div className="sc-hb-tabs" role="tablist" aria-label="Scores">
@@ -247,7 +303,9 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
             {label} <span>{lists[k].length}</span>
           </button>
         ))}
+        {arrow}
       </div>
+      <div id="sc-hb-all" className="sc-hb-body">
       <Link href={lead.href} className="stb-main sc-hb-lead" aria-label={`${lead.home} ${lead.hidden || lead.state === 'up' ? 'vs' : `${lead.homeScore} ${lead.awayScore}`} ${lead.away}`}>
         {side(lead.home, lead.homeLogo)}
         <div className="stb-centre">
@@ -280,6 +338,7 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
       <div className="sc-gotw-foot">
         <Link href={lead.href} className="sc-btn">{live ? 'Follow the match' : lead.state === 'ft' ? 'Match page' : 'Match preview'}</Link>
         <Link href={moreHref} className="sc-hb-more">All scores</Link>
+      </div>
       </div>
     </div>
   );
