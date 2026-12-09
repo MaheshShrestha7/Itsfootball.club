@@ -157,9 +157,10 @@ function ScorerTable({ rows, label }: { rows: Row[]; label: string }) {
   );
 }
 
-export function TournamentNewsTab({ writeups, nextNote }: { writeups: ReturnType<typeof tournamentWriteups>; nextNote?: string }) {
+export function TournamentNewsTab({ writeups, nextNote, history }: { writeups: ReturnType<typeof tournamentWriteups>; nextNote?: string; history?: { href: string; label: string } | null }) {
+  const historyLink = history && <p className="tp-note"><Link href={history.href}>{history.label}</Link></p>;
   if (!writeups.length) {
-    return <p className="ht-empty">The first write-up appears here once the group stage is over.</p>;
+    return <><p className="ht-empty">The preview appears here once the cup has a date and 4 teams. Write-ups follow as the games are played.</p>{historyLink}</>;
   }
   return (
     <div className="tn-list">
@@ -171,6 +172,7 @@ export function TournamentNewsTab({ writeups, nextNote }: { writeups: ReturnType
         </Link>
       ))}
       {nextNote && <p className="tp-note">{nextNote}</p>}
+      {historyLink}
     </div>
   );
 }

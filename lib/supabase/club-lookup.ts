@@ -35,7 +35,7 @@ export interface ClubMetadataRow {
   config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown } | null;
 }
 
-async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
+export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -476,7 +476,11 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
     publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=in.(live,halftime)&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=20`, 30),
     publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=${limit}`, 60),
   ]);
-  const rows = [...(live || []), ...(done || [])];
+  return withTeams([...(live || []), ...(done || [])]);
+}
+
+/** Each result row with its club team's name and whether that team hides its scores */
+async function withTeams<R extends Omit<HomeResultRow, 'team_name' | 'scores_hidden'>>(rows: R[]): Promise<(R & Pick<HomeResultRow, 'team_name' | 'scores_hidden'>)[]> {
   if (!rows.length) return [];
   const clubIds = [...new Set(rows.map(r => r.club_id))].filter(id => /^[0-9a-f-]{36}$/i.test(id));
   const teams = (await publicRows<ClubTeam>(`club_teams?select=id,club_id,name,short_name,is_default,hide_public_scores&club_id=in.(${clubIds.join(',')})&is_active=eq.true`, 300)) || [];
@@ -484,6 +488,25 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
     const team = teamOfMatch({ club_id: r.club_id, team_id: r.team_id, match_type: r.match_type ?? undefined, tournament_id: r.tournament_id ?? undefined }, teams);
     return { ...r, team_name: team ? team.short_name || team.name : null, scores_hidden: !!team?.hide_public_scores };
   });
+}
+
+export type WeekendResultRow = HomeResultRow & { tournament_stage: string | null; home_penalty_score: number | null; away_penalty_score: number | null };
+
+/** Finished public games from the Friday to the Tuesday (UTC) around a weekend; the caller keeps the Sydney Saturday and Sunday */
+export async function listResultsBetween(from: string, to: string, revalidate = 600): Promise<WeekendResultRow[]> {
+  type Row = Omit<WeekendResultRow, 'team_name' | 'scores_hidden'>;
+  // shortcut: one page of 500 games a weekend; past that, page it (fetchPaged)
+  const rows = await publicRows<Row>(
+    `matches?select=${RESULT_COLUMNS},tournament_stage,home_penalty_score,away_penalty_score&status=eq.completed&${PUBLIC_RESULTS_FILTER}&match_date=gte.${from}&match_date=lt.${to}&order=match_date,id&limit=500`, revalidate);
+  return withTeams(rows || []);
+}
+
+/** Cups by id, for naming the finals in a weekend round-up */
+export async function listTournamentsById(ids: string[]): Promise<{ id: string; club_id: string; name: string; slug?: string | null }[]> {
+  const clean = ids.filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  if (!clean.length) return [];
+  const cupSlug = (await slugsReady('tournaments')) ? 'slug,' : '';
+  return (await publicRows<{ id: string; club_id: string; name: string; slug?: string | null }>(`tournaments?select=id,${cupSlug}club_id,name&id=in.(${clean.join(',')})`, 600)) || [];
 }
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
@@ -720,7 +743,7 @@ export interface SitemapData {
   /** Matches with at least one goal scorer logged; empty when that couldn't be read */
   goalMatchIds: Set<string>;
   events: { id: string; slug?: string | null; club_id: string; start_time: string | null; created_at: string | null; completed_at?: string | null }[];
-  tournaments: { id: string; slug?: string | null; previous_slugs?: string[] | null; club_id: string; status: string | null; updated_at: string | null }[];
+  tournaments: { id: string; slug?: string | null; previous_slugs?: string[] | null; club_id: string; name: string; age_group?: string | null; start_date: string | null; status: string | null; updated_at: string | null }[];
   news: { club_id: string; slug: string; published_at: string | null; updated_at: string | null }[];
   teams: { club_id: string; slug: string }[];
   shopClubIds: string[];
@@ -733,14 +756,15 @@ export interface SitemapData {
 
 /** Everything the public can read that deserves a sitemap entry. Events are public-only by RLS. */
 export async function listSitemapData(): Promise<SitemapData> {
-  const [matchSlug, eventSlug, cupSlug] = await Promise.all(
-    (['matches', 'events', 'tournaments'] as const).map(async t => ((await slugsReady(t)) ? 'slug,' : ''))
+  const [matchSlug, eventSlug] = await Promise.all(
+    (['matches', 'events'] as const).map(async t => ((await slugsReady(t)) ? 'slug,' : ''))
   );
   const [clubs, matches, events, tournaments, news, teams, products, photos, participants, packages, goalRows] = await Promise.all([
     fetchRows<SitemapData['clubs'][number]>('clubs?select=id,slug,updated_at,config&is_active=eq.true&order=id'),
     fetchRows<SitemapData['matches'][number]>(`matches?select=id,${matchSlug}club_id,status,match_date,created_at,is_audited,audited_at,tournament_id,tournament_stage&order=match_date.desc,id`),
     fetchRows<SitemapData['events'][number]>(`events?select=id,${eventSlug}club_id,start_time,created_at,completed_at&is_public=eq.true&order=start_time.desc,id`),
-    fetchRows<SitemapData['tournaments'][number]>(`tournaments?select=id,${cupSlug ? 'slug,previous_slugs,' : ''}club_id,status,updated_at&order=id`),
+    // * so age_group (cup history keys) comes along where its migration ran, without failing where it hasn't
+    fetchRows<SitemapData['tournaments'][number]>('tournaments?select=*&order=id'),
     // Published only: a scheduled article joins the sitemap once its time comes
     fetchRows<SitemapData['news'][number]>(`news_articles?select=club_id,slug,published_at,updated_at&published_at=lte.${new Date().toISOString().slice(0, 13)}:59:59Z&order=id`),
     fetchRows<SitemapData['teams'][number]>('club_teams?select=club_id,slug&is_active=eq.true&slug=not.is.null&order=id'),

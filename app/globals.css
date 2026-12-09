@@ -5345,6 +5345,53 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 .match-article-facts dt { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.1rem; }
 .match-article-facts dd { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
 .match-article-more { margin: 1.1rem 0 0; font-size: 0.95rem; }
+/* Tournament preview: question headings (answer engines lift a heading and its first sentence), first games, what's still to come */
+.match-article-q { font-size: 1.15rem; font-weight: 800; line-height: 1.3; color: var(--text-primary); margin: 1.6rem 0 0.5rem; text-wrap: balance; }
+.match-article-table-wrap { overflow-x: auto; }
+.match-article-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.match-article-table th { text-align: left; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); padding: 0.4rem 0.6rem 0.4rem 0; }
+.match-article-table td { padding: 0.55rem 0.6rem 0.55rem 0; border-top: 1px solid var(--border-subtle); color: var(--text-primary); }
+.match-article-table td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+.match-article-steps { list-style: none; margin: 0; padding: 0; }
+.match-article-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--border-subtle); font-size: 0.92rem; }
+.match-article-steps li:first-child { border-top: 0; }
+.match-article-steps small { color: var(--text-muted); font-size: 0.8rem; }
+.match-article-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--club-primary); color: var(--club-primary-contrast, #fff); font-size: 0.7rem; font-weight: 800; }
+.match-article-steps li.is-todo { color: var(--text-muted); }
+.match-article-steps li.is-todo .match-article-dot { background: transparent; border: 2px solid var(--border-subtle); }
+/* Weekend round-up (/scores/weekend/{date}) */
+.weekend-roundup .match-article-p a, .weekend-roundup .match-article-lead a { color: var(--club-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+/* Cups this month (/tournaments) */
+.cups-month-h1 { font-family: var(--font-heading); font-size: clamp(1.9rem, 4.8vw, 2.8rem); font-weight: 800; line-height: 1.08; margin: 0 0 0.6rem; text-wrap: balance; }
+.cups-month-h2 { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 800; margin: 0 0 0.75rem; }
+.cups-month-lead { color: var(--text-secondary); font-size: 1.05rem; line-height: 1.6; margin: 0 0 1.25rem; }
+.cups-month a:not(.btn) { color: var(--club-ink); font-weight: 700; text-underline-offset: 3px; }
+.cups-month-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+.cups-month-list { display: grid; gap: 0.85rem; }
+.cups-month-cup { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 1rem 1.1rem; border-radius: var(--radius-lg); }
+.cups-month-cup.is-outside { border-style: dashed; }
+.cups-month-cup h2 { font-size: 1.1rem; font-weight: 800; margin: 0 0 0.3rem; }
+.cups-month-date { display: grid; justify-items: center; padding: 0.45rem 0; border-radius: 12px; background: rgba(var(--tint-rgb), 0.06); line-height: 1.1; }
+.cups-month-date b { font-size: 1.5rem; font-weight: 900; }
+.cups-month-date small { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+.cups-month-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; font-size: 0.88rem; color: var(--text-secondary); }
+.cups-month-line span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.cups-month-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0; }
+.cups-month-tags span { font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 99px; border: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.cups-month-act { display: grid; justify-items: end; gap: 0.35rem; text-align: right; }
+.cups-month-act small { font-size: 0.75rem; color: var(--text-muted); }
+.cups-month-wins { list-style: none; margin: 0; padding: 0; }
+.cups-month-wins li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.65rem 0; border-top: 1px solid var(--border-subtle); }
+.cups-month-wins li span:last-child { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; }
+@media (max-width: 640px) {
+  .cups-month-cup { grid-template-columns: 56px minmax(0, 1fr); }
+  .cups-month-act { grid-column: 1 / -1; justify-items: start; text-align: left; }
+}
+/* Cup history (/{club}/cups/{cup}) */
+.cup-history { padding: clamp(1.25rem, 4vw, 2rem); border-radius: var(--radius-xl); margin-bottom: 2rem; }
+.cup-history-answer { font-size: 1.1rem; line-height: 1.6; font-weight: 500; color: var(--text-primary); margin: 0 0 1rem; }
+.cup-history-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cup-history a:not(.btn) { color: var(--club-ink); font-weight: 700; text-underline-offset: 3px; }
 
 /* Public event page (/{club}/events/{id}): one hero panel with the flyer as a poster, then the cup report
    beside a side column of games, photos and sponsors. Lists inside a panel are lines, never cards. */

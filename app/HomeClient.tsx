@@ -22,6 +22,13 @@ import type { HomePulseItem } from '@/lib/home-pulse';
 import RoleCards from '@/components/RoleCards';
 import { ClubTable, CupCard, GameOfWeek, HomeCounters, HeroBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
+import { TOOL_GROUPS, TOOLS_HUB } from '@/lib/tool-pages';
+import { TOOL_GROUP_ICONS } from '@/components/tool-group-icons';
+import { GUIDES, GUIDES_HUB } from '@/lib/guides';
+
+// HS-3: the guides club volunteers ask about most (rules, fees, wet grounds, starting out)
+const HOME_GUIDES = ['/guides/miniroos-rules-by-age', '/guides/2027-football-australia-registration-fees', '/guides/is-the-ground-closed-after-rain-sydney-councils', '/guides/how-to-start-a-football-club-in-australia']
+  .map(path => GUIDES.find(g => g.path === path)).filter(g => g !== undefined);
 
 /** Club blocks shown before "See all clubs" takes the last slot */
 const HOME_CLUB_BLOCKS = 12;
@@ -205,12 +212,29 @@ export default function PlatformHomePage({
       {/* "Find your part" on its own row under the crests (was under the counters) */}
       <div className="container lp-roles-row"><RoleCards /></div>
 
+      {/* ================= HS-1: what the platform is, in plain words search engines and AI answers can quote ================= */}
+      <section className="hm-sec" aria-labelledby="hm-what-h">
+        <div className="container hm-what">
+          <h2 id="hm-what-h" className="hv-h2">What is itsfootball.club?</h2>
+          <div>
+            <p className="hm-what-lead">itsfootball.club is free club management software for grassroots and junior football clubs in Australia. Each club gets its own website, a live match centre, player availability and lineups, digital member passes and online fees, all run by volunteers from one dashboard.</p>
+            <p>It costs clubs nothing. Parents and supporters follow games in any browser, with nothing to install. It&apos;s built in Sydney by <Link href="/about">Mahesh Shrestha</Link>.</p>
+            <dl className="hm-what-facts">
+              <div><dt>Made for</dt><dd>Grassroots, junior and 35+ clubs</dd></div>
+              <div><dt>Costs a club</dt><dd>Nothing, no card needed</dd></div>
+              <div><dt>Where</dt><dd>Australia, built in Sydney</dd></div>
+              <div><dt>Works on</dt><dd>Any phone or computer</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
       {/* ================= SCORES (HP-2): this weekend's games + the Game of the week picked in Mission Control ================= */}
       {gameOfWeek && gotwClub && (
         <section className="hm-sec" aria-labelledby="sc-h">
           <div className="container">
             <div className="hv-head">
-              <h2 id="sc-h" className="hv-h2">Game of the week.</h2>
+              <h2 id="sc-h" className="hv-h2">Grassroots football game of the week.</h2>
             </div>
             <div className="sc-grid is-one">
               <GameOfWeek game={gameOfWeek} club={gotwClub} />
@@ -224,7 +248,7 @@ export default function PlatformHomePage({
         <section className="hm-sec" aria-labelledby="hm-clubs-h">
           <div className="container">
             <div className="hv-head">
-              <h2 id="hm-clubs-h" className="hv-h2">Latest from our clubs.</h2>
+              <h2 id="hm-clubs-h" className="hv-h2">Latest from grassroots football clubs.</h2>
               <Link href="/clubs" className="hm-link">All {clubs.length} {clubs.length === 1 ? 'club' : 'clubs'}</Link>
             </div>
             {hasLatestContent ? (
@@ -256,7 +280,7 @@ export default function PlatformHomePage({
       <section className="hm-sec" aria-labelledby="sc-count-h">
         <div className="container">
           <div className="hv-head">
-            <h2 id="sc-count-h" className="hv-h2">So far on itsfootball.club.</h2>
+            <h2 id="sc-count-h" className="hv-h2">Games, goals and clubs so far.</h2>
           </div>
           <HomeCounters counts={counts} />
         </div>
@@ -267,7 +291,7 @@ export default function PlatformHomePage({
         <section className="hm-sec" aria-labelledby="sc-lead-h">
           <div className="container">
             <div className="hv-head">
-              <h2 id="sc-lead-h" className="hv-h2">Who&apos;s on top.</h2>
+              <h2 id="sc-lead-h" className="hv-h2">Top grassroots clubs this season.</h2>
             </div>
             <div className="sc-grid is-even">
               <ClubTable rows={clubTable} clubs={clubs} />
@@ -276,6 +300,45 @@ export default function PlatformHomePage({
           </div>
         </section>
       )}
+
+      {/* ================= HS-2: the free tools, linked from the page with the most links pointing at it ================= */}
+      <section className="hm-sec" aria-labelledby="hm-tools-h">
+        <div className="container">
+          <div className="hv-head">
+            <h2 id="hm-tools-h" className="hv-h2">Free football tools for coaches.</h2>
+            <Link href={TOOLS_HUB.path} className="hm-link">All free tools</Link>
+          </div>
+          <div className="hm-tools">
+            {TOOL_GROUPS.flatMap(g => g.main.map(t => {
+              const { Icon, color } = TOOL_GROUP_ICONS[g.id];
+              return (
+                <Link key={t.path} href={t.path} className="hm-tool">
+                  <span className="hm-tool-ic" style={{ color }} aria-hidden="true"><Icon size={22} /></span>
+                  <span><b>{t.label}</b><small>{t.blurb}</small></span>
+                </Link>
+              );
+            }))}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= HS-3: guides for volunteers ================= */}
+      <section className="hm-sec" aria-labelledby="hm-guides-h">
+        <div className="container">
+          <div className="hv-head">
+            <h2 id="hm-guides-h" className="hv-h2">Guides for club volunteers.</h2>
+            <Link href={GUIDES_HUB.path} className="hm-link">All guides</Link>
+          </div>
+          <div className="hm-guides">
+            {HOME_GUIDES.map(g => (
+              <Link key={g.path} href={g.path} className="hm-guide">
+                <b>{g.label}</b>
+                <span>{g.blurb}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* ================= FAQ: questions only until opened (FAQPage schema) ================= */}
       <section className="hm-sec" aria-labelledby="hm-faq-h">

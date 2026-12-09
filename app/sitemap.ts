@@ -1,10 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/seo';
-import { listSitemapData } from '@/lib/supabase/club-lookup';
+import { listResultsBetween, listSitemapData } from '@/lib/supabase/club-lookup';
+import { recentSaturdays, weekendPath, weekendRoundup } from '@/lib/weekend-roundup';
 import { FORMAT_PAGES } from '@/lib/tool-pages';
 import { GUIDES, GUIDES_LAST_UPDATED, guideUpdated } from '@/lib/guides';
 import { eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
 import { writeupKinds, writeupPath } from '@/lib/tournament-writeups';
+import { previewReady } from '@/lib/tournament-preview';
+import { cupHistoryPath } from '@/lib/cup-history';
 import type { Match } from '@/lib/supabase/types';
 import { CHECKED_COMPETITORS } from '@/lib/competitors';
 import { MIN_INDEXABLE_TEAMS, isEventClub, isListedClub, tournamentPagePath } from '@/lib/public-tournaments';
@@ -48,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url('/football-club-management-software'), lastModified: new Date('2026-12-07'), changeFrequency: 'monthly', priority: 0.8 },
     { url: url('/live-scores'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.6 },
     { url: url('/scores'), lastModified: new Date(), changeFrequency: 'hourly', priority: 0.6 },
+    { url: url('/tournaments'), lastModified: new Date(), changeFrequency: 'daily', priority: 0.6 },
     { url: url('/tools'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.7 },
     { url: url('/tools/lineup-builder'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.6 },
     { url: url('/tools/tournament-maker'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.6 },
@@ -127,6 +131,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
+  const historyAt = new Map<string, string>();
   for (const t of tournaments) {
     const slug = slugById.get(t.club_id);
     if (!slug) continue;
@@ -139,10 +144,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
     // Its write-ups, once their games are played (lib/tournament-writeups.ts)
     const games = matches.filter(m => m.tournament_id === t.id) as Pick<Match, 'status' | 'tournament_stage' | 'match_date'>[];
-    for (const kind of writeupKinds(games)) {
-      entries.push({ url: url(writeupPath(slug, t, kind)), lastModified: date(...games.map(m => m.match_date)), changeFrequency: 'monthly', priority: 0.5 });
+    const kinds = writeupKinds(games, previewReady(t, teamCounts.get(t.id) || 0));
+    for (const kind of kinds) {
+      // The preview changes with the cup (teams, draw, kick-offs); the others with their games
+      if (kind === 'preview') entries.push({ url: url(writeupPath(slug, t, kind)), lastModified: date(t.updated_at), changeFrequency: running ? 'daily' : 'yearly', priority: running ? 0.7 : 0.3 });
+      else entries.push({ url: url(writeupPath(slug, t, kind)), lastModified: date(...games.map(m => m.match_date)), changeFrequency: 'monthly', priority: 0.5 });
+    }
+    // Cup history (/{club}/cups/{cup}): once one year of the cup is finished; one entry per cup
+    if (kinds.includes('round-up')) {
+      const path = cupHistoryPath(slug, t);
+      const at = historyAt.get(path);
+      if (!at || (t.updated_at || '') > at) historyAt.set(path, t.updated_at || '');
     }
   }
+  for (const [path, at] of historyAt) entries.push({ url: url(path), lastModified: date(at), changeFrequency: 'monthly', priority: 0.5 });
 
   // Public tournament pages (/tournaments/{slug})
   for (const t of data.tournaments) {
@@ -173,6 +188,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const ids = new Set(groundClubs.filter(gc => gc.grounds_directory_listed && groundIds.has(gc.home_ground_id)).map(gc => gc.id));
     const upcoming = matches.some(m => ids.has(m.club_id) && m.status === 'upcoming' && (m.match_date || '') >= today);
     if (isIndexableArea(ids.size, upcoming)) entries.push({ url: url(areaPath(c)), changeFrequency: 'weekly', priority: 0.7 });
+  }
+
+  // Weekend round-ups (/scores/weekend/{saturday}): the last 8 weekends with 3 or more public results
+  const sats = recentSaturdays(8);
+  const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const listedIds = new Map(clubs.map(c => [c.id, c.slug]));
+  const weekendGames = (await listResultsBetween(shift(sats[7], -1), shift(sats[0], 3)))
+    .filter(r => listedIds.has(r.club_id) && !r.scores_hidden)
+    .map(r => ({ href: '', club: { name: listedIds.get(r.club_id)!, slug: listedIds.get(r.club_id)! }, at: r.match_date, home: r.home_team_name, away: r.away_team_name, homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, ourSide: null, team: null }));
+  for (const sat of sats) {
+    if (weekendRoundup(sat, weekendGames)) entries.push({ url: url(weekendPath(sat)), lastModified: new Date(`${shift(sat, 2)}T00:00:00Z`), changeFrequency: 'yearly', priority: 0.5 });
   }
 
   return entries;

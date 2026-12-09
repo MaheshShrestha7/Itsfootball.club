@@ -6,7 +6,7 @@ import ShareLinkButton from '@/components/ShareLinkButton';
 import { plainText, type MatchArticle } from '@/lib/match-report';
 
 /** A sentence from the report with its [text](href) links turned into real ones */
-function Linked({ text }: { text: string }) {
+export function Linked({ text }: { text: string }) {
   const parts = text.split(/(\[[^\]]+\]\([^)]+\))/);
   return (
     <>

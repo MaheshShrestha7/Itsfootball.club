@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { TournamentTabRow, TournamentStatsTab, TournamentNewsTab, type TournamentTab } from '@/components/tournament/TournamentStatsNews';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
+import { cupBaseName, cupHistoryPath, cupResult, tournamentCupKey } from '@/lib/cup-history';
 import SupportedBy from '@/components/SupportedBy';
 import { TournamentPresenter, TournamentSponsorStrip, TournamentSponsorList } from '@/components/tournament/TournamentSponsors';
 import TournamentShareQrModal from '@/components/tournament/TournamentShareQrModal';
@@ -145,8 +146,14 @@ export default function PublicTournamentDetailPage({
   const linkedEvent = tournament.event_id ? events.find(e => e.id === tournament.event_id && !soleCup(e, tournaments, matches)) : undefined;
   const openTeamRow = teamId ? participants.find(p => p.id === teamId) : undefined;
   const writeups = tournamentWriteups(club.slug, tournament, writeupSourceFor({
-    clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors,
+    clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors, clubName: club.name,
   }));
+
+  // Every year of this cup (same name without the year), once one of them is finished
+  const cupKey = tournamentCupKey(tournament);
+  const cupHistory = tournaments.some(t => t.club_id === club.id && tournamentCupKey(t) === cupKey
+    && cupResult(t, matches, [], () => getTournamentStandings(t.id), 0))
+    ? { href: cupHistoryPath(club.slug, tournament), label: `See every ${cupBaseName(tournament.name)} winner` } : null;
 
   const formatLabel = formatName(tournament.format);
   const showPoster = !!tournament.banner_url && !posterFailed;
@@ -390,7 +397,7 @@ export default function PublicTournamentDetailPage({
           <TournamentStatsTab matches={tourneyMatches} events={matchEvents} participants={participants} clubSlug={club.slug} showName={showName} onTeam={showTeamGames} />
         )}
 
-        {tab === 'news' && <TournamentNewsTab writeups={writeups} />}
+        {tab === 'news' && <TournamentNewsTab writeups={writeups} history={cupHistory} />}
 
         {tab === 'photos' && <TournamentPhotosTab photos={tourneyPhotos} isJunior={tournament.is_junior} />}
 
