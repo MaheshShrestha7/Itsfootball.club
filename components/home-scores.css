@@ -114,7 +114,7 @@
 .stb .sc-btn:active { transform: translateY(1px); }
 
 /* HP-5: counters in lamp amber on the scoreboard black */
-.sc-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 1.75rem; }
+.sc-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: 12px; margin-bottom: 1.75rem; }
 /* Owner 2026-12-09: the counters on the match page's lamp board; lamps sized so the widest number fits the card */
 .stb.sc-count { margin: 0; padding: 0 16px 16px; container-type: inline-size; box-shadow: none; }
 .stb.sc-count::before { margin: 0 -16px 16px; width: calc(100% + 32px); }
@@ -139,6 +139,11 @@
 .sc-table td:nth-child(2) a:hover span { text-decoration: underline; }
 .sc-table td:nth-child(2) a span { min-width: 0; overflow-wrap: break-word; line-height: 1.25; }
 .sc-table td b { color: var(--text-primary); }
+.sc-table .sc-form-col { width: 1%; padding-left: 20px; }
+.sc-dots { display: inline-flex; gap: 4px; vertical-align: middle; }
+.sc-dots i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 0.62rem/1 var(--font-body); font-style: normal; color: #fff; background: var(--text-muted); }
+.sc-dots i.is-w { background: var(--c-green); color: #04140D; }
+.sc-dots i.is-l { background: var(--c-red); }
 .sc-table tr.is-through td:first-child { box-shadow: inset 3px 0 0 var(--c-green); }
 .sc-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 1rem; padding: 12px 16px; border-top: 1px solid var(--border-subtle); background: rgba(var(--tint-rgb), 0.03); font-size: 0.84rem; color: var(--text-secondary); }
 .sc-next b { font-family: var(--font-heading); color: var(--text-primary); }
@@ -151,6 +156,8 @@
   .sc-tabs button { flex: 1; padding: 0 8px; }
   .sc-table th, .sc-table td { padding-left: 6px; padding-right: 6px; }
 }
+/* No room for the form guide beside P W D L GD Pts on a phone */
+@media (max-width: 560px) { .sc-table .sc-form-col { display: none; } .sc-club-table th:nth-last-child(2), .sc-club-table td:nth-last-child(2) { padding-right: 16px; } }
 /* Counters and table rows rise in as they scroll into view (browsers without view timelines show them as is) */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

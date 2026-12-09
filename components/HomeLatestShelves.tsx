@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
-import { DEFAULT_BANNER, DEFAULT_CREST } from '@/lib/crest';
-import { eventPath, matchPath, newsPath, tournamentPath } from '@/lib/slugs';
-import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
+import { DEFAULT_CREST } from '@/lib/crest';
+import { eventPath, newsPath, tournamentPath } from '@/lib/slugs';
+import type { HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 
 export interface ShelfClub {
   id: string;
@@ -17,11 +17,20 @@ export interface ShelfClub {
   banner_url?: string | null;
 }
 
-const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-
 function ShelfArrows({ targetRef, label }: { targetRef: React.RefObject<HTMLDivElement | null>; label: string }) {
   const nudge = (dx: number) => targetRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
+  // Arrows only when the row is wider than the screen; two cards that fit get none
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const el = targetRef.current;
+    if (!el) return;
+    const check = () => setFits(el.scrollWidth <= el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [targetRef]);
+  if (fits) return null;
   return (
     <div className="lp-shelf-arrows">
       <button type="button" className="lp-shelf-arrow" aria-label={`Scroll ${label} left`} onClick={() => nudge(-300)}>
@@ -40,13 +49,11 @@ function ShelfArrows({ targetRef, label }: { targetRef: React.RefObject<HTMLDivE
  */
 export default function HomeLatestShelves({
   clubs,
-  results,
   upcoming,
   latestNews,
   latestPhotos,
 }: {
   clubs: ShelfClub[];
-  results: HomeResultRow[];
   upcoming: HomeUpcomingRow[];
   latestNews: LatestNewsRow[];
   latestPhotos: LatestPhotoRow[];
@@ -81,35 +88,17 @@ export default function HomeLatestShelves({
         id: n.id,
         at: n.published_at,
         href: newsPath(club.slug, n.slug),
-        image: n.cover_image_url || club.banner_url || DEFAULT_BANNER,
+        // No photo: the club's crest, like the Coming up cards (not the empty stock pitch)
+        image: n.cover_image_url || club.banner_url || null,
+        crest: club.logo_url || DEFAULT_CREST,
         title: n.title,
         clubName: club.short_name || club.name,
-        tag: 'Club News',
-        game: null as HomeResultRow | null,
       }];
     });
-    const reports = results
-      .filter(g => g.status === 'completed' && !g.scores_hidden)
-      .flatMap(g => {
-        const club = clubMap.get(g.club_id);
-        if (!club) return [];
-        return [{
-          id: `report-${g.id}`,
-          at: g.match_date,
-          href: matchPath(club.slug, g),
-          // No club photo: the card draws a crests + score cover instead of the empty stock pitch
-          image: club.banner_url || null,
-          title: `${g.home_team_name} ${g.home_score}–${g.away_score} ${g.away_team_name} — Match Report`,
-          clubName: club.short_name || club.name,
-          tag: 'Match Report',
-          game: g,
-        }];
-      })
-      .slice(0, 3);
-    return [...articles, ...reports]
+    return articles
       .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
       .slice(0, 8);
-  }, [latestNews, results, clubMap]);
+  }, [latestNews, clubMap]);
 
   // Group recent photos into distinct albums across clubs so the gallery shelf scrolls through multiple albums
   const galleryAlbums = useMemo(() => {
@@ -140,31 +129,20 @@ export default function HomeLatestShelves({
 
   return (
     <div className="lp-shelves">
-      {/* 1. LATEST NEWS & MATCH REPORTS SHELF (first: the words Google reads) */}
+      {/* 1. NEWS SHELF (first: the words Google reads; scores live on the hero board) */}
       {newsCards.length > 0 && (
         <div className="lp-shelf-block">
           <div className="lp-shelf-head">
-            <h3 className="lp-shelf-kicker">Latest News &amp; Match Reports</h3>
+            <h3 className="lp-shelf-kicker">News</h3>
             <ShelfArrows targetRef={newsRef} label="news" />
           </div>
           <div ref={newsRef} className="lp-shelf">
             {newsCards.map(n => (
               <Link key={n.id} href={n.href} className="lp-shelf-card lp-news-card">
-                <div className="lp-news-cover">
-                  {n.image ? (
-                    <img src={n.image} alt="" loading="lazy" decoding="async" />
-                  ) : n.game && (
-                    <div className="lp-news-score" aria-hidden="true">
-                      <span className="lp-fx-crest">
-                        {n.game.home_team_logo ? <img src={n.game.home_team_logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : <i>{initials(n.game.home_team_name)}</i>}
-                      </span>
-                      <b>{n.game.home_score}<span>–</span>{n.game.away_score}</b>
-                      <span className="lp-fx-crest">
-                        {n.game.away_team_logo ? <img src={n.game.away_team_logo} alt="" width={44} height={44} loading="lazy" decoding="async" /> : <i>{initials(n.game.away_team_name)}</i>}
-                      </span>
-                    </div>
-                  )}
-                  <span className="lp-news-tag">{n.tag}</span>
+                <div className={`lp-news-cover${n.image ? '' : ' is-crest'}`}>
+                  {n.image
+                    ? <img src={n.image} alt="" loading="lazy" decoding="async" />
+                    : <span className="lp-fx-crest"><img src={n.crest} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
                 </div>
                 <div className="lp-news-body">
                   <b className="lp-news-title">{n.title}</b>
@@ -219,7 +197,7 @@ export default function HomeLatestShelves({
       {galleryAlbums.length > 0 && (
         <div className="lp-shelf-block">
           <div className="lp-shelf-head">
-            <h3 className="lp-shelf-kicker">Matchday Gallery</h3>
+            <h3 className="lp-shelf-kicker">Matchday photos</h3>
             <ShelfArrows targetRef={galleryRef} label="gallery" />
           </div>
           <div ref={galleryRef} className="lp-shelf">

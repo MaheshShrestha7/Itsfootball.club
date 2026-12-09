@@ -6,21 +6,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PlatformNavbar from '@/components/PlatformNavbar';
 import Footer from '@/components/Footer';
-import AuthModal from '@/components/AuthModal';
 import { useClub, validateClubSlug } from '@/lib/club-context';
-import { useAuth } from '@/lib/auth-context';
 import { FOOTBALL_COLOR_PALETTES, evaluateColorContrast } from '@/lib/theme-utils';
 import { DEFAULT_CREST } from '@/lib/crest';
 import './home.css';
 import { AlertCircle, Check, CheckCircle2 } from 'lucide-react';
 import { trackPlatformVisit } from '@/lib/platform-tracking';
 import { HOMEPAGE_FAQS } from '@/lib/schema';
-import type { HomeDemoClub, HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
-import type { HomePulseItem } from '@/lib/home-pulse';
+import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 import FootballBand from '@/components/FootballBand';
 import HomeClubsStrip from '@/components/HomeClubsStrip';
 import HomeLatestShelves from '@/components/HomeLatestShelves';
-import HomeNewsRail from '@/components/HomeNewsRail';
 import RoleCards from '@/components/RoleCards';
 import { ClubTable, CupCard, GameOfWeek, HomeCounters, HeroBoard, clubForm, scoreGames, uniqueGames } from '@/components/HomeScores';
 import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/home-scores';
@@ -29,11 +25,10 @@ import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/ho
 const HOME_CLUB_BLOCKS = 12;
 
 export default function PlatformHomePage({
-  latestNews = [], latestPhotos = [], results = [], upcoming = [], demoClub: pickedDemo = null, pulse = [],
+  latestNews = [], latestPhotos = [], results = [], upcoming = [],
   gameOfWeek = null, counts = { games: null, goals: null, news: null }, clubTable = [], cup = null,
 }: {
   latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[];
-  demoClub?: HomeDemoClub | null; pulse?: HomePulseItem[];
   gameOfWeek?: HomeGameOfWeek | null; counts?: HomeCounts; clubTable?: ClubTableRow[]; cup?: HomeCup | null;
 }) {
   const router = useRouter();
@@ -46,15 +41,11 @@ export default function PlatformHomePage({
   const hasLatestContent = useMemo(() => {
     const ids = new Set(clubs.map(c => c.id));
     return (
-      results.some(r => ids.has(r.club_id) && r.status === 'completed' && !r.scores_hidden) ||
       upcoming.some(u => ids.has(u.club_id) && u.kind !== 'match') ||
       latestNews.some(n => ids.has(n.club_id)) ||
       latestPhotos.some(p => ids.has(p.club_id))
     );
-  }, [clubs, results, upcoming, latestNews, latestPhotos]);
-  const { user, isAuthenticated } = useAuth();
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  }, [clubs, upcoming, latestNews, latestPhotos]);
 
   useEffect(() => {
     trackPlatformVisit('/');
@@ -82,11 +73,6 @@ export default function PlatformHomePage({
     router.push(`/create-club?${params}`);
   };
 
-  const openAuth = (mode: 'login' | 'signup') => { setAuthMode(mode); setAuthModalOpen(true); };
-
-  // The club picked in Mission Control (F10-9); until one is picked, the first listed club
-  const demoClub: HomeDemoClub | undefined = pickedDemo || clubs[0];
-
   // The closing block's address box goes to the same place as the hero's
   const [closeName, setCloseName] = useState('');
   const claimClose = (e: React.FormEvent) => {
@@ -100,7 +86,6 @@ export default function PlatformHomePage({
   return (
     <div className="lp" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <PlatformNavbar />
-      <HomeNewsRail items={pulse} />
 
       {/* ================= HERO ================= */}
       <section
@@ -197,22 +182,6 @@ export default function PlatformHomePage({
                 <span><Check size={15} /> Your crest, colours &amp; domain</span>
                 <span><Check size={15} /> Nothing for supporters to install</span>
               </div>
-              {demoClub && (
-                <Link href={`/${demoClub.slug}`} className="lp-demo">
-                  Not ready to claim? Look around {demoClub.name}&apos;s live club site
-                </Link>
-              )}
-              {isAuthenticated && user ? (
-                <div className="lp-hero-signin">
-                  Welcome back, {user.full_name.split(' ')[0]}.{' '}
-                  <Link href="/my-clubs" className="lp-linkbtn">Go to my clubs</Link>
-                </div>
-              ) : (
-                <div className="lp-hero-signin">
-                  Already run a club here?{' '}
-                  <button type="button" className="lp-linkbtn" onClick={() => openAuth('login')}>Sign in</button>
-                </div>
-              )}
               </div>
             </div>
 
@@ -229,6 +198,9 @@ export default function PlatformHomePage({
 
       {/* ================= CLUBS ORB STRIP: auto-scrolling circular club crests ================= */}
       <HomeClubsStrip clubs={clubs} liveClubIds={liveClubIds} form={form} />
+
+      {/* "Find your part" on its own row under the crests (was under the counters) */}
+      <div className="container lp-roles-row"><RoleCards /></div>
 
       {/* ================= SCORES (HP-2): this weekend's games + the Game of the week picked in Mission Control ================= */}
       {gameOfWeek && gotwClub && (
@@ -255,7 +227,6 @@ export default function PlatformHomePage({
             {hasLatestContent ? (
               <HomeLatestShelves
                 clubs={clubs}
-                results={results}
                 upcoming={upcoming}
                 latestNews={latestNews}
                 latestPhotos={latestPhotos}
@@ -284,8 +255,7 @@ export default function PlatformHomePage({
           <div className="hv-head">
             <h2 id="sc-count-h" className="hv-h2">So far on itsfootball.club.</h2>
           </div>
-          <HomeCounters counts={counts} clubs={clubs.length} />
-          <RoleCards />
+          <HomeCounters counts={counts} />
         </div>
       </section>
 
@@ -303,20 +273,6 @@ export default function PlatformHomePage({
           </div>
         </section>
       )}
-
-      {/* ================= PRICE: the one number ================= */}
-      <section className="hm-sec" aria-labelledby="hv-free-h">
-        <div className="container">
-          <div className="hv-free">
-            <h2 id="hv-free-h" className="hv-zero">$0<span>a month — free sports club management software, forever</span></h2>
-            <ul className="hv-nones" aria-label="What you won't pay for">
-              {['Subscription', 'Locked features', 'Ads', 'Bank card to sign up'].map(x => (
-                <li key={x}><s>{x}</s><span className="sr-only"> none</span></li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
 
       {/* ================= FAQ: questions only until opened (FAQPage schema) ================= */}
       <section className="hm-sec" aria-labelledby="hm-faq-h">
@@ -347,18 +303,12 @@ export default function PlatformHomePage({
                 <input id="hv-club-name" value={closeName} onChange={e => setCloseName(e.target.value)} placeholder="yourclub" autoComplete="off" maxLength={60} />
                 <button type="submit">Claim it</button>
               </form>
-              <p className="hm-small">No bank card required.</p>
+              {/* The $0 band folded in here: one place for the price */}
+              <p className="hv-price"><b>$0</b> a month. No bank card.</p>
             </div>
           </div>
         </div>
       </section>
-
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        defaultMode={authMode}
-        redirectTo="/my-clubs"
-      />
 
       <Footer />
     </div>

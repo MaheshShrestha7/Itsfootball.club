@@ -439,12 +439,12 @@ export function GameOfWeek({ game, club }: { game: HomeGameOfWeek; club: ScoreCl
 }
 
 /** HP-5: real totals. A count Supabase didn't give is left out, and so is the section under two counts. */
-export function HomeCounters({ counts, clubs }: { counts: HomeCounts; clubs: number }) {
+export function HomeCounters({ counts }: { counts: HomeCounts }) {
+  // No Clubs count: "All N clubs" sits just above it
   const items = ([
     [counts.games, 'Games played'],
     [counts.goals, 'Goals logged'],
     [counts.news, 'News stories'],
-    [clubs || null, 'Clubs'],
   ] as const).filter(([n]) => n != null && n > 0) as [number, string][];
   if (items.length < 2) return null;
   return (
@@ -500,8 +500,8 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
   return (
     <section className="sc-panel" aria-labelledby="sc-table-h">
       <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
-      <table className="sc-table">
-        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead>
+      <table className="sc-table sc-club-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th><th scope="col" className="sc-form-col">Form</th></tr></thead>
         <tbody>
           {listed.map((r, i) => {
             const c = byId.get(r.club_id)!;
@@ -516,6 +516,12 @@ export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreC
                 <td>{r.lost}</td>
                 <td>{gd > 0 ? `+${gd}` : gd}</td>
                 <td><b>{r.points}</b></td>
+                <td className="sc-form-col">
+                  {/* Oldest to newest, left to right, like a league table's form guide */}
+                  <span className="sc-dots" aria-label={`Last ${r.form.length}: ${r.form.split('').reverse().join(' ')}`}>
+                    {r.form.split('').reverse().map((x, j) => <i key={j} className={`is-${x.toLowerCase()}`} aria-hidden="true">{x}</i>)}
+                  </span>
+                </td>
               </tr>
             );
           })}

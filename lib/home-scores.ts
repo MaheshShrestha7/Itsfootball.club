@@ -21,11 +21,11 @@ export interface ClubTableGame {
   away_score: number | null;
 }
 
-export interface ClubTableRow { club_id: string; played: number; won: number; drawn: number; lost: number; goals_for: number; goals_against: number; points: number }
+export interface ClubTableRow { club_id: string; played: number; won: number; drawn: number; lost: number; goals_for: number; goals_against: number; points: number; form: string }
 
 /**
  * Every finished club game of every team, 3 points a win (owner 2026-12-09: no first-team filter).
- * Only teams that hide their scores are left out. Sorted by points, goal difference, goals scored.
+ * Only teams that hide their scores are left out. form = the last 5 results, newest first, when games come newest first. Sorted by points, goal difference, goals scored.
  */
 export function clubTable(games: ClubTableGame[], teams: ClubTeam[]): ClubTableRow[] {
   const by = new Map<string, ClubTableRow>();
@@ -36,11 +36,13 @@ export function clubTable(games: ClubTableGame[], teams: ClubTeam[]): ClubTableR
     const home = g.is_club_home !== false;
     const gf = home ? g.home_score : g.away_score;
     const ga = home ? g.away_score : g.home_score;
-    const row = by.get(g.club_id) || { club_id: g.club_id, played: 0, won: 0, drawn: 0, lost: 0, goals_for: 0, goals_against: 0, points: 0 };
+    const row = by.get(g.club_id) || { club_id: g.club_id, played: 0, won: 0, drawn: 0, lost: 0, goals_for: 0, goals_against: 0, points: 0, form: '' };
     row.played++;
     row.goals_for += gf;
     row.goals_against += ga;
     if (gf > ga) { row.won++; row.points += 3; } else if (gf === ga) { row.drawn++; row.points += 1; } else row.lost++;
+    // Games come newest first, so the first five are the last five played
+    if (row.form.length < 5) row.form += gf > ga ? 'W' : gf === ga ? 'D' : 'L';
     by.set(g.club_id, row);
   }
   return [...by.values()].sort((a, b) =>
