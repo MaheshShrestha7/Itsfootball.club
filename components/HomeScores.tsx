@@ -5,7 +5,6 @@
 // table and the pinned cup. All real data from app/page.tsx; each part hides when it has nothing.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import CountUp from '@/components/CountUp';
 import LocalTime from '@/components/LocalTime';
 import { Lamps, PartnerTicker, useGoalSequence, useKickoffParts, type TickerPartner } from '@/components/StadiumBoard';
 import { getSupabaseClient } from '@/lib/supabase/client';
@@ -449,14 +448,47 @@ export function HomeCounters({ counts, clubs }: { counts: HomeCounts; clubs: num
   ] as const).filter(([n]) => n != null && n > 0) as [number, string][];
   if (items.length < 2) return null;
   return (
-    <div className="sc-counts">
+    <div className="sc-counts" style={{ '--digits': Math.max(...items.map(([n]) => String(n).length)) } as React.CSSProperties}>
       {items.map(([n, label], i) => (
-        <div key={label} className="sc-count">
-          <b><CountUp value={n} delay={i * 120} duration={1100} /></b>
+        <div key={label} className="stb sc-count">
+          <LampCount value={n} delay={i * 120} />
           <span>{label}</span>
         </div>
       ))}
     </div>
+  );
+}
+
+/** A counter in the match page's amber lamps: counts up from 0 when it scrolls in, then the lamps flash white-hot one by one and settle */
+function LampCount({ value, delay }: { value: number; delay: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(value);
+  const [hot, setHot] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0, cool: ReturnType<typeof setTimeout> | undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now() + delay;
+      const step = (t: number) => {
+        const p = Math.min(1, Math.max(0, (t - t0) / 1100));
+        setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) raf = requestAnimationFrame(step);
+        else { setHot(true); cool = setTimeout(() => setHot(false), 700); }
+      };
+      setShown(0);
+      raf = requestAnimationFrame(step);
+    });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); clearTimeout(cool); };
+  }, [value, delay]);
+  const text = String(value);
+  return (
+    <span ref={ref} className="stb-lamps" role="img" aria-label={value.toLocaleString('en-AU')}>
+      <Lamps text={String(shown).padStart(text.length, '0')} hot={hot} />
+    </span>
   );
 }
 
