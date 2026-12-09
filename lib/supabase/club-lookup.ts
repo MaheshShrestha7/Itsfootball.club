@@ -542,7 +542,7 @@ export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
       'matches?select=id,club_id,tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side,match_date,updated_at&tournament_stage=eq.final&status=eq.completed&tournament_id=not.is.null&order=match_date.desc&limit=10',
       120
     ),
-    publicRows<PulseEventRow>(`events?select=id,${eventSlug ? 'slug,' : ''}club_id,title,start_time,created_at,category,location,season&is_public=eq.true&order=created_at.desc.nullslast&limit=60`, 120),
+    publicRows<PulseEventRow>(`events?select=id,${eventSlug ? 'slug,' : ''}club_id,title,start_time,created_at&is_public=eq.true&order=created_at.desc.nullslast&limit=60`, 120),
     publicRows<PulseNewsRow>(`news_articles?select=id,club_id,title,slug,published_at&published_at=lte.${now}&order=published_at.desc&limit=12`, 120),
   ]);
   const tournaments = tournamentsWithPin ?? (await publicRows<PulseTournamentRow>(`tournaments?select=id,${cupCols}club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24`, 120)) ?? [];
