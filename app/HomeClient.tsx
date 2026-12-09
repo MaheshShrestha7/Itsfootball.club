@@ -218,7 +218,7 @@ export default function PlatformHomePage({
           <h2 id="hm-what-h" className="hv-h2">What is itsfootball.club?</h2>
           <div>
             <p className="hm-what-lead">itsfootball.club is free club management software for grassroots and junior football clubs in Australia. Each club gets its own website, a live match centre, player availability and lineups, digital member passes and online fees, all run by volunteers from one dashboard.</p>
-            <p>It costs clubs nothing. Parents and supporters follow games in any browser, with nothing to install. It&apos;s built in Sydney by <Link href="/about">Mahesh Shrestha</Link>.</p>
+            <p>It costs clubs nothing. Parents and supporters follow games in any browser, with nothing to install. It&apos;s built in Sydney.</p>
             <dl className="hm-what-facts">
               <div><dt>Made for</dt><dd>Grassroots, junior and 35+ clubs</dd></div>
               <div><dt>Costs a club</dt><dd>Nothing, no card needed</dd></div>
