@@ -148,27 +148,39 @@ export function homeSchema() {
 export const HOMEPAGE_FAQS = [
   {
     q: 'Is itsfootball.club really free for grassroots clubs?',
-    a: 'Yes. Our football club management software has no monthly subscription, no setup fee and no paid plan. Every club gets a custom website, live match centre, digital member passes with QR check-in, lineup builder and club shop. The only charge is a booking fee on online card payments, paid by the person paying, not the club.',
+    a: 'Yes. Clubs pay no monthly fee and no setup fee, and there is no paid plan. Every club gets a website, a live match centre, digital member passes with QR check-in, a lineup builder and a club shop. The only charge is a booking fee on online card payments, and the person paying covers it, not the club.',
+  },
+  {
+    q: 'What is the best free football club website in Australia?',
+    a: 'itsfootball.club gives grassroots clubs a public website, live scores, lineups and member passes for $0 a month, with no ads. We have compared it with Stack Team App, Pitchero, Spond, Playpass and ClubHelix on what the club pays, ads, own domain and live scores, with every price linked to its source, on our club website builders compared page.',
+  },
+  {
+    q: 'Does itsfootball.club work for junior and MiniRoos clubs?',
+    a: 'Yes. Junior players are shown by first name and initial on public pages. The equal playing time calculator plans fair minutes for every child, and the lineup builder does 5, 7, 9 and 11-a-side.',
+  },
+  {
+    q: 'Can we run a football tournament or gala day on itsfootball.club?',
+    a: 'Yes. Set up groups, fixtures and a knockout, send each visiting team a link to enter its players, and score every game live from the touchline. The cup gets its own public page with tables, a bracket and results.',
   },
   {
     q: 'Do supporters or parents need to install an app to follow live matches?',
-    a: 'No app is required. itsfootball.club runs directly in any phone or desktop browser. Anyone with your club link can view live scores, goalscorers, pitch formations, and match commentary with zero downloads.',
+    a: 'No. itsfootball.club runs in any phone or computer browser. Anyone with your club link can follow live scores, goalscorers and line-ups without downloading anything.',
   },
   {
-    q: 'Can we connect our club’s own custom web address?',
-    a: 'Yes. You can link your own custom domain (e.g. yourclub.com.au) to your itsfootball.club website for free, with custom club crest, colors, and branding.',
+    q: 'Can we connect our club’s own web address?',
+    a: 'Yes. You can point your own domain (for example yourclub.com.au) at your itsfootball.club website for free, and use your own crest and club colours.',
   },
   {
-    q: 'How does itsfootball.club compare to Pitchero, Spond, or Stack Team App?',
-    a: 'Unlike other sports club management software such as Pitchero (which charges £38–£99/mo and limits free clubs to 1 team) or Stack Team App (which charges $4.99–$9.99/mo per team to remove ads), itsfootball.club is completely free, ad-free soccer club management software with an open public website and live match centre.',
+    q: 'How does itsfootball.club compare to Pitchero, Spond or Stack Team App?',
+    a: 'itsfootball.club covers the main things clubs use those apps for: a public club website, player availability, lineups, a live match centre, digital passes, collecting fees and selling merch. Clubs pay no subscription and see no third-party ads. Our compare pages set each one side by side.',
   },
   {
     q: 'How does matchday live scoring work on mobile?',
-    a: 'Club coaches or volunteers open the Match Centre on their phone at the touchline to record goals, assists, yellow/red cards, and substitutions. Scores and stats update on the public match page in real time.',
+    a: 'A coach or volunteer opens the Match Centre on their phone at the touchline and taps in goals, assists, yellow and red cards, and substitutions. The public match page updates straight away.',
   },
   {
     q: 'How do online membership payments and registrations work?',
-    a: 'Clubs connect their own Stripe account to collect annual registration fees, tournament entry fees, and merchandise sales. A transparent card booking fee is paid by the payer at checkout, so we never take a cut of what the club charges. Stripe’s own card processing fee still comes off the club’s payout.',
+    a: 'Clubs connect their own Stripe account to collect registration fees, tournament entry fees and merch sales. The person paying covers a card booking fee at checkout, so we never take a cut of what the club charges. Stripe’s own card processing fee still comes off the club’s payout.',
   },
 ];
 
@@ -575,5 +587,74 @@ export function publicTournamentSchema(club: ClubMetadataRow, tournament: EventT
         { '@type': 'ListItem', position: 3, name: tournament.name, item: url },
       ],
     }
+  );
+}
+
+/** A tournament preview (/{club}/tournaments/{cup}/news/preview): the article, the cup as a SportsEvent with its
+ *  ground, entry fee, sponsors and teams, and an FAQPage from the preview's question headings. */
+export function tournamentPreviewSchema(
+  club: Pick<ClubMetadataRow, 'slug' | 'name' | 'logo_url' | 'banner_url'>,
+  p: {
+    path: string;
+    cupPath: string;
+    cupName: string;
+    headline: string;
+    description: string;
+    sections: { q: string; a: string }[];
+    startDate: string;
+    endDate?: string | null;
+    image?: string | null;
+    place?: string | null;
+    ground?: GroundRow | null;
+    entryFeeCents?: number | null;
+    entryDeadline?: string | null;
+    teams: string[];
+    sponsors: { name: string; url?: string | null }[];
+    published?: string;
+    modified?: string;
+  },
+) {
+  const ref = clubRef(club as ClubMetadataRow);
+  const eventId = abs(`${p.cupPath}#event`);
+  return graph(
+    {
+      '@type': 'NewsArticle',
+      '@id': abs(`${p.path}#article`),
+      headline: p.headline.slice(0, 110),
+      description: p.description,
+      url: abs(p.path),
+      mainEntityOfPage: abs(p.path),
+      image: absUrl(p.image) || absUrl(club.banner_url) || absUrl(club.logo_url),
+      datePublished: p.published,
+      dateModified: p.modified || p.published,
+      author: ref,
+      publisher: ref,
+      about: { '@id': eventId },
+      inLanguage: 'en-AU',
+    },
+    {
+      '@type': 'SportsEvent',
+      '@id': eventId,
+      url: abs(p.cupPath),
+      name: p.cupName,
+      sport: 'Soccer',
+      startDate: p.startDate,
+      endDate: p.endDate || p.startDate,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: p.ground ? groundPlace(p.ground) : p.place ? { '@type': 'Place', name: p.place, address: p.place } : undefined,
+      organizer: ref,
+      image: absUrl(p.image) || absUrl(club.banner_url),
+      competitor: p.teams.map(name => ({ '@type': 'SportsTeam', name, sport: 'Soccer' })),
+      sponsor: p.sponsors.map(s => ({ '@type': 'Organization', name: s.name, url: s.url || undefined })),
+      offers: p.entryFeeCents
+        ? { '@type': 'Offer', name: 'Team entry', price: (p.entryFeeCents / 100).toFixed(2), priceCurrency: 'AUD', validThrough: p.entryDeadline || undefined, url: abs(p.cupPath) }
+        : undefined,
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': abs(`${p.path}#faq`),
+      mainEntity: p.sections.map(s => ({ '@type': 'Question', name: s.q, acceptedAnswer: { '@type': 'Answer', text: s.a } })),
+    },
   );
 }

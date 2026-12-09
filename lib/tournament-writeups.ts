@@ -3,6 +3,7 @@
 //   semi-finals  once both semi-finals are played
 //   final        once the final is played
 //   round-up     with the final (or the last league game): the whole tournament, ending with the thank-yous
+// Before all of these, the preview (lib/tournament-preview.ts) once the cup has a date and 4 teams.
 // Built only from what the app holds: games, scores, goal and card events, the standings, the
 // tournament's own sponsors and its teams. Same house rules as the match article (lib/match-report.ts):
 // hyphen scores, plain verbs, no opinion words, no closing line, a sentence only when the data proves it.
@@ -12,10 +13,12 @@ import { formatClock } from './dates';
 import { matchPath, tournamentPath } from './slugs';
 import { juniorPublicName } from './teams';
 import { topScorers, tournamentStats, winnerSide, namedScorer } from './tournament-stats';
+import { previewReady, tournamentPreview } from './tournament-preview';
 import type { Match, MatchEvent, Tournament, TournamentParticipant, TournamentStanding } from './supabase/types';
 
-export type WriteupKind = 'group-stage' | 'semi-finals' | 'final' | 'round-up';
+export type WriteupKind = 'preview' | 'group-stage' | 'semi-finals' | 'final' | 'round-up';
 export const WRITEUP_LABELS: Record<WriteupKind, string> = {
+  preview: 'Preview',
   'group-stage': 'Group stage', 'semi-finals': 'Semi-finals', final: 'Final', 'round-up': 'Tournament round-up',
 };
 export const isWriteupKind = (k: string): k is WriteupKind => k in WRITEUP_LABELS;
@@ -36,6 +39,9 @@ export interface WriteupSource {
   teamHref: (teamName: string) => string;
   /** Player names as the public may see them (junior names shortened) */
   showName?: (name: string) => string;
+  /** The whole tournament row and its host, for the preview */
+  cup?: Tournament;
+  hostName?: string;
 }
 
 type Stage = NonNullable<Match['tournament_stage']>;
@@ -44,13 +50,13 @@ const ROUND_NAME: Record<string, string> = { round_of_32: 'round of 32', round_o
 const stageOf = (m: Pick<Match, 'tournament_stage'>) => m.tournament_stage || 'group';
 const isDone = (m: Pick<Match, 'status'>) => m.status === 'completed';
 
-/** The write-ups this tournament has earned so far, oldest first */
-export function writeupKinds(matches: Pick<Match, 'status' | 'tournament_stage'>[]): WriteupKind[] {
+/** The write-ups this tournament has earned so far, oldest first. `preview`: the cup has a date and 4 teams (previewReady). */
+export function writeupKinds(matches: Pick<Match, 'status' | 'tournament_stage'>[], preview = false): WriteupKind[] {
   const live = matches.filter(m => m.status !== 'cancelled');
   const of = (s: string) => live.filter(m => stageOf(m) === s);
   const all = (ms: typeof live) => ms.length > 0 && ms.every(isDone);
   const knockout = live.some(m => stageOf(m) !== 'group');
-  const kinds: WriteupKind[] = [];
+  const kinds: WriteupKind[] = preview ? ['preview'] : [];
   if (knockout && all(of('group'))) kinds.push('group-stage');
   if (all(of('semi_final'))) kinds.push('semi-finals');
   if (all(of('final'))) kinds.push('final', 'round-up');
@@ -60,7 +66,9 @@ export function writeupKinds(matches: Pick<Match, 'status' | 'tournament_stage'>
 }
 
 /** When a write-up's games ended: the last kick-off among them (for the date and News order) */
-export function writeupTime(kind: WriteupKind, matches: Match[]): string {
+export function writeupTime(kind: WriteupKind, matches: Match[], cup?: Pick<Tournament, 'updated_at' | 'created_at'>): string {
+  // The preview is dated by the last change to the cup (teams, draw, times): it updates as they come in
+  if (kind === 'preview') return cup?.updated_at || cup?.created_at || '';
   const ms = kind === 'group-stage' ? matches.filter(m => stageOf(m) === 'group')
     : kind === 'semi-finals' ? matches.filter(m => stageOf(m) === 'semi_final')
     : kind === 'final' ? matches.filter(m => stageOf(m) === 'final') : matches;
@@ -277,9 +285,15 @@ function roundUp(s: WriteupSource): Writeup {
   };
 }
 
-/** One write-up, or null when the tournament hasn't got that far */
+const hasPreview = (s: WriteupSource) => !!s.cup && previewReady(s.cup, s.participants.length);
+
+/** One write-up, or null when the tournament hasn't got that far. The preview here is its summary for lists; its page shows the whole thing. */
 export function tournamentWriteup(kind: WriteupKind, s: WriteupSource): Writeup | null {
-  if (!writeupKinds(s.matches).includes(kind)) return null;
+  if (!writeupKinds(s.matches, hasPreview(s)).includes(kind)) return null;
+  if (kind === 'preview') {
+    const p = tournamentPreview({ tournament: s.cup!, hostName: s.hostName || '', participants: s.participants, matches: s.matches, sponsors: s.sponsors, teamHref: s.teamHref });
+    return p && { kind, headline: p.headline, lead: p.lead, paragraphs: [], facts: p.facts };
+  }
   return kind === 'group-stage' ? groupStage(s) : kind === 'semi-finals' ? semiFinals(s) : kind === 'final' ? final(s) : roundUp(s);
 }
 
@@ -296,6 +310,8 @@ export function writeupSourceFor(s: {
   participants: TournamentParticipant[];
   getTournamentStandings: (tournamentId: string, group?: string) => TournamentStanding[];
   sponsors?: { name: string; placement: string; is_active?: boolean }[];
+  /** The host club's name, for the preview's first line */
+  clubName?: string;
 }): WriteupSource {
   const t = s.tournament;
   const matches = s.matches.filter(m => m.tournament_id === t.id);
@@ -312,12 +328,13 @@ export function writeupSourceFor(s: {
       return p ? `${tournamentPath(s.clubSlug, t)}?team=${p.id}` : tournamentPath(s.clubSlug, t);
     },
     showName: t.is_junior ? juniorPublicName : undefined,
+    cup: t, hostName: s.clubName,
   };
 }
 
 /** Every write-up a tournament has so far, newest first, with its link and date */
 export function tournamentWriteups(clubSlug: string, tournament: CupRef, src: WriteupSource) {
-  return writeupKinds(src.matches).reverse().map(kind => ({
-    kind, href: writeupPath(clubSlug, tournament, kind), at: writeupTime(kind, src.matches), writeup: tournamentWriteup(kind, src)!,
+  return writeupKinds(src.matches, hasPreview(src)).reverse().map(kind => ({
+    kind, href: writeupPath(clubSlug, tournament, kind), at: writeupTime(kind, src.matches, src.cup), writeup: tournamentWriteup(kind, src)!,
   })).filter(x => x.writeup);
 }

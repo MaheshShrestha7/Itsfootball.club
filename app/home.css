@@ -1034,3 +1034,42 @@ button.mw-role { background: transparent; font: inherit; font-weight: 600; font-
 /* The price, once, in the closing block (the $0 band is gone) */
 .hv-price { margin: 0.75rem 0 0; font-size: 0.95rem; font-weight: 600; color: var(--hm-block-soft); }
 .hv-price b { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 800; color: inherit; margin-right: 0.15rem; }
+
+/* HS-1: "What is itsfootball.club?", plain sentences search engines and AI answers can quote */
+.hm-what { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 3rem; align-items: start; }
+.hm-what p { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.7; color: var(--text-secondary); max-width: 62ch; }
+.hm-what .hm-what-lead { color: var(--text-primary); font-size: 1.2rem; font-weight: 500; }
+.hm-what a { color: var(--c-green); font-weight: 700; text-underline-offset: 3px; text-decoration: underline; }
+.hm-what-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin: 1.5rem 0 0; }
+.hm-what-facts dt { font-size: 0.75rem; color: var(--text-muted); }
+.hm-what-facts dd { margin: 0.15rem 0 0; font-weight: 700; color: var(--text-primary); }
+
+/* HS-2: free tools row */
+.hm-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.hm-tool {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0.9rem; padding: 1.1rem; border-radius: 14px;
+  border: 1px solid var(--border-subtle); background: rgba(var(--dk-15-23-42), 0.85); color: var(--text-primary);
+  transition: border-color 150ms ease;
+}
+.hm-tool:hover, .hm-tool:focus-visible { border-color: var(--c-green); }
+.hm-tool-ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: rgba(var(--tint-rgb), 0.06); }
+.hm-tool b { display: block; font: 700 1rem var(--font-heading); margin-bottom: 0.2rem; }
+.hm-tool small { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.45; }
+
+/* HS-3: guides row */
+.hm-guides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.hm-guide {
+  display: flex; flex-direction: column; gap: 0.5rem; padding: 1.1rem; border-radius: 14px;
+  border: 1px solid var(--border-subtle); color: var(--text-primary); transition: border-color 150ms ease;
+}
+.hm-guide:hover, .hm-guide:focus-visible { border-color: var(--c-green); }
+.hm-guide b { font: 700 1rem/1.35 var(--font-heading); }
+.hm-guide span { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; }
+
+@media (max-width: 900px) {
+  .hm-what { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .hm-tools, .hm-guides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .hm-tools, .hm-guides { grid-template-columns: minmax(0, 1fr); }
+}

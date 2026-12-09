@@ -20,7 +20,7 @@ export function useClubNewsFeed(club: Club | null | undefined): NewsFeedItem[] {
     if (!club) return [];
     // A hosted tournament's write-ups: group stage, semi-finals, final and round-up (each opens its own page)
     const writeups = tournaments.filter(t => t.club_id === club.id).map(t => ({ t, list: tournamentWriteups(club.slug, t,
-      writeupSourceFor({ clubSlug: club.slug, tournament: t, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings })) }));
+      writeupSourceFor({ clubSlug: club.slug, tournament: t, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings, clubName: club.name })) }));
     // Once a tournament has write-ups they stand in for the guest teams' games, so a cup day doesn't fill the
     // list; the club's own teams' games keep their reports
     const covered = new Set(writeups.filter(w => w.list.length).map(w => w.t.id));
