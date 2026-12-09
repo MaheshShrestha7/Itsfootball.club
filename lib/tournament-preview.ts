@@ -86,7 +86,7 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
   const place = g ? g.name : t.venue?.trim() || '';
   const placeLinked = g ? `${link(g.name, s.groundHref)}, ${g.suburb} ${g.state}` : place;
   const placeShort = g ? `${g.name}, ${g.suburb}` : place;
-  const age = t.age_group ? (/open/i.test(t.age_group) ? 'open-age ' : `${t.age_group} `) : '';
+  const age = t.age_group ? (/open|all/i.test(t.age_group) ? `${/all/i.test(t.age_group) ? 'all' : 'open'}-age ` : `${t.age_group} `) : '';
   const teamLink = (n: string) => link(n, s.teamHref(n));
 
   // Lead: what, who hosts, when and where, then how far the draw has got
@@ -99,7 +99,7 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
     : drawn ? `${cap(num(teams))} teams play a knockout`
     : `${cap(num(teams))} teams have entered so far`;
   const lead = [
-    `The ${name} is a ${oneDay ? 'one-day ' : ''}${age}football tournament hosted by ${link(s.hostName, s.hostHref)}.`,
+    `The ${name} is ${oneDay ? 'a one-day ' : /^[aeiou]/i.test(age) ? 'an ' : 'a '}${age}football tournament hosted by ${link(s.hostName, s.hostHref)}.`,
     `${when}${place ? ` at ${placeLinked}` : ''}.`,
     `${shape}${drawn && firstTime ? `, with the first games at ${firstTime}` : ''}${drawn && finalTime ? ` and the final at ${finalTime}` : ''}.`,
   ].join(' ');

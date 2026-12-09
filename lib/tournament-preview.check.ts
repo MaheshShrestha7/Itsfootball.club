@@ -54,4 +54,7 @@ assert.equal(full.sections.at(-1)!.paragraphs[0], 'Pennant Hills Plumbing presen
 assert.deepEqual(full.coming, []);
 // House rules: no dashes, no opinion words
 for (const w of ['—', '–', 'exciting', 'thrilling', 'huge', 'must-see']) assert.ok(!JSON.stringify(full).includes(w), w);
+
+// "an all-age", never "a All Age"
+assert.ok(tournamentPreview(src({}, { age_group: 'All Age', end_date: '2027-01-24' }))!.lead.includes('is an all-age football tournament'));
 console.log('tournament-preview checks passed');
