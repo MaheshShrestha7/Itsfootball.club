@@ -468,19 +468,19 @@ function LampCount({ value, delay }: { value: number; delay: number }) {
     const el = ref.current;
     if (!el || !value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let raf = 0, cool: ReturnType<typeof setTimeout> | undefined;
+    setShown(0); // zeros until it is well in view, so the count is seen (the HTML keeps the real number for no script)
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
       const t0 = performance.now() + delay;
       const step = (t: number) => {
-        const p = Math.min(1, Math.max(0, (t - t0) / 1100));
-        setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
+        const p = Math.min(1, Math.max(0, (t - t0) / 1800));
+        setShown(Math.round(value * (1 - Math.pow(1 - p, 2))));
         if (p < 1) raf = requestAnimationFrame(step);
         else { setHot(true); cool = setTimeout(() => setHot(false), 700); }
       };
-      setShown(0);
       raf = requestAnimationFrame(step);
-    });
+    }, { threshold: 0.9 });
     io.observe(el);
     return () => { io.disconnect(); cancelAnimationFrame(raf); clearTimeout(cool); };
   }, [value, delay]);
