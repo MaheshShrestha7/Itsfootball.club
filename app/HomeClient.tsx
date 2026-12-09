@@ -10,7 +10,7 @@ import { useClub, validateClubSlug } from '@/lib/club-context';
 import { FOOTBALL_COLOR_PALETTES, evaluateColorContrast } from '@/lib/theme-utils';
 import { DEFAULT_CREST } from '@/lib/crest';
 import './home.css';
-import { AlertCircle, Check, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { trackPlatformVisit } from '@/lib/platform-tracking';
 import { HOMEPAGE_FAQS } from '@/lib/schema';
 import type { HomeResultRow, HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
@@ -149,6 +149,10 @@ export default function PlatformHomePage({
                   Claim URL
                 </button>
               </form>
+              </div>
+
+              {/* Owner 2026-12-10: status + colours sit under the player column, so the scores line up with the address box */}
+              <div className="lp-hero-under">
               <div
                 id="lp-claim-status"
                 aria-live="polite"
@@ -185,14 +189,6 @@ export default function PlatformHomePage({
               </div>
               </div>
 
-              {/* Was the trust bar under the hero: now under the sentence, so the hero has no empty block */}
-              <div className="lp-hero-trust">
-              <div className="lp-hero-meta">
-                <span className="lp-free"><Check size={15} /> $0 a month, free forever</span>
-                <span><Check size={15} /> Your crest, colours &amp; domain</span>
-                <span><Check size={15} /> Nothing for supporters to install</span>
-              </div>
-              </div>
             </div>
 
             {/* Right: live scores in a tab panel (moved up from "This weekend's scores.") */}
@@ -208,26 +204,6 @@ export default function PlatformHomePage({
 
       {/* ================= CLUBS ORB STRIP: auto-scrolling circular club crests ================= */}
       <HomeClubsStrip clubs={clubs} liveClubIds={liveClubIds} form={form} />
-
-      {/* "Find your part" on its own row under the crests (was under the counters) */}
-      <div className="container lp-roles-row"><RoleCards /></div>
-
-      {/* ================= HS-1: what the platform is, in plain words search engines and AI answers can quote ================= */}
-      <section className="hm-sec" aria-labelledby="hm-what-h">
-        <div className="container hm-what">
-          <h2 id="hm-what-h" className="hv-h2">What is itsfootball.club?</h2>
-          <div>
-            <p className="hm-what-lead">itsfootball.club is free club management software for grassroots and junior football clubs in Australia. Each club gets its own website, a live match centre, player availability and lineups, digital member passes and online fees, all run by volunteers from one dashboard.</p>
-            <p>It costs clubs nothing. Parents and supporters follow games in any browser, with nothing to install. It&apos;s built in Sydney.</p>
-            <dl className="hm-what-facts">
-              <div><dt>Made for</dt><dd>Grassroots, junior and 35+ clubs</dd></div>
-              <div><dt>Costs a club</dt><dd>Nothing, no card needed</dd></div>
-              <div><dt>Where</dt><dd>Australia, built in Sydney</dd></div>
-              <div><dt>Works on</dt><dd>Any phone or computer</dd></div>
-            </dl>
-          </div>
-        </div>
-      </section>
 
       {/* ================= SCORES (HP-2): this weekend's games + the Game of the week picked in Mission Control ================= */}
       {gameOfWeek && gotwClub && (
@@ -300,6 +276,26 @@ export default function PlatformHomePage({
           </div>
         </section>
       )}
+
+      {/* "Find your part" + What is: after the club table (owner 2026-12-10, was under the crests) */}
+      <div className="container lp-roles-row"><RoleCards /></div>
+
+      {/* ================= HS-1: what the platform is, in plain words search engines and AI answers can quote ================= */}
+      <section className="hm-sec" aria-labelledby="hm-what-h">
+        <div className="container hm-what">
+          <h2 id="hm-what-h" className="hv-h2">What is itsfootball.club?</h2>
+          <div>
+            <p className="hm-what-lead">itsfootball.club is free club management software for grassroots and junior football clubs in Australia. Each club gets its own website, a live match centre, player availability and lineups, digital member passes and online fees, all run by volunteers from one dashboard.</p>
+            <p>It costs clubs nothing. Parents and supporters follow games in any browser, with nothing to install. It&apos;s built in Sydney.</p>
+            <dl className="hm-what-facts">
+              <div><dt>Made for</dt><dd>Grassroots, junior and 35+ clubs</dd></div>
+              <div><dt>Costs a club</dt><dd>Nothing, no card needed</dd></div>
+              <div><dt>Where</dt><dd>Australia, built in Sydney</dd></div>
+              <div><dt>Works on</dt><dd>Any phone or computer</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
 
       {/* ================= HS-2: the free tools, linked from the page with the most links pointing at it ================= */}
       <section className="hm-sec" aria-labelledby="hm-tools-h">
