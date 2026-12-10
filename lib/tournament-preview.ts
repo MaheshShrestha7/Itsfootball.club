@@ -4,7 +4,7 @@
 // (lib/tournament-writeups.ts): facts from the data only, plain verbs, no opinion words, no closing line.
 // Written to be quoted by search engines and AI answers: the lead answers what, who, when and where on
 // its own, and each question heading is answered in its first sentence with the cup's full name.
-import { formatClock } from './dates';
+import { formatClock, siteDay } from './dates';
 import { formatMoney } from './finance';
 import { councilName, groundCouncil, type GroundRow } from './grounds';
 import { cupBaseName, cupNameWithYear, type CupResult } from './cup-history';
@@ -30,6 +30,8 @@ export interface PreviewSource {
   last?: { year: string; result: CupResult } | null;
   historyHref?: string | null;
   teamHref: (name: string) => string;
+  /** The club's time zone (clubTimeZone): cup dates are saved as UTC times, so the day is read there */
+  zone?: string;
 }
 
 export interface PreviewSection { q: string; paragraphs: string[] }
@@ -53,11 +55,10 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const link = (t: string, h?: string | null) => (h ? `[${t}](${h})` : t);
 const stop = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
-const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
-/** "Saturday 23 January 2027" */
-export const longDay = (d: string) => day(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const shortDay = (d: string) => day(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const dayMonth = (d: string) => day(d, { day: 'numeric', month: 'long' });
+/** The day a saved date falls on in the club's time zone, written out ("Sunday 13 December 2026") */
+const dayIn = (d: string, o: Intl.DateTimeFormatOptions, zone?: string) => new Date(`${siteDay(d, zone)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
+/** "Saturday 23 January 2027", in the club's time zone (clubTimeZone) */
+export const longDay = (d: string, zone?: string) => dayIn(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, zone);
 
 const ROUND: Record<string, string> = { round_of_32: 'round of 32', round_of_16: 'round of 16', quarter_final: 'quarter-finals', semi_final: 'semi-finals', final: 'final' };
 const KO = ['round_of_32', 'round_of_16', 'quarter_final', 'semi_final', 'final'];
@@ -68,11 +69,17 @@ const groupOf = (m: Match) => (m.tournament_group || '').replace(/^group\s+/i, '
 export function tournamentPreview(s: PreviewSource): Preview | null {
   const t = s.tournament;
   if (!previewReady(t, s.participants.length)) return null;
+  const zone = s.zone;
+  const localDay = (d: string) => siteDay(d, zone);
+  const day = (d: string, o: Intl.DateTimeFormatOptions) => dayIn(d, o, zone);
+  const longDate = (d: string) => longDay(d, zone);
+  const shortDay = (d: string) => day(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const dayMonth = (d: string) => day(d, { day: 'numeric', month: 'long' });
   const start = t.start_date!;
   const name = `${cupNameWithYear(t)}${t.age_group && !t.name.includes(t.age_group) ? ` ${t.age_group}` : ''}`;
   const base = cupBaseName(t.name);
   const teams = s.participants.length;
-  const oneDay = !t.end_date || t.end_date.slice(0, 10) === start.slice(0, 10);
+  const oneDay = !t.end_date || localDay(t.end_date) === localDay(start);
   const games = s.matches.filter(m => m.status !== 'cancelled');
   const timed = games.filter(m => m.match_time && realGame(m))
     .sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '') || (a.match_time || '').localeCompare(b.match_time || ''));
@@ -90,7 +97,7 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
   const teamLink = (n: string) => link(n, s.teamHref(n));
 
   // Lead: what, who hosts, when and where, then how far the draw has got
-  const when = oneDay ? `It's on ${longDay(start)}` : `It runs from ${longDay(start)} to ${longDay(t.end_date!)}`;
+  const when = oneDay ? `It's on ${longDate(start)}` : `It runs from ${longDate(start)} to ${longDate(t.end_date!)}`;
   const sizes = groups.map(x => s.participants.filter(p => p.group === x).length);
   const firstTime = firstSlot ? formatClock(firstSlot.match_time) : '';
   const shape = drawn && usesGroups
@@ -136,12 +143,12 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
 
   // Kick-off times
   if (firstSlot) {
-    const firstDay = firstSlot.match_date?.slice(0, 10) || start.slice(0, 10);
+    const firstDay = (firstSlot.match_date && localDay(firstSlot.match_date)) || localDay(start);
     sections.push({
       q: `What time does the ${name} start?`,
       paragraphs: [[
-        `The first games of the ${name} kick off at ${firstTime} on ${longDay(firstDay)}.`,
-        finalTime ? `The final is at ${finalTime}${final?.pitch_label ? ` on ${final.pitch_label}` : ''}${final?.match_date && final.match_date.slice(0, 10) !== firstDay ? ` on ${longDay(final.match_date)}` : ''}.` : '',
+        `The first games of the ${name} kick off at ${firstTime} on ${longDate(firstDay)}.`,
+        finalTime ? `The final is at ${finalTime}${final?.pitch_label ? ` on ${final.pitch_label}` : ''}${final?.match_date && localDay(final.match_date) !== firstDay ? ` on ${longDate(final.match_date)}` : ''}.` : '',
       ].filter(Boolean).join(' ')],
     });
   }
@@ -163,11 +170,11 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
   const fee = t.entry_fee_cents ? formatMoney(t.entry_fee_cents, 'AUD').replace(/\.00$/, '') : '';
   const prizes = (t.prizes ?? []).filter(p => p?.label?.trim() && p?.prize?.trim());
   const started = games.some(m => m.status !== 'upcoming');
-  const open = !started && (!t.entry_deadline || t.entry_deadline.slice(0, 10) >= new Date().toISOString().slice(0, 10));
+  const open = !started && (!t.entry_deadline || localDay(t.entry_deadline) >= localDay(new Date().toISOString()));
   const who = t.organiser_name?.trim() || s.hostName;
   const contact = [t.organiser_phone?.trim() && `on ${t.organiser_phone.trim()}`, t.organiser_email?.trim() && `at ${t.organiser_email.trim()}`].filter(Boolean).join(' or ');
   const entry = [
-    fee ? `Entry to the ${name} is ${fee} a team${t.entry_deadline ? `, and entries close on ${longDay(t.entry_deadline)}` : ''}.` : '',
+    fee ? `Entry to the ${name} is ${fee} a team${t.entry_deadline ? `, and entries close on ${longDate(t.entry_deadline)}` : ''}.` : '',
     prizes.length ? `Prizes: ${prizes.map(p => `${p.label.trim()} ${p.prize.trim()}`).join(', ')}.` : '',
     open && contact ? `To enter a team, contact ${who} ${contact}.` : '',
   ].filter(Boolean);

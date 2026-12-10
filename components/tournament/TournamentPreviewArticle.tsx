@@ -50,7 +50,7 @@ export default function TournamentPreviewArticle({ club, tournament, src, sponso
   const p = tournamentPreview({
     tournament, hostName: club.name, hostHref: `/${club.slug}`, participants: src.participants, matches: src.matches,
     sponsors: src.sponsors, ground, groundHref: ground ? groundPath(ground) : undefined,
-    last: last && { year: last.year, result: last.result! }, historyHref, teamHref: src.teamHref,
+    last: last && { year: last.year, result: last.result! }, historyHref, teamHref: src.teamHref, zone: src.zone,
   });
   if (!p) return null;
   const finished = writeupKinds(src.matches).includes('round-up');

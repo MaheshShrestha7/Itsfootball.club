@@ -43,6 +43,7 @@ import { GROUP_LETTERS, computeQualificationStatus, formatName, knockoutStarted,
 import TournamentMatchdayNotice from '@/components/tournament/TournamentMatchdayNotice';
 import TournamentSyncIndicator from '@/components/tournament/TournamentSyncIndicator';
 import TournamentPhotosTab from '@/components/tournament/TournamentPhotosTab';
+import { clubTimeZone } from '@/lib/dates';
 
 export default function PublicTournamentDetailPage({
   params,
@@ -146,7 +147,7 @@ export default function PublicTournamentDetailPage({
   const linkedEvent = tournament.event_id ? events.find(e => e.id === tournament.event_id && !soleCup(e, tournaments, matches)) : undefined;
   const openTeamRow = teamId ? participants.find(p => p.id === teamId) : undefined;
   const writeups = tournamentWriteups(club.slug, tournament, writeupSourceFor({
-    clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors, clubName: club.name,
+    clubSlug: club.slug, tournament, matches, matchEvents, participants, getTournamentStandings, sponsors: tournamentSponsors, clubName: club.name, zone: clubTimeZone(club),
   }));
 
   // Every year of this cup (same name without the year), once one of them is finished

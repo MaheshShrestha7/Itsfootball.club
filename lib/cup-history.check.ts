@@ -28,4 +28,8 @@ assert.equal(h.faqs[0].q, 'Who won the Northside Summer Cup in 2026?');
 assert.equal(h.faqs[1].a, 'Sunday 24 January 2027 at Rofe Park. Entries close on 15 January 2027.');
 // Nothing finished: no page
 assert.equal(cupHistory([eds[2]], games), null);
+// Cup dates are saved as UTC times and read in the club's time zone (13:00 UTC 23 Jan = Sunday 24 Jan in Sydney)
+const utcEds = eds.map(e => (e.tournament.start_date === '2027-01-24' ? { ...e, tournament: { ...e.tournament, start_date: '2027-01-23T13:00:00.000Z' } } : e));
+assert.ok(cupHistory(utcEds, games, '2026-12-09', 'Australia/Sydney')!.answer.endsWith('the 2027 cup is on Sunday 24 January 2027.'));
+assert.ok(cupHistory(utcEds, games, '2026-12-09', 'Australia/Perth')!.answer.endsWith('the 2027 cup is on Saturday 23 January 2027.'));
 console.log('cup-history checks passed');

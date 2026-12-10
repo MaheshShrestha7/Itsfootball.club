@@ -9,7 +9,7 @@
 // hyphen scores, plain verbs, no opinion words, no closing line, a sentence only when the data proves it.
 // Referees aren't stored, so they're thanked without names.
 import { fairPlay } from './hosted-tournaments';
-import { formatClock } from './dates';
+import { formatClock, siteDay } from './dates';
 import { matchPath, tournamentPath } from './slugs';
 import { juniorPublicName } from './teams';
 import { topScorers, tournamentStats, winnerSide, namedScorer } from './tournament-stats';
@@ -42,6 +42,8 @@ export interface WriteupSource {
   /** The whole tournament row and its host, for the preview */
   cup?: Tournament;
   hostName?: string;
+  /** The club's time zone (clubTimeZone), for the days games were played */
+  zone?: string;
 }
 
 type Stage = NonNullable<Match['tournament_stage']>;
@@ -97,7 +99,7 @@ const beat = (m: Match, href?: string) => (m.home_score === m.away_score
   ? `beat ${L(m)} on penalties after a ${link(scoreline(m), href)} draw`
   : `beat ${L(m)} ${link(scoreline(m), href)}`);
 const kickoff = (m: Match) => [m.match_time && `at ${formatClock(m.match_time)}`, m.pitch_label && `on ${m.pitch_label}`].filter(Boolean).join(' ');
-const dayOf = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayOf = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 function whoScored(m: Match, s: WriteupSource) {
   const show = s.showName || (n => n);
@@ -245,7 +247,7 @@ function roundUp(s: WriteupSource): Writeup {
   const f = done.find(m => stageOf(m) === 'final');
   const table = f ? [] : s.standings();
   const champ = f ? W(f) : table[0]?.name || '';
-  const dates = [...new Set(done.map(m => (m.match_date || '').slice(0, 10)).filter(Boolean))].sort();
+  const dates = [...new Set(done.filter(m => m.match_date).map(m => siteDay(m.match_date, s.zone)))].sort();
   const when = dates.length === 1 ? ` on ${dayOf(dates[0])}` : dates.length > 1 ? ` from ${dayOf(dates[0])} to ${dayOf(dates.at(-1)!)}` : '';
   const sfLosers = done.filter(m => stageOf(m) === 'semi_final').map(L);
   const third = done.find(m => stageOf(m) === 'third_place');
@@ -291,7 +293,7 @@ const hasPreview = (s: WriteupSource) => !!s.cup && previewReady(s.cup, s.partic
 export function tournamentWriteup(kind: WriteupKind, s: WriteupSource): Writeup | null {
   if (!writeupKinds(s.matches, hasPreview(s)).includes(kind)) return null;
   if (kind === 'preview') {
-    const p = tournamentPreview({ tournament: s.cup!, hostName: s.hostName || '', participants: s.participants, matches: s.matches, sponsors: s.sponsors, teamHref: s.teamHref });
+    const p = tournamentPreview({ tournament: s.cup!, hostName: s.hostName || '', participants: s.participants, matches: s.matches, sponsors: s.sponsors, teamHref: s.teamHref, zone: s.zone });
     return p && { kind, headline: p.headline, lead: p.lead, paragraphs: [], facts: p.facts };
   }
   return kind === 'group-stage' ? groupStage(s) : kind === 'semi-finals' ? semiFinals(s) : kind === 'final' ? final(s) : roundUp(s);
@@ -312,6 +314,8 @@ export function writeupSourceFor(s: {
   sponsors?: { name: string; placement: string; is_active?: boolean }[];
   /** The host club's name, for the preview's first line */
   clubName?: string;
+  /** The host club's time zone (clubTimeZone) */
+  zone?: string;
 }): WriteupSource {
   const t = s.tournament;
   const matches = s.matches.filter(m => m.tournament_id === t.id);
@@ -328,7 +332,7 @@ export function writeupSourceFor(s: {
       return p ? `${tournamentPath(s.clubSlug, t)}?team=${p.id}` : tournamentPath(s.clubSlug, t);
     },
     showName: t.is_junior ? juniorPublicName : undefined,
-    cup: t, hostName: s.clubName,
+    cup: t, hostName: s.clubName, zone: s.zone,
   };
 }
 

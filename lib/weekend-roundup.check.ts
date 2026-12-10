@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isSaturday, recentSaturdays, roundupOut, weekendDates, weekendRoundup, type WeekendGame } from './weekend-roundup';
+import { isSaturday, localDay, recentSaturdays, roundupOut, weekendDates, weekendRoundup, type WeekendGame } from './weekend-roundup';
 
 assert.equal(isSaturday('2026-12-05'), true);
 assert.equal(isSaturday('2026-12-06'), false);
@@ -32,4 +32,7 @@ assert.equal(r.lead, 'Clubs on itsfootball.club logged 4 results on the weekend 
 assert.equal(r.paragraphs[0], 'The biggest win was [Hills Spurs 6-0 Bayside United](/gu/match/Hills Spurs-Bayside United). The most goals came in [Epping Eagles 4-4 Northside Rovers FC](/nr/match/Epping Eagles-Northside Rovers FC), with 8.');
 assert.equal(r.paragraphs[1], '[Northside Rovers FC](/nr) played the most games, three, and won two of them.');
 assert.equal(weekendRoundup('2026-12-05', games.slice(0, 2)), null);
+// A game's day is read in its club's time zone: 14:00 UTC Saturday is Sunday in Sydney, still Saturday in Perth
+assert.equal(localDay('2026-12-05T14:00:00.000Z'), '2026-12-06');
+assert.equal(localDay('2026-12-05T14:00:00.000Z', 'Australia/Perth'), '2026-12-05');
 console.log('weekend-roundup checks passed');
