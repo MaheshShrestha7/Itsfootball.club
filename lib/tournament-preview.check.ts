@@ -57,4 +57,8 @@ for (const w of ['—', '–', 'exciting', 'thrilling', 'huge', 'must-see']) ass
 
 // "an all-age", never "a All Age"
 assert.ok(tournamentPreview(src({}, { age_group: 'All Age', end_date: '2027-01-24' }))!.lead.includes('is an all-age football tournament'));
+// Saved as UTC times: Sydney midnight 13 Dec is 12 Dec 13:00 UTC. Days are read in Sydney, never sliced.
+const utc = tournamentPreview(src({}, { start_date: '2026-12-12T13:00:00.000Z', end_date: '2026-12-13T12:59:00.000Z' }))!;
+assert.equal(utc.headline, 'Northside Summer Cup 2026 preview: Sunday 13 December');
+assert.ok(utc.lead.includes("It's on Sunday 13 December 2026."), utc.lead);
 console.log('tournament-preview checks passed');

@@ -10,6 +10,10 @@ export const DATE_LOCALE = 'en-AU';
  *  A club that plays somewhere else picks its own in Admin -> Branding (clubTimeZone below). */
 export const SITE_TIME_ZONE = 'Australia/Sydney';
 
+/** The calendar day (YYYY-MM-DD) a saved time falls on in Sydney. Plain dates pass through.
+ *  Cup start/end dates are saved as UTC times, so slicing them can land a day early. */
+export const siteDay = (at: string, zone: string = SITE_TIME_ZONE) => (/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(at)));
+
 /** The time zones a club can pick (F10-1), saved in clubs.config.time_zone */
 export const CLUB_TIME_ZONES = [
   { zone: 'Australia/Sydney', label: 'Sydney and Canberra (NSW, ACT)' },

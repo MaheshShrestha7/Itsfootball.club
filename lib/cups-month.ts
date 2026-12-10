@@ -1,7 +1,7 @@
 // Cups this month (/tournaments and /tournaments/month/{yyyy-mm}): every cup and gala day clubs on
 // itsfootball.club host that month, the public maker cups, and outside cups our clubs entered (club events
 // with linked games). Plus the cups finished that month and their winners. Facts from the data only.
-import { SITE_TIME_ZONE } from './dates';
+import { SITE_TIME_ZONE, siteDay } from './dates';
 import { formatMoney } from './finance';
 import { MAKER_PATH, isEventClub, isHiddenClub, tournamentPagePath } from './public-tournaments';
 import { eventPath, tournamentPath } from './slugs';
@@ -20,7 +20,7 @@ export const addMonths = (m: string, n: number) => {
 };
 /** "January 2027" */
 export const monthName = (m: string, year = true) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-AU', { month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
-const shortDay = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortDay = (d: string) => new Date(`${siteDay(d)}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export interface MonthCup {
   key: string;
@@ -82,12 +82,12 @@ export async function loadCupsMonth(month: string, now = new Date()): Promise<Cu
     const href = maker ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t);
     const prize = (t.prizes || []).find(p => p?.label?.trim() && p?.prize?.trim());
     const fee = t.entry_fee_cents ? formatMoney(t.entry_fee_cents, 'AUD').replace(/\.00$/, '') : '';
-    const open = !!t.entry_deadline && t.entry_deadline.slice(0, 10) >= today && t.status !== 'completed';
+    const open = !!t.entry_deadline && siteDay(t.entry_deadline) >= today && t.status !== 'completed';
     const ages = kids.length ? family.map(x => x.age_group).filter((a): a is string => !!a) : t.age_group ? [t.age_group] : [];
     return {
       key: t.id, name: t.name, href,
       previewHref: !maker && !kids.length && (teamCount.get(t.id) || 0) >= PREVIEW_MIN_TEAMS ? writeupPath(club.slug, t, 'preview') : null,
-      date: t.start_date, host: maker ? null : { name: club.name, href: `/${club.slug}` }, place: t.venue?.trim() || null,
+      date: siteDay(t.start_date), host: maker ? null : { name: club.name, href: `/${club.slug}` }, place: t.venue?.trim() || null,
       tags: [...ages, ...(count ? [`${count} teams`] : []), ...(fee ? [`${fee} a team`] : []), ...(prize ? [`${prize.label.trim()}: ${prize.prize.trim()}`] : [])],
       note: open ? `Entries close ${shortDay(t.entry_deadline!)}` : t.status === 'completed' ? 'Finished' : count ? `${count} teams in` : '',
       outside: false, entriesOpen: open, entryFeeCents: t.entry_fee_cents ?? null,
@@ -102,7 +102,7 @@ export async function loadCupsMonth(month: string, now = new Date()): Promise<Cu
     if (!playing.length) continue;
     const club = byId.get(e.club_id)!;
     list.push({
-      key: e.id, name: e.title, href: eventPath(club.slug, e), previewHref: null, date: e.start_time.slice(0, 10) === e.start_time ? e.start_time : new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date(e.start_time)),
+      key: e.id, name: e.title, href: eventPath(club.slug, e), previewHref: null, date: siteDay(e.start_time),
       host: null, place: e.location?.trim() || null, tags: [`Playing: ${playing.join(', ')}`], note: 'Our clubs’ games and results', outside: true, entriesOpen: false, entryFeeCents: null,
     });
   }
@@ -117,7 +117,7 @@ export async function loadCupsMonth(month: string, now = new Date()): Promise<Cu
     const pens = f.home_score === f.away_score;
     const [h, a] = pens ? [f.home_penalty_score ?? 0, f.away_penalty_score ?? 0] : [f.home_score, f.away_score];
     if (h === a) continue;
-    winners.push({ name: t.parent_id ? `${t.name}${t.age_group ? ` ${t.age_group}` : ''}` : t.name, href: isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t), date: t.end_date || t.start_date, winner: h > a ? f.home_team_name : f.away_team_name });
+    winners.push({ name: t.parent_id ? `${t.name}${t.age_group ? ` ${t.age_group}` : ''}` : t.name, href: isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t), date: siteDay(t.end_date || t.start_date), winner: h > a ? f.home_team_name : f.away_team_name });
   }
   winners.sort((a, b) => a.date.localeCompare(b.date));
 

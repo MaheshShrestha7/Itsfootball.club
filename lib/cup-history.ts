@@ -2,6 +2,7 @@
 // year's tournament on the platform. Years are joined by the host club and the cup's name without the
 // year ("Northside Summer Cup 2026" and "Northside Summer Cup 2027" are one cup).
 // shortcut: name matching only, so a renamed cup starts a new history; add a "same cup as" column if hosts ask.
+import { siteDay } from './dates';
 import { tournamentPath } from './slugs';
 import { topScorers, winnerSide } from './tournament-stats';
 import type { Match, MatchEvent, Tournament, TournamentStanding } from './supabase/types';
@@ -19,7 +20,7 @@ export const cupHistoryPath = (clubSlug: string, t: Pick<Tournament, 'name' | 'a
 
 /** The year a tournament belongs to: from its name, else its start date */
 export function cupYear(t: Pick<Tournament, 'name' | 'start_date' | 'season'>): string {
-  return /\b(19|20)\d{2}\b/.exec(t.name)?.[0] || (t.start_date || '').slice(0, 4) || /\b(19|20)\d{2}\b/.exec(t.season || '')?.[0] || '';
+  return /\b(19|20)\d{2}\b/.exec(t.name)?.[0] || (t.start_date ? siteDay(t.start_date).slice(0, 4) : '') || /\b(19|20)\d{2}\b/.exec(t.season || '')?.[0] || '';
 }
 
 /** The cup's name with its year, for headlines: "Northside Summer Cup 2027" */
@@ -102,7 +103,7 @@ export function cupEditions(
 }
 
 
-const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
+const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${siteDay(d)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
 const longDate = (d: string) => day(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const plainDate = (d: string) => day(d, { day: 'numeric', month: 'long', year: 'numeric' });
 const TIMES = ['', 'once', 'twice'];
@@ -122,12 +123,12 @@ export interface CupHistory {
 }
 
 /** The words of a cup history page, from its editions. Null until one year is finished. House rules as the write-ups: facts only. */
-export function cupHistory(editions: CupEdition[], games: Match[], today = new Date().toISOString().slice(0, 10)): CupHistory | null {
+export function cupHistory(editions: CupEdition[], games: Match[], today = siteDay(new Date().toISOString())): CupHistory | null {
   const finished = editions.filter((e): e is CupEdition & { result: CupResult } => !!e.result);
   if (!finished.length) return null;
   const base = cupBaseName(editions[0].tournament.name) + (editions[0].tournament.age_group && !editions[0].tournament.name.includes(editions[0].tournament.age_group) ? ` ${editions[0].tournament.age_group}` : '');
   const latest = finished.at(-1)!;
-  const next = editions.find(e => !e.result && (e.tournament.start_date || '') >= today) || null;
+  const next = editions.find(e => !e.result && (e.tournament.start_date ? siteDay(e.tournament.start_date) : '') >= today) || null;
   const r = latest.result;
   const where = placeOf(latest.tournament);
   const finalBit = r.runnerUp && r.score ? `, beating ${r.runnerUp} ${r.score}${r.pens ? ` (${r.pens} on penalties)` : ''} in the final${where ? ` at ${where}` : ''}` : r.runnerUp ? `, finishing ahead of ${r.runnerUp}` : '';
@@ -165,7 +166,7 @@ export function cupHistory(editions: CupEdition[], games: Match[], today = new D
     },
     ...(next?.tournament.start_date ? [{
       q: `When is the next ${base}?`,
-      a: `${longDate(next.tournament.start_date)}${placeOf(next.tournament) ? ` at ${placeOf(next.tournament)}` : ''}.${next.tournament.entry_deadline && next.tournament.entry_deadline.slice(0, 10) >= today ? ` Entries close on ${plainDate(next.tournament.entry_deadline)}.` : ''}`,
+      a: `${longDate(next.tournament.start_date)}${placeOf(next.tournament) ? ` at ${placeOf(next.tournament)}` : ''}.${next.tournament.entry_deadline && siteDay(next.tournament.entry_deadline) >= today ? ` Entries close on ${plainDate(next.tournament.entry_deadline)}.` : ''}`,
     }] : []),
     ...(places.length ? [{
       q: `Where is the ${base} played?`,

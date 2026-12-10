@@ -3,14 +3,14 @@
 // Club-level highlights only (biggest win, most goals, busiest club, clean sheets, cups finished), never
 // player names, so junior players stay private. Games whose team hides its scores aren't counted.
 // Same house rules as the match articles: facts from the data, plain verbs, no opinion words, no closing line.
-import { SITE_TIME_ZONE } from './dates';
+import { SITE_TIME_ZONE, siteDay } from './dates';
 import { uniqueGames } from './home-scores';
 
 export const ROUNDUP_MIN_GAMES = 3;
 const DAY = 86400000;
 
 /** The local (Sydney) date of a match_date: a plain date as it is, a timestamp in Sydney time */
-export const localDay = (at: string) => (/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date(at)));
+export const localDay = (at: string) => siteDay(at);
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
 export const isSaturday = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && weekday(d) === 6;
