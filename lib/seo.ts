@@ -94,8 +94,9 @@ export function pageMetadata({ title, description, path, image, imageIsSquare, t
       url: path,
       siteName: SITE_NAME,
       type,
-      // Our drawn cards are 1200 x 630: with the size given, Facebook shows the image on the first share instead of after it fetches it
-      images: [url.startsWith('/api/og') ? { url, alt: title, width: 1200, height: 630, type: 'image/png' } : { url, alt: title }],
+      // No width/height: a card with a photo is drawn smaller to stay under WhatsApp's 600KB (app/api/og), and
+      // Facebook showed a blank preview when the stated 1200x630 didn't match the 960x504 it fetched
+      images: [url.startsWith('/api/og') ? { url, alt: title, type: 'image/png' } : { url, alt: title }],
     },
     twitter: {
       card: image && imageIsSquare ? 'summary' : 'summary_large_image',
