@@ -5691,3 +5691,13 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
   .cms-jobs dl > div { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cms-compare a, .cms-compare a:hover { transition: none; transform: none; } }
+/* Platform header "More" menu (2026-12-10): same panel as Free Tools, one column */
+.more-menu-btn { background: none; border: none; padding: 0; font: inherit; font-size: 0.9rem; font-weight: 500; color: var(--text-secondary); display: flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+.more-menu-btn:hover, .more-menu-btn[aria-expanded="true"] { color: var(--text-primary); }
+.more-menu-panel { width: 300px; padding: 0.5rem; left: auto; right: -1rem; transform: none; display: grid; gap: 0.1rem; }
+.more-menu-panel[hidden] { display: none; }
+.more-menu-link { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.6rem 0.65rem; border-radius: 10px; color: var(--text-primary); text-decoration: none; }
+.more-menu-link svg { color: var(--c-green); margin-top: 2px; flex-shrink: 0; }
+.more-menu-link b { display: block; font-size: 0.9rem; font-weight: 700; }
+.more-menu-link small { display: block; font-size: 0.78rem; color: var(--text-muted); white-space: normal; }
+.more-menu-link:hover, .more-menu-link:focus-visible { background: rgba(var(--tint-rgb), 0.06); }
