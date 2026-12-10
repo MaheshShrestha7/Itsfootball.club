@@ -13,10 +13,51 @@ import { BrandWordmark } from '@/components/BrandLogo';
 import { Shield, Trophy, PlusCircle, ChevronDown, User, UserCog, LogOut, Menu, X, HelpCircle, Gauge, BookOpen, MapPin, Scale, Tag, Goal } from 'lucide-react';
 import { ToolsMenuDesktop, ToolsMenuMobile } from '@/components/ToolsMenu';
 
+const navLink = { color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' } as const;
+
+const MORE_LINKS = [
+  { href: '/guides', label: 'Guides', note: 'How-tos for club volunteers', Icon: BookOpen },
+  { href: '/grounds', label: 'Grounds', note: 'Football grounds and how to get there', Icon: MapPin },
+  { href: '/compare', label: 'Compare', note: 'itsfootball.club next to other apps', Icon: Scale },
+  { href: '/pricing', label: 'Pricing', note: 'What clubs pay', Icon: Tag },
+  { href: '/faq', label: 'FAQ', note: 'Common questions', Icon: HelpCircle },
+];
+
+/** More: the links that used to sit in the bar. Opens on hover or click; always in the page (hidden) so crawlers see the links */
+function MoreMenu({ showPricing }: { showPricing: boolean }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEscapeToClose(open, setOpen);
+  return (
+    <div
+      ref={wrap}
+      className="tools-menu"
+      style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+      onMouseEnter={() => { if (window.matchMedia('(hover: hover)').matches) setOpen(true); }}
+      onMouseLeave={() => setOpen(false)}
+      onBlur={e => { if (!wrap.current?.contains(e.relatedTarget as Node | null)) setOpen(false); }}
+    >
+      <button type="button" className="more-menu-btn" aria-expanded={open} aria-controls="more-menu-panel"
+        // With a mouse, hover already opened it, so a click keeps it open instead of closing it again
+        onClick={() => setOpen(o => (window.matchMedia('(hover: hover)').matches ? true : !o))}>
+        More
+        <ChevronDown size={14} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+      </button>
+      <div id="more-menu-panel" className="tools-menu-panel more-menu-panel" hidden={!open}>
+        {MORE_LINKS.filter(l => showPricing || l.href !== '/pricing').map(({ href, label, note, Icon }) => (
+          <Link key={href} href={href} className="more-menu-link" onClick={() => setOpen(false)}>
+            <Icon size={17} aria-hidden="true" />
+            <span><b>{label}</b><small>{note}</small></span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function PlatformNavbar() {
   const clubs = useClub().clubs.filter(isListedClub);
-  const { user, isAuthenticated, logout, isPlatformAdmin } = useAuth();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { user, isAuthenticated, isLoading, logout, isPlatformAdmin } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   useEscapeToClose(mobileDrawerOpen, setMobileDrawerOpen);
@@ -70,107 +111,20 @@ export default function PlatformNavbar() {
           <BrandWordmark height={40} decorative />
         </Link>
 
-        {/* Desktop Navigation Links */}
+        {/* Desktop: four links, the rest under More (owner 2026-12-10: the bar was too long and overlapped the logo) */}
         {/* nowrap: items briefly wrapped to two lines under the (slightly wider) fallback font, then
             snapped back when the webfont loaded - a visible layout shift on every platform page */}
-        <nav className="desktop-platform-nav" style={{ alignItems: 'center', gap: '1.25rem', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-          <Link href="/clubs" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+        <nav className="desktop-platform-nav" style={{ alignItems: 'center', gap: '1.5rem', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
+          <Link href="/clubs" style={navLink}>
             <Trophy size={16} />
             Clubs
           </Link>
+          <Link href="/scores" style={navLink}>
+            <Goal size={16} />
+            Scores
+          </Link>
           <ToolsMenuDesktop />
-          <Link href="/guides" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <BookOpen size={16} />
-            Guides
-          </Link>
-          <Link href="/grounds" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <MapPin size={16} />
-            Grounds
-          </Link>
-          <Link href="/compare" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Scale size={16} />
-            Compare
-          </Link>
-          {/* Pricing is for visitors deciding whether to sign up, so signed-in people don't see it */}
-          {!isAuthenticated && (
-            <Link href="/pricing" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Tag size={16} />
-              Pricing
-            </Link>
-          )}
-          <Link href="/faq" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <HelpCircle size={16} />
-            FAQ
-          </Link>
-
-          {/* Quick Demo Club Jump Dropdown */}
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              style={{
-                background: 'rgba(var(--tint-rgb), 0.05)',
-                border: '1px solid var(--border-subtle)',
-                color: 'var(--text-primary)',
-                padding: '0.45rem 0.85rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                cursor: 'pointer',
-              }}
-            >
-              <span>Featured Clubs</span>
-              <ChevronDown size={14} style={{ transform: dropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-            </button>
-
-            {dropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '115%',
-                  right: 0,
-                  width: '260px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-medium)',
-                  borderRadius: 'var(--radius-md)',
-                  boxShadow: 'var(--shadow-lg)',
-                  padding: '0.5rem',
-                  zIndex: 100,
-                }}
-              >
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', padding: '0.35rem 0.5rem', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Clubs In The League
-                </div>
-                {clubs.map(club => (
-                  <Link
-                    key={club.id}
-                    href={`/${club.slug}`}
-                    onClick={() => setDropdownOpen(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.55rem 0.65rem',
-                      borderRadius: 'var(--radius-sm)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(var(--tint-rgb), 0.06)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                  >
-                    <div className="row">
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: club.primary_color }} />
-                      <span>{club.name}</span>
-                    </div>
-                    <span className="text-meta">{club.short_name}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          <MoreMenu showPricing={!isAuthenticated} />
 
           {/* Create Club CTA */}
           <Link href="/create-club" className="btn btn-primary btn-sm">
@@ -178,100 +132,62 @@ export default function PlatformNavbar() {
             <span>Launch Your Club</span>
           </Link>
 
-          {/* Auth Status / Sign In Trigger */}
-          {isAuthenticated && user ? (
-            <div className="row row-loose">
-              {isPlatformAdmin && (
-                <Link
-                  href="/admin/platform"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    color: '#818CF8',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'rgba(99, 102, 241, 0.12)',
-                    border: '1px solid rgba(99, 102, 241, 0.35)',
-                    transition: 'all 0.15s ease',
-                  }}
-                  title="itsfootball.club Platform Control Room"
-                >
-                  <Gauge size={15} color="#818CF8" />
-                  <span>Control Room</span>
-                </Link>
-              )}
-              <Link
-                href="/my-clubs"
+          {/* Sign-in state is only known after the page loads: keep the slot one size so the bar doesn't jump */}
+          {isLoading ? (
+            <span className="platform-auth-slot" aria-hidden="true" />
+          ) : isAuthenticated && user ? (
+            /* Your name opens one menu: My Clubs, Control Room, Account settings, Sign out */
+            <div ref={accountRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => setAccountOpen(o => !o)}
+                aria-expanded={accountOpen}
+                aria-controls="platform-account-menu"
+                aria-label={`${user.full_name}: account menu`}
+                className="platform-auth-slot"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
-                  color: 'var(--c-green)',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.25)',
-                  transition: 'all 0.15s ease',
+                  gap: '0.5rem',
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'rgba(var(--tint-rgb), 0.05)',
+                  border: `1px solid ${accountOpen ? 'rgba(16, 185, 129, 0.45)' : 'var(--border-subtle)'}`,
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  font: 'inherit',
                 }}
               >
-                <Shield size={15} color="var(--c-green)" />
-                <span>My Clubs</span>
-              </Link>
-
-              {/* Your name opens a small menu: My Clubs, Account settings, Sign out */}
-              <div ref={accountRef} style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  onClick={() => setAccountOpen(o => !o)}
-                  aria-expanded={accountOpen}
-                  aria-controls="platform-account-menu"
-                  aria-label={`${user.full_name}: account menu`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'rgba(var(--tint-rgb), 0.05)',
-                    border: `1px solid ${accountOpen ? 'rgba(16, 185, 129, 0.45)' : 'var(--border-subtle)'}`,
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    font: 'inherit',
-                  }}
-                >
-                  {avatar(24)}
-                  <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{user.full_name.split(' ')[0]}</span>
-                  <ChevronDown size={14} aria-hidden="true" style={{ transform: accountOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                </button>
-                {accountOpen && (
-                  <div id="platform-account-menu" className="platform-account-panel"
-                    onClick={e => { if ((e.target as HTMLElement).closest('a')) setAccountOpen(false); }}>
-                    <div className="platform-account-who">
-                      {avatar(32)}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{user.full_name}</div>
-                        <div className="text-meta" style={{ overflowWrap: 'anywhere' }}>{user.email}</div>
-                      </div>
+                {avatar(24)}
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.full_name.split(' ')[0]}</span>
+                <ChevronDown size={14} aria-hidden="true" style={{ transform: accountOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }} />
+              </button>
+              {accountOpen && (
+                <div id="platform-account-menu" className="platform-account-panel"
+                  onClick={e => { if ((e.target as HTMLElement).closest('a')) setAccountOpen(false); }}>
+                  <div className="platform-account-who">
+                    {avatar(32)}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{user.full_name}</div>
+                      <div className="text-meta" style={{ overflowWrap: 'anywhere' }}>{user.email}</div>
                     </div>
-                    <Link href="/my-clubs" className="platform-account-link"><Shield size={16} aria-hidden="true" /><span>My Clubs</span></Link>
-                    <Link href="/account" className="platform-account-link"><UserCog size={16} aria-hidden="true" /><span>Account settings</span></Link>
-                    <button type="button" className="platform-account-link is-signout" onClick={() => { setAccountOpen(false); logout(); }}>
-                      <LogOut size={16} aria-hidden="true" /><span>Sign out</span>
-                    </button>
                   </div>
-                )}
-              </div>
+                  <Link href="/my-clubs" className="platform-account-link"><Shield size={16} aria-hidden="true" /><span>My Clubs</span></Link>
+                  {isPlatformAdmin && (
+                    <Link href="/admin/platform" className="platform-account-link"><Gauge size={16} aria-hidden="true" /><span>Control Room</span></Link>
+                  )}
+                  <Link href="/account" className="platform-account-link"><UserCog size={16} aria-hidden="true" /><span>Account settings</span></Link>
+                  <button type="button" className="platform-account-link is-signout" onClick={() => { setAccountOpen(false); logout(); }}>
+                    <LogOut size={16} aria-hidden="true" /><span>Sign out</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="btn btn-secondary btn-sm row"
+              className="btn btn-secondary btn-sm row platform-auth-slot"
             >
               <User size={14} />
               <span>Sign In</span>
@@ -687,8 +603,8 @@ export default function PlatformNavbar() {
         .mobile-platform-trigger {
           display: flex;
         }
-        /* 1240px: below that the expanded links no longer fit, so the menu button takes over */
-        @media (min-width: 1240px) {
+        /* With four links the bar fits from 1024px; below that the menu button takes over */
+        @media (min-width: 1024px) {
           .desktop-platform-nav {
             display: flex !important;
           }
@@ -696,15 +612,16 @@ export default function PlatformNavbar() {
             display: none !important;
           }
         }
-        /* Up to 1440px the links drop their icons and sit a little closer, so Pricing fits without
-           pushing Launch Your Club and Sign In off the edge */
-        @media (min-width: 1240px) and (max-width: 1439px) {
+        /* Sign In and the name button share one width, so the bar doesn't move when sign-in finishes */
+        .desktop-platform-nav :global(.platform-auth-slot) {
+          width: 112px;
+          justify-content: center;
+          display: inline-flex;
+          flex-shrink: 0;
+        }
+        @media (min-width: 1024px) and (max-width: 1239px) {
           .desktop-platform-nav {
-            gap: 1rem !important;
-          }
-          .desktop-platform-nav > :global(a:not(.btn)) > :global(svg),
-          .desktop-platform-nav :global(.tools-menu) > :global(a) > :global(svg) {
-            display: none;
+            gap: 1.1rem !important;
           }
         }
       `}</style>
