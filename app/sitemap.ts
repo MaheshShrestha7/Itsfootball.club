@@ -15,6 +15,7 @@ import { groundSitemapEntries } from '@/lib/grounds';
 import { COUNCILS, councilPath } from '@/lib/councils';
 import { areaPath, isIndexableArea } from '@/lib/local-clubs';
 import { clubsWithHomeGrounds, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
+import { clubTimeZone } from '@/lib/dates';
 
 // Generated per request from live data. Not ISR: open-next.config.ts has no incremental cache store,
 // so on Cloudflare a revalidated sitemap would never be saved and the build-time copy would be served forever.
@@ -196,7 +197,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const listedIds = new Map(clubs.map(c => [c.id, c.slug]));
   const weekendGames = (await listResultsBetween(shift(sats[7], -1), shift(sats[0], 3)))
     .filter(r => listedIds.has(r.club_id) && !r.scores_hidden)
-    .map(r => ({ href: '', club: { name: listedIds.get(r.club_id)!, slug: listedIds.get(r.club_id)! }, at: r.match_date, home: r.home_team_name, away: r.away_team_name, homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, ourSide: null, team: null }));
+    .map(r => ({ href: '', club: { name: listedIds.get(r.club_id)!, slug: listedIds.get(r.club_id)! }, at: r.match_date, zone: clubTimeZone(clubs.find(c => c.id === r.club_id)), home: r.home_team_name, away: r.away_team_name, homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, ourSide: null, team: null }));
   for (const sat of sats) {
     if (weekendRoundup(sat, weekendGames)) entries.push({ url: url(weekendPath(sat)), lastModified: new Date(`${shift(sat, 2)}T00:00:00Z`), changeFrequency: 'yearly', priority: 0.5 });
   }

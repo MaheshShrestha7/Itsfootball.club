@@ -14,6 +14,7 @@ import { juniorPublicName } from '@/lib/teams';
 import { cupEditions, cupHistory, cupResult } from '@/lib/cup-history';
 import { previewReady } from '@/lib/tournament-preview';
 import { writeupPath } from '@/lib/tournament-writeups';
+import { clubTimeZone } from '@/lib/dates';
 
 export default function CupHistoryPage({ params }: { params: Promise<{ clubSlug: string; cupKey: string }> }) {
   const { clubSlug, cupKey } = use(params);
@@ -22,7 +23,7 @@ export default function CupHistoryPage({ params }: { params: Promise<{ clubSlug:
   const teamsIn = (id: string) => tournamentParticipants.filter(p => p.tournament_id === id).length;
   const editions = club ? cupEditions(club.slug, decodeURIComponent(cupKey), tournaments.filter(t => t.club_id === club.id), t =>
     cupResult(t, matches, matchEvents, () => getTournamentStandings(t.id), teamsIn(t.id), t.is_junior ? juniorPublicName : undefined)) : [];
-  const h = cupHistory(editions, matches);
+  const h = cupHistory(editions, matches, undefined, clubTimeZone(club));
   const trail = club ? [{ href: `/${club.slug}/tournaments`, label: 'Tournaments' }] : [];
 
   if (!club) return null;

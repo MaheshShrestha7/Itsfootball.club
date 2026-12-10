@@ -14,6 +14,7 @@ import { writeupPath } from '@/lib/tournament-writeups';
 import { plainText } from '@/lib/match-report';
 import { listActiveClubs, listResultsBetween, listTournamentsById } from '@/lib/supabase/club-lookup';
 import { isSaturday, localDay, roundupOut, sundayOf, weekendPath, weekendRoundup, type WeekendGame } from '@/lib/weekend-roundup';
+import { clubTimeZone } from '@/lib/dates';
 
 // One weekend's results across every club (lib/weekend-roundup.ts), out on Monday 9 am Sydney time
 export const revalidate = 600;
@@ -26,14 +27,14 @@ const load = cache(async (sat: string) => {
   const listed = clubs.filter(isListedClub);
   const byId = new Map(listed.map(c => [c.id, c]));
   const sun = sundayOf(sat);
-  const weekend = rows.filter(r => byId.has(r.club_id) && [sat, sun].includes(localDay(r.match_date)));
+  const weekend = rows.filter(r => byId.has(r.club_id) && [sat, sun].includes(localDay(r.match_date, clubTimeZone(byId.get(r.club_id)))));
   const finals = weekend.filter(r => r.tournament_stage === 'final' && r.tournament_id);
   const cups = new Map((await listTournamentsById(finals.map(r => r.tournament_id!))).map(t => [t.id, t]));
   const games: WeekendGame[] = weekend.filter(r => !r.scores_hidden).map(r => {
     const club = byId.get(r.club_id)!;
     const cup = r.tournament_stage === 'final' && r.tournament_id ? cups.get(r.tournament_id) : undefined;
     return {
-      href: matchPath(club.slug, r), club: { name: club.name, slug: club.slug }, at: r.match_date,
+      href: matchPath(club.slug, r), club: { name: club.name, slug: club.slug }, at: r.match_date, zone: clubTimeZone(club),
       home: r.home_team_name, away: r.away_team_name, homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0,
       ourSide: r.tournament_id ? null : r.is_club_home === false ? 'away' : 'home', team: r.team_name,
       cupFinal: cup ? { name: cup.name, href: tournamentPath(club.slug, cup), writeupHref: writeupPath(club.slug, cup, 'round-up'), homePens: r.home_penalty_score, awayPens: r.away_penalty_score } : null,

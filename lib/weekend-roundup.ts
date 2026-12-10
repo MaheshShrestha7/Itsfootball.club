@@ -10,7 +10,7 @@ export const ROUNDUP_MIN_GAMES = 3;
 const DAY = 86400000;
 
 /** The local (Sydney) date of a match_date: a plain date as it is, a timestamp in Sydney time */
-export const localDay = (at: string) => siteDay(at);
+export const localDay = (at: string, zone?: string) => siteDay(at, zone);
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
 export const isSaturday = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && weekday(d) === 6;
@@ -34,6 +34,8 @@ export interface WeekendGame {
   href: string;
   club: { name: string; slug: string };
   at: string;
+  /** The club's time zone (clubTimeZone), for which day the game was on */
+  zone?: string;
   home: string;
   away: string;
   homeScore: number;
@@ -70,11 +72,11 @@ const line = (g: WeekendGame) => `${g.home} ${g.homeScore}-${g.awayScore} ${g.aw
 /** The weekend's article, or null below ROUNDUP_MIN_GAMES results. `games`: finished, scores public, listed clubs only. */
 export function weekendRoundup(sat: string, all: WeekendGame[]): WeekendRoundup | null {
   const sun = sundayOf(sat);
-  const mine = all.filter(g => [sat, sun].includes(localDay(g.at)));
+  const mine = all.filter(g => [sat, sun].includes(localDay(g.at, g.zone)));
   // Both clubs may log the same game: count it once (the records still count for each club's own lines)
   const games = uniqueGames(mine.map(g => ({ ...g, state: 'ft' }))) as (WeekendGame & { state: string })[];
   if (games.length < ROUNDUP_MIN_GAMES) return null;
-  const onSat = games.filter(g => localDay(g.at) === sat).length;
+  const onSat = games.filter(g => localDay(g.at, g.zone) === sat).length;
   const onSun = games.length - onSat;
   const goals = games.reduce((s, g) => s + g.homeScore + g.awayScore, 0);
   const clubs = new Set(mine.map(g => g.club.slug));
@@ -127,7 +129,7 @@ export function weekendRoundup(sat: string, all: WeekendGame[]): WeekendRoundup 
     const [w, l] = homeWon ? [g.home, g.away] : [g.away, g.home];
     const score = homeWon ? `${g.homeScore}-${g.awayScore}` : `${g.awayScore}-${g.homeScore}`;
     const pensText = pens ? ` (${homeWon ? `${f.homePens}-${f.awayPens}` : `${f.awayPens}-${f.homePens}`} on penalties)` : '';
-    paragraphs.push(`The ${link(f.name, f.href)} finished on ${localDay(g.at) === sat ? 'Saturday' : 'Sunday'}. ${w} won it, beating ${l} ${score}${pensText} in the final. ${link('Read the tournament round-up', f.writeupHref)}.`);
+    paragraphs.push(`The ${link(f.name, f.href)} finished on ${localDay(g.at, g.zone) === sat ? 'Saturday' : 'Sunday'}. ${w} won it, beating ${l} ${score}${pensText} in the final. ${link('Read the tournament round-up', f.writeupHref)}.`);
   }
 
   const stats = [

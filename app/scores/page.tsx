@@ -6,6 +6,7 @@ import { pageMetadata } from '@/lib/seo';
 import { isListedClub } from '@/lib/public-tournaments';
 import { listActiveClubs, listLatestResults, listResultsBetween, listUpcoming } from '@/lib/supabase/club-lookup';
 import { recentSaturdays, weekendDates, weekendPath, weekendRoundup } from '@/lib/weekend-roundup';
+import { clubTimeZone } from '@/lib/dates';
 
 const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
@@ -28,7 +29,7 @@ export default async function ScoresPage() {
   // The last 4 weekends that got a round-up (3 or more public results)
   const byId = new Map(listed.map(c => [c.id, c]));
   const recentGames = recent.filter(r => byId.has(r.club_id) && !r.scores_hidden).map(r => ({
-    href: '', club: byId.get(r.club_id)!, at: r.match_date, home: r.home_team_name, away: r.away_team_name,
+    href: '', club: byId.get(r.club_id)!, at: r.match_date, zone: clubTimeZone(clubs.find(c => c.id === r.club_id)), home: r.home_team_name, away: r.away_team_name,
     homeScore: r.home_score ?? 0, awayScore: r.away_score ?? 0, ourSide: null, team: null,
   }));
   const weekends = saturdays.map(sat => ({ sat, roundup: weekendRoundup(sat, recentGames) })).filter(w => w.roundup);

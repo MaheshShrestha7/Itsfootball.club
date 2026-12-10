@@ -60,6 +60,11 @@ assert.equal(r.paragraphs.at(-1), 'Thank you to Yeti Travel, who presented the H
 assert.ok(r.paragraphs.includes('Four teams finished without a card.'));
 assert.ok(r.paragraphs[1].includes('Dawa Sherpa of Sherpa FC finished top scorer with three goals.'));
 
+// Games saved as UTC times are dated in the club's time zone: 13:30 UTC on 28 Nov is Sunday 29 Nov in Sydney
+const utcDone = done.map(m => ({ ...m, match_date: '2026-11-28T13:30:00.000Z' }));
+assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Sydney' })!.lead.includes('on Sunday 29 November,'));
+assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Perth' })!.lead.includes('on Saturday 28 November,'));
+
 // Junior names shortened everywhere a player is named
 const j = tournamentWriteup('final', { ...src(done), events: finEvents, showName: (x: string) => x.split(' ')[0] + ' ' + x.split(' ')[1][0] + '.' })!;
 assert.ok(j.paragraphs[0].startsWith('Rajan S. opened the scoring'));

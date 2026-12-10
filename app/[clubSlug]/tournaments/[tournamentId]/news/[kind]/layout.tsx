@@ -5,6 +5,7 @@ import { WRITEUP_LABELS, isWriteupKind } from '@/lib/tournament-writeups';
 import { tournamentPath } from '@/lib/slugs';
 import { cupNameWithYear } from '@/lib/cup-history';
 import { longDay } from '@/lib/tournament-preview';
+import { clubTimeZone } from '@/lib/dates';
 
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string; tournamentId: string; kind: string }> }): Promise<Metadata> {
   const { clubSlug, tournamentId, kind } = await params;
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
       return pageMetadata({
         title: fitTitle(`${name} preview: teams, fixtures${tournament.venue ? `, ${tournament.venue}` : ' and venue'}`, clubName(club)),
         description: fitDescription(
-          `${tournament.start_date ? `${longDay(tournament.start_date)}` : name}${tournament.venue ? ` at ${tournament.venue}` : ''}. Hosted by ${club.name}.`,
+          `${tournament.start_date ? `${longDay(tournament.start_date, clubTimeZone(club))}` : name}${tournament.venue ? ` at ${tournament.venue}` : ''}. Hosted by ${club.name}.`,
           'Who is playing, kick-off times, how to get there and how to enter.',
         ),
         path,

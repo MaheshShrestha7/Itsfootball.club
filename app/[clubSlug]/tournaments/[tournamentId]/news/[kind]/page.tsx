@@ -12,6 +12,7 @@ import { PageSkeleton } from '@/components/Skeleton';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { WRITEUP_LABELS, isWriteupKind, tournamentWriteup, writeupPath, writeupSourceFor, writeupTime } from '@/lib/tournament-writeups';
 import { findByParam, tournamentPath } from '@/lib/slugs';
+import { clubTimeZone } from '@/lib/dates';
 
 export default function TournamentWriteupPage({ params }: { params: Promise<{ clubSlug: string; tournamentId: string; kind: string }> }) {
   const { clubSlug, tournamentId, kind } = use(params);
@@ -21,7 +22,7 @@ export default function TournamentWriteupPage({ params }: { params: Promise<{ cl
   const { sponsors } = useTournamentSponsors(tournament?.id);
   const back = tournament ? tournamentPath(club.slug, tournament) : `/${club?.slug || clubSlug}/tournaments/${tournamentId}`;
 
-  const src = tournament && writeupSourceFor({ clubSlug: club.slug, tournament, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings, sponsors, clubName: club.name });
+  const src = tournament && writeupSourceFor({ clubSlug: club.slug, tournament, matches, matchEvents, participants: tournamentParticipants, getTournamentStandings, sponsors, clubName: club.name, zone: clubTimeZone(club) });
   const writeup = src && isWriteupKind(kind) ? tournamentWriteup(kind, src) : null;
 
   if (!writeup && !isHydrated) return <PageSkeleton label="Loading the write-up" />;

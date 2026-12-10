@@ -738,7 +738,7 @@ async function fetchRows<T>(query: string, max = 5000): Promise<T[]> {
 }
 
 export interface SitemapData {
-  clubs: { id: string; slug: string; updated_at: string | null; config: { kind?: string } | null }[];
+  clubs: { id: string; slug: string; updated_at: string | null; config: { kind?: string; time_zone?: string } | null }[];
   matches: { id: string; slug?: string | null; club_id: string; status: string; match_date: string | null; created_at: string | null; is_audited: boolean | null; audited_at: string | null; tournament_id?: string | null; tournament_stage?: string | null }[];
   /** Matches with at least one goal scorer logged; empty when that couldn't be read */
   goalMatchIds: Set<string>;

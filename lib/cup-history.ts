@@ -103,9 +103,9 @@ export function cupEditions(
 }
 
 
-const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${siteDay(d)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
-const longDate = (d: string) => day(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const plainDate = (d: string) => day(d, { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (d: string, o: Intl.DateTimeFormatOptions, zone?: string) => new Date(`${siteDay(d, zone)}T12:00:00Z`).toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' });
+const longDate = (d: string, zone?: string) => day(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, zone);
+const plainDate = (d: string, zone?: string) => day(d, { day: 'numeric', month: 'long', year: 'numeric' }, zone);
 const TIMES = ['', 'once', 'twice'];
 const times = (n: number) => TIMES[n] || `${n} times`;
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
@@ -123,18 +123,20 @@ export interface CupHistory {
 }
 
 /** The words of a cup history page, from its editions. Null until one year is finished. House rules as the write-ups: facts only. */
-export function cupHistory(editions: CupEdition[], games: Match[], today = siteDay(new Date().toISOString())): CupHistory | null {
+/** `zone`: the host club's time zone (clubTimeZone); cup dates are saved as UTC times */
+export function cupHistory(editions: CupEdition[], games: Match[], today?: string, zone?: string): CupHistory | null {
+  today ??= siteDay(new Date().toISOString(), zone);
   const finished = editions.filter((e): e is CupEdition & { result: CupResult } => !!e.result);
   if (!finished.length) return null;
   const base = cupBaseName(editions[0].tournament.name) + (editions[0].tournament.age_group && !editions[0].tournament.name.includes(editions[0].tournament.age_group) ? ` ${editions[0].tournament.age_group}` : '');
   const latest = finished.at(-1)!;
-  const next = editions.find(e => !e.result && (e.tournament.start_date ? siteDay(e.tournament.start_date) : '') >= today) || null;
+  const next = editions.find(e => !e.result && (e.tournament.start_date ? siteDay(e.tournament.start_date, zone) : '') >= today) || null;
   const r = latest.result;
   const where = placeOf(latest.tournament);
   const finalBit = r.runnerUp && r.score ? `, beating ${r.runnerUp} ${r.score}${r.pens ? ` (${r.pens} on penalties)` : ''} in the final${where ? ` at ${where}` : ''}` : r.runnerUp ? `, finishing ahead of ${r.runnerUp}` : '';
   const answer = [
     `${r.winner} won the ${latest.year} ${base}${finalBit}.`,
-    `The cup has been played ${times(finished.length)}${next?.tournament.start_date ? `, and the ${next.year} cup is on ${longDate(next.tournament.start_date)}` : ''}.`,
+    `The cup has been played ${times(finished.length)}${next?.tournament.start_date ? `, and the ${next.year} cup is on ${longDate(next.tournament.start_date, zone)}` : ''}.`,
   ].join(' ');
 
   // Records
@@ -162,11 +164,11 @@ export function cupHistory(editions: CupEdition[], games: Match[], today = siteD
   const faqs = [
     {
       q: `Who won the ${base} in ${latest.year}?`,
-      a: `${r.winner}.${r.runnerUp && r.score ? ` They beat ${r.runnerUp} ${r.score}${r.pens ? ` (${r.pens} on penalties)` : ''} in the final${where ? ` at ${where}` : ''}${finalDay ? ` on ${plainDate(finalDay)}` : ''}.` : ''}`,
+      a: `${r.winner}.${r.runnerUp && r.score ? ` They beat ${r.runnerUp} ${r.score}${r.pens ? ` (${r.pens} on penalties)` : ''} in the final${where ? ` at ${where}` : ''}${finalDay ? ` on ${plainDate(finalDay, zone)}` : ''}.` : ''}`,
     },
     ...(next?.tournament.start_date ? [{
       q: `When is the next ${base}?`,
-      a: `${longDate(next.tournament.start_date)}${placeOf(next.tournament) ? ` at ${placeOf(next.tournament)}` : ''}.${next.tournament.entry_deadline && siteDay(next.tournament.entry_deadline) >= today ? ` Entries close on ${plainDate(next.tournament.entry_deadline)}.` : ''}`,
+      a: `${longDate(next.tournament.start_date, zone)}${placeOf(next.tournament) ? ` at ${placeOf(next.tournament)}` : ''}.${next.tournament.entry_deadline && siteDay(next.tournament.entry_deadline, zone) >= today ? ` Entries close on ${plainDate(next.tournament.entry_deadline, zone)}.` : ''}`,
     }] : []),
     ...(places.length ? [{
       q: `Where is the ${base} played?`,

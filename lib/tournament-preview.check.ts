@@ -61,4 +61,8 @@ assert.ok(tournamentPreview(src({}, { age_group: 'All Age', end_date: '2027-01-2
 const utc = tournamentPreview(src({}, { start_date: '2026-12-12T13:00:00.000Z', end_date: '2026-12-13T12:59:00.000Z' }))!;
 assert.equal(utc.headline, 'Northside Summer Cup 2026 preview: Sunday 13 December');
 assert.ok(utc.lead.includes("It's on Sunday 13 December 2026."), utc.lead);
+assert.ok(utc.facts.some(f => f.label === 'Date' && f.value === 'Sun, 13 Dec 2026'), JSON.stringify(utc.facts));
+// The club's own time zone decides the day: the same times in Perth are Saturday 12 December
+const perth = tournamentPreview({ ...src({}, { start_date: '2026-12-12T13:00:00.000Z', end_date: '2026-12-12T15:00:00.000Z' }), zone: 'Australia/Perth' })!;
+assert.ok(perth.lead.includes("It's on Saturday 12 December 2026."), perth.lead);
 console.log('tournament-preview checks passed');
