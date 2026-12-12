@@ -6,7 +6,8 @@ import { homeSchema } from '@/lib/schema';
 import JsonLd from '@/components/JsonLd';
 import HomeClient from './HomeClient';
 import { findGameOfWeek, findHomeCup, listClubTable, listHomeCounts } from '@/lib/home-scores';
-import { listHomePulse, listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
+import { listActiveClubs, listHomePulse, listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
+import { isListedClub } from '@/lib/public-tournaments';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Football & Soccer Club Management Software | itsfootball.club',
@@ -21,7 +22,7 @@ export default async function Page() {
   // The hero background is the page's largest paint; fetch the one for the current theme early (same cookie as the root layout)
   const light = (await cookies()).get('theme')?.value === 'light';
   preload(light ? '/images/stadium_hero_daytime.webp' : '/images/stadium_hero_bg.webp', { as: 'image', fetchPriority: 'high' });
-  const [latest, results, upcoming, pulse, gameOfWeek, counts, clubTable, cup] = await Promise.all([
+  const [latest, results, upcoming, pulse, gameOfWeek, counts, clubTable, cup, activeClubs] = await Promise.all([
     listLatestClubContent(),
     listLatestResults(),
     listUpcoming(),
@@ -30,10 +31,15 @@ export default async function Page() {
     listHomeCounts(),
     listClubTable(),
     findHomeCup(),
+    listActiveClubs(),
   ]);
+  // Schema mirrors the page: the club table's clubs (ClubTable shows the first 8 listed) and the newest result or news date
+  const byId = new Map(activeClubs.filter(isListedClub).map(c => [c.id, c]));
+  const tableClubs = clubTable.flatMap(r => byId.get(r.club_id) ?? []).slice(0, 8);
+  const modified = [...results.map(r => r.match_date), ...latest.news.map(n => n.published_at)].filter(Boolean).sort().pop();
   return (
     <>
-      <JsonLd data={homeSchema()} />
+      <JsonLd data={homeSchema({ modified, clubs: tableClubs })} />
       <HomeClient latestNews={latest.news} latestPhotos={latest.photos} results={results} upcoming={upcoming} pulse={pulse}
         gameOfWeek={gameOfWeek} counts={counts} clubTable={clubTable} cup={cup} />
     </>
