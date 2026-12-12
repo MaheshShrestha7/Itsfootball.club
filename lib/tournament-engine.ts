@@ -249,7 +249,7 @@ export function tournamentHalfMinutes(tournament: Pick<Tournament, 'half_minutes
   return validHalfMinutes(stage === 'final' ? tournament.final_half_minutes ?? ko : stage && stage !== 'group' ? ko : group);
 }
 
-function baseMatch(tournament: Tournament, fields: Partial<Match>): Match {
+export function baseMatch(tournament: Tournament, fields: Partial<Match>): Match {
   const half = tournamentHalfMinutes(tournament, fields.tournament_stage);
   return {
     club_id: tournament.club_id,
