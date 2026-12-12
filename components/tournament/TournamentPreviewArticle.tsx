@@ -134,7 +134,6 @@ export default function TournamentPreviewArticle({ club, tournament, src, sponso
             </>
           )}
           <p className="match-article-more"><a href={cupPath}>See the full draw and every game</a></p>
-          <p className="text-meta" style={{ margin: '0.85rem 0 0' }}>Written from the cup details, draw and fixtures the host club entered. It updates as they change.</p>
         </div>
       </article>
       <GettingThere match={{ club_id: tournament.club_id, ground_id: tournament.ground_id, is_club_home: false, venue: tournament.venue }} />

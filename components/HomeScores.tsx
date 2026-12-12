@@ -40,6 +40,8 @@ export interface ScoreGame {
   hidden: boolean;
   team: string | null;
   venue: string | null;
+  /** The cup an upcoming tournament game is in */
+  competition?: string | null;
   /** This club's own side, for W/D/L (club games only) */
   ourSide: 'home' | 'away' | null;
   tournamentId: string | null;
@@ -65,8 +67,8 @@ export function scoreGames(clubs: ScoreClub[], results: HomeResultRow[], upcomin
     if (!club || u.kind !== 'match') return [];
     return [{
       id: u.id, href: matchPath(club.slug, u), club_id: u.club_id, state: 'up' as const, minute: null, at: u.at,
-      home: u.home_team_name, away: u.away_team_name, homeLogo: null, awayLogo: null,
-      homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, ourSide: null, tournamentId: u.tournament_id ?? null,
+      home: u.home_team_name, away: u.away_team_name, homeLogo: u.home_team_logo ?? null, awayLogo: u.away_team_logo ?? null,
+      homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, competition: u.competition ?? null, ourSide: null, tournamentId: u.tournament_id ?? null,
     }];
   });
   const live = played.filter(g => g.state === 'live' || g.state === 'ht');
@@ -305,6 +307,9 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
         </div>
         {side(lead.away, lead.awayLogo)}
       </Link>
+      {lead.state === 'up' && (lead.competition || lead.venue) && (
+        <p className="sc-hb-where">{[lead.competition, lead.venue].filter(Boolean).join(', ')}</p>
+      )}
       {list.length > 1 && (
         <ul className="sc-hb-list">
           {list.map((g, i) => (
