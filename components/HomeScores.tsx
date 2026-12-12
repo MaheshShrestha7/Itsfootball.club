@@ -65,7 +65,7 @@ export function scoreGames(clubs: ScoreClub[], results: HomeResultRow[], upcomin
     if (!club || u.kind !== 'match') return [];
     return [{
       id: u.id, href: matchPath(club.slug, u), club_id: u.club_id, state: 'up' as const, minute: null, at: u.at,
-      home: u.home_team_name, away: u.away_team_name, homeLogo: null, awayLogo: null,
+      home: u.home_team_name, away: u.away_team_name, homeLogo: u.home_team_logo ?? null, awayLogo: u.away_team_logo ?? null,
       homeScore: 0, awayScore: 0, hidden: false, team: null, venue: u.venue, ourSide: null, tournamentId: u.tournament_id ?? null,
     }];
   });

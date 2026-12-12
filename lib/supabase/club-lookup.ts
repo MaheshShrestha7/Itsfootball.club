@@ -511,7 +511,7 @@ export async function listTournamentsById(ids: string[]): Promise<{ id: string; 
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
-  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; venue: string | null; tournament_id?: string | null }
+  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null; tournament_id?: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null }
   | { kind: 'cup'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null };
 
@@ -531,15 +531,15 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
   const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]).then(r => r.map(ok => (ok ? 'slug,' : '')));
-  type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; tournament_id?: string | null; home_team_name: string; away_team_name: string; venue: string | null };
+  type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; tournament_id?: string | null; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null };
   type EventRow = { id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null; flyer_url?: string | null };
   type CupRow = { id: string; club_id: string; slug?: string | null; name: string; start_date: string; end_date?: string | null; venue?: string | null; banner_url?: string | null; event_id?: string | null };
   const eventsQuery = (cols: string) => publicRows<EventRow>(`events?select=id,${eventSlug}club_id,title,start_time,location${cols}&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120);
   const [games, cupGames, events, cups] = await Promise.all([
     publicRows<GameRow>(
-      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
+      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,home_team_logo,away_team_logo,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
     publicRows<GameRow>(
-      `matches?select=id,club_id,slug,match_date,match_time,tournament_id,home_team_name,away_team_name,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
+      `matches?select=id,club_id,slug,match_date,match_time,tournament_id,home_team_name,away_team_name,home_team_logo,away_team_logo,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
     // Flyers need migration 20261115; without the column the plain list still loads
     eventsQuery(',flyer_url').then(rows => rows ?? eventsQuery('')),
     // Top-level cups (not age groups) that haven't finished: today or later, or still running
@@ -554,7 +554,7 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
     return [{ ...g, match_date: at }];
   });
   return [
-    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, venue: g.venue, tournament_id: g.tournament_id ?? null })),
+    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue, tournament_id: g.tournament_id ?? null })),
     ...(events || []).filter(e => !cupEvent.has(e.id)).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location, image: e.flyer_url || null })),
     ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: zonedTimeToIso(c.start_date.slice(0, 10), '00:00') || c.start_date, title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
   ].sort((a, b) => a.at.localeCompare(b.at));
