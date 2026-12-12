@@ -140,6 +140,22 @@ console.log('tournament-paste: ok');
   assert.deepEqual(r2.groups.map(g => g.letter), ['A', 'B']);
   assert.deepEqual(r2.built!.matches.filter(m => m.tournament_stage === 'group').map(m => m.tournament_group), ['Group A', 'Group B']);
 }
+// --- Knockout places picked by hand (semi 1 = top two of Group A) are filled from the tables
+{
+  const t = { ...cup, knockout_started_at: '2026-12-13T02:00:00Z' } as Tournament;
+  const read = readDraw(draw, t, teams);
+  const parts = read.built!.participants;
+  let all = read.built!.matches.map(m => m.tournament_stage === 'group'
+    ? { ...m, status: 'completed' as const, home_score: 1, away_score: 0 }
+    : m.tournament_stage !== 'semi_final' ? m
+    : m.home_team_source === '1st Group A' ? { ...m, away_team_source: '2nd Group A', away_team_name: '2nd Group A' }
+    : { ...m, away_team_source: '2nd Group B', away_team_name: '2nd Group B' });
+  all = resolveTournament(all, t, parts);
+  const groupA = parts.filter(p => p.group === 'A').map(p => p.name);
+  const semi1 = all.find(m => m.home_team_source === '1st Group A')!;
+  assert.ok(groupA.includes(semi1.home_team_name) && groupA.includes(semi1.away_team_name) && semi1.home_team_name !== semi1.away_team_name, 'semi 1 is Group A v Group A');
+}
+
 // --- Groups already set on the Teams tab stay as they are when lines don't say a group
 {
   const set = teams.map((t, i) => ({ ...t, group: i < 4 ? 'B' : 'A' }));

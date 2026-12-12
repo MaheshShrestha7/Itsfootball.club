@@ -348,7 +348,8 @@ function buildBracket(
   entries: Entry[],
   when: (round: number) => { match_date: string; match_time: string },
   roundOffset: number,
-  firstNumber: number
+  firstNumber: number,
+  inBracketOrder = false
 ): Match[] {
   if (entries.length < 2) return [];
   const size = nextPow2(entries.length);
@@ -356,7 +357,7 @@ function buildBracket(
   const all: Match[] = [];
   let number = firstNumber;
 
-  let feeds: (Entry | Match)[] = getStandardSeedingOrder(size).map(seed => entries[seed - 1] || null) as (Entry | Match)[];
+  let feeds: (Entry | Match)[] = (inBracketOrder ? entries : getStandardSeedingOrder(size).map(seed => entries[seed - 1] || null)) as (Entry | Match)[];
   let semiFeeds: (Entry | Match)[] = [];
 
   for (let r = 1; r <= totalRounds; r++) {
@@ -626,10 +627,21 @@ export function buildTiesheet(
     }
   }
 
+  // Top two from an even number of groups: neighbouring groups cross (1st A v 2nd B, 1st B v 2nd A, 1st C v 2nd D...),
+  // with the A and B winners in opposite halves so they can only meet in the final
+  const crossNeighbours = advancing === 2 && letters.length % 2 === 0 && (letters.length & (letters.length - 1)) === 0;
+  const lbl = (rank: number, letter: string) => `${ordinal(rank)} Group ${letter}`;
+  const pairs = crossNeighbours ? letters.flatMap((l, i) => i % 2 ? [] : [[1, l, letters[i + 1]], [1, letters[i + 1], l]] as const) : [];
+  const ordered = [...pairs.filter((_, i) => i % 2 === 0), ...pairs.filter((_, i) => i % 2 === 1)]
+    .flatMap(([, a, b]) => [lbl(1, a), lbl(2, b)])
+    .map(label => ({ name: label, logo: DEFAULT_CREST, source: label }));
+
   const when = scheduler(tournament, groupRounds + knockoutRoundCount(entries.length));
   const matches: Match[] = [];
   groups.forEach((g, i) => matches.push(...roundRobin(tournament, g, when, matches.length + 1, letters[i])));
-  matches.push(...buildBracket(tournament, entries, when, groupRounds, matches.length + 1));
+  matches.push(...(crossNeighbours
+    ? buildBracket(tournament, ordered, when, groupRounds, matches.length + 1, true)
+    : buildBracket(tournament, entries, when, groupRounds, matches.length + 1)));
 
   const tournamentUpdates: Partial<Tournament> = {};
   if (groupCount !== tournament.group_count) tournamentUpdates.group_count = groupCount;
@@ -1106,7 +1118,7 @@ export function upgradeLegacyMatches(matches: Match[]): Match[] {
   );
 }
 
-function parseGroupSource(source: string): { rank: number; group: string } | null {
+export function parseGroupSource(source: string): { rank: number; group: string } | null {
   const match = source.match(/^(\d+)(?:st|nd|rd|th)?\s+Group\s+([A-Za-z0-9]+)$/i);
   if (match) {
     return {

@@ -8,10 +8,10 @@ import { AlertTriangle, CheckCircle2, Lock, Undo2 } from 'lucide-react';
 import type { Match, Tournament, TournamentParticipant } from '@/lib/supabase/types';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { slotName } from '@/lib/tournament-paste';
-import { compareTournamentMatches, parseTournamentDate, tournamentMatchLabel } from '@/lib/tournament-engine';
+import { compareTournamentMatches, parseGroupSource, parseTournamentDate, tournamentMatchLabel } from '@/lib/tournament-engine';
 
-type Slot = Pick<Match, 'match_date' | 'match_time' | 'pitch_label' | 'home_team_name' | 'away_team_name'>;
-const FIELDS: (keyof Slot)[] = ['match_date', 'match_time', 'pitch_label', 'home_team_name', 'away_team_name'];
+type Slot = Pick<Match, 'match_date' | 'match_time' | 'pitch_label' | 'home_team_name' | 'away_team_name' | 'home_team_source' | 'away_team_source'>;
+const FIELDS: (keyof Slot)[] = ['match_date', 'match_time', 'pitch_label', 'home_team_name', 'away_team_name', 'home_team_source', 'away_team_source'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dayName = (d: string, long = false) => {
@@ -22,7 +22,7 @@ const clock = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${h % 12 || 12}:${pad(m || 0)} ${h >= 12 ? 'pm' : 'am'}`;
 };
-const slotOf = (m: Match): Slot => ({ match_date: m.match_date?.slice(0, 10) || '', match_time: m.match_time?.slice(0, 5) || '', pitch_label: m.pitch_label || '', home_team_name: m.home_team_name, away_team_name: m.away_team_name });
+const slotOf = (m: Match): Slot => ({ match_date: m.match_date?.slice(0, 10) || '', match_time: m.match_time?.slice(0, 5) || '', pitch_label: m.pitch_label || '', home_team_name: m.home_team_name, away_team_name: m.away_team_name, home_team_source: m.home_team_source || '', away_team_source: m.away_team_source || '' });
 
 export function EditAllGames({ tournament, matches, participants, onSave }: {
   tournament: Tournament;
@@ -36,6 +36,17 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
   const changedFields = (m: Match) => FIELDS.filter(f => (cur(m)[f] || '') !== (slotOf(m)[f] || ''));
   const changed = rows.filter(m => changedFields(m).length > 0);
   const set = (m: Match, f: keyof Slot, v: string) => setDraft(prev => ({ ...prev, [m.id]: { ...cur(m), [f]: v } }));
+  // Knockout sides that come from a group table ("1st Group A") can be swapped for another table place
+  const places = useMemo(() => {
+    const letters = [...new Set(participants.map(p => p.group).filter(Boolean))].sort() as string[];
+    const ranks = ['1st', '2nd', '3rd', '4th'].slice(0, Math.max(1, tournament.teams_advancing_per_group ?? 2));
+    return ranks.flatMap(r => letters.map(l => `${r} Group ${l}`));
+  }, [participants, tournament.teams_advancing_per_group]);
+  const setPlace = (m: Match, side: 'home' | 'away', v: string) => setDraft(prev => ({ ...prev, [m.id]: { ...cur(m), [`${side}_team_source`]: v, [`${side}_team_name`]: v } }));
+  // Each table place should play once in the knockout
+  const placeUse = new Map<string, number>();
+  for (const m of rows) if ((m.tournament_stage || 'group') !== 'group') for (const src of [cur(m).home_team_source, cur(m).away_team_source]) if (src && parseGroupSource(src)) placeUse.set(src, (placeUse.get(src) || 0) + 1);
+  const twice = [...placeUse].filter(([, n]) => n > 1).map(([p]) => p);
 
   // The cup's days (start to end, two weeks at most) and any day a game is already on
   const days = useMemo(() => {
@@ -93,8 +104,9 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
     // cur reads draft
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, draft, participants]);
-  const selfPlay = changed.some(m => m.tournament_stage === 'group' && cur(m).home_team_name === cur(m).away_team_name);
-  const firstClash = [...clash.values()].find(Boolean);
+  const selfPlay = twice.length > 0 || changed.some(m => m.tournament_stage === 'group' && cur(m).home_team_name === cur(m).away_team_name);
+  const dupMsg = (p: string) => `${p} is in more than one knockout game. Pick a different table place.`;
+  const firstClash = twice.length ? dupMsg(twice[0]) : [...clash.values()].find(Boolean);
 
   const save = () => {
     const logo = (name: string) => participants.find(p => p.name === name)?.logo_url || DEFAULT_CREST;
@@ -105,6 +117,8 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
         match_date: s.match_date, match_time: s.match_time, pitch_label: s.pitch_label || undefined,
         ...(s.home_team_name !== m.home_team_name ? { home_team_name: s.home_team_name, home_team_logo: logo(s.home_team_name) } : {}),
         ...(s.away_team_name !== m.away_team_name ? { away_team_name: s.away_team_name, away_team_logo: logo(s.away_team_name) } : {}),
+        ...(s.home_team_source !== (m.home_team_source || '') ? { home_team_source: s.home_team_source, home_team_logo: DEFAULT_CREST } : {}),
+        ...(s.away_team_source !== (m.away_team_source || '') ? { away_team_source: s.away_team_source, away_team_logo: DEFAULT_CREST } : {}),
       };
     }));
     setDraft({});
@@ -123,12 +137,20 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
           const locked = m.status !== 'upcoming';
           const group = (m.tournament_stage || 'group') === 'group';
           const teams = group ? participants.filter(p => !m.tournament_group || `Group ${p.group}` === m.tournament_group) : [];
+          const dup = (m.tournament_stage || 'group') !== 'group' ? [cur(m).home_team_source, cur(m).away_team_source].find(x => x && twice.includes(x)) : undefined;
           const msg = clash.get(m.id);
           const cls = (f: keyof Slot) => `${ch.includes(f) ? ' is-chg' : ''}${msg !== undefined && (f === 'match_time') ? ' is-clash' : ''}`;
           const stage = [m.tournament_group, tournamentMatchLabel(m)].filter(Boolean).join(', ');
           const header = s.match_date && (i === 0 || cur(rows[i - 1]).match_date !== s.match_date) ? <div className="ht-ea-day" role="row">{dayName(s.match_date, true)}</div> : null;
+          const src = (side: 'home_team_name' | 'away_team_name') => side === 'home_team_name' ? 'home' as const : 'away' as const;
+          const placeOf = (side: 'home_team_name' | 'away_team_name') => s[`${src(side)}_team_source`] || '';
           const teamSel = (side: 'home_team_name' | 'away_team_name', label: string) => (
-            group && !locked ? (
+            !group && !locked && parseGroupSource(placeOf(side)) ? (
+              <select className={`ht-group-select ht-ea-team${ch.includes(`${src(side)}_team_source`) ? ' is-chg' : ''}${dup === placeOf(side) ? ' is-clash' : ''}`} aria-label={`${label} side, ${stage}`} value={placeOf(side)} onChange={e => setPlace(m, src(side), e.target.value)}>
+                {!places.includes(placeOf(side)) && <option value={placeOf(side)}>{placeOf(side)}</option>}
+                {places.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            ) : group && !locked ? (
               <select className={`ht-group-select ht-ea-team${cls(side)}`} aria-label={`${label} team, ${stage}`} value={s[side]} onChange={e => set(m, side, e.target.value)}>
                 {!teams.some(t => t.name === s[side]) && <option value={s[side]}>{s[side]}</option>}
                 {teams.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
@@ -165,11 +187,12 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
                 {teamSel('away_team_name', 'Away')}
                 <span className="ht-ea-st">
                   {locked ? <span className="ht-state"><Lock size={12} aria-hidden="true" />{m.status === 'completed' ? `Played ${m.home_score}–${m.away_score}` : 'Under way'}</span>
+                    : dup ? <span className="ht-state" data-tone="warn">Picked twice</span>
                     : msg !== undefined ? <span className="ht-state" data-tone="warn">Same time</span>
                     : ch.length ? <span className="ht-state ht-ea-chg">Changed</span>
-                    : !group ? <span className="ht-state" title="The teams come from results"><Lock size={12} aria-hidden="true" />From results</span> : null}
+                    : !group && !parseGroupSource(placeOf('home_team_name')) ? <span className="ht-state" title="The teams come from results"><Lock size={12} aria-hidden="true" />From results</span> : null}
                 </span>
-                {msg && <p className="ht-ea-msg"><AlertTriangle size={14} aria-hidden="true" />{msg}</p>}
+                {(dup || msg) && <p className="ht-ea-msg"><AlertTriangle size={14} aria-hidden="true" />{dup ? dupMsg(dup) : msg}</p>}
               </div>
             </div>
           );
