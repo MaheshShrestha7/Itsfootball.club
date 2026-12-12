@@ -183,6 +183,14 @@
 .sc-hb-lead:hover { background: var(--sc-lamp-rule); }
 .sc-hb .stb-centre { display: grid; justify-items: center; gap: 8px; }
 .sc-hb-ko { display: inline-flex; align-items: flex-end; gap: 4px; }
+/* Phones: smaller lamps leave the names room, and a name wraps between words, never inside one ("Sagar/matha") */
+/* Crests level with each other and the lamps, however many lines a name takes */
+.sc-hb .stb-main { align-items: start; }
+.sc-hb .stb-team .stb-name { overflow-wrap: normal; hyphens: manual; font-size: clamp(0.66rem, 100cqi / (var(--longest, 9) * 0.62), 0.92rem); }
+@media (max-width: 520px) {
+  .stb.sc-hb, .sc-hb .stb-lamps, .sc-hb .stb-lamps.is-wide { --lamp: 5px; }
+  .sc-hb .stb-main { gap: 0.4rem; padding-inline: 0.6rem; }
+}
 .sc-hb-state { font: 700 0.8rem var(--font-heading); color: var(--stb-lamp-on); }
 .sc-hb-state.is-live { color: var(--stb-live); }
 /* Upcoming cup game: which cup and where, under the lamps */
