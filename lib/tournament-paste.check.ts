@@ -140,4 +140,12 @@ console.log('tournament-paste: ok');
   assert.deepEqual(r2.groups.map(g => g.letter), ['A', 'B']);
   assert.deepEqual(r2.built!.matches.filter(m => m.tournament_stage === 'group').map(m => m.tournament_group), ['Group A', 'Group B']);
 }
+// --- Groups already set on the Teams tab stay as they are when lines don't say a group
+{
+  const set = teams.map((t, i) => ({ ...t, group: i < 4 ? 'B' : 'A' }));
+  const r3 = readDraw(draw, cup, set);
+  assert.deepEqual(r3.problems, []);
+  assert.deepEqual(r3.built!.participants.map(p => p.group), ['B', 'B', 'B', 'B', 'A', 'A', 'A', 'A']);
+  assert.equal(r3.built!.matches.find(m => m.home_team_name === 'Sagarmatha Football Club')!.tournament_group, 'Group B');
+}
 console.log('tournament-paste: played through ok');
