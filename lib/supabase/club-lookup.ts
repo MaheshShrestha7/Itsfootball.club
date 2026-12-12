@@ -575,10 +575,13 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
     `tournaments?select=id,name,venue,parent_id,age_group&id=in.(${cupIds.join(',')})`, 120) : [];
   const cupOf = new Map((cupRows || []).map(c => [c.id, c]));
   const cupName = (id?: string | null) => { const c = id ? cupOf.get(id) : undefined; return c ? `${c.name}${c.parent_id && c.age_group ? ` ${c.age_group}` : ''}` : null; };
+  // start_date is a timestamptz ("2026-12-12T22:00:00+00:00" = 9 am Sydney on the 13th): slicing its UTC date put
+  // cups a day early. Only old date-only values need the Sydney midnight.
+  const cupStartIso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? zonedTimeToIso(v, '00:00') || v : v);
   return [
     ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue || (g.tournament_id ? cupOf.get(g.tournament_id)?.venue : null) || null, tournament_id: g.tournament_id ?? null, competition: cupName(g.tournament_id) })),
     ...(events || []).filter(e => !cupEvent.has(e.id)).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location, image: e.flyer_url || null })),
-    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: zonedTimeToIso(c.start_date.slice(0, 10), '00:00') || c.start_date, title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
+    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: cupStartIso(c.start_date), title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
