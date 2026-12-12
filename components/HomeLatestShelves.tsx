@@ -87,7 +87,7 @@ export default function HomeLatestShelves({
       return [{
         id: n.id,
         at: n.published_at,
-        href: newsPath(club.slug, n.slug),
+        href: n.cup ? `${tournamentPath(club.slug, n.cup)}/news/preview` : newsPath(club.slug, n.slug),
         // No photo: the club's crest, like the Coming up cards (not the empty stock pitch)
         image: n.cover_image_url || club.banner_url || null,
         crest: club.logo_url || DEFAULT_CREST,
