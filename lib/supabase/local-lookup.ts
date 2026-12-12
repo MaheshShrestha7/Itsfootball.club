@@ -2,9 +2,9 @@
 // "nothing" on failure: an area page then lists fewer details, never errors.
 import { listActiveClubs, publicQuery } from './club-lookup';
 import { clubsWithHomeGrounds, findClubHomeGround, listGrounds } from './grounds-lookup';
-import { councilByKey, councilPlace, type Council } from '../councils';
+import { COUNCILS, councilByKey, councilPath, councilPlace, type Council } from '../councils';
 import { groundPath, type GroundClub, type GroundRow } from '../grounds';
-import { areaPath, planPrice, teamChips, type AreaClub, type LocalPlan, type LocalTeam } from '../local-clubs';
+import { areaPath, isIndexableArea, planPrice, teamChips, type AreaClub, type LocalPlan, type LocalTeam, type NearYouArea } from '../local-clubs';
 
 type TeamRow = LocalTeam & { club_id: string };
 type PlanRow = LocalPlan & { club_id: string };
@@ -98,4 +98,26 @@ export async function findClubLocal(club: { id: string }): Promise<ClubLocal> {
     area: council && listed?.[0]?.grounds_directory_listed ? { path: areaPath(council), name: councilPlace(council) } : null,
     training: training?.[0] || null,
   };
+}
+
+/**
+ * Council areas to link from the home page, /grounds and /clubs: every council with a ground in the directory
+ * (its closures page is indexed), plus its clubs page once that passes the same rule as the page and sitemap.
+ */
+export async function listNearYouAreas(): Promise<NearYouArea[]> {
+  const [grounds, homeClubs] = await Promise.all([listGrounds(), clubsWithHomeGrounds()]);
+  const councilOf = new Map(grounds.map(g => [g.id, g.council_key]));
+  const listed = homeClubs.filter(c => c.grounds_directory_listed && councilOf.get(c.home_ground_id));
+  const games = listed.length
+    ? (await publicQuery<{ club_id: string }>(`matches?select=club_id&club_id=${inList(listed.map(c => c.id))}&status=eq.upcoming&match_date=gte.${todayIso()}&limit=1000`, 600)) || []
+    : [];
+  const playing = new Set(games.map(m => m.club_id));
+  return COUNCILS.filter(c => grounds.some(g => g.council_key === c.key)).map(c => {
+    const clubs = listed.filter(l => councilOf.get(l.home_ground_id) === c.key);
+    const place = councilPlace(c);
+    return {
+      key: c.key, place, state: c.state, closuresPath: councilPath(c),
+      clubsPath: isIndexableArea(clubs.length, clubs.some(l => playing.has(l.id))) ? areaPath(c) : undefined,
+    };
+  }).sort((a, b) => a.place.localeCompare(b.place));
 }

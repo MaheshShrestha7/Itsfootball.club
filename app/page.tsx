@@ -8,6 +8,7 @@ import HomeClient from './HomeClient';
 import { findGameOfWeek, findHomeCup, listClubTable, listHomeCounts } from '@/lib/home-scores';
 import { listActiveClubs, listHomePulse, listLatestClubContent, listLatestResults, listUpcoming } from '@/lib/supabase/club-lookup';
 import { isListedClub } from '@/lib/public-tournaments';
+import { listNearYouAreas } from '@/lib/supabase/local-lookup';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Football & Soccer Club Management Software | itsfootball.club',
@@ -22,7 +23,7 @@ export default async function Page() {
   // The hero background is the page's largest paint; fetch the one for the current theme early (same cookie as the root layout)
   const light = (await cookies()).get('theme')?.value === 'light';
   preload(light ? '/images/stadium_hero_daytime.webp' : '/images/stadium_hero_bg.webp', { as: 'image', fetchPriority: 'high' });
-  const [latest, results, upcoming, pulse, gameOfWeek, counts, clubTable, cup, activeClubs] = await Promise.all([
+  const [latest, results, upcoming, pulse, gameOfWeek, counts, clubTable, cup, activeClubs, nearYou] = await Promise.all([
     listLatestClubContent(),
     listLatestResults(),
     listUpcoming(),
@@ -32,6 +33,7 @@ export default async function Page() {
     listClubTable(),
     findHomeCup(),
     listActiveClubs(),
+    listNearYouAreas(),
   ]);
   // Schema mirrors the page: the club table's clubs (ClubTable shows the first 8 listed) and the newest result or news date
   const byId = new Map(activeClubs.filter(isListedClub).map(c => [c.id, c]));
@@ -41,7 +43,7 @@ export default async function Page() {
     <>
       <JsonLd data={homeSchema({ modified, clubs: tableClubs })} />
       <HomeClient latestNews={latest.news} latestPhotos={latest.photos} results={results} upcoming={upcoming} pulse={pulse}
-        gameOfWeek={gameOfWeek} counts={counts} clubTable={clubTable} cup={cup} />
+        gameOfWeek={gameOfWeek} counts={counts} clubTable={clubTable} cup={cup} nearYou={nearYou} />
     </>
   );
 }

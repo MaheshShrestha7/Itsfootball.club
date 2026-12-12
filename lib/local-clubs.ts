@@ -4,6 +4,9 @@ import { councilPlace, type Council } from './councils';
 
 export const areaPath = (c: Pick<Council, 'key'>) => `/clubs/${c.key}`;
 
+/** A council area linked from the home page: its closures page, and its clubs page once that is indexable */
+export interface NearYouArea { key: string; place: string; state: string; closuresPath: string; clubsPath?: string }
+
 /** What a club fields, in its own team names. Junior teams fold into one "Juniors U6 to U12" chip:
  *  the age range helps "junior football {suburb}" searches without naming each kids' team. */
 export interface LocalTeam { name: string; age_group?: string | null; is_junior: boolean }

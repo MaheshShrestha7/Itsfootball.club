@@ -11,14 +11,15 @@ import GroundsSearch from '@/components/grounds/GroundsSearch';
 import { h2Style, bodyStyle, linkStyle } from '@/components/ToolLandingPage';
 import { pageMetadata } from '@/lib/seo';
 import { STATES } from '@/lib/councils';
+import { listNearYouAreas } from '@/lib/supabase/local-lookup';
 import { GROUNDS_PATH, MIN_INDEXABLE_DIRECTORY, councilName, groundCouncil, groundListSchema, isIndexableGround, type GroundRow } from '@/lib/grounds';
 import { clubsWithHomeGrounds, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
 
 async function load() {
-  const [grounds, clubs] = await Promise.all([listGrounds(), clubsWithHomeGrounds()]);
+  const [grounds, clubs, areas] = await Promise.all([listGrounds(), clubsWithHomeGrounds(), listNearYouAreas()]);
   const { count } = groundUse(clubs);
   const indexable = grounds.filter(g => isIndexableGround(g, count.get(g.id) || 0));
-  return { grounds, indexable };
+  return { grounds, indexable, areas: new Map(areas.map(a => [a.key, a])) };
 }
 
 export async function generateMetadata() {
@@ -48,7 +49,7 @@ function groupGrounds(grounds: GroundRow[]) {
 }
 
 export default async function GroundsDirectoryPage() {
-  const { grounds } = await load();
+  const { grounds, areas } = await load();
   const groups = groupGrounds(grounds);
 
   return (
@@ -75,6 +76,12 @@ export default async function GroundsDirectoryPage() {
                 <section key={c.name} data-ground-group style={{ marginBottom: '1.75rem' }}>
                   <div className="ground-group-head">
                     <h3>{c.name}</h3>
+                    {c.council && areas.has(c.council.key) && (
+                      <span className="ground-group-links">
+                        {areas.get(c.council.key)!.clubsPath && <Link href={areas.get(c.council.key)!.clubsPath!} style={{ ...linkStyle, fontSize: '0.85rem' }}>Football clubs</Link>}
+                        <Link href={areas.get(c.council.key)!.closuresPath} style={{ ...linkStyle, fontSize: '0.85rem' }}>Ground closures</Link>
+                      </span>
+                    )}
                     {c.council && (
                       <a href={c.council.url} target="_blank" rel="noopener" style={{ ...linkStyle, fontSize: '0.85rem', display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
                         <CloudRain size={15} aria-hidden="true" /> Wet weather status
