@@ -3,21 +3,21 @@
 // The tournament admin's draw dialogs: Make the draw (with what isn't ready yet) and putting a late
 // team into a group that has no results. On the site's form dialog (native <dialog>: focus trap, Esc).
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Shuffle, Layers, Plus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardPaste, Shuffle, Layers, Plus } from 'lucide-react';
 import type { Match, Tournament, TournamentParticipant } from '@/lib/supabase/types';
 import { formatLines } from '@/lib/tournament-overview';
 import { fixtureWhenLabel, lateTeamGames, openGroups } from '@/lib/tournament-engine';
 import type { DrawCheck } from '@/lib/tournament-draw';
 import '@/components/tournament/hosted.css';
 
-export function SheetDialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function SheetDialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="form-dialog glass-panel ht-dlg" aria-labelledby="ht-dlg-title" onClose={onClose}
+    <dialog ref={ref} className={`form-dialog glass-panel ht-dlg${wide ? ' ht-dlg-wide' : ''}`} aria-labelledby="ht-dlg-title" onClose={onClose}
       onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
       <h2 id="ht-dlg-title" className="confirm-dialog-title">{title}</h2>
       {children}
@@ -31,7 +31,7 @@ const close = (e: React.MouseEvent) => (e.currentTarget.closest('dialog') as HTM
  * Make the draw, or redo it: the format in plain words, what isn't ready yet (never blocking), and for
  * groups whether to shuffle or keep the host's own groups.
  */
-export function MakeDrawDialog({ tournament, participants, checks, games, played, onClose, onDraw, onTeams }: {
+export function MakeDrawDialog({ tournament, participants, checks, games, played, onClose, onDraw, onTeams, onTypeIn }: {
   tournament: Tournament;
   participants: TournamentParticipant[];
   checks: DrawCheck[];
@@ -41,13 +41,16 @@ export function MakeDrawDialog({ tournament, participants, checks, games, played
   onClose: () => void;
   onDraw: (keepGroups: boolean) => void;
   onTeams: () => void;
+  /** The organiser has already drawn it: open Type in the draw */
+  onTypeIn: () => void;
 }) {
   const groups = tournament.format === 'group_knockout';
   const count = Math.max(1, tournament.group_count ?? 1);
   // Keeping groups needs every team in one of the groups, with at least 2 in each
   const letters = 'ABCDEFGH'.slice(0, count).split('');
   const canKeep = groups && participants.every(p => p.group && letters.includes(p.group)) && letters.every(l => participants.filter(p => p.group === l).length >= 2);
-  const [keep, setKeep] = useState(false);
+  const [pick, setPick] = useState<'app' | 'keep' | 'typed'>('app');
+  const keep = pick === 'keep';
   const lines = formatLines(tournament, participants.length).slice(0, groups ? 2 : 1);
   const redo = games > 0;
   const title = played > 0 ? `Delete ${played} result${played === 1 ? '' : 's'} and redo the draw?` : redo ? 'Redo the draw?' : 'Make the draw?';
@@ -75,27 +78,33 @@ export function MakeDrawDialog({ tournament, participants, checks, games, played
           {checks.some(c => c.tone === 'warn') && <p className="ht-dlg-fine">You can still make the draw now.</p>}
         </section>
       )}
-      {groups && (
-        <fieldset className="ht-dlg-sec">
-          <legend>Groups</legend>
-          <div className="ht-opt">
+      <fieldset className="ht-dlg-sec">
+        <legend>Who plays who</legend>
+        <div className="ht-opt">
+          <label>
+            <input type="radio" name="ht-draw-groups" checked={pick === 'app'} onChange={() => setPick('app')} />
+            {groups
+              ? <span>Shuffle the teams into groups<small>A fair, random draw. Seeded teams are kept apart.</small></span>
+              : <span>Make the draw for me<small>The app pairs the teams and works out the times.</small></span>}
+          </label>
+          {groups && (
             <label>
-              <input type="radio" name="ht-draw-groups" checked={!keep} onChange={() => setKeep(false)} />
-              <span>Shuffle the teams into groups<small>A fair, random draw. Seeded teams are kept apart.</small></span>
-            </label>
-            <label>
-              <input type="radio" name="ht-draw-groups" checked={keep} disabled={!canKeep} onChange={() => setKeep(true)} />
+              <input type="radio" name="ht-draw-groups" checked={keep} disabled={!canKeep} onChange={() => setPick('keep')} />
               <span>Keep the groups I&apos;ve set<small>{canKeep ? 'Uses the groups on the Teams tab.' : `Give every team a group on the Teams tab first, at least 2 in each of the ${count}.`}</small></span>
             </label>
-          </div>
-        </fieldset>
-      )}
+          )}
+          <label>
+            <input type="radio" name="ht-draw-groups" checked={pick === 'typed'} onChange={() => setPick('typed')} />
+            <span>The organiser has already drawn it<small>Type or paste their games and times. We make exactly those games.</small></span>
+          </label>
+        </div>
+      </fieldset>
       <div className="confirm-dialog-actions">
         <button type="button" className="btn btn-secondary" onClick={close} autoFocus={played > 0}>{redo ? 'Cancel' : 'Not yet'}</button>
-        <button type="button" className={`btn ${played > 0 ? 'btn-danger' : 'btn-primary'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-          onClick={e => { close(e); onDraw(keep); }}>
-          {groups ? <Shuffle size={15} aria-hidden="true" /> : <Layers size={15} aria-hidden="true" />}
-          <span>{played > 0 ? 'Delete results and redo' : redo ? 'Redo the draw' : 'Make the draw'}</span>
+        <button type="button" className={`btn ${played > 0 && pick !== 'typed' ? 'btn-danger' : 'btn-primary'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          onClick={e => { close(e); if (pick === 'typed') onTypeIn(); else onDraw(keep); }}>
+          {pick === 'typed' ? <ClipboardPaste size={15} aria-hidden="true" /> : groups ? <Shuffle size={15} aria-hidden="true" /> : <Layers size={15} aria-hidden="true" />}
+          <span>{pick === 'typed' ? 'Type in the draw' : played > 0 ? 'Delete results and redo' : redo ? 'Redo the draw' : 'Make the draw'}</span>
         </button>
       </div>
     </SheetDialog>

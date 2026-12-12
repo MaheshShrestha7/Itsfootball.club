@@ -62,7 +62,8 @@ import {
   upgradeLegacyMatches, knockoutLockReason, tournamentHalfMinutes, type TiesheetOptions } from './tournament-engine';
 
 /** Tiesheet options, plus noDraw: save the teams only and make the draw later */
-type DrawOptions = TiesheetOptions & { noDraw?: boolean };
+/** prebuilt: games already made (the organiser's typed-in draw), saved as they are */
+type DrawOptions = TiesheetOptions & { noDraw?: boolean; prebuilt?: ReturnType<typeof buildTiesheet> };
 import { getAccessToken, getSupabaseClient, isSupabaseConfigured } from './supabase/client';
 import { newId, stableId, secureToken, isUuid } from './ids';
 import { defaultSeasonLabel } from './season';
@@ -309,7 +310,7 @@ interface ClubContextType {
   /** Edit a team in a tournament: a new name or crest also shows on its fixtures */
   updateTournamentParticipant: (participantId: string, updates: Partial<TournamentParticipant>) => void;
   deleteTournamentParticipant: (participantId: string) => void;
-  generateTournamentTiesheet: (tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean }) => Match[];
+  generateTournamentTiesheet: (tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean; prebuilt?: ReturnType<typeof buildTiesheet> }) => Match[];
   updateTournamentMatchScore: (matchId: string, homeScore: number, awayScore: number, homePens?: number, awayPens?: number, status?: TournamentScoreStatus) => void;
   progressKnockoutStage: (tournamentId: string) => void;
   /** Upgrades a club's tournaments built by older versions (safe to call repeatedly) */
@@ -3431,7 +3432,7 @@ export function ClubProvider({
     // noDraw: only the teams are saved; the host makes the draw later (Make the draw)
     const res = options?.noDraw
       ? { participants, matches: [] as Match[], tournamentUpdates: {} }
-      : buildTiesheet(tournament, shuffleUnseeded(participants), options);
+      : options?.prebuilt ?? buildTiesheet(tournament, shuffleUnseeded(participants), options);
     const keptParticipants = new Set(res.participants.map(p => p.id));
     const keptMatches = new Set(res.matches.map(m => m.id));
     setTournamentParticipants(prev => {
@@ -3568,7 +3569,7 @@ export function ClubProvider({
     setTournamentParticipants(prev => prev.filter(p => p.id !== participantId));
   }, [queueDelete]);
 
-  const generateTournamentTiesheet = useCallback((tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean }) => {
+  const generateTournamentTiesheet = useCallback((tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean; prebuilt?: ReturnType<typeof buildTiesheet> }) => {
     const tournament = tournaments.find(t => t.id === tournamentId);
     if (!tournament) return [];
     return applyTiesheet(tournament, tournamentParticipants.filter(p => p.tournament_id === tournamentId), options);

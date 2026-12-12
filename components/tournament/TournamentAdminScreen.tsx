@@ -12,12 +12,14 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera, ClipboardPaste, Table2 } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, tournamentMatchLabel, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { MakeDrawDialog, LateTeamDialog } from '@/components/tournament/DrawDialogs';
+import { TypeInDrawDialog } from '@/components/tournament/TypeInDraw';
+import { EditAllGames } from '@/components/tournament/EditAllGames';
 import { drawChecks, scorerPool } from '@/lib/tournament-draw';
 import { DATE_LOCALE } from '@/lib/dates';
 import { isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
@@ -107,7 +109,9 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
     return 'teams';
   });
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
-  const [runSheet, setRunSheet] = useState(() => !tabParam && initialIsOngoing && initialMatches.length > 0);
+  const [gamesView, setGamesView] = useState<'cards' | 'sheet' | 'edit'>(() => (!tabParam && initialIsOngoing && initialMatches.length > 0 ? 'sheet' : 'cards'));
+  // Type in the draw: the organiser's own games and times
+  const [typeInOpen, setTypeInOpen] = useState(false);
   const [scorersOpen, setScorersOpen] = useState(false);
   const [graphicOpen, setGraphicOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -512,6 +516,12 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
                     <span>Award Player of the Tournament<small>Usually done after the final</small></span>
                   </button>
                 )}
+                {participants.length >= 2 && (
+                  <button type="button" className="ht-more-item" onClick={fromMenu(() => setTypeInOpen(true))}>
+                    <ClipboardPaste size={14} aria-hidden="true" />
+                    <span>Type in the draw<small>The organiser&apos;s own games and times, pasted or typed</small></span>
+                  </button>
+                )}
                 {drawn && (
                   <>
                     <hr />
@@ -712,12 +722,30 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       {activeTab === 'fixtures' && (
         <>
           {tourneyMatches.length > 0 && (
-            <div className="ht-fx-seg ht-rs-view" role="group" aria-label="View">
-              <button type="button" aria-pressed={!runSheet} onClick={() => setRunSheet(false)}>Cards</button>
-              <button type="button" aria-pressed={runSheet} onClick={() => setRunSheet(true)}>Run sheet</button>
+            <div className="ht-ea-bar">
+              <div className="ht-fx-seg ht-rs-view ht-rs-view-3" role="group" aria-label="View">
+                <button type="button" aria-pressed={gamesView === 'cards'} onClick={() => setGamesView('cards')}>Cards</button>
+                <button type="button" aria-pressed={gamesView === 'sheet'} onClick={() => setGamesView('sheet')}>Run sheet</button>
+                <button type="button" aria-pressed={gamesView === 'edit'} onClick={() => setGamesView('edit')}><Table2 size={14} aria-hidden="true" />Edit all</button>
+              </div>
+              {gamesView === 'edit' && (
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setTypeInOpen(true)}>
+                  <ClipboardPaste size={14} aria-hidden="true" /><span>Type in the draw</span>
+                </button>
+              )}
             </div>
           )}
-          {runSheet && tourneyMatches.length > 0 ? (
+          {gamesView === 'edit' && tourneyMatches.length > 0 ? (
+            <EditAllGames
+              tournament={tournament}
+              matches={tourneyMatches}
+              participants={participants}
+              onSave={changes => {
+                changes.forEach(({ id, ...slot }) => updateMatch(id, slot));
+                showFeedback('success', `Saved ${changes.length} ${changes.length === 1 ? 'game' : 'games'}. The public page shows the new times.`);
+              }}
+            />
+          ) : gamesView === 'sheet' && tourneyMatches.length > 0 ? (
             <RunSheet
               title={tournament.name}
               matches={tourneyMatches}
@@ -812,6 +840,22 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           onClose={() => setDrawOpen(false)}
           onDraw={makeDraw}
           onTeams={() => setActiveTab('teams')}
+          onTypeIn={() => setTypeInOpen(true)}
+        />
+      )}
+      {typeInOpen && (
+        <TypeInDrawDialog
+          tournament={tournament}
+          participants={participants}
+          games={tourneyMatches.length}
+          played={playedCount}
+          onClose={() => setTypeInOpen(false)}
+          onMake={built => {
+            const made = generateTournamentTiesheet(tournament.id, { prebuilt: built });
+            setActiveTab('fixtures');
+            setGamesView('sheet');
+            showFeedback('success', `Made ${made.length} ${made.length === 1 ? 'game' : 'games'} from the organiser's draw. They're on the Games tab and the public page.`);
+          }}
         />
       )}
       {lateTeam && (
