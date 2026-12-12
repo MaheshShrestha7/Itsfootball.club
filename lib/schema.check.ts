@@ -24,6 +24,9 @@ assert.ok(app.hasOfferCatalog.itemListElement.length > 0, 'Service must list its
 assert.ok(Array.isArray(app.sameAs), 'Service must have sameAs array');
 assert.ok(app.sameAs.includes('https://www.facebook.com/ItsFootball.Club'), 'Service sameAs must include Facebook page');
 
+// 1b. The home WebPage: dateModified and the club table as an ItemList (only with 2+ clubs)
+const page = nodes.find(n => n['@type'] === 'WebPage');
+assert.ok(page && !page.mainEntity && !page.dateModified, 'Bare WebPage without data');
 // 2. Active public club schema: SportsClub / SportsOrganization
 const mockClub: ClubMetadataRow = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -182,3 +185,14 @@ assert.equal(cupGraph[1].about['@id'], cupGraph[0]['@id']);
 assert.equal(cupGraph[1].datePublished, '2026-11-01T10:00:00Z');
 assert.equal((eventSchema(mockClub, { ...cup, completed_at: null }, true) as { '@graph': any[] })['@graph'].length, 1, 'no report before Completed');
 assert.equal((eventSchema(mockClub, { ...cup, category: 'social' }) as { '@graph': any[] })['@graph'][0]['@type'], 'Event');
+
+// 1c. Home WebPage with data
+{
+  const g = (homeSchema({ modified: '2026-12-12', clubs: [mockClub, { ...mockClub, slug: 'b-fc', name: 'B FC' }] }) as { '@graph': any[] })['@graph'];
+  const p = g.find(n => n['@type'] === 'WebPage');
+  assert.equal(p.dateModified, '2026-12-12');
+  assert.equal(p.mainEntity.itemListElement.length, 2);
+  assert.equal(p.mainEntity.itemListElement[1].url, 'https://itsfootball.club/b-fc');
+  const one = (homeSchema({ clubs: [mockClub] }) as { '@graph': any[] })['@graph'].find(n => n['@type'] === 'WebPage');
+  assert.ok(!one.mainEntity, 'One club is not a list');
+}

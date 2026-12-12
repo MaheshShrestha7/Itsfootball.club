@@ -67,9 +67,26 @@ export function aboutSchema() {
 }
 
 /** Platform homepage: the publisher, the product (free for clubs) and the site, with a sitelinks search box backed by /clubs?q= */
-export function homeSchema() {
+export function homeSchema({ modified, clubs = [] }: { modified?: string; clubs?: ClubMetadataRow[] } = {}) {
   const sameAs = SOCIAL_PROFILES.map(p => p.url);
   return graph(
+    // The page itself: when its live content last changed, and the clubs in its club table (same order)
+    {
+      '@type': 'WebPage',
+      '@id': `${SITE_URL}/#webpage`,
+      url: SITE_URL,
+      name: 'Football & Soccer Club Management Software',
+      isPartOf: { '@id': WEBSITE_ID },
+      about: { '@id': ORGANIZATION_ID },
+      inLanguage: 'en-AU',
+      dateModified: modified,
+      mainEntity: clubs.length >= 2 ? {
+        '@type': 'ItemList',
+        name: 'Top grassroots clubs this season',
+        numberOfItems: clubs.length,
+        itemListElement: clubs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, url: clubUrl(c) })),
+      } : undefined,
+    },
     {
       '@type': 'Organization',
       '@id': ORGANIZATION_ID,
