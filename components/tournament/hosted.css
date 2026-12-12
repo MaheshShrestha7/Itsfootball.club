@@ -590,7 +590,7 @@ fieldset.te-card:disabled :is(input, select, textarea, button) { color: var(--te
   .ht-rs-gt { padding: 0.55rem 0.5rem; font-size: 0.82rem; }
 }
 @media print {
-  body * { visibility: hidden; }
+  body:where(:has(.ht-rs-printout)) * { visibility: hidden; }
   .ht-rs-printout, .ht-rs-printout * { visibility: visible; }
   .ht-rs-printout { display: block; position: absolute; inset: 0 0 auto; --paper-ink: var(--hc-paper-ink); --paper-rule: var(--hc-paper-rule); --paper-muted: var(--hc-paper-muted); --paper-band: var(--hc-paper-shade); color: var(--paper-ink); background: var(--hc-white); font: 400 11pt/1.4 var(--font-body); }
   .ht-rs-page { break-after: page; padding: 0 0 1rem; }
@@ -1312,7 +1312,8 @@ img.tt-crest, img.ht-crest, .ht-onnow-team img, .tp-ov-results img, .tp-ov-table
 .tp-qr-actions .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
 .tp-qr-print-sheet { display: none; }
 @media print {
-  body * { visibility: hidden !important; }
+  /* Only while the poster is on the page, so it can't blank the run sheet printout */
+  body:where(:has(.tp-qr-print-sheet)) * { visibility: hidden !important; }
   .tp-qr-print-sheet, .tp-qr-print-sheet * { visibility: visible !important; }
   .tp-qr-print-sheet {
     display: flex !important; position: fixed; inset: 0; background: var(--hc-white); color: var(--hc-navy);
