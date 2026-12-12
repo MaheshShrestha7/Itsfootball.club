@@ -1,6 +1,7 @@
 // Self-check: reading a pasted draw into games. Run: npx tsx lib/tournament-paste.check.ts
 import assert from 'node:assert/strict';
 import { matchTeam, readDraw } from './tournament-paste';
+import { progressKnockoutMatch, resolveTournament } from './tournament-engine';
 import type { Tournament, TournamentParticipant } from './supabase/types';
 
 const team = (name: string, short_name = ''): TournamentParticipant => ({ id: name, tournament_id: 't', team_type: 'external', name, short_name, logo_url: '' });
@@ -106,3 +107,37 @@ assert.equal(r.built!.matches.find(x => x.tournament_stage === 'final')!.match_t
 assert.ok(r.built!.participants.every(p => p.seed === undefined), 'seeds are not saved');
 
 console.log('tournament-paste: ok');
+
+// --- A typed-in cup played through: group tables fill the semis, the semis fill the final
+{
+  const t = { ...cup, knockout_started_at: '2026-12-13T02:00:00Z' } as Tournament;
+  const read = readDraw(draw, t, teams);
+  const parts = read.built!.participants;
+  // Every group game: the home team wins 1-0, except Sagarmatha and Tamang win every game
+  let all = read.built!.matches.map(m => m.tournament_stage !== 'group' ? m : {
+    ...m, status: 'completed' as const,
+    home_score: m.away_team_name.startsWith('Sagarmatha') || m.away_team_name.startsWith('Tamang') ? 0 : 1,
+    away_score: m.away_team_name.startsWith('Sagarmatha') || m.away_team_name.startsWith('Tamang') ? 2 : 0,
+  });
+  all = resolveTournament(all, t, parts);
+  const semis = all.filter(m => m.tournament_stage === 'semi_final').sort((a, b) => a.tournament_match_number! - b.tournament_match_number!);
+  assert.equal(semis[0].home_team_name, 'Sagarmatha Football Club', 'winner of Group A in semi 1');
+  assert.equal(semis[1].home_team_name, 'Tamang Recreational Club', 'winner of Group B in semi 2');
+  assert.ok(!semis.some(m => m.away_team_name === 'TBD' || /Group/.test(m.away_team_name)), 'runners-up placed');
+  assert.equal(semis[0].match_time, '12:00');
+  for (const sf of semis) all = progressKnockoutMatch(all, { ...sf, status: 'completed', home_score: 3, away_score: 1 });
+  all = resolveTournament(all, t, parts);
+  const fin = all.find(m => m.tournament_stage === 'final')!;
+  assert.deepEqual([fin.home_team_name, fin.away_team_name], ['Sagarmatha Football Club', 'Tamang Recreational Club']);
+  assert.equal(fin.match_time, '13:30');
+}
+
+// --- Typed groups with gaps (B and D) become A and B, which the tables read
+{
+  const four = teams.slice(0, 4);
+  const r2 = readDraw('9:00 SFC v FCD Group B\n9:00 Rising Gurkha v Club Nepal Group D\n10:00 Semi\n10:00 Semi\n11:00 Final', { ...cup, group_count: 2 } as Tournament, four);
+  assert.deepEqual(r2.problems, []);
+  assert.deepEqual(r2.groups.map(g => g.letter), ['A', 'B']);
+  assert.deepEqual(r2.built!.matches.filter(m => m.tournament_stage === 'group').map(m => m.tournament_group), ['Group A', 'Group B']);
+}
+console.log('tournament-paste: played through ok');

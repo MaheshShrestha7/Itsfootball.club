@@ -283,9 +283,12 @@ export function readDraw(text: string, tournament: Tournament, participants: Tou
       const r = root(g.home);
       if (!letterOf.has(r)) letterOf.set(r, written.get(r) || spare.shift() || '?');
     }
-    for (const n of playing) groupOf.set(n, letterOf.get(root(n))!);
+    // The app reads groups as A, B, C... in order, so typed letters with gaps (say B and D) become A and B
+    const order = [...new Set(letterOf.values())].sort();
+    const tidy = new Map(order.map((l, i) => [l, l === '?' ? '?' : GROUP_LETTERS[i] || '?']));
+    for (const n of playing) groupOf.set(n, tidy.get(letterOf.get(root(n))!)!);
     for (const g of games) if (g.home) g.group = groupOf.get(g.home);
-    for (const letter of [...new Set(letterOf.values())].sort()) groups.push({ letter, teams: names.filter(n => groupOf.get(n) === letter) });
+    for (const letter of [...new Set(groupOf.values())].sort()) groups.push({ letter, teams: names.filter(n => groupOf.get(n) === letter) });
     if (groups.length > GROUP_LETTERS.length || groups.some(g => g.letter === '?')) problems.push(`That's more than ${GROUP_LETTERS.length} groups. Check that teams in the same group play each other.`);
     if (idle.length) problems.push(`${idle.join(', ')} ${idle.length === 1 ? 'has' : 'have'} no games, so we can't tell which group ${idle.length === 1 ? 'they are' : 'they are'} in. Add their games, or take them off the Teams tab.`);
   } else if (format === 'knockout') {
