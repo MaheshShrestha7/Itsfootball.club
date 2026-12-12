@@ -25,6 +25,8 @@ import type { ClubTableRow, HomeCounts, HomeCup, HomeGameOfWeek } from '@/lib/ho
 import { TOOL_GROUPS, TOOLS_HUB } from '@/lib/tool-pages';
 import { TOOL_GROUP_ICONS } from '@/components/tool-group-icons';
 import { GUIDES, GUIDES_HUB } from '@/lib/guides';
+import { GROUNDS_PATH } from '@/lib/grounds';
+import type { NearYouArea } from '@/lib/local-clubs';
 
 // HS-3: the guides club volunteers ask about most (rules, fees, wet grounds, starting out)
 const HOME_GUIDES = ['/guides/miniroos-rules-by-age', '/guides/2027-football-australia-registration-fees', '/guides/is-the-ground-closed-after-rain-sydney-councils', '/guides/how-to-start-a-football-club-in-australia']
@@ -35,10 +37,12 @@ const HOME_CLUB_BLOCKS = 12;
 
 export default function PlatformHomePage({
   latestNews = [], latestPhotos = [], results = [], upcoming = [], pulse = [],
-  gameOfWeek = null, counts = { games: null, goals: null, news: null }, clubTable = [], cup = null,
+  gameOfWeek = null, counts = { games: null, goals: null, news: null }, clubTable = [], cup = null, nearYou = [],
 }: {
   latestNews?: LatestNewsRow[]; latestPhotos?: LatestPhotoRow[]; results?: HomeResultRow[]; upcoming?: HomeUpcomingRow[]; pulse?: HomePulseItem[];
   gameOfWeek?: HomeGameOfWeek | null; counts?: HomeCounts; clubTable?: ClubTableRow[]; cup?: HomeCup | null;
+  /** Council areas with a closures page (and, where indexable, a clubs page): HS-7 */
+  nearYou?: NearYouArea[];
 }) {
   const router = useRouter();
   const { clubs: allClubs, matches } = useClub();
@@ -335,6 +339,29 @@ export default function PlatformHomePage({
           </div>
         </div>
       </section>
+
+      {/* ================= HS-7: area pages (clubs by council + ground closures), so Google finds them from the home page ================= */}
+      {nearYou.length > 0 && (
+        <section className="hm-sec" aria-labelledby="hm-near-h">
+          <div className="container">
+            <div className="hv-head">
+              <h2 id="hm-near-h" className="hv-h2">Football clubs and grounds near you.</h2>
+              <Link href={GROUNDS_PATH} className="hm-link">All grounds</Link>
+            </div>
+            <ul className="hm-areas">
+              {nearYou.map(a => (
+                <li key={a.key} className="hm-area">
+                  <b>{a.place} <small>{a.state}</small></b>
+                  <span>
+                    {a.clubsPath && <Link href={a.clubsPath}>Football clubs in {a.place}</Link>}
+                    <Link href={a.closuresPath}>{a.place} ground closures</Link>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* ================= FAQ: questions only until opened (FAQPage schema) ================= */}
       <section className="hm-sec" aria-labelledby="hm-faq-h">

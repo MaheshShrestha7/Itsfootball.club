@@ -1069,10 +1069,18 @@ button.mw-role { background: transparent; font: inherit; font-weight: 600; font-
 .hm-guide b { font: 700 1rem/1.35 var(--font-heading); }
 .hm-guide span { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; }
 
+.hm-areas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.hm-area { display: flex; flex-direction: column; gap: 0.55rem; padding: 1.1rem; border-radius: 14px; border: 1px solid var(--border-subtle); }
+.hm-area b { font: 700 1rem/1.35 var(--font-heading); color: var(--text-primary); }
+.hm-area b small { font: 600 0.72rem/1 var(--font-body); color: var(--text-secondary); letter-spacing: 0.04em; margin-left: 0.25rem; }
+.hm-area span { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; line-height: 1.45; }
+.hm-area a { color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--border-subtle); text-underline-offset: 3px; }
+.hm-area a:hover, .hm-area a:focus-visible { color: var(--c-green); text-decoration-color: currentColor; }
+
 @media (max-width: 900px) {
   .hm-what { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .hm-tools, .hm-guides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-tools, .hm-guides, .hm-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
-  .hm-tools, .hm-guides { grid-template-columns: minmax(0, 1fr); }
+  .hm-tools, .hm-guides, .hm-areas { grid-template-columns: minmax(0, 1fr); }
 }
