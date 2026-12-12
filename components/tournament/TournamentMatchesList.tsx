@@ -6,7 +6,7 @@ import { Match, TournamentParticipant } from '@/lib/supabase/types';
 import { Calendar, MapPin, Edit3, ArrowRight, Star, LayoutGrid, Table2 } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
-import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel, fixtureTimeLabel } from '@/lib/tournament-engine';
 import { matchPath } from '@/lib/slugs';
 import { useMyTeam } from '@/lib/use-my-team';
 
@@ -365,9 +365,7 @@ export default function TournamentMatchesList({
           else {
             const label = multiDay
               ? fixtureWhenLabel(m) || 'TBC'
-              : m.match_time
-                ? fixtureWhenLabel({ match_date: '', match_time: m.match_time }) || m.match_time
-                : fixtureWhenLabel(m) || 'TBC';
+              : fixtureTimeLabel(m.match_time) || fixtureWhenLabel(m) || 'TBC';
             slotMap.set(key, { label, games: [m] });
           }
         }
@@ -442,17 +440,23 @@ export default function TournamentMatchesList({
                                         <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>FT</span>
                                       ) : null}
                                     </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontWeight: 700, fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.home_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
-                                        {m.home_team_name}
-                                      </span>
-                                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, flexShrink: 0, padding: '0.08rem 0.4rem', borderRadius: '5px', background: 'rgba(var(--tint-rgb), 0.07)' }}>
-                                        {isDone || isLive ? `${m.home_score}–${m.away_score}` : 'vs'}
-                                      </span>
-                                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right', color: m.away_team_name === myTeam ? 'var(--club-ink)' : undefined }}>
-                                        {m.away_team_name}
-                                      </span>
-                                    </div>
+                                    {([
+                                      [m.home_team_name, m.home_team_logo, m.home_score],
+                                      [m.away_team_name, m.away_team_logo, m.away_score],
+                                    ] as const).map(([name, logo, score], i) => (
+                                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, fontSize: '0.78rem', lineHeight: 1.25, color: 'var(--text-primary)', marginTop: i ? '0.3rem' : 0 }}>
+                                        <img loading="lazy" decoding="async" width={20} height={20} src={logo || DEFAULT_CREST} alt="" style={{ width: '20px', height: '20px', objectFit: 'contain', flexShrink: 0 }} />
+                                        {/* Full name, wrapping between words: a cell is too narrow for a cut-off name to be readable */}
+                                        <span style={{ flex: 1, minWidth: 0, overflowWrap: 'break-word', color: name === myTeam ? 'var(--club-ink)' : undefined }}>
+                                          {name}
+                                        </span>
+                                        {(isDone || isLive) && (
+                                          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, flexShrink: 0, minWidth: '1.4rem', textAlign: 'center', padding: '0.05rem 0.3rem', borderRadius: '5px', background: 'rgba(var(--tint-rgb), 0.07)' }}>
+                                            {score}
+                                          </span>
+                                        )}
+                                      </div>
+                                    ))}
                                   </div>
                                 );
                                 if (isAdmin && onSelectMatch) {

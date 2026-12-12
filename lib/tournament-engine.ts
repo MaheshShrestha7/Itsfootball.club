@@ -206,6 +206,12 @@ export function fixtureWhenLabel(m: Pick<Match, 'match_date' | 'match_time'>): s
   return m.match_time ? `${day}, ${d.toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' })}` : day;
 }
 
+/** "9:00 am" for a fixture's local kick-off time, or '' when it has none */
+export function fixtureTimeLabel(time?: string | null): string {
+  const d = time ? new Date(`2000-01-01T${time.slice(0, 5)}`) : null;
+  return d && !isNaN(d.getTime()) ? d.toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' }) : '';
+}
+
 const DAY = 86400000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
