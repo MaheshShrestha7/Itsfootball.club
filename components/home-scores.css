@@ -185,6 +185,8 @@
 .sc-hb-ko { display: inline-flex; align-items: flex-end; gap: 4px; }
 .sc-hb-state { font: 700 0.8rem var(--font-heading); color: var(--stb-lamp-on); }
 .sc-hb-state.is-live { color: var(--stb-live); }
+/* Upcoming cup game: which cup and where, under the lamps */
+.sc-hb-where { margin: -4px 0 0; padding: 0 16px 12px; text-align: center; font: 600 0.82rem/1.35 var(--font-body); color: var(--stb-soft); overflow-wrap: break-word; }
 .sc-hb-list { list-style: none; margin: 0; padding: 4px 0; border-top: 1px solid var(--stb-rule); }
 .sc-hb-list button {
   width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) 44px minmax(0, 1fr); align-items: center; gap: 8px;

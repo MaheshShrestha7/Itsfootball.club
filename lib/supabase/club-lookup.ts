@@ -527,7 +527,7 @@ export async function listTournamentsById(ids: string[]): Promise<{ id: string; 
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
-  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null; tournament_id?: string | null }
+  | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null; tournament_id?: string | null; competition?: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null }
   | { kind: 'cup'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null };
 
@@ -569,8 +569,14 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
     if (!at || at < now || !g.home_team_name?.trim() || !g.away_team_name?.trim() || SLOT_NAME.test(g.home_team_name.trim()) || SLOT_NAME.test(g.away_team_name.trim())) return [];
     return [{ ...g, match_date: at }];
   });
+  // The cup's name (age group too) and, when the game has none, its venue, for the home board
+  const cupIds = [...new Set(cup.map(g => g.tournament_id!).filter(id => /^[0-9a-f-]{36}$/i.test(id)))];
+  const cupRows = cupIds.length ? await publicRows<{ id: string; name: string; venue: string | null; parent_id: string | null; age_group: string | null }>(
+    `tournaments?select=id,name,venue,parent_id,age_group&id=in.(${cupIds.join(',')})`, 120) : [];
+  const cupOf = new Map((cupRows || []).map(c => [c.id, c]));
+  const cupName = (id?: string | null) => { const c = id ? cupOf.get(id) : undefined; return c ? `${c.name}${c.parent_id && c.age_group ? ` ${c.age_group}` : ''}` : null; };
   return [
-    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue, tournament_id: g.tournament_id ?? null })),
+    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue || (g.tournament_id ? cupOf.get(g.tournament_id)?.venue : null) || null, tournament_id: g.tournament_id ?? null, competition: cupName(g.tournament_id) })),
     ...(events || []).filter(e => !cupEvent.has(e.id)).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location, image: e.flyer_url || null })),
     ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: zonedTimeToIso(c.start_date.slice(0, 10), '00:00') || c.start_date, title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
   ].sort((a, b) => a.at.localeCompare(b.at));
