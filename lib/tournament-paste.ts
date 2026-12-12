@@ -275,6 +275,14 @@ export function readDraw(text: string, tournament: Tournament, participants: Tou
       if (written.has(r) && written.get(r) !== g.group && !g.problem) g.problem = `Line ${g.line} says Group ${g.group}, but these teams play Group ${written.get(r)} teams.`;
       else written.set(r, g.group);
     }
+    // No letter on the lines: keep the group already set on the Teams tab, if that letter is free
+    const setGroup = new Map(participants.map(p => [p.name, p.group]));
+    for (const g of games) {
+      if (!g.home) continue;
+      const r = root(g.home);
+      const had = setGroup.get(g.home);
+      if (!written.has(r) && had && ![...written.values()].includes(had)) written.set(r, had);
+    }
     const used = new Set(written.values());
     const spare = GROUP_LETTERS.filter(l => !used.has(l));
     const letterOf = new Map<string, string>();
