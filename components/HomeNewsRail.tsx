@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DEFAULT_CREST } from '@/lib/crest';
 import type { HomePulseItem } from '@/lib/home-pulse';
+import ChampionFireworks from './ChampionFireworks';
 
 const INITIAL_DELAY_MS = 2000;
 const HOLD_PER_CARD_MS = 3000;
@@ -110,7 +111,7 @@ export default function HomeNewsRail({ items }: { items: HomePulseItem[] }) {
             <Link
               key={item.id}
               href={item.href}
-              className={`lp-rail-item${i === activeIndex ? ' is-active' : ''}`}
+              className={`lp-rail-item${i === activeIndex ? ' is-active' : ''}${item.kind === 'winner' ? ' is-champion' : ''}`}
             >
               <span className="lp-rail-crest" title={item.clubName}>
                 <img
@@ -129,6 +130,7 @@ export default function HomeNewsRail({ items }: { items: HomePulseItem[] }) {
           );
         })}
       </nav>
+      {items.some(i => i.kind === 'winner') && <ChampionFireworks rail={railRef} />}
     </div>
   );
 }

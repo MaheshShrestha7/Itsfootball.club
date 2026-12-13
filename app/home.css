@@ -110,6 +110,28 @@
   .lp-rail { scroll-behavior: auto; }
 }
 
+/* Champion card: gold edge + slow shine, and a fireworks canvas (components/ChampionFireworks.tsx)
+   that spills a little below the rail onto the hero without taking clicks */
+.lp-rail-wrap { position: relative; z-index: 5; }
+.lp-rail-fireworks { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + 180px); pointer-events: none; }
+.lp-rail-item.is-champion {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.15), 0 0 18px rgba(245, 158, 11, 0.18);
+}
+.lp-rail-item.is-champion::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(253, 230, 138, 0.28) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: lp-champ-shine 4.5s ease-in-out 1.2s infinite;
+}
+@keyframes lp-champ-shine { 0% { transform: translateX(-120%); } 40%, 100% { transform: translateX(120%); } }
+[data-theme='light'] .lp-rail-item.is-champion { border-color: rgba(217, 119, 6, 0.5); box-shadow: 0 0 14px rgba(217, 119, 6, 0.16); }
+@media (prefers-reduced-motion: reduce) {
+  .lp-rail-item.is-champion::after { animation: none; }
+}
+
 /* ---------- Scrollable Circular Clubs Strip (between hero and touchline section) ---------- */
 .lp-clubs-strip {
   padding: 1rem 0 0.85rem;
