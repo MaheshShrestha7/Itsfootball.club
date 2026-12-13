@@ -22,6 +22,8 @@ import { stableId } from '@/lib/ids';
 //                              the same setting as the club's own Admin -> Features page (lib/club-features.ts)
 //   POST { action: 'clubscore', clubId, on }   the ClubScore switch there: clubscore_rules.is_active
 //   POST { action: 'chat', clubId, on }   the Score by chat switch there: club_chat_settings.scoring_enabled
+//   POST { action: 'home_cup', tournamentId, on }   Matchday -> "Cups on the home page": tournaments.pin_to_home_slider,
+//                              which puts the cup first in the home page's top scroll as Featured (lib/home-pulse.ts)
 
 export async function POST(req: NextRequest) {
   const auth = await requirePlatformAdmin(req, true);
@@ -34,6 +36,7 @@ export async function POST(req: NextRequest) {
   if (body.action === 'feature') return setFeature(auth, body);
   if (body.action === 'clubscore') return setClubScore(auth, body);
   if (body.action === 'chat') return setChatScoring(auth, body);
+  if (body.action === 'home_cup') return setHomeCup(auth, body);
 
   const made = newClubRow(body, { id: newId(), ownerId: auth.userId });
   if ('error' in made) return NextResponse.json({ error: made.error }, { status: 400 });
@@ -187,6 +190,28 @@ async function setChatScoring(auth: Extract<AuthCheck, { ok: true }>, body: { cl
     table: 'club_chat_settings',
     targetId: clubId,
     summary: `Switched Score by chat ${body.on ? 'on' : 'off'} for ${club.name} (/${club.slug})`,
+  });
+  return NextResponse.json({ ok: true, on: body.on });
+}
+
+async function setHomeCup(auth: Extract<AuthCheck, { ok: true }>, body: { tournamentId?: unknown; on?: unknown }) {
+  const tournamentId = body?.tournamentId;
+  if (!isUuid(tournamentId) || typeof body?.on !== 'boolean') return NextResponse.json({ error: 'Send a cup and on true or false.' }, { status: 400 });
+  const db = getServiceClient();
+  if (!db) return NextResponse.json({ error: 'Not configured on the server.' }, { status: 503 });
+
+  const { data: cup, error: readErr } = await db.from('tournaments').select('name, club_id').eq('id', tournamentId).maybeSingle();
+  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+  if (!cup) return NextResponse.json({ error: 'Cup not found.' }, { status: 404 });
+  const { error } = await db.from('tournaments').update({ pin_to_home_slider: body.on }).eq('id', tournamentId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logPlatformAction(db, auth, {
+    clubId: cup.club_id,
+    action: body.on ? 'home_cup_featured' : 'home_cup_unfeatured',
+    table: 'tournaments',
+    targetId: tournamentId,
+    summary: `${body.on ? 'Featured' : 'Stopped featuring'} ${cup.name} on the itsfootball.club home page`,
   });
   return NextResponse.json({ ok: true, on: body.on });
 }

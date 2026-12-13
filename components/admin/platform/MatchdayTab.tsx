@@ -9,6 +9,7 @@ import { matchStart } from '@/lib/admin-calendar';
 import { gameState, matchdayRange as rangeFor, type MatchdayState as State, type MatchdayWhen as When } from '@/lib/mission-control';
 import { matchPath } from '@/lib/slugs';
 import { Crest } from '@/components/admin/platform/McArt';
+import HomeCupsCard from '@/components/admin/platform/HomeCupsCard';
 import type { PlatformClubItem } from '@/lib/supabase/types';
 import type { EmailDraft } from '@/components/admin/platform/EmailComposer';
 
@@ -209,6 +210,7 @@ export default function MatchdayTab({ clubs, onSelectClub, onEmail }: {
           </section>
 
           <div className="mc-col">
+            <HomeCupsCard clubs={clubs} />
             <section className="mc-card" aria-labelledby="mc-md-miss">
               <div className="mc-card-h"><h2 id="mc-md-miss">Missing scores</h2>{missing.length > 0 && <span className="mc-flag warn">{count('unscored')} {count('unscored') === 1 ? 'game' : 'games'}</span>}</div>
               {missing.length === 0
