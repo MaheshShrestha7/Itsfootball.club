@@ -171,12 +171,17 @@ export default function MatchCenterPage({
   }, []);
 
   const [logoFailed, setLogoFailed] = useState({ home: false, away: false });
-  // The opponent's club page: the club the admin linked (migration 20261204), else a public club with the opponent's
-  // exact name. The list comes from the server, so the link is in the HTML search engines read.
+  // A side's club page: in a club game the opponent (the club the admin linked, migration 20261204, else a public
+  // club with the opponent's exact name); in a cup game either team with a public club's exact name. Never the
+  // club's own side or its in-house sides. The list comes from the server, so the link is in the HTML search engines read.
   const clubLinks = useClubLinks();
-  const opponentSlug = match && !match.tournament_id && match.match_type !== 'internal'
-    ? findClubLink(clubLinks, match.club_id, match.opponent_name || (match.is_club_home ? match.away_team_name : match.home_team_name), match.opponent_club_id)?.slug ?? null
-    : null;
+  const sideClubSlug = (side: Side): string | null => {
+    if (!match || match.match_type === 'internal') return null;
+    const name = side === 'home' ? match.home_team_name : match.away_team_name;
+    if (match.tournament_id) return findClubLink(clubLinks, match.club_id, name)?.slug ?? null;
+    if (isClubSide(side)) return null;
+    return findClubLink(clubLinks, match.club_id, match.opponent_name || name, match.opponent_club_id)?.slug ?? null;
+  };
   const [activeTab, setActiveTab] = useState<'timeline' | 'lineups' | 'stats'>('timeline');
   // Off until the visitor turns it on: browsers only let a click start audio, so "on" by default would be silent
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -523,7 +528,8 @@ export default function MatchCenterPage({
     const useShort = name.split(/\s+/).some(w => w.length > 9);
     const shown = useShort ? (side === 'home' ? homeShort : awayShort) : name;
     // The full address, so it also works on a club's own domain
-    const clubPage = opponentSlug && !match.tournament_id && !isClubSide(side) ? `${SITE_URL}/${opponentSlug}` : null;
+    const slug = sideClubSlug(side);
+    const clubPage = slug ? `${SITE_URL}/${slug}` : null;
     const teamProps = { className: `stb-team is-${side}${clubPage ? ' is-linked' : ''}`, style: { '--side': side === 'home' ? homeColor : awayColor } as React.CSSProperties };
     const inner = (<>
         <span className="stb-crest">
