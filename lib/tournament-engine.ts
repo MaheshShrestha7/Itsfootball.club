@@ -946,6 +946,8 @@ export function progressKnockoutMatch(allMatches: Match[], updatedMatch: Match):
     logo: side === 'home' ? updatedMatch.home_team_logo : updatedMatch.away_team_logo,
   });
   const place = (idx: number, slot: 'home' | 'away', t: { name: string; logo: string }) => {
+    // A team the host picked by hand stays, whatever the results say
+    if (updatedMatches[idx][`${slot}_team_source`] === PICKED_SOURCE) return;
     updatedMatches[idx] = {
       ...updatedMatches[idx],
       ...(slot === 'home'
@@ -968,6 +970,9 @@ export function progressKnockoutMatch(allMatches: Match[], updatedMatch: Match):
 
   return updatedMatches;
 }
+
+/** A knockout side whose team the host picked by hand (Edit all): results never replace it */
+export const PICKED_SOURCE = 'Picked';
 
 /**
  * Seeds qualified teams from completed group standings into the initial knockout bracket matches.

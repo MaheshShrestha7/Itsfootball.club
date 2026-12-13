@@ -1,14 +1,14 @@
 'use client';
 
 // Games tab, "Edit all": every game as one row, with its day, time, pitch and teams changed in place
-// and saved together. Played games are locked; knockout teams come from results, so only their
-// day, time and pitch change. A team or pitch booked twice at the same time is flagged before saving.
+// and saved together. Played games are locked. A knockout side comes from a table place or a result,
+// or the host picks the team by hand (results then leave it alone). A team or pitch booked twice at the same time is flagged before saving.
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Lock, Undo2 } from 'lucide-react';
 import type { Match, Tournament, TournamentParticipant } from '@/lib/supabase/types';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { slotName } from '@/lib/tournament-paste';
-import { compareTournamentMatches, parseGroupSource, parseTournamentDate, tournamentMatchLabel } from '@/lib/tournament-engine';
+import { PICKED_SOURCE, compareTournamentMatches, parseGroupSource, parseTournamentDate, tournamentMatchLabel } from '@/lib/tournament-engine';
 
 type Slot = Pick<Match, 'match_date' | 'match_time' | 'pitch_label' | 'home_team_name' | 'away_team_name' | 'home_team_source' | 'away_team_source'>;
 const FIELDS: (keyof Slot)[] = ['match_date', 'match_time', 'pitch_label', 'home_team_name', 'away_team_name', 'home_team_source', 'away_team_source'];
@@ -42,10 +42,27 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
     const ranks = ['1st', '2nd', '3rd', '4th'].slice(0, Math.max(1, tournament.teams_advancing_per_group ?? 2));
     return ranks.flatMap(r => letters.map(l => `${r} Group ${l}`));
   }, [participants, tournament.teams_advancing_per_group]);
-  const setPlace = (m: Match, side: 'home' | 'away', v: string) => setDraft(prev => ({ ...prev, [m.id]: { ...cur(m), [`${side}_team_source`]: v, [`${side}_team_name`]: v } }));
-  // Each table place should play once in the knockout
+  // A select value is a source ("1st Group A", "Winner M#3") or "team:<name>" for a hand pick
+  const setPlace = (m: Match, side: 'home' | 'away', v: string) => setDraft(prev => ({
+    ...prev,
+    [m.id]: v.startsWith('team:')
+      ? { ...cur(m), [`${side}_team_source`]: PICKED_SOURCE, [`${side}_team_name`]: v.slice(5) }
+      : { ...cur(m), [`${side}_team_source`]: v, [`${side}_team_name`]: parseGroupSource(v) ? v : 'TBD' },
+  }));
+  // Where a side's team comes from when it isn't picked: its saved source, else the game that feeds it
+  const feedOf = (m: Match, side: 'home' | 'away') => {
+    const saved = m[`${side}_team_source`] || '';
+    if (saved && saved !== PICKED_SOURCE) return saved;
+    const from = rows.find(r => r.next_match_id === m.id && (r.next_match_slot || 'home') === side);
+    return from?.tournament_match_number ? `Winner M#${from.tournament_match_number}` : '';
+  };
+  // Each table place plays once in the knockout, and a picked team once per round
+  const sideKey = (m: Match, side: 'home' | 'away') => {
+    const src = cur(m)[`${side}_team_source`] || '';
+    return src === PICKED_SOURCE ? `${m.tournament_stage}|${cur(m)[`${side}_team_name`]}` : parseGroupSource(src) ? src : '';
+  };
   const placeUse = new Map<string, number>();
-  for (const m of rows) if ((m.tournament_stage || 'group') !== 'group') for (const src of [cur(m).home_team_source, cur(m).away_team_source]) if (src && parseGroupSource(src)) placeUse.set(src, (placeUse.get(src) || 0) + 1);
+  for (const m of rows) if ((m.tournament_stage || 'group') !== 'group') for (const side of ['home', 'away'] as const) { const k = sideKey(m, side); if (k) placeUse.set(k, (placeUse.get(k) || 0) + 1); }
   const twice = [...placeUse].filter(([, n]) => n > 1).map(([p]) => p);
 
   // The cup's days (start to end, two weeks at most) and any day a game is already on
@@ -105,7 +122,7 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, draft, participants]);
   const selfPlay = twice.length > 0 || changed.some(m => m.tournament_stage === 'group' && cur(m).home_team_name === cur(m).away_team_name);
-  const dupMsg = (p: string) => `${p} is in more than one knockout game. Pick a different table place.`;
+  const dupMsg = (p: string) => p.includes('|') ? `${p.split('|')[1]} is picked for more than one game in this round. Pick a different team.` : `${p} is in more than one knockout game. Pick a different table place.`;
   const firstClash = twice.length ? dupMsg(twice[0]) : [...clash.values()].find(Boolean);
 
   const save = () => {
@@ -117,8 +134,8 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
         match_date: s.match_date, match_time: s.match_time, pitch_label: s.pitch_label || undefined,
         ...(s.home_team_name !== m.home_team_name ? { home_team_name: s.home_team_name, home_team_logo: logo(s.home_team_name) } : {}),
         ...(s.away_team_name !== m.away_team_name ? { away_team_name: s.away_team_name, away_team_logo: logo(s.away_team_name) } : {}),
-        ...(s.home_team_source !== (m.home_team_source || '') ? { home_team_source: s.home_team_source, home_team_logo: DEFAULT_CREST } : {}),
-        ...(s.away_team_source !== (m.away_team_source || '') ? { away_team_source: s.away_team_source, away_team_logo: DEFAULT_CREST } : {}),
+        ...(s.home_team_source !== (m.home_team_source || '') ? { home_team_source: s.home_team_source, home_team_logo: s.home_team_source === PICKED_SOURCE ? logo(s.home_team_name) : DEFAULT_CREST } : {}),
+        ...(s.away_team_source !== (m.away_team_source || '') ? { away_team_source: s.away_team_source, away_team_logo: s.away_team_source === PICKED_SOURCE ? logo(s.away_team_name) : DEFAULT_CREST } : {}),
       };
     }));
     setDraft({});
@@ -137,7 +154,7 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
           const locked = m.status !== 'upcoming';
           const group = (m.tournament_stage || 'group') === 'group';
           const teams = group ? participants.filter(p => !m.tournament_group || `Group ${p.group}` === m.tournament_group) : [];
-          const dup = (m.tournament_stage || 'group') !== 'group' ? [cur(m).home_team_source, cur(m).away_team_source].find(x => x && twice.includes(x)) : undefined;
+          const dup = (m.tournament_stage || 'group') !== 'group' ? [sideKey(m, 'home'), sideKey(m, 'away')].find(x => x && twice.includes(x)) : undefined;
           const msg = clash.get(m.id);
           const cls = (f: keyof Slot) => `${ch.includes(f) ? ' is-chg' : ''}${msg !== undefined && (f === 'match_time') ? ' is-clash' : ''}`;
           const stage = [m.tournament_group, tournamentMatchLabel(m)].filter(Boolean).join(', ');
@@ -145,17 +162,34 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
           const src = (side: 'home_team_name' | 'away_team_name') => side === 'home_team_name' ? 'home' as const : 'away' as const;
           const placeOf = (side: 'home_team_name' | 'away_team_name') => s[`${src(side)}_team_source`] || '';
           const teamSel = (side: 'home_team_name' | 'away_team_name', label: string) => (
-            !group && !locked && parseGroupSource(placeOf(side)) ? (
-              <select className={`ht-group-select ht-ea-team${ch.includes(`${src(side)}_team_source`) ? ' is-chg' : ''}${dup === placeOf(side) ? ' is-clash' : ''}`} aria-label={`${label} side, ${stage}`} value={placeOf(side)} onChange={e => setPlace(m, src(side), e.target.value)}>
-                {!places.includes(placeOf(side)) && <option value={placeOf(side)}>{placeOf(side)}</option>}
-                {places.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-            ) : group && !locked ? (
+            !group && !locked ? (() => {
+              const feed = feedOf(m, src(side));
+              const picked = placeOf(side) === PICKED_SOURCE;
+              const value = picked ? `team:${s[side]}` : placeOf(side);
+              const tablePlaces = parseGroupSource(feed) || parseGroupSource(placeOf(side));
+              return (
+                <select className={`ht-group-select ht-ea-team${ch.includes(`${src(side)}_team_source`) || ch.includes(side) ? ' is-chg' : ''}${dup && dup === sideKey(m, src(side)) ? ' is-clash' : ''}`} aria-label={`${label} side, ${stage}`} value={value} onChange={e => setPlace(m, src(side), e.target.value)}>
+                  {tablePlaces ? (
+                    <optgroup label="Table place">
+                      {!picked && !places.includes(placeOf(side)) && <option value={placeOf(side)}>{placeOf(side)}</option>}
+                      {places.map(p => <option key={p} value={p}>{p}</option>)}
+                    </optgroup>
+                  ) : feed ? (
+                    <optgroup label="From results"><option value={feed}>{slotName(feed)}</option></optgroup>
+                  ) : null}
+                  <optgroup label="Pick a team">
+                    {picked && !participants.some(t => t.name === s[side]) && <option value={value}>{s[side]}</option>}
+                    {participants.map(t => <option key={t.id} value={`team:${t.name}`}>{t.name}</option>)}
+                  </optgroup>
+                </select>
+              );
+            })()
+            : group && !locked ? (
               <select className={`ht-group-select ht-ea-team${cls(side)}`} aria-label={`${label} team, ${stage}`} value={s[side]} onChange={e => set(m, side, e.target.value)}>
                 {!teams.some(t => t.name === s[side]) && <option value={s[side]}>{s[side]}</option>}
                 {teams.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
               </select>
-            ) : <span className={`ht-ea-ro${group ? '' : ' is-slot'}`}>{group ? s[side] : slotName((side === 'home_team_name' ? m.home_team_source : m.away_team_source) || s[side])}</span>
+            ) : <span className={`ht-ea-ro${group ? '' : ' is-slot'}`}>{group || placeOf(side) === PICKED_SOURCE ? s[side] : slotName((side === 'home_team_name' ? m.home_team_source : m.away_team_source) || s[side])}</span>
           );
           return (
             <div key={m.id} role="rowgroup">
@@ -190,7 +224,7 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
                     : dup ? <span className="ht-state" data-tone="warn">Picked twice</span>
                     : msg !== undefined ? <span className="ht-state" data-tone="warn">Same time</span>
                     : ch.length ? <span className="ht-state ht-ea-chg">Changed</span>
-                    : !group && !parseGroupSource(placeOf('home_team_name')) ? <span className="ht-state" title="The teams come from results"><Lock size={12} aria-hidden="true" />From results</span> : null}
+                    : !group && [placeOf('home_team_name'), placeOf('away_team_name')].includes(PICKED_SOURCE) ? <span className="ht-state" title="Picked by hand: results won't change this team">Picked</span> : null}
                 </span>
                 {(dup || msg) && <p className="ht-ea-msg"><AlertTriangle size={14} aria-hidden="true" />{dup ? dupMsg(dup) : msg}</p>}
               </div>
