@@ -50,6 +50,8 @@ import { periodLabel } from '@/lib/match-clock';
 import { GOAL_EVENT_TYPES, isJuniorFixture, juniorMemberIds, juniorPublicName, playerIdsByName, publicMember, publicPlayerIds, publicScoreHidden, teamLabel, teamOfMatch, withTeamSide } from '@/lib/teams';
 import { OPPONENT_COLOR, clubLineupSide, clubSidePlayers, sideColor, sideShortName } from '@/lib/tournament-engine';
 import { SITE_URL, findByParam, matchPath } from '@/lib/slugs';
+import { findClubLink } from '@/lib/club-links';
+import { useClubLinks } from '@/components/ClubLinksProvider';
 import { kickoffIso } from '@/lib/fixtures';
 import { clubTimeZone } from '@/lib/dates';
 import { subPlayers } from '@/lib/match-subs';
@@ -169,17 +171,12 @@ export default function MatchCenterPage({
   }, []);
 
   const [logoFailed, setLogoFailed] = useState({ home: false, away: false });
-  // The opponent's club page, when the fixture is linked to their club on itsfootball.club (migration 20261204)
-  const [opponentSlug, setOpponentSlug] = useState<string | null>(null);
-  const opponentClubId = match?.opponent_club_id || null;
-  useEffect(() => {
-    setOpponentSlug(null);
-    if (!opponentClubId) return;
-    let live = true;
-    getSupabaseClient()?.from('clubs').select('slug').eq('id', opponentClubId).maybeSingle()
-      .then(({ data }) => { if (live && data?.slug) setOpponentSlug(data.slug); });
-    return () => { live = false; };
-  }, [opponentClubId]);
+  // The opponent's club page: the club the admin linked (migration 20261204), else a public club with the opponent's
+  // exact name. The list comes from the server, so the link is in the HTML search engines read.
+  const clubLinks = useClubLinks();
+  const opponentSlug = match && !match.tournament_id && match.match_type !== 'internal'
+    ? findClubLink(clubLinks, match.club_id, match.opponent_name || (match.is_club_home ? match.away_team_name : match.home_team_name), match.opponent_club_id)?.slug ?? null
+    : null;
   const [activeTab, setActiveTab] = useState<'timeline' | 'lineups' | 'stats'>('timeline');
   // Off until the visitor turns it on: browsers only let a click start audio, so "on" by default would be silent
   const [audioEnabled, setAudioEnabled] = useState(false);

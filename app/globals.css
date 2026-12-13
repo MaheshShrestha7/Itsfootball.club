@@ -2088,6 +2088,9 @@ textarea {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.fx-m-club { position: relative; z-index: 1; color: inherit; text-decoration: underline; text-decoration-color: rgba(var(--tint-rgb), 0.55); text-underline-offset: 3px; }
+.fx-m-club:hover { color: var(--club-ink); text-decoration-color: currentColor; }
+.fx-m-club:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
 .fx-m-box {
   display: flex;
   flex-direction: column;

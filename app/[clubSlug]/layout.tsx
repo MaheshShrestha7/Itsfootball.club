@@ -5,9 +5,10 @@ import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { clubExists } from '@/lib/supabase/server-data';
 import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, groundPlaceName, pageMetadata } from '@/lib/seo';
 import { findClubHomeGround } from '@/lib/supabase/grounds-lookup';
-import { findClubBySlug, newsMissing, resolveEventParam, resolveMatchParam, resolveTournamentParam } from '@/lib/supabase/club-lookup';
+import { fetchActiveClubs, findClubBySlug, newsMissing, resolveEventParam, resolveMatchParam, resolveTournamentParam } from '@/lib/supabase/club-lookup';
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
-import { isEventClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
+import { isEventClub, isListedClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
+import { ClubLinksProvider } from '@/components/ClubLinksProvider';
 import ClubLayoutClient from './ClubLayoutClient';
 
 // The club home page. Every child route sets its own metadata, so this only ever applies to /[clubSlug].
@@ -103,12 +104,18 @@ export default async function ClubLayout({
   // readable slug. The path keeps the club slug, which a club's own domain passes straight through (middleware.ts).
   if (subPage?.moveTo) permanentRedirect(`/${lookup?.slug || clubSlug}/${subPage.moveTo}${head.get('x-search') || ''}`);
   const fallback = lookup ? { name: lookup.name, motto: lookup.motto || '' } : undefined;
+  // Opponents on fixtures and match pages link to their club page. Same cached lookup as findClubBySlug.
+  // shortcut: every public club goes to every club page, fine for a few hundred clubs; past that, send only opponents
+  const clubLinks = ((await fetchActiveClubs()) || []).filter(isListedClub)
+    .map(({ id, slug, name, short_name, logo_url }) => ({ id, slug, name, short_name, logo_url }));
 
   return (
     <>
       {/* A club hidden from public view keeps its details out of the HTML crawlers read */}
       {isPrivateClub(lookup) ? null : schema}
-      <ClubLayoutClient params={params} fallback={fallback}>{children}</ClubLayoutClient>
+      <ClubLinksProvider clubs={clubLinks}>
+        <ClubLayoutClient params={params} fallback={fallback}>{children}</ClubLayoutClient>
+      </ClubLinksProvider>
     </>
   );
 }
