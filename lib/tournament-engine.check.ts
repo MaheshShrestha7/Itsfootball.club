@@ -1,7 +1,7 @@
 // Self-check for the tournament engine: plays every format end to end.
 // Run: npx esbuild lib/tournament-engine.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, computeQualificationStatus, tieBreakerLine, knockoutLockReason, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
+import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, computeQualificationStatus, tieBreakerLine, knockoutLockReason, PICKED_SOURCE, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
 import type { ClubMember, InternalTeam, Match, Tournament, TournamentFormat, TournamentParticipant } from './supabase/types';
 
 function play(format: TournamentFormat, teams: number, groupCount = 2, advancing = 2, thirdPlace = true) {
@@ -401,3 +401,27 @@ console.log('tournament engine: run sheet on the day OK');
   assert.equal(liveQual.get('D'), 'E');
 }
 console.log('tournament engine: live standings & qualification status OK');
+
+// Hand-picked knockout sides: open before the groups finish, and results never replace them
+{
+  const t = { id: 'pick', club_id: 'c', name: 'Pick Cup', slug: 'pick', season: '2026', format: 'group_knockout', status: 'draft',
+    points_win: 3, points_draw: 1, points_loss: 0, group_count: 2, teams_advancing_per_group: 2, has_third_place_match: false, start_date: '2026-10-03' } as Tournament;
+  const parts = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, tournament_id: 'pick', team_type: 'internal', name: `P${i}`, short_name: `P${i}`, logo_url: '' })) as TournamentParticipant[];
+  const res = buildTiesheet(t, parts);
+  const tour = { ...t, ...res.tournamentUpdates, knockout_started_at: null } as unknown as Tournament;
+  const [s1, s2] = res.matches.filter(m => m.tournament_stage === 'semi_final');
+  let ms = res.matches.map(m => m.id === s1.id ? { ...m, home_team_source: PICKED_SOURCE, home_team_name: 'P7', away_team_source: PICKED_SOURCE, away_team_name: 'P6' } : m);
+  const fin = () => ms.find(m => m.tournament_stage === 'final')!;
+  assert.equal(knockoutLockReason(ms.find(m => m.id === s1.id)!, tour, ms), null, 'both sides picked: open while group games are left');
+  assert.match(knockoutLockReason(ms.find(m => m.id === s2.id)!, tour, ms)!, /group game/, 'table-place semi still waits');
+  // The final's away side picked by hand; the picked semi is played
+  ms = ms.map(m => m.id === fin().id ? { ...m, away_team_source: PICKED_SOURCE, away_team_name: 'P0' } : m);
+  ms = resolveTournament(ms.map(m => m.id === s1.id ? { ...m, status: 'completed', home_score: 1, away_score: 0 } : m), tour, res.participants);
+  assert.equal(ms.find(m => m.id === s1.id)!.home_team_name, 'P7', 'resolving keeps the picked team');
+  assert.equal(s1.next_match_slot || 'home', 'home');
+  assert.equal(fin().home_team_name, 'P7', 'the picked team\'s win carries on');
+  // Every group game played later: picks stay put
+  ms = resolveTournament(ms.map(m => m.tournament_stage === 'group' ? { ...m, status: 'completed', home_score: 2, away_score: 0 } : m), { ...tour, knockout_started_at: '2026-10-04T00:00:00Z' } as Tournament, res.participants);
+  assert.equal(ms.find(m => m.id === s1.id)!.away_team_name, 'P6');
+  assert.equal(fin().away_team_name, 'P0', 'a picked final side stays when results come in');
+}

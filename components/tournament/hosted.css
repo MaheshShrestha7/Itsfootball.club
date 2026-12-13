@@ -1960,6 +1960,18 @@ dialog.form-dialog.ht-dlg-wide { width: min(1120px, calc(100vw - 32px)); }
 .ht-ea-row .is-chg { border-color: var(--c-amber); box-shadow: inset 0 0 0 1px var(--c-amber); background: color-mix(in oklab, var(--c-amber) 10%, transparent); }
 .ht-ea-row .is-clash { border-color: var(--c-amber); }
 .ht-ea-stage { color: var(--text-secondary); font-size: 0.8rem; }
+/* Team picker: a select-look button whose list shows crests */
+.ht-tp { display: flex; align-items: center; gap: 0.45rem; width: 100%; min-width: 0; text-align: left; cursor: pointer; }
+.ht-tp > svg { flex: none; margin-left: auto; opacity: 0.7; }
+.ht-tp img, .ht-tp-opt img { flex: none; width: 22px; height: 22px; object-fit: contain; }
+.ht-tp img.is-slot, .ht-tp-opt img.is-slot { opacity: 0.35; }
+.ht-tp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ht-tp-list { position: fixed; z-index: 1000; overflow-y: auto; padding: 0.3rem; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface-elevated); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }
+.ht-tp-sec { margin: 0.35rem 0.5rem 0.2rem; color: var(--text-muted); font: 700 0.72rem var(--font-body); text-transform: uppercase; letter-spacing: 0.04em; }
+.ht-tp-opt { display: flex; align-items: center; gap: 0.55rem; width: 100%; min-height: 40px; padding: 0.35rem 0.55rem; border: 0; border-radius: 8px; background: none; color: var(--text-primary); font: 600 0.86rem var(--font-body); text-align: left; cursor: pointer; }
+.ht-tp-opt:hover, .ht-tp-opt:focus-visible { background: rgba(var(--tint-rgb), 0.07); outline: none; }
+.ht-tp-opt.is-on { background: rgba(var(--club-primary-rgb), 0.14); }
+.ht-tp-opt > svg { margin-left: auto; color: var(--club-primary); }
 .ht-ea-v { color: var(--text-muted); font-size: 0.78rem; text-align: center; }
 .ht-ea-ro { padding: 0 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ht-ea-ro.is-slot { color: var(--text-secondary); font-style: italic; }
