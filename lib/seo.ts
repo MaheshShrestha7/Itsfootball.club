@@ -112,16 +112,16 @@ export function pageMetadata({ title, description, path, image, imageIsSquare, t
 export function clubPageTitle(club: ClubMetadataRow, place?: string | null): string {
   const hasShort = club.short_name && club.short_name.toLowerCase() !== club.name.toLowerCase();
   const withShort = hasShort ? `${club.name} (${club.short_name})` : club.name;
+  // The short name stays in whenever it fits: people search clubs by it ("ANCC", "HNFC")
   // With a home ground, the suburb goes in the title: local searches ("football club Hornsby") match on it
-  if (place) {
-    const local = [`${withShort}: Football Club in ${place}`, `${club.name}: Football Club in ${place}`, `${club.name}: Football in ${place}`].find(t => t.length <= TITLE_MAX);
-    if (local) return local;
-  }
-  const suffix = ': Fixtures, Results & Live Scores';
-  if ((withShort + suffix).length <= TITLE_MAX) return `${withShort}${suffix}`;
-  if ((club.name + suffix).length <= TITLE_MAX) return `${club.name}${suffix}`;
-  const shortSuffix = ': Fixtures & Live Scores';
-  if ((club.name + shortSuffix).length <= TITLE_MAX) return `${club.name}${shortSuffix}`;
+  const candidates = place
+    ? [`${withShort}: Football Club in ${place}`, `${withShort} Football, ${place}`, `${withShort}, ${place}`,
+       `${club.name}: Football Club in ${place}`, `${club.name}: Football in ${place}`]
+    : [];
+  candidates.push(`${withShort}: Fixtures, Results & Live Scores`, `${withShort}: Fixtures & Results`,
+    `${club.name}: Fixtures, Results & Live Scores`, `${club.name}: Fixtures & Live Scores`);
+  const fit = candidates.find(t => t.length <= TITLE_MAX);
+  if (fit) return fit;
   return fitTitle([withShort, club.name], 'Fixtures, Results & Live Scores', SITE_NAME);
 }
 

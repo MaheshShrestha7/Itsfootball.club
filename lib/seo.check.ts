@@ -23,7 +23,7 @@ assert.equal(
 );
 assert.equal(
   clubPageTitle({ name: 'Austral Nepalese Community Club', short_name: 'ANCC', slug: 'ancc', id: '2', previous_slugs: null, motto: null, logo_url: null, banner_url: null, stadium_name: null, stadium_address: null, founded_year: null, config: null }),
-  'Austral Nepalese Community Club: Fixtures & Live Scores'
+  'Austral Nepalese Community Club (ANCC): Fixtures & Results'
 );
 // With a home ground the suburb goes in the title
 const hnfc = { name: 'Hornsby North FC', short_name: 'HNFC', slug: 'hornsby-north-fc', id: '3', previous_slugs: null, motto: null, logo_url: null, banner_url: null, stadium_name: null, stadium_address: null, founded_year: null, config: null };
@@ -31,6 +31,6 @@ assert.equal(clubPageTitle(hnfc, 'Hornsby NSW'), 'Hornsby North FC (HNFC): Footb
 assert.equal(clubPageTitle(hnfc, null), 'Hornsby North FC (HNFC): Fixtures, Results & Live Scores');
 assert.equal(
   clubPageTitle({ ...hnfc, name: 'Austral Nepalese Community Club', short_name: 'ANCC' }, 'Austral NSW'),
-  'Austral Nepalese Community Club: Football in Austral NSW'
+  'Austral Nepalese Community Club (ANCC) Football, Austral NSW'
 );
 console.log('seo ok');
