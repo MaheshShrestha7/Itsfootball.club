@@ -161,7 +161,15 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
           const header = s.match_date && (i === 0 || cur(rows[i - 1]).match_date !== s.match_date) ? <div className="ht-ea-day" role="row">{dayName(s.match_date, true)}</div> : null;
           const src = (side: 'home_team_name' | 'away_team_name') => side === 'home_team_name' ? 'home' as const : 'away' as const;
           const placeOf = (side: 'home_team_name' | 'away_team_name') => s[`${src(side)}_team_source`] || '';
-          const teamSel = (side: 'home_team_name' | 'away_team_name', label: string) => (
+          // A real team gets its crest beside the box (a select's own list can't show pictures); placeholders a faded default
+          const teamSel = (side: 'home_team_name' | 'away_team_name', label: string) => {
+            const box = selectFor(side, label);
+            if (locked) return box;
+            const named = group || placeOf(side) === PICKED_SOURCE;
+            const crest = (named && participants.find(p => p.name === s[side])?.logo_url) || DEFAULT_CREST;
+            return <span className="ht-ea-team ht-ea-tm"><img src={crest} alt="" width={22} height={22} className={named ? undefined : 'is-slot'} />{box}</span>;
+          };
+          const selectFor = (side: 'home_team_name' | 'away_team_name', label: string) => (
             !group && !locked ? (() => {
               const feed = feedOf(m, src(side));
               const picked = placeOf(side) === PICKED_SOURCE;
