@@ -15,6 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
   const { clubSlug } = await params;
   return clubPageMetadata(clubSlug, async club => {
     const place = groundPlaceName(await findClubHomeGround(club.id));
+    const named = club.short_name && club.short_name.toLowerCase() !== club.name.toLowerCase() ? `${club.name} (${club.short_name})` : club.name;
     return {
       // Installing from a club's pages gives that club's app (child pages inherit these two)
       manifest: `/${club.slug}/manifest.webmanifest`,
@@ -23,8 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
         title: clubPageTitle(club, place),
         description: fitDescription(
           place
-            ? `${club.name} is a football club in ${place}. Live match centre, fixtures, results, squad, club news and sponsors.`
-            : `Official website of ${club.name}: live match centre, fixtures, results, squad, club news and sponsors.`,
+            ? `${named} is a football club in ${place}. Live match centre, fixtures, results, squad, club news and sponsors.`
+            : `Official website of ${named}: live match centre, fixtures, results, squad, club news and sponsors.`,
           club.motto && `${club.motto.replace(/[.!\s]+$/, '')}.`,
           'Follow the club and join as a member today.',
           'Join the club today.',
