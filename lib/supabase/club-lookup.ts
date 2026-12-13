@@ -10,6 +10,7 @@ import {
 } from '../home-pulse';
 import { fetchPaged } from '../paged';
 import { previewReady } from '../tournament-preview';
+import { WRITEUP_LABELS, writeupKinds, writeupTime, type WriteupKind } from '../tournament-writeups';
 import { SITE_TIME_ZONE, zonedTimeToIso } from '../dates';
 import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
@@ -404,8 +405,8 @@ export async function listClubNews(clubId: string, limit = 20): Promise<NewsMeta
   }
 }
 
-/** `cup` marks a cup's auto preview (lib/tournament-preview.ts): it links to that write-up, not /news */
-export interface LatestNewsRow extends NewsMetadataRow { club_id: string; cup?: { id: string; slug?: string | null; previous_slugs?: string[] | null } }
+/** `cup` marks a cup's auto write-up (preview, final...; lib/tournament-writeups.ts): it links to /news/{kind} under the cup, not /news */
+export interface LatestNewsRow extends NewsMetadataRow { club_id: string; cup?: { id: string; slug?: string | null; previous_slugs?: string[] | null; kind?: WriteupKind } }
 export interface LatestPhotoRow { id: string; club_id: string; title: string | null; media_url: string; thumbnail_url: string | null; album_name: string | null; created_at: string }
 
 /**
@@ -433,11 +434,16 @@ export async function listLatestClubContent(limit = 12): Promise<{ news: LatestN
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
   const cupSlug = (await slugsReady('tournaments')) ? 'slug,previous_slugs,' : '';
   type CupRow = { id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; name: string; start_date: string | null; banner_url: string | null; updated_at: string | null; created_at: string | null };
-  const [news, photos, cups] = await Promise.all([
+  const since = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date(Date.now() - 30 * 86400_000));
+  type PlayedCupRow = Omit<CupRow, 'start_date' | 'updated_at' | 'created_at'>;
+  type CupGame = { tournament_id: string; status: string; tournament_stage: string | null; match_date: string | null; match_time: string | null };
+  const [news, photos, cups, played] = await Promise.all([
     publicRows<LatestNewsRow>(`news_articles?select=id,club_id,title,slug,summary,cover_image_url,author_name,tags,published_at&published_at=lte.${now}&order=published_at.desc&limit=${limit}`, 60),
     publicRows<LatestPhotoRow>(`media_gallery?select=id,club_id,title,media_url,thumbnail_url,album_name,created_at&media_type=eq.image&order=created_at.desc.nullslast&limit=${limit}`, 60),
     // Cups still to come or running: each has a preview once it has a start date and 4+ teams
     publicRows<CupRow>(`tournaments?select=id,${cupSlug}club_id,name,start_date,banner_url,updated_at,created_at&parent_id=is.null&start_date=not.is.null&status=neq.completed&or=(start_date.gte.${today},end_date.gte.${today})&order=start_date&limit=${limit}`, 120),
+    // Cups played in the last 30 days: their group stage / semis / final write-ups (the club News page builds the same ones)
+    publicRows<PlayedCupRow>(`tournaments?select=id,${cupSlug}club_id,name,banner_url&start_date=gte.${since}&start_date=lte.${today}&order=start_date.desc&limit=${limit}`, 120),
   ]);
   const ids = (cups || []).map(c => c.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
   const entries = ids.length ? await publicRows<{ tournament_id: string }>(`tournament_participants?select=tournament_id&tournament_id=in.(${ids.join(',')})`, 120) : [];
@@ -448,7 +454,22 @@ export async function listLatestClubContent(limit = 12): Promise<{ news: LatestN
     author_name: null, tags: null, published_at: c.updated_at || c.created_at || c.start_date || '',
     cup: { id: c.id, slug: c.slug, previous_slugs: c.previous_slugs },
   }));
-  return { news: [...(news || []), ...previews], photos: photos || [] };
+  const playedIds = (played || []).map(c => c.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  const games = playedIds.length ? await publicRows<CupGame>(`matches?select=tournament_id,status,tournament_stage,match_date,match_time&tournament_id=in.(${playedIds.join(',')})`, 120) : [];
+  // One card per cup: its newest write-up (the final before the round-up, which comes with it)
+  const writeups: LatestNewsRow[] = (played || []).flatMap(c => {
+    const ms = (games || []).filter(m => m.tournament_id === c.id) as unknown as Parameters<typeof writeupTime>[1];
+    const kinds = writeupKinds(ms);
+    const kind = kinds.includes('final') ? 'final' : kinds.at(-1);
+    if (!kind) return [];
+    return [{
+      id: `${kind}-${c.id}`, club_id: c.club_id, title: `${c.name} ${kind === 'round-up' ? 'round-up' : WRITEUP_LABELS[kind].toLowerCase()}`, slug: '', summary: null,
+      cover_image_url: c.banner_url, author_name: null, tags: null, published_at: writeupTime(kind, ms),
+      cup: { id: c.id, slug: c.slug, previous_slugs: c.previous_slugs, kind },
+    }];
+  });
+  const written = new Set(writeups.map(w => w.cup!.id));
+  return { news: [...(news || []), ...previews.filter(p => !written.has(p.cup!.id)), ...writeups], photos: photos || [] };
 }
 
 /** A club game for the platform home page's results board */
