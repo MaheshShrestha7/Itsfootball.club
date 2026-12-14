@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { isListedClub } from '@/lib/public-tournaments';
 import { useEscapeToClose } from '@/lib/use-escape-to-close';
 import Link from 'next/link';
-import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import AuthModal from '@/components/AuthModal';
 import { createPortal } from 'react-dom';
@@ -56,7 +54,6 @@ function MoreMenu({ showPricing }: { showPricing: boolean }) {
 }
 
 export default function PlatformNavbar() {
-  const clubs = useClub().clubs.filter(isListedClub);
   const { user, isAuthenticated, isLoading, logout, isPlatformAdmin } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -473,38 +470,6 @@ export default function PlatformNavbar() {
                 </Link>
               </div>
 
-              {/* League Featured Clubs */}
-              <div style={{ marginBottom: '1.5rem' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.06em', marginBottom: '0.6rem' }}>
-                  Explore League Clubs
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  {clubs.map(c => (
-                    <Link
-                      key={c.id}
-                      href={`/${c.slug}`}
-                      onClick={() => setMobileDrawerOpen(false)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.6rem 0.75rem',
-                        borderRadius: '8px',
-                        background: 'rgba(var(--tint-rgb), 0.03)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                      }}
-                    >
-                      <div className="row">
-                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: c.primary_color, flexShrink: 0 }} />
-                        <span>{c.name}</span>
-                      </div>
-                      <span className="text-meta">{c.short_name}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Bottom Auth Section */}
