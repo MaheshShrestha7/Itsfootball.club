@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { findClubMatch, matchReportReady } from '@/lib/supabase/club-lookup';
 import { matchPath } from '@/lib/slugs';
-import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard } from '@/lib/seo';
+import { clubImage, clubName, clubPageMetadata, fitDescription, fitTitle, pageMetadata, ogCard, resultTitle } from '@/lib/seo';
 import { tournamentMatchLabel } from '@/lib/tournament-engine';
 import { clubTimeZone } from '@/lib/dates';
 
@@ -44,7 +44,9 @@ export async function generateMetadata({
     const competition = match.competition && match.competition !== 'Premier Regional League' ? match.competition : null;
 
     return pageMetadata({
-      title: fitTitle(fixture, which, isLive ? 'Live Score' : played ? 'Result' : 'Match Preview', clubName(club)),
+      title: played && !isLive && !match.score_hidden
+        ? resultTitle(score, competition, date?.slice(-4), which, clubName(club))
+        : fitTitle(fixture, which, isLive ? 'Live Score' : played ? 'Result' : 'Match Preview', clubName(club)),
       description: fitDescription(
         isLive
           ? `Live: ${score}${competition ? ` in the ${competition}` : ''}.`

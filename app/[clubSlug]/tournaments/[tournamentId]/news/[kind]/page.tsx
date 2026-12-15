@@ -40,6 +40,7 @@ export default function TournamentWriteupPage({ params }: { params: Promise<{ cl
           />
         ) : writeup && tournament && src ? (
           <MatchReport
+            heading="h1"
             label={WRITEUP_LABELS[writeup.kind]}
             article={writeup}
             clubName={club.name}

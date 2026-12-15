@@ -21,7 +21,7 @@ export function Linked({ text }: { text: string }) {
 export interface MatchFact { label: string; value: React.ReactNode }
 
 /** The full-time report under the scoreboard, laid out like the club's news articles */
-export default function MatchReport({ article, clubName, coverUrl, crestUrl, tags, publishedAt, shareUrl, facts, source, moreHref, moreText = 'See the timeline, line-ups and match stats', label = 'Match report', factsTitle = 'Match facts', note, bare }: {
+export default function MatchReport({ article, clubName, coverUrl, crestUrl, tags, publishedAt, shareUrl, facts, source, moreHref, moreText = 'See the timeline, line-ups and match stats', label = 'Match report', factsTitle = 'Match facts', note, bare, heading: Heading = 'h2' }: {
   article: Pick<MatchArticle, 'headline' | 'lead' | 'paragraphs'>;
   clubName: string;
   coverUrl?: string;
@@ -40,6 +40,8 @@ export default function MatchReport({ article, clubName, coverUrl, crestUrl, tag
   note?: string;
   /** Set inside a page that already shows the cover and the facts (the event page): text only, no panel */
   bare?: boolean;
+  /** 'h1' where the report is the whole page (a cup's write-ups) */
+  heading?: 'h1' | 'h2';
 }) {
   return (
     <article aria-label={label} className={bare ? 'match-article match-article-bare' : 'glass-panel match-article'}>
@@ -53,7 +55,7 @@ export default function MatchReport({ article, clubName, coverUrl, crestUrl, tag
             {tags.map(tag => <span key={tag} className="badge badge-primary">{tag}</span>)}
           </div>
         )}
-        <h2>{article.headline}</h2>
+        <Heading>{article.headline}</Heading>
         <div className="match-article-byline">
           <p className="text-meta" style={{ margin: 0 }}>{bare && tags.length > 1 ? `${tags.slice(1).join(", ")}. ` : ""}By {clubName}{publishedAt && <>{bare ? ", " : " · "}<LocalTime value={publishedAt} /></>}</p>
           <ShareLinkButton url={shareUrl} title={article.headline} text={plainText(article.lead)} />

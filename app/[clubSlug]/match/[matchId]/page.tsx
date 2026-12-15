@@ -688,7 +688,11 @@ export default function MatchCenterPage({
           </div>
 
           <div className="stb-field" ref={boardRef}>
-            <h1 className="stb-main">
+            {/* The board's lamps, badges and links read as one jumbled line, so the heading says it plainly */}
+            <h1 className="sr-only">
+              {competition ? `${competition}: ` : ''}{match.home_team_name} {match.status === 'completed' && !scoreHidden ? `${match.home_score ?? 0}-${match.away_score ?? 0}` : 'vs'} {match.away_team_name}
+            </h1>
+            <div className="stb-main">
               {boardTeam('home')}
               <span className={`stb-centre${fullTimeMoment ? ' ft-settle' : ''}`}>
                 {match.status === 'postponed' || match.status === 'cancelled' ? (
@@ -726,7 +730,7 @@ export default function MatchCenterPage({
                 {shootout && <span className="stb-pens">{shootout.home}–{shootout.away} on penalties</span>}
               </span>
               {boardTeam('away')}
-            </h1>
+            </div>
             {goalEvents.length > 0 && (
               <div className="stb-goals">
                 {(['home', 'away'] as Side[]).map(side => (

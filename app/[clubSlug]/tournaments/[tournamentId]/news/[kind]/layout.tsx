@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
       // The page itself checks the cup has 4 teams; the words here only need its name, date and place
       const name = cupNameWithYear({ name: tournament.name, start_date: tournament.start_date || '', season: tournament.season || '' });
       return pageMetadata({
-        title: fitTitle(`${name} preview: teams, fixtures${tournament.venue ? `, ${tournament.venue}` : ' and venue'}`, clubName(club)),
+        title: fitTitle(`${name}: teams, draw and fixtures`, tournament.venue, clubName(club)),
         description: fitDescription(
           `${tournament.start_date ? `${longDay(tournament.start_date, clubTimeZone(club))}` : name}${tournament.venue ? ` at ${tournament.venue}` : ''}. Hosted by ${club.name}.`,
           'Who is playing, kick-off times, how to get there and how to enter.',

@@ -26,6 +26,12 @@ assert.deepEqual(early.sections.map(s => s.q), ['Who\'s playing in the Northside
 assert.ok(early.coming.some(c => !c.done));
 assert.ok(!JSON.stringify(early).includes('TBC'));
 
+// Only the host's side has a group: the draw hasn't happened, so never "one group of one"
+const halfDrawn = tournamentPreview(src({ participants: names.map((n, i) => team(n, i, i === 0 ? 'A' : undefined)) }))!;
+assert.ok(halfDrawn.lead.endsWith('Six teams have entered so far.'), halfDrawn.lead);
+assert.ok(halfDrawn.sections[0].paragraphs[0].includes('Westlake FC'), 'every team is listed');
+assert.ok(halfDrawn.coming.some(c => c.label === 'Groups' && !c.done));
+
 // Full version: groups, kick-offs, final, ground, fee, sponsors
 const six = names.map((n, i) => team(n, i, i < 3 ? 'A' : 'B'));
 const g = (h: number, a: number, time: string, extra: Partial<Match> = {}) =>
