@@ -130,7 +130,7 @@ export default function SausageSizzleGuidePage() {
                 the store&apos;s floors. It caused an uproar at the time, but it&apos;s a sensible idea, and it&apos;s worth asking your store whether it expects it.
               </p>
               <p>
-                For the other ways clubs raise money, see our <Link href="/guides/grants-for-football-clubs-australia" style={linkStyle}>grants guide</Link>.
+                For the other ways clubs raise money, see our <Link href="/guides/fundraising-ideas-for-sporting-clubs" style={linkStyle}>fundraising ideas</Link> and <Link href="/guides/grants-for-football-clubs-australia" style={linkStyle}>grants guide</Link>.
               </p>
             </div>
           ),

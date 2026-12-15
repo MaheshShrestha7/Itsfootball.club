@@ -10,13 +10,13 @@ const PATH = '/guides/football-club-agm-agenda-template';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'Soccer Club AGM Agenda Template (Australia): Notice and Rules',
-  description: 'An AGM agenda and notice for Australian soccer and football clubs, ready to copy, plus the deadlines and notice rules for NSW, VIC and QLD.',
+  title: 'AGM Agenda Template for Australian Clubs, Free to Copy',
+  description: 'A free AGM agenda template and notice for football and sporting clubs in Australia. Copy, fill in the blanks, and check the NSW, VIC and QLD deadlines.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });
 
-const ANSWER = 'An incorporated football club has to hold its AGM within 6 months of the end of its financial year in NSW and Queensland, and within 5 months in Victoria. Give members at least 14 days’ notice under the model rules (21 days in NSW and Victoria if there’s a special resolution), present the financial statements and elect the committee. In NSW and Victoria the annual paperwork is due with the regulator within a month of the meeting.';
+const ANSWER = 'An AGM agenda covers the quorum and apologies, last year’s minutes, the president’s and treasurer’s reports, the financial statements, the committee election and any special resolutions. An incorporated club has to hold its AGM within 6 months of the end of its financial year in NSW and Queensland, and within 5 months in Victoria. Give members at least 14 days’ notice under the model rules (21 days in NSW and Victoria if there’s a special resolution), present the financial statements and elect the committee. In NSW and Victoria the annual paperwork is due with the regulator within a month of the meeting.';
 
 const NOTICE = `Notice of Annual General Meeting
 
@@ -56,15 +56,34 @@ export default function AgmGuidePage() {
     <GuidePage
       path={PATH}
       badge="CLUB COMMITTEE · GOVERNANCE"
-      h1="Soccer club AGM agenda template for Australia, with the notice and deadlines"
+      h1="AGM agenda template for football and sporting clubs in Australia"
       answer={ANSWER}
       answerMore={
         <p>
-          Work backwards from your financial year end. If it&apos;s 30 September, say, a NSW club has until 31 March, but a Victorian club only has until 28 February.
+          <a href="#agenda" style={linkStyle}>Copy the agenda</a> or <a href="#notice" style={linkStyle}>copy the notice</a>, then work backwards from your financial year end. If it&apos;s 30 September, say, a NSW club has until 31 March, but a Victorian club only has until 28 February.
           The rules below are the defaults from each state&apos;s model constitution. Your own constitution can set longer notice or a different quorum, and if it does, follow it.
         </p>
       }
       sections={[
+        {
+          id: 'agenda',
+          heading: 'AGM agenda template to copy',
+          body: (
+            <div className="guide-body">
+              <p>This running order covers everything the model rules require. Copy it into your notice and fill in the blanks.</p>
+              <div className="glass-panel copy-block">
+                <ol style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.75, color: 'var(--text-secondary)' }}>
+                  {AGENDA.map(item => <li key={item}>{item}</li>)}
+                </ol>
+                <CopyTextButton label="Copy agenda" text={AGENDA.map((item, i) => `${i + 1}. ${item}`).join('\n')} />
+              </div>
+              <p>
+                One thing the rules are strict about: nothing can be decided without a quorum, so check your constitution for the number and count heads before you
+                start. If you think it&apos;ll be close, ask a few parents to come along.
+              </p>
+            </div>
+          ),
+        },
         {
           id: 'deadlines',
           heading: 'When it has to happen, and how much notice to give',
@@ -82,25 +101,6 @@ export default function AgmGuidePage() {
               <p>
                 Brand-new clubs get a bit longer: in NSW and Victoria the first AGM is due within 18 months of incorporation. If you&apos;re in another state or territory,
                 your regulator&apos;s website will have the equivalent rules, and they&apos;re broadly similar.
-              </p>
-            </div>
-          ),
-        },
-        {
-          id: 'agenda',
-          heading: 'An AGM agenda you can copy',
-          body: (
-            <div className="guide-body">
-              <p>This running order covers everything the model rules require. Copy it into your notice and fill in the blanks.</p>
-              <div className="glass-panel copy-block">
-                <ol style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.75, color: 'var(--text-secondary)' }}>
-                  {AGENDA.map(item => <li key={item}>{item}</li>)}
-                </ol>
-                <CopyTextButton label="Copy agenda" text={AGENDA.map((item, i) => `${i + 1}. ${item}`).join('\n')} />
-              </div>
-              <p>
-                One thing the rules are strict about: nothing can be decided without a quorum, so check your constitution for the number and count heads before you
-                start. If you think it&apos;ll be close, ask a few parents to come along.
               </p>
             </div>
           ),
@@ -157,6 +157,10 @@ export default function AgmGuidePage() {
         text: 'Treasurer setting next season’s fees at the AGM? Work out the fee that covers pitch hire, kit and PlayFootball costs before the meeting.',
       }}
       questions={[
+        {
+          q: 'What should an AGM agenda include?',
+          a: 'Welcome and apologies, a quorum check, the minutes of the last AGM, the president’s and treasurer’s reports, the financial statements, the election of the committee, any special resolutions from the notice, and general business.',
+        },
         {
           q: 'Can a football club hold its AGM online?',
           a: 'In NSW, yes, even if your constitution doesn’t mention it, as long as the technology gives members a reasonable chance to take part. Check your state’s rules and your constitution elsewhere.',
