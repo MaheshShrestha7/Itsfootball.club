@@ -13,6 +13,7 @@ import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
 import { WRITEUP_LABELS, isWriteupKind, tournamentWriteup, writeupPath, writeupSourceFor, writeupTime } from '@/lib/tournament-writeups';
 import { findByParam, tournamentPath } from '@/lib/slugs';
 import { clubTimeZone } from '@/lib/dates';
+import { cupNameWithAge } from '@/lib/hosted-tournaments';
 
 export default function TournamentWriteupPage({ params }: { params: Promise<{ clubSlug: string; tournamentId: string; kind: string }> }) {
   const { clubSlug, tournamentId, kind } = use(params);
@@ -46,7 +47,7 @@ export default function TournamentWriteupPage({ params }: { params: Promise<{ cl
             clubName={club.name}
             coverUrl={tournament.banner_url || undefined}
             crestUrl={club.logo_url || undefined}
-            tags={[WRITEUP_LABELS[writeup.kind], tournament.name]}
+            tags={[WRITEUP_LABELS[writeup.kind], cupNameWithAge(tournament)]}
             publishedAt={writeupTime(writeup.kind, src.matches) || undefined}
             shareUrl={writeupPath(club.slug, tournament, writeup.kind)}
             factsTitle={writeup.kind === 'round-up' ? 'Tournament facts' : 'Facts'}

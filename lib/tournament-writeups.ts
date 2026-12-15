@@ -8,7 +8,7 @@
 // tournament's own sponsors and its teams. Same house rules as the match article (lib/match-report.ts):
 // hyphen scores, plain verbs, no opinion words, no closing line, a sentence only when the data proves it.
 // Referees aren't stored, so they're thanked without names.
-import { fairPlay } from './hosted-tournaments';
+import { cupNameWithAge, fairPlay } from './hosted-tournaments';
 import { formatClock, siteDay } from './dates';
 import { matchPath, tournamentPath } from './slugs';
 import { juniorPublicName } from './teams';
@@ -326,7 +326,8 @@ export function writeupSourceFor(s: {
   const ids = new Set(matches.map(m => m.id));
   const participants = s.participants.filter(p => p.tournament_id === t.id);
   return {
-    tournament: t, matches, participants,
+    // The age group goes into every headline and line that names the cup
+    tournament: { ...t, name: cupNameWithAge(t) }, matches, participants,
     events: s.matchEvents.filter(e => ids.has(e.match_id)),
     standings: g => s.getTournamentStandings(t.id, g),
     sponsors: (s.sponsors || []).filter(x => x.is_active !== false),
