@@ -484,7 +484,10 @@ npx wrangler deploy           # deploys worker.ts with the assets and the cron t
    `https://<your-domain>/api/stripe/webhook` with the events listed in `.env.example`.
 5. **Email and custom domains:** follow [docs/email.md](docs/email.md) and
    [docs/custom-domains.md](docs/custom-domains.md).
-6. **Database:** apply any new files in `supabase/migrations/` before deploying code that depends on them.
+6. **Data cache:** create an R2 bucket named `itsfootball-club-cache` (location hint Oceania) before the
+   first deploy. `wrangler.json` binds it as `NEXT_INC_CACHE_R2_BUCKET`, and `open-next.config.ts` stores
+   every `fetch(..., { next: { revalidate } })` result in it. Without the bucket the deploy fails.
+7. **Database:** apply any new files in `supabase/migrations/` before deploying code that depends on them.
 
 ---
 
