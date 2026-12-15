@@ -76,7 +76,7 @@ export default function TournamentPreviewArticle({ club, tournament, src, sponso
             <span className="badge badge-primary">Preview</span>
             <span className="badge badge-primary">{tournament.name}</span>
           </div>
-          <h2>{p.headline}</h2>
+          <h1>{p.headline}</h1>
           <div className="match-article-byline">
             <p className="text-meta" style={{ margin: 0 }}>
               By {club.name}{(tournament.updated_at || tournament.created_at) && <> · Updated <LocalTime value={(tournament.updated_at || tournament.created_at)!} /></>}

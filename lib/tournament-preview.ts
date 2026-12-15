@@ -88,7 +88,8 @@ export function tournamentPreview(s: PreviewSource): Preview | null {
   const finalTime = final?.match_time ? formatClock(final.match_time) : '';
   const groups = [...new Set(s.participants.map(p => p.group).filter((g): g is string => !!g))].sort();
   const usesGroups = t.format === 'group_knockout';
-  const drawn = usesGroups ? groups.length > 0 : games.some(realGame);
+  // The host's own side can be given a group before the draw, so every team needs one (or games exist)
+  const drawn = usesGroups ? groups.length > 0 && (s.participants.every(p => p.group) || games.some(realGame)) : games.some(realGame);
   const g = s.ground;
   const place = g ? g.name : t.venue?.trim() || '';
   const placeLinked = g ? `${link(g.name, s.groundHref)}, ${g.suburb} ${g.state}` : place;

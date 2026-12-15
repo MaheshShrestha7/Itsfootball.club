@@ -69,7 +69,7 @@ export default function ClubsDirectory({ initialClubs, areas }: { initialClubs: 
             <div className="cd-eyebrow">Club Directory</div>
             <h1 className="cd-title">Football Clubs</h1>
             <p className="cd-sub">
-              Explore official club websites, live match centres, and digital member passes across itsfootball.club.
+              Explore club websites, live match centres, and digital member passes across itsfootball.club.
             </p>
           </div>
 

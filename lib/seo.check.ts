@@ -1,7 +1,7 @@
 // Self-check for title and description fitting.
 // Run: npx esbuild lib/seo.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { fitDescription, fitTitle, clubPageTitle } from './seo';
+import { fitDescription, fitTitle, clubPageTitle, resultTitle } from './seo';
 
 // A sentence without end punctuation gets a full stop before the next one
 assert.equal(fitDescription('ANCC Wins Friendly against Hamro', 'The latest news.'), 'ANCC Wins Friendly against Hamro. The latest news.');
@@ -33,4 +33,9 @@ assert.equal(
   clubPageTitle({ ...hnfc, name: 'Austral Nepalese Community Club', short_name: 'ANCC' }, 'Austral NSW'),
   'Austral Nepalese Community Club (ANCC) Football, Austral NSW'
 );
+// Results carry the cup, its year and the score; a long cup name gives way to the score
+assert.equal(resultTitle('Fewa FC 4-0 Austral Nepalese Community Club', 'MFC Cup', '2026', '15 Nov 2026', 'ANCC'), 'MFC Cup 2026: Fewa FC 4-0 Austral Nepalese Community Club');
+assert.equal(resultTitle('Rovers 2-1 Spurs', 'Summer Cup 2027', '2027', 'Final'), 'Summer Cup 2027: Rovers 2-1 Spurs | Final');
+assert.equal(resultTitle('Auburn Nepalese FC 0-1 The Real Myagdi FC', '7th Grace Taal Barahi Cup', '2026', 'Quarter-final'), 'Auburn Nepalese FC 0-1 The Real Myagdi FC | Quarter-final');
+assert.equal(resultTitle('Rovers 2-1 Spurs', null, '2027', '23 Jan 2027'), 'Rovers 2-1 Spurs | 23 Jan 2027');
 console.log('seo ok');

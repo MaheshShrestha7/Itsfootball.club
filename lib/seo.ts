@@ -48,6 +48,14 @@ export function fitTitle(...parts: TitlePart[]): string {
   return truncateWords(short[0] || SITE_NAME, TITLE_MAX);
 }
 
+/** A finished game's title: "MFC Cup 2026: Fewa FC 4-0 Northside FC". People search a cup with its year, so
+ *  the year is added when the name has none; a cup too long to fit beside the score is left out. */
+export function resultTitle(score: string, competition: string | null, year: string | null | undefined, ...rest: TitlePart[]): string {
+  const cup = competition && year && !/\b(19|20)\d{2}\b/.test(competition) ? `${competition} ${year}` : competition;
+  const withCup = cup ? `${cup}: ${score}` : score;
+  return fitTitle(withCup.length <= TITLE_MAX ? withCup : score, ...rest);
+}
+
 /** Builds a description of up to 155 chars from sentences in priority order: a sentence that would overflow is
  *  skipped in favour of a later (shorter) one, and it stops once 140 chars is reached. It is never padded
  *  with stock calls to action: a shorter real description beats one ending "Find out more today." */
