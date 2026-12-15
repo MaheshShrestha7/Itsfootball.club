@@ -14,6 +14,7 @@ import { matchPath, tournamentPath } from './slugs';
 import { juniorPublicName } from './teams';
 import { topScorers, tournamentStats, winnerSide, namedScorer } from './tournament-stats';
 import { previewReady, tournamentPreview } from './tournament-preview';
+import { isWinnerOnly } from './tournament-engine';
 import type { Match, MatchEvent, Tournament, TournamentParticipant, TournamentStanding } from './supabase/types';
 
 export type WriteupKind = 'preview' | 'group-stage' | 'semi-finals' | 'final' | 'round-up';
@@ -94,8 +95,10 @@ const L = (m: Match) => (winnerSide(m) === 'away' ? m.home_team_name : m.away_te
 /** "2-1" from the winner's side */
 const scoreline = (m: Match) => (winnerSide(m) === 'away' ? `${m.away_score}-${m.home_score}` : `${m.home_score}-${m.away_score}`);
 const pens = (m: Match) => (winnerSide(m) === 'away' ? `${m.away_penalty_score ?? 0}-${m.home_penalty_score ?? 0}` : `${m.home_penalty_score ?? 0}-${m.away_penalty_score ?? 0}`);
+/** A level game that went to penalties (not a knockout game saved with only who went through) */
+const shootout = (m: Match) => m.home_score === m.away_score && !isWinnerOnly(m);
 /** "beat Pokhara City 3-2", or "beat Pokhara City on penalties after a 1-1 draw" */
-const beat = (m: Match, href?: string) => (m.home_score === m.away_score
+const beat = (m: Match, href?: string) => (isWinnerOnly(m) ? `beat ${L(m)}` : m.home_score === m.away_score
   ? `beat ${L(m)} on penalties after a ${link(scoreline(m), href)} draw`
   : `beat ${L(m)} ${link(scoreline(m), href)}`);
 const kickoff = (m: Match) => [m.match_time && `at ${formatClock(m.match_time)}`, m.pitch_label && `on ${m.pitch_label}`].filter(Boolean).join(' ');
@@ -196,15 +199,16 @@ function semiFinals(s: WriteupSource): Writeup {
     lead: `In the semi-finals, ${list(sf.map(m => `${W(m)} ${beat(m)}`))}.`,
     paragraphs: [
       ...sf.map(m => [
-        m.home_score === m.away_score
+        isWinnerOnly(m) ? `${W(m)} beat ${L(m)}.`
+        : m.home_score === m.away_score
           ? `${m.home_team_name} and ${m.away_team_name} drew ${link(`${m.home_score}-${m.away_score}`, s.matchHref(m))}.`
           : `${W(m)} beat ${L(m)} ${link(scoreline(m), s.matchHref(m))}.`,
         whoScored(m, s),
-        m.home_score === m.away_score ? `${W(m)} won the shoot-out ${pens(m)}.` : '',
+        shootout(m) ? `${W(m)} won the shoot-out ${pens(m)}.` : '',
       ].filter(Boolean).join(' ')),
       nextLine(s, 'semi_final'),
     ].filter(Boolean),
-    facts: [...sf.map(m => ({ label: 'Semi-final', value: `${W(m)} ${scoreline(m)}${m.home_score === m.away_score ? ` (${pens(m)} pens)` : ''} ${L(m)}` })),
+    facts: [...sf.map(m => ({ label: 'Semi-final', value: isWinnerOnly(m) ? `${W(m)} beat ${L(m)}` : `${W(m)} ${scoreline(m)}${m.home_score === m.away_score ? ` (${pens(m)} pens)` : ''} ${L(m)}` })),
       ...(final && realTeams(final, s) && final.match_time ? [{ label: 'Final', value: [formatClock(final.match_time), final.pitch_label].filter(Boolean).join(', ') }] : [])],
   };
 }
@@ -229,12 +233,12 @@ function final(s: WriteupSource): Writeup {
     lead: `${link(W(f), s.teamHref(W(f)))} ${beat(f, s.matchHref(f))} in the final${s.tournament.venue ? ` at ${s.tournament.venue}` : ''}.`,
     paragraphs: [
       goalStory(f, s) || whoScored(f, s),
-      f.home_score === f.away_score ? `${W(f)} won the shoot-out ${pens(f)}.` : '',
+      shootout(f) ? `${W(f)} won the shoot-out ${pens(f)}.` : '',
       pathTo(W(f), s),
       pot ? `${(s.showName || (n => n))(pot)} was named Player of the Tournament.` : '',
     ].filter(Boolean),
     facts: [{ label: 'Champions', value: W(f) }, { label: 'Runners-up', value: L(f) },
-      { label: 'Score', value: `${scoreline(f)}${f.home_score === f.away_score ? ` (${pens(f)} pens)` : ''}` },
+      ...(isWinnerOnly(f) ? [] : [{ label: 'Score', value: `${scoreline(f)}${f.home_score === f.away_score ? ` (${pens(f)} pens)` : ''}` }]),
       ...(f.match_time ? [{ label: 'Kick-off', value: [formatClock(f.match_time), f.pitch_label].filter(Boolean).join(', ') }] : [])],
   };
 }

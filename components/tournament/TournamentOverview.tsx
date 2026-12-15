@@ -18,7 +18,7 @@ import { kickoffIso, latestFirst, soonestFirst } from '@/lib/fixtures';
 import { matchPath } from '@/lib/slugs';
 import { plainText } from '@/lib/match-report';
 import { tournamentStats } from '@/lib/tournament-stats';
-import { GROUP_LETTERS, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, fixtureWhenLabel, isWinnerOnly, winnerOnlyName } from '@/lib/tournament-engine';
 import { useMyTeam } from '@/lib/use-my-team';
 import { downloadMatchesIcs } from '@/lib/match-ics';
 import { formatMoney } from '@/lib/finance';
@@ -144,8 +144,9 @@ export default function TournamentOverview({ tournament, matches, events, partic
                 <li key={m.id}>
                   <Link href={matchPath(clubSlug, m)}>
                     <span className="tp-ov-t"><img src={m.home_team_logo || DEFAULT_CREST} alt="" width={24} height={24} loading="lazy" /><span>{showName(m.home_team_name)}</span></span>
-                    <b>{m.home_score}–{m.away_score}</b>
+                    <b>{isWinnerOnly(m) ? 'v' : `${m.home_score}–${m.away_score}`}</b>
                     <span className="tp-ov-t"><img src={m.away_team_logo || DEFAULT_CREST} alt="" width={24} height={24} loading="lazy" /><span>{showName(m.away_team_name)}</span></span>
+                    {isWinnerOnly(m) && <small>{showName(winnerOnlyName(m))} went through</small>}
                     {m.home_score === m.away_score && m.home_penalty_score != null && <small>{m.home_penalty_score}–{m.away_penalty_score} on penalties</small>}
                   </Link>
                 </li>
@@ -193,7 +194,7 @@ export default function TournamentOverview({ tournament, matches, events, partic
   return (
     <div className="tp-ov">
       <ChampionBanner tournament={tournament} matches={matches} events={ev} showName={showName}
-        thirdLine={third ? `Third place: ${showName(thirdWon ? third.home_team_name : third.away_team_name)} beat ${showName(thirdWon ? third.away_team_name : third.home_team_name)} ${Math.max(third.home_score, third.away_score)}–${Math.min(third.home_score, third.away_score)}${third.home_score === third.away_score ? ' on penalties' : ''}.` : null}
+        thirdLine={third ? `Third place: ${showName(thirdWon ? third.home_team_name : third.away_team_name)} beat ${showName(thirdWon ? third.away_team_name : third.home_team_name)}${isWinnerOnly(third) ? '' : ` ${Math.max(third.home_score, third.away_score)}–${Math.min(third.home_score, third.away_score)}${third.home_score === third.away_score ? ' on penalties' : ''}`}.` : null}
         standingsLeader={tournament.format === 'league' ? standings()[0]?.name : undefined} />
       <YourTeam {...mine} ask={false} />
       <PlayerOfTournament tournament={tournament} members={members} />
@@ -269,6 +270,7 @@ function YourTeam({ tournament, matches, participants, standings, showName, club
   const lastLine = last && (() => {
     const ours = last.home_team_name === team.name ? last.home_score : last.away_score;
     const theirs = last.home_team_name === team.name ? last.away_score : last.home_score;
+    if (isWinnerOnly(last)) return `Last: ${winnerOnlyName(last) === team.name ? 'went through' : 'out'} v ${showName(against(last))}`;
     return `Last: ${ours}–${theirs} v ${showName(against(last))}`;
   })();
   const toCome = games.filter(m => m.status === 'upcoming' && m.match_date);

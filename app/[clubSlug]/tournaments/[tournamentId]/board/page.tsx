@@ -11,7 +11,7 @@ import SponsorLogo from '@/components/SponsorLogo';
 import LiveMinute from '@/components/LiveMinute';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { SITE_URL } from '@/lib/seo';
-import { GROUP_LETTERS, STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { GROUP_LETTERS, STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel, isWinnerOnly, winnerOnlyName } from '@/lib/tournament-engine';
 import { topScorers } from '@/lib/tournament-stats';
 import { juniorPublicName } from '@/lib/teams';
 import TournamentMatchdayNotice from '@/components/tournament/TournamentMatchdayNotice';
@@ -211,11 +211,11 @@ export default function TournamentTvBoardPage({
                   <div key={m.id} className="tvb-match-card">
                     <div className="tvb-match-meta">
                       <span>{STAGE_TITLES[m.tournament_stage || ''] || 'Match'}</span>
-                      <span>{m.status === 'completed' ? 'Full time' : fixtureWhenLabel(m) || 'TBC'}</span>
+                      <span>{m.status === 'completed' ? (isWinnerOnly(m) ? `${showName(winnerOnlyName(m))} through` : 'Full time') : m.status === 'cancelled' ? 'No result' : fixtureWhenLabel(m) || 'TBC'}</span>
                     </div>
                     <div className="tvb-match-score">
                       <span className="tvb-team"><b>{showName(m.home_team_name)}</b></span>
-                      <span className="tvb-digits">{m.status === 'upcoming' ? 'v' : `${m.home_score ?? 0}–${m.away_score ?? 0}`}</span>
+                      <span className="tvb-digits">{m.status === 'upcoming' || m.status === 'cancelled' || isWinnerOnly(m) ? 'v' : `${m.home_score ?? 0}–${m.away_score ?? 0}`}</span>
                       <span className="tvb-team is-right"><b>{showName(m.away_team_name)}</b></span>
                     </div>
                   </div>

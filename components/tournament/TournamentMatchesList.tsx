@@ -6,7 +6,7 @@ import { Match, TournamentParticipant } from '@/lib/supabase/types';
 import { Calendar, MapPin, Edit3, ArrowRight, Star, LayoutGrid, Table2 } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import LiveMinute from '@/components/LiveMinute';
-import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel, fixtureTimeLabel } from '@/lib/tournament-engine';
+import { STAGE_TITLES, compareTournamentMatches, fixtureWhenLabel, fixtureTimeLabel, isWinnerOnly, winnerOnlyName } from '@/lib/tournament-engine';
 import { matchPath } from '@/lib/slugs';
 import { useMyTeam } from '@/lib/use-my-team';
 
@@ -437,12 +437,14 @@ export default function TournamentMatchesList({
                                           {isHalf ? 'HT' : <><LiveMinute match={m} />&apos;</>}
                                         </span>
                                       ) : isDone ? (
-                                        <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>FT</span>
+                                        <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{isWinnerOnly(m) ? 'Winner only' : 'FT'}</span>
+                                      ) : m.status === 'cancelled' ? (
+                                        <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>No result</span>
                                       ) : null}
                                     </div>
                                     {([
-                                      [m.home_team_name, m.home_team_logo, m.home_score],
-                                      [m.away_team_name, m.away_team_logo, m.away_score],
+                                      [m.home_team_name, m.home_team_logo, isWinnerOnly(m) ? (m.winner_side === 'home' ? '✓' : '') : m.home_score],
+                                      [m.away_team_name, m.away_team_logo, isWinnerOnly(m) ? (m.winner_side === 'away' ? '✓' : '') : m.away_score],
                                     ] as const).map(([name, logo, score], i) => (
                                       <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, fontSize: '0.78rem', lineHeight: 1.25, color: 'var(--text-primary)', marginTop: i ? '0.3rem' : 0 }}>
                                         <img loading="lazy" decoding="async" width={20} height={20} src={logo || DEFAULT_CREST} alt="" style={{ width: '20px', height: '20px', objectFit: 'contain', flexShrink: 0 }} />
@@ -556,11 +558,11 @@ export default function TournamentMatchesList({
                         borderRadius: '4px',
                       }}
                     >
-                      Full time
+                      {isWinnerOnly(match) ? 'Winner only' : 'Full time'}
                     </span>
                   )}
                   {!isLive && !isCompleted && (
-                    <span className="text-muted">Upcoming</span>
+                    <span className="text-muted">{match.status === 'cancelled' ? 'No result' : 'Upcoming'}</span>
                   )}
                 </div>
               </div>
@@ -597,7 +599,9 @@ export default function TournamentMatchesList({
 
                   {/* Score */}
                   <div style={{ textAlign: 'center', minWidth: '70px' }}>
-                    {isCompleted || isLive ? (
+                    {isCompleted && isWinnerOnly(match) ? (
+                      <span className="ht-nores" data-tone="thru" aria-label={`${winnerOnlyName(match)} went through`}>{match.winner_side === 'home' ? '← Through' : 'Through →'}</span>
+                    ) : isCompleted || isLive ? (
                       <div>
                         <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                           {match.home_score}–{match.away_score}

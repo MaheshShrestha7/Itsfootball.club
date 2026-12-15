@@ -42,7 +42,7 @@ export interface MonthWinner { name: string; href: string; date: string; winner:
 export interface CupsMonth { month: string; cups: MonthCup[]; winners: MonthWinner[]; lead: string; faqs: { q: string; a: string }[] }
 
 type CupRow = Pick<Tournament, 'id' | 'club_id' | 'name' | 'start_date' | 'end_date' | 'venue' | 'entry_fee_cents' | 'entry_deadline' | 'age_group' | 'prizes' | 'status' | 'event_id'> & { slug?: string | null; parent_id?: string | null };
-type FinalRow = { tournament_id: string; home_team_name: string; away_team_name: string; home_score: number; away_score: number; home_penalty_score: number | null; away_penalty_score: number | null };
+type FinalRow = { tournament_id: string; home_team_name: string; away_team_name: string; home_score: number; away_score: number; home_penalty_score: number | null; away_penalty_score: number | null; winner_side?: 'home' | 'away' | null };
 
 const inList = (ids: string[]) => ids.filter(id => /^[0-9a-f-]{36}$/i.test(id)).join(',');
 
@@ -70,7 +70,7 @@ export async function loadCupsMonth(month: string, now = new Date()): Promise<Cu
   const eventIds = monthEvents.map(e => e.id);
   const [teams, finals, eventGames] = await Promise.all([
     ids.length ? publicRows<{ tournament_id: string }>(`tournament_participants?select=tournament_id&tournament_id=in.(${inList(ids)})`, 300) : [],
-    ids.length ? publicRows<FinalRow>(`matches?select=tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score&tournament_stage=eq.final&status=eq.completed&tournament_id=in.(${inList(ids)})`, 300) : [],
+    ids.length ? publicRows<FinalRow>(`matches?select=tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side&tournament_stage=eq.final&status=eq.completed&tournament_id=in.(${inList(ids)})`, 300) : [],
     eventIds.length ? publicRows<{ event_id: string; club_id: string }>(`matches?select=event_id,club_id&event_id=in.(${inList(eventIds)})`, 300) : [],
   ]);
   const teamCount = new Map<string, number>();
@@ -120,8 +120,9 @@ export async function loadCupsMonth(month: string, now = new Date()): Promise<Cu
     const club = byId.get(t.club_id)!;
     const pens = f.home_score === f.away_score;
     const [h, a] = pens ? [f.home_penalty_score ?? 0, f.away_penalty_score ?? 0] : [f.home_score, f.away_score];
-    if (h === a) continue;
-    winners.push({ name: t.parent_id ? `${t.name}${t.age_group ? ` ${t.age_group}` : ''}` : t.name, href: isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t), date: siteDay(t.end_date || t.start_date, clubTimeZone(club)), winner: h > a ? f.home_team_name : f.away_team_name });
+    // A final saved with only who won (no score) still names the winner
+    if (h === a && !f.winner_side) continue;
+    winners.push({ name: t.parent_id ? `${t.name}${t.age_group ? ` ${t.age_group}` : ''}` : t.name, href: isEventClub(club) ? tournamentPagePath(club.slug) : tournamentPath(club.slug, t), date: siteDay(t.end_date || t.start_date, clubTimeZone(club)), winner: (h === a ? f.winner_side === 'home' : h > a) ? f.home_team_name : f.away_team_name });
   }
   winners.sort((a, b) => a.date.localeCompare(b.date));
 

@@ -6,10 +6,10 @@ import { halfMinutes } from '@/lib/match-length';
 import type { TournamentScoreStatus } from '@/lib/club-context';
 import Link from 'next/link';
 import { Match, TournamentParticipant } from '@/lib/supabase/types';
-import { X, Radio, CheckCircle2, AlertTriangle, ArrowLeftRight, Lock } from 'lucide-react';
+import { X, Radio, CheckCircle2, AlertTriangle, ArrowLeftRight, Lock, Check, Info } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import PopupPanel from '@/components/PopupPanel';
-import { tournamentMatchLabel } from '@/lib/tournament-engine';
+import { tournamentMatchLabel, isNoResult, isWinnerOnly } from '@/lib/tournament-engine';
 import '@/components/tournament/hosted.css';
 
 /** Digits only, no leading zeros, at most 2 digits; '' stays empty */
@@ -29,7 +29,9 @@ interface TournamentScoreModalProps {
     awayScore: number,
     homePens?: number,
     awayPens?: number,
-    status?: TournamentScoreStatus
+    status?: TournamentScoreStatus,
+    /** Knockout game saved with only who went through */
+    winner?: 'home' | 'away'
   ) => void;
   onSaveSchedule?: (matchId: string, changes: Partial<Match>) => void;
   /** The tournament's teams: lets the host change who plays in a group or league game not yet played */
@@ -84,13 +86,21 @@ export default function TournamentScoreModal({
     : null;
   const logoOf = (name: string) => teams?.find(t => t.name === name)?.logo_url || (name === match.home_team_name ? match.home_team_logo : name === match.away_team_name ? match.away_team_logo : undefined) || DEFAULT_CREST;
   const [error, setError] = useState<string | null>(null);
+  // "We don't have the score": a group or league game is saved as no result, a knockout game as just who went through
+  const wasNoScore = isNoResult(match) || isWinnerOnly(match);
+  const [noScore, setNoScore] = useState(wasNoScore);
+  const [winner, setWinner] = useState<'home' | 'away' | null>(isWinnerOnly(match) ? match.winner_side ?? null : null);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const pens = isPensEnabled && Number(homeScore) === Number(awayScore);
-    if (isKnockout && status === 'completed' && Number(homeScore) === Number(awayScore) && (!pens || Number(homePens) === Number(awayPens))) {
+    if (noScore && isKnockout && !lockReason && !winner) {
+      setError('Tap the team that went through.');
+      return;
+    }
+    if (!noScore && isKnockout && status === 'completed' && Number(homeScore) === Number(awayScore) && (!pens || Number(homePens) === Number(awayPens))) {
       setError('A knockout match needs a winner: enter a penalty shootout result.');
       return;
     }
@@ -112,8 +122,14 @@ export default function TournamentScoreModal({
         home_team_name: homeName, away_team_name: awayName, home_team_logo: logoOf(homeName), away_team_logo: logoOf(awayName),
       });
     }
+    if (!lockReason && noScore) {
+      if (isKnockout) onSaveScore(match.id, 0, 0, undefined, undefined, 'completed', winner!);
+      else onSaveScore(match.id, 0, 0, undefined, undefined, 'no_result');
+      onClose();
+      return;
+    }
     // Leave the result untouched when only the schedule changed (or the game is still locked)
-    if (!lockReason && (status !== 'upcoming' || initialStatus !== 'upcoming')) {
+    if (!lockReason && (status !== 'upcoming' || initialStatus !== 'upcoming' || wasNoScore)) {
       onSaveScore(
         match.id,
         Number(homeScore),
@@ -148,6 +164,19 @@ export default function TournamentScoreModal({
   const side = (which: 'home' | 'away') => {
     const name = which === 'home' ? homeName : awayName;
     const score = which === 'home' ? homeScore : awayScore;
+    if (noScore && isKnockout && !lockReason) {
+      const picked = winner === which;
+      return (
+        <button type="button" className="ht-fx-pick" aria-pressed={picked} data-dim={winner !== null && !picked}
+          onClick={() => { setWinner(which); setError(null); }}>
+          <span className="ht-crest ht-fx-crest" style={kit(name)}>
+            <img decoding="async" width={52} height={52} src={logoOf(name)} alt="" />
+          </span>
+          <span className="ht-fx-name">{name}</span>
+          <span className="ht-fx-pick-tag">{picked ? <><Check size={14} aria-hidden="true" />Went through</> : 'Tap if they won'}</span>
+        </button>
+      );
+    }
     return (
       <div className="ht-fx-side">
         <span className="ht-crest ht-fx-crest" style={kit(name)}>
@@ -164,8 +193,8 @@ export default function TournamentScoreModal({
           </>
         ) : <span className="ht-fx-name">{name}</span>}
         <span className="ht-sub">{which === 'home' ? 'Home' : 'Away'}</span>
-        <input aria-label={`${name} score`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" placeholder="0"
-          value={score} onFocus={selectAll} disabled={!!lockReason} onChange={scoreTyped(which === 'home' ? setHomeScore : setAwayScore)} className="form-input ht-fx-score" />
+        {noScore && !lockReason ? <span className="form-input ht-fx-score ht-fx-score-off" aria-label="No score">–</span> : <input aria-label={`${name} score`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" placeholder="0"
+          value={score} onFocus={selectAll} disabled={!!lockReason} onChange={scoreTyped(which === 'home' ? setHomeScore : setAwayScore)} className="form-input ht-fx-score" />}
       </div>
     );
   };
@@ -200,16 +229,39 @@ export default function TournamentScoreModal({
             </p>
           )}
 
-          <fieldset className="ht-fx-status" disabled={!!lockReason}>
+          {!lockReason && (
+            <>
+              <label className="ht-ns" data-on={noScore}>
+                <input type="checkbox" checked={noScore} onChange={e => { setNoScore(e.target.checked); setError(null); }} />
+                <span className="ht-ns-sw" aria-hidden="true" />
+                <span>
+                  <b>We don&apos;t have the score</b>
+                  <small>{isKnockout ? 'Just pick who went through.' : 'Not played, or nobody kept the score.'}</small>
+                </span>
+              </label>
+              {noScore && (
+                <p className="ht-ns-out" role="status">
+                  <Info size={15} aria-hidden="true" />
+                  {isKnockout ? (
+                    <span>{winner ? <><b>{winner === 'home' ? homeName : awayName}</b> go through. No score is shown for this game.</> : 'Tap the team that went through.'}</span>
+                  ) : (
+                    <span>Saved as <b>No result</b>. It won&apos;t count in the {match.tournament_group ? `${match.tournament_group} table` : 'table'}, and the {match.tournament_group ? 'group' : 'league'} can still finish.</span>
+                  )}
+                </p>
+              )}
+            </>
+          )}
+
+          {!(noScore && !lockReason) && <fieldset className="ht-fx-status" disabled={!!lockReason}>
             <legend className="form-label">Match status</legend>
             <div className="ht-fx-seg">
               {(['upcoming', 'live', 'halftime', 'completed'] as const).map(st => (
                 <button key={st} type="button" aria-pressed={status === st} onClick={() => setStatus(st)}>{STATUS_LABEL[st]}</button>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
 
-          {isKnockout && !lockReason && (
+          {isKnockout && !lockReason && !noScore && (
             <fieldset className="ht-fieldset">
               <legend>Penalty shootout</legend>
               <div className="ht-fx-pens-head">
@@ -269,7 +321,7 @@ export default function TournamentScoreModal({
               </Link>
             )}
             <button type="submit" className="btn btn-primary">
-              <CheckCircle2 size={16} aria-hidden="true" /><span>{lockReason ? 'Save' : 'Save and update bracket'}</span>
+              <CheckCircle2 size={16} aria-hidden="true" /><span>{lockReason ? 'Save' : noScore && !isKnockout ? 'Save as no result' : 'Save and update bracket'}</span>
             </button>
           </div>
         </form>

@@ -264,6 +264,29 @@
 .ht-fx-crest { width: 60px; height: 60px; }
 .ht-fx-score { width: 72px; height: 56px; padding: 0; text-align: center; font-family: var(--font-heading); font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ht-fx-v { font-weight: 700; color: var(--text-muted); }
+/* "We don't have the score": the switch, what it will do, a dash for a skipped score, and each knockout side as a pick button */
+.ht-ns { position: relative; display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.8rem 0.9rem; border-radius: 12px; border: 1px solid var(--border-subtle); background: rgba(var(--tint-rgb), 0.03); cursor: pointer; }
+.ht-ns input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ht-ns-sw { flex: none; position: relative; width: 40px; height: 24px; margin-top: 1px; border-radius: 99px; background: rgba(var(--tint-rgb), 0.18); transition: background-color 0.15s; }
+.ht-ns-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.ht-ns[data-on='true'] .ht-ns-sw { background: var(--club-primary); }
+.ht-ns[data-on='true'] .ht-ns-sw::after { transform: translateX(16px); }
+.ht-ns input:focus-visible + .ht-ns-sw { outline: 2px solid var(--club-ink); outline-offset: 2px; }
+.ht-ns b { display: block; color: var(--text-primary); font-size: 0.92rem; }
+.ht-ns small { display: block; margin-top: 0.15rem; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.45; }
+.ht-ns-out { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; padding: 0.65rem 0.8rem; border-radius: 10px; font-size: 0.86rem; line-height: 1.45; color: var(--text-primary); background: rgba(var(--tint-rgb), 0.05); }
+.ht-ns-out > svg { flex: none; margin-top: 0.15rem; color: var(--text-muted); }
+.ht-fx-score-off { display: grid; place-items: center; color: var(--text-muted); background: transparent; border-style: dashed; }
+.ht-fx-pick { appearance: none; font: inherit; color: inherit; display: grid; justify-items: center; gap: 0.45rem; min-width: 0; width: 100%; padding: 0.8rem 0.5rem 0.7rem; border-radius: 12px; border: 2px solid var(--border-subtle); background: transparent; cursor: pointer; text-align: center; transition: border-color 0.15s, background-color 0.15s, opacity 0.15s; }
+.ht-fx-pick:hover { background: rgba(var(--tint-rgb), 0.04); }
+.ht-fx-pick:focus-visible { outline: 2px solid var(--club-ink); outline-offset: 2px; }
+.ht-fx-pick[aria-pressed='true'] { border-color: var(--club-primary); background: rgba(var(--club-primary-rgb), 0.12); }
+.ht-fx-pick[data-dim='true'] { opacity: 0.55; }
+.ht-fx-pick-tag { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 26px; padding: 0 0.65rem; border-radius: 99px; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); background: rgba(var(--tint-rgb), 0.07); }
+.ht-fx-pick[aria-pressed='true'] .ht-fx-pick-tag { color: var(--club-primary-contrast, var(--text-on-primary)); background: var(--club-primary); }
+/* No score to show: a skipped game, or a knockout game with only who went through */
+.ht-nores { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.6rem; border-radius: 99px; font: 700 0.8rem/26px var(--font-body, inherit); white-space: nowrap; color: var(--text-muted); background: rgba(var(--tint-rgb), 0.07); }
+.ht-nores[data-tone='thru'] { color: var(--c-green); background: color-mix(in oklab, var(--c-green) 14%, transparent); }
 .ht-fx-swap { align-self: center; }
 .ht-fx-status { margin: 0; padding: 0; border: 0; }
 /* One switch look on every tournament screen (.ht-fx-seg, .ht-seg, .ht-seg-n): the picked option is a solid club colour fill */

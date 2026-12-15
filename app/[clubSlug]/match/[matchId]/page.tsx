@@ -48,7 +48,7 @@ import GettingThere, { useMatchGround } from '@/components/grounds/GettingThere'
 import PreMatchPanel, { lastMeeting } from '@/components/PreMatchPanel';
 import { periodLabel } from '@/lib/match-clock';
 import { GOAL_EVENT_TYPES, isJuniorFixture, juniorMemberIds, juniorPublicName, playerIdsByName, publicMember, publicPlayerIds, publicScoreHidden, teamLabel, teamOfMatch, withTeamSide } from '@/lib/teams';
-import { OPPONENT_COLOR, clubLineupSide, clubSidePlayers, sideColor, sideShortName } from '@/lib/tournament-engine';
+import { OPPONENT_COLOR, clubLineupSide, clubSidePlayers, sideColor, sideShortName, isWinnerOnly, winnerOnlyName } from '@/lib/tournament-engine';
 import { SITE_URL, findByParam, matchPath } from '@/lib/slugs';
 import { findClubLink } from '@/lib/club-links';
 import { useClubLinks } from '@/components/ClubLinksProvider';
@@ -697,7 +697,7 @@ export default function MatchCenterPage({
               <span className={`stb-centre${fullTimeMoment ? ' ft-settle' : ''}`}>
                 {match.status === 'postponed' || match.status === 'cancelled' ? (
                   /* A game that was called off has no score and no kick-off time to show */
-                  <span className="stb-word">{match.status === 'postponed' ? 'Postponed' : 'Cancelled'}</span>
+                  <span className="stb-word">{match.status === 'postponed' ? 'Postponed' : match.tournament_id ? 'No result' : 'Cancelled'}</span>
                 ) : match.status === 'upcoming' ? (
                   /* Before kick-off a 0–0 says nothing: the lamps show when it starts */
                   kickoff ? (
@@ -708,6 +708,9 @@ export default function MatchCenterPage({
                     </span>
                   ) : <span className="stb-word">vs</span>
                 ) : scoreHidden ? (
+                  <span className="stb-word">vs</span>
+                ) : isWinnerOnly(match) ? (
+                  /* A knockout game saved with only who went through: no score to show */
                   <span className="stb-word">vs</span>
                 ) : (
                   <span className={`stb-lamps${`${match.home_score ?? 0}${match.away_score ?? 0}`.length > 2 ? ' is-wide' : ''}`} style={{ viewTransitionName: 'match-score' }}>
@@ -724,6 +727,7 @@ export default function MatchCenterPage({
                     : match.status === 'upcoming' ? 'Kick-off'
                     : match.status === 'postponed' ? 'New date to come'
                     : match.status === 'cancelled' ? 'Not played'
+                    : isWinnerOnly(match) ? `${winnerOnlyName(match)} went through`
                     : periodLabel(match.period)}
                 </span>
                 {/* A cup game settled (or being settled) on penalties: the shootout score, kept apart from the match score */}

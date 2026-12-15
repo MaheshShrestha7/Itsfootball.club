@@ -50,7 +50,8 @@ import { isEmptyLine, lineDelta, linesFromAudit, linesFromLog, pointChanges, emp
 import { eventMinuteLabel, halfMinutes, periodStartMinute } from './match-length';
 
 /** A tournament score save: second_half is Live picked on a game at half time (restarts the clock) */
-export type TournamentScoreStatus = 'upcoming' | 'live' | 'halftime' | 'second_half' | 'completed';
+/** 'no_result': a group game saved with no score (status 'cancelled'), left out of the table */
+export type TournamentScoreStatus = 'upcoming' | 'live' | 'halftime' | 'second_half' | 'completed' | 'no_result';
 import { inSeason } from './member-season-stats';
 import {
   buildTiesheet,
@@ -59,7 +60,7 @@ import {
   computeStandings,
   cardPointsByTeam,
   resolveTournament,
-  upgradeLegacyMatches, knockoutLockReason, tournamentHalfMinutes, type TiesheetOptions } from './tournament-engine';
+  upgradeLegacyMatches, knockoutLockReason, isSettled, tournamentHalfMinutes, type TiesheetOptions } from './tournament-engine';
 
 /** Tiesheet options, plus noDraw: save the teams only and make the draw later */
 /** prebuilt: games already made (the organiser's typed-in draw), saved as they are */
@@ -311,7 +312,7 @@ interface ClubContextType {
   updateTournamentParticipant: (participantId: string, updates: Partial<TournamentParticipant>) => void;
   deleteTournamentParticipant: (participantId: string) => void;
   generateTournamentTiesheet: (tournamentId: string, options?: { shuffle?: boolean; keepGroups?: boolean; prebuilt?: ReturnType<typeof buildTiesheet> }) => Match[];
-  updateTournamentMatchScore: (matchId: string, homeScore: number, awayScore: number, homePens?: number, awayPens?: number, status?: TournamentScoreStatus) => void;
+  updateTournamentMatchScore: (matchId: string, homeScore: number, awayScore: number, homePens?: number, awayPens?: number, status?: TournamentScoreStatus, winner?: 'home' | 'away') => void;
   progressKnockoutStage: (tournamentId: string) => void;
   /** Upgrades a club's tournaments built by older versions (safe to call repeatedly) */
   repairTournaments: (clubId: string) => void;
@@ -3581,22 +3582,31 @@ export function ClubProvider({
     awayScore: number,
     homePens?: number,
     awayPens?: number,
-    status: TournamentScoreStatus = 'completed'
+    status: TournamentScoreStatus = 'completed',
+    /** A knockout game saved with only who went through (no score) */
+    winner?: 'home' | 'away'
   ) => {
-    const played = status !== 'upcoming';
+    const noResult = status === 'no_result';
+    const winnerOnly = status === 'completed' && !!winner;
+    const played = status !== 'upcoming' && !noResult;
     // Safety net behind the screens' own lock: a knockout game can't start before the games that feed it
     const locked = matches.find(m => m.id === matchId);
     if (played && locked && knockoutLockReason(locked, tournaments.find(t => t.id === locked.tournament_id), matches, false)) return;
     // A score saved mid-game keeps the half it's in (a quick goal in the first half used to jump to the
     // second), and a half-time score stays at half-time
     const inPlay = locked && ['first_half', 'halftime', 'second_half', 'extra_time', 'penalties'].includes(locked.period) ? locked.period : 'first_half';
-    const updates: Partial<Match> = {
-      home_score: played ? homeScore : 0,
-      away_score: played ? awayScore : 0,
-      home_penalty_score: played ? homePens : undefined,
-      away_penalty_score: played ? awayPens : undefined,
+    const updates: Partial<Match> = noResult ? {
+      home_score: 0, away_score: 0, home_penalty_score: undefined, away_penalty_score: undefined, winner_side: undefined,
+      status: 'cancelled', period: 'pre_match',
+    } : {
+      home_score: played && !winnerOnly ? homeScore : 0,
+      away_score: played && !winnerOnly ? awayScore : 0,
+      home_penalty_score: played && !winnerOnly ? homePens : undefined,
+      away_penalty_score: played && !winnerOnly ? awayPens : undefined,
+      // Worked out again from the score below (resolveTournament); kept only for a winner-only game
+      winner_side: winnerOnly ? winner : undefined,
       status: status === 'live' && locked?.status === 'halftime' ? 'halftime' : status === 'second_half' ? 'live' : status,
-      period: status === 'completed' ? (homePens !== undefined ? 'penalties' : 'full_time') : status === 'halftime' || status === 'second_half' ? status : played ? inPlay : 'pre_match',
+      period: status === 'completed' ? (homePens !== undefined && !winnerOnly ? 'penalties' : 'full_time') : status === 'halftime' || status === 'second_half' ? status : played ? inPlay : 'pre_match',
       // Called from the score popup: half time stops the clock at the half, the second half restarts it
       ...(status === 'halftime' ? { current_minute: halfMinutes(locked) } : {}),
       ...(status === 'second_half' ? { current_minute: periodStartMinute(locked, 'second_half'), period_started_at: new Date().toISOString() } : {}),
@@ -3616,7 +3626,7 @@ export function ClubProvider({
     const tourney = tournaments.find(t => t.id === target?.tournament_id);
     if (tourney) {
       const own = matches.filter(m => m.tournament_id === tourney.id).map(m => (m.id === matchId ? { ...m, ...updates } : m));
-      const nextStatus = own.every(m => m.status === 'completed') ? 'completed' : 'ongoing';
+      const nextStatus = own.every(isSettled) ? 'completed' : 'ongoing';
       if (tourney.status !== nextStatus) updateTournament(tourney.id, { status: nextStatus });
     }
 

@@ -1,7 +1,7 @@
 // Self-check for the tournament engine: plays every format end to end.
 // Run: npx esbuild lib/tournament-engine.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, computeQualificationStatus, tieBreakerLine, knockoutLockReason, PICKED_SOURCE, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay } from './tournament-engine';
+import { buildTiesheet, shuffleUnseeded, resolveTournament, effectiveGroupRules, upgradeLegacyMatches, parseTournamentDate, compareTournamentMatches, clubLineupSide, fixtureWhenLabel, clubSidePlayers, sideShortName, sideColor, OPPONENT_COLOR, tournamentMatchLabel, runSheetMove, computeStandings, computeQualificationStatus, tieBreakerLine, knockoutLockReason, PICKED_SOURCE, knockoutStarted, tournamentHalfMinutes, slotTime, addToTime, pitchDelays, pushBackPitch, teamBreaks, isGameDay, groupGamesLeft, isWinnerOnly, isSettled, scoreLine, sideMark } from './tournament-engine';
 import type { ClubMember, InternalTeam, Match, Tournament, TournamentFormat, TournamentParticipant } from './supabase/types';
 
 function play(format: TournamentFormat, teams: number, groupCount = 2, advancing = 2, thirdPlace = true) {
@@ -424,4 +424,47 @@ console.log('tournament engine: live standings & qualification status OK');
   ms = resolveTournament(ms.map(m => m.tournament_stage === 'group' ? { ...m, status: 'completed', home_score: 2, away_score: 0 } : m), { ...tour, knockout_started_at: '2026-10-04T00:00:00Z' } as Tournament, res.participants);
   assert.equal(ms.find(m => m.id === s1.id)!.away_team_name, 'P6');
   assert.equal(fin().away_team_name, 'P0', 'a picked final side stays when results come in');
+}
+
+// "We don't have the score": group games saved as no result, knockout games as winner only
+{
+  const t = { id: 'nr', club_id: 'c', name: 'NR Cup', format: 'group_knockout', match_format: '7v7', status: 'ongoing',
+    points_win: 3, points_draw: 1, points_loss: 0, group_count: 2, teams_advancing_per_group: 2, has_third_place_match: true, start_date: '2026-10-03' } as unknown as Tournament;
+  const parts = Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, tournament_id: 'nr', team_type: 'internal', name: `N${i}`, short_name: `N${i}`, logo_url: '', seed: i + 1 })) as TournamentParticipant[];
+  const res = buildTiesheet(t, parts);
+  const tour = { ...t, ...res.tournamentUpdates, knockout_started_at: '2026-10-03T05:00:00Z' } as unknown as Tournament;
+  const groupA = res.matches.filter(m => m.tournament_group === 'Group A');
+  // One real result in each group, the rest skipped
+  let ms = res.matches.map(m => (m.tournament_stage || 'group') !== 'group' ? m
+    : m.id === groupA[0].id || m.id === res.matches.find(x => x.tournament_group === 'Group B')!.id
+      ? { ...m, status: 'completed' as const, home_score: 2, away_score: 1 }
+      : { ...m, status: 'cancelled' as const, home_score: 0, away_score: 0 });
+  assert.equal(groupGamesLeft('nr', ms), 0, 'skipped group games count as finished');
+  assert.ok(isSettled(ms.find(m => m.status === 'cancelled')!));
+  const tableA = computeStandings(ms.filter(m => m.tournament_group === 'Group A'), res.participants, { group: 'A' });
+  assert.equal(tableA.reduce((n, r) => n + r.played, 0), 2, 'a skipped game is not a 0-0: only the one real game is counted');
+  assert.equal(tableA.find(r => r.name === groupA[0].home_team_name)!.points, 3);
+  assert.equal(sideMark(ms.find(m => m.status === 'cancelled')!, 'home'), '', 'no score shown for a skipped game');
+  ms = resolveTournament(ms, tour, res.participants);
+  const semis = ms.filter(m => m.tournament_stage === 'semi_final');
+  assert.ok(semis.every(m => m.home_team_name !== 'TBD' && !m.home_team_name.startsWith('1st')), 'groups finished by skipping still fill the semis');
+  // Semi 1 decided with only the winner (away side)
+  const s1 = semis[0];
+  ms = resolveTournament(ms.map(m => m.id === s1.id ? { ...m, status: 'completed' as const, home_score: 0, away_score: 0, winner_side: 'away' as const } : m), tour, res.participants);
+  const done = ms.find(m => m.id === s1.id)!;
+  assert.ok(isWinnerOnly(done), 'level, no pens, a winner: winner only');
+  assert.equal(done.winner_side, 'away', 'resolving keeps the picked winner');
+  const fin = ms.find(m => m.tournament_stage === 'final')!;
+  assert.ok([fin.home_team_name, fin.away_team_name].includes(s1.away_team_name), 'the winner goes into the final');
+  const third = ms.find(m => m.tournament_stage === 'third_place')!;
+  assert.ok([third.home_team_name, third.away_team_name].includes(s1.home_team_name), 'the loser goes to the third-place game');
+  assert.equal(scoreLine(done), `${s1.away_team_name} through`);
+  assert.equal(sideMark(done, 'away'), '✓');
+  // A real 0-0 group draw is never winner only, and a knockout game with penalties isn't either
+  assert.equal(isWinnerOnly({ ...done, tournament_stage: 'group' }), false);
+  assert.equal(isWinnerOnly({ ...done, home_penalty_score: 4, away_penalty_score: 5 }), false);
+  // Without a winner a level knockout game sends nobody through
+  ms = resolveTournament(ms.map(m => m.id === s1.id ? { ...m, winner_side: undefined } : m), tour, res.participants);
+  const fin2 = ms.find(m => m.tournament_stage === 'final')!;
+  assert.ok(![fin2.home_team_name, fin2.away_team_name].includes(s1.away_team_name), 'no winner, nobody moves on');
 }

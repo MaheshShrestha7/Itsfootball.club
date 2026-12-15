@@ -12,7 +12,7 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
-import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera, ClipboardPaste, Table2 } from 'lucide-react';
+import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera, ClipboardPaste, Table2, SkipForward } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, tournamentMatchLabel, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
 import { useGroupStageFinishedPrompt } from '@/components/tournament/useGroupStageFinishedPrompt';
@@ -296,6 +296,20 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const awardHint = top ? `Top scorer: ${top.name} (${top.team}), ${top.goals} goal${top.goals === 1 ? '' : 's'}.` : undefined;
   const handleStartKnockout = async () => {
     if (await confirmAction(START_KNOCKOUT_CONFIRM)) startKnockout(tournament);
+  };
+  // Group games not started yet: "Skip the rest" saves them all as no result
+  const unplayedGroupGames = tourneyMatches.filter(m => (m.tournament_stage || 'group') === 'group' && m.status === 'upcoming');
+  const handleSkipRest = async () => {
+    const n = unplayedGroupGames.length;
+    const ok = await confirmAction({
+      title: `Skip ${n} group ${n === 1 ? 'game' : 'games'}?`,
+      message: `${n === 1 ? 'It is' : 'They are'} saved as No result: left out of the tables, with no points or goals. Games being played now are not touched. You can still pick the knockout teams yourself in Edit all, and type a real score into any of these games later.`,
+      confirmLabel: `Skip ${n} ${n === 1 ? 'game' : 'games'}`,
+      cancelLabel: 'Not yet',
+    });
+    if (!ok) return;
+    for (const m of unplayedGroupGames) updateTournamentMatchScore(m.id, 0, 0, undefined, undefined, 'no_result');
+    showFeedback('success', `${n} group ${n === 1 ? 'game' : 'games'} saved as no result.`);
   };
 
   return (
@@ -620,7 +634,13 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
       {koWaiting && (groupsLeft > 0 ? (
         <p role="status" className="ht-lock ht-ko-start">
           <Lock size={16} aria-hidden="true" />
-          <span>Knockout games are locked until every group game is played. {groupsLeft} group {groupsLeft === 1 ? 'game' : 'games'} still to finish.</span>
+          <span>Knockout games are locked until every group game is played or skipped. {groupsLeft} group {groupsLeft === 1 ? 'game' : 'games'} still to finish.</span>
+          {unplayedGroupGames.length > 0 && (
+            <button type="button" className="btn btn-sm btn-secondary" style={actionBtn} onClick={handleSkipRest}>
+              <SkipForward size={14} aria-hidden="true" />
+              <span>Skip the rest</span>
+            </button>
+          )}
         </p>
       ) : koStartReady && (
         <div role="status" className="ht-lock ht-ko-start" data-ready="true">
@@ -880,10 +900,10 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           teams={participants}
           lockReason={knockoutLockReason(selectedMatch, tournament, tourneyMatches, koStartReady)}
           onSaveSchedule={(matchId, changes) => updateMatch(matchId, changes)}
-          onSaveScore={(matchId, homeScore, awayScore, homePens, awayPens, status) => {
-            updateTournamentMatchScore(matchId, homeScore, awayScore, homePens, awayPens, status);
+          onSaveScore={(matchId, homeScore, awayScore, homePens, awayPens, status, winner) => {
+            updateTournamentMatchScore(matchId, homeScore, awayScore, homePens, awayPens, status, winner);
             setFeedbackTone('success');
-            setFeedback('Score saved. The standings and bracket are up to date.');
+            setFeedback(status === 'no_result' ? 'Saved as no result. It is left out of the table.' : 'Score saved. The standings and bracket are up to date.');
             setTimeout(() => setFeedback(null), 3500);
           }}
         />
