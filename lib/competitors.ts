@@ -197,7 +197,7 @@ export const COMPETITORS: Competitor[] = [
     name: 'Spond',
     tagline: 'A free Spond alternative with a public club website and live scores',
     summary: 'Spond is free for team admin too, but its club website is a paid subscription after a free trial. Here the website is included, and fans follow along in the browser without an app.',
-    aiOverview: `Spond’s app is free for teams and members, with brand partner content in the app. Its club website costs A$22 a month after a free trial (12 months in Australia), and Spond card payments cost AUD 2.5% + $0.30, charged to the club by default. itsfootball.club is free for clubs, website included; card payers pay ${FEE_PHRASE}. Supporters follow live scores in the browser.`,
+    aiOverview: `Spond’s app is free for teams and members, with brand partner content in the app. Its club website costs A$22 a month after a free trial, and Spond card payments cost AUD 2.5% + $0.30, charged to the club by default. itsfootball.club is free for clubs, website included; card payers pay ${FEE_PHRASE}. Supporters follow live scores in the browser.`,
     keyTakeaways: [
       'Spond’s club website is A$22 a month after the free trial. On itsfootball.club the website is included.',
       'Spond card payments cost AUD 2.5% + $0.30, charged to the club by default. Here the payer pays the booking fee.',
@@ -208,7 +208,7 @@ export const COMPETITORS: Competitor[] = [
     rows: [
       { label: 'Price for the club', us: FREE, them: { mark: 'yes', text: 'App free to download and use', source: 0 } },
       { label: 'Ads', us: NO_ADS, them: { mark: 'part', text: 'Brand partner ads and sponsored content in the app', source: 4 } },
-      { label: 'Club website', us: WEBSITE, them: { mark: 'part', text: 'A$22/month after a free trial (12 months in Australia)', source: 5 } },
+      { label: 'Club website', us: WEBSITE, them: { mark: 'part', text: 'A$22/month after a free trial', source: 5 } },
       { label: 'Card fees on payments', us: PAYMENTS, them: { mark: 'info', text: 'AUD 2.5% + $0.30, GBP 2.5% + £0.20. Club pays by default', source: 2 } },
       { label: 'Live match centre', us: MATCH_CENTRE, them: { mark: 'info', text: 'Not listed on Spond\'s club website pages', source: 1 } },
       { label: 'Fans need an app?', us: NO_APP, them: { mark: 'part', text: 'Members use the Spond app or its web version', source: 0 } },
@@ -249,7 +249,7 @@ export const COMPETITORS: Competitor[] = [
       ...OUR_FAQS,
     ],
     sources: [
-      { title: 'Spond help: Spond is free to download and use', url: 'https://help.spond.com/en/articles/25998-spond-is-free-to-download-and-use' },
+      { title: 'Spond help: About the Spond app', url: 'https://help.spond.com/app/en/articles/121230-about-the-spond-app' },
       { title: 'Spond help: Set up your club website', url: 'https://help.spond.com/club/en/articles/148773-set-up-your-club-website' },
       { title: 'Spond help: Transaction fees in Spond Club', url: 'https://help.spond.com/club/en/articles/58192-what-is-the-transaction-fee-in-spond-club' },
       { title: 'Spond help: Payment costs in the Spond app', url: 'https://help.spond.com/app/en/articles/118091-payments-costs-in-the-spond-app' },
@@ -330,7 +330,7 @@ export const COMPETITORS: Competitor[] = [
     name: 'Heja',
     tagline: 'A free Heja alternative with a public club website and live scores',
     summary: 'Heja is a private team chat and schedule app for coaches and parents. itsfootball.club is the whole club online: a public site, live match centre, payments and shop.',
-    aiOverview: `Heja is a team app for coaches and parents: its free plan is ad-supported, Team Pro starts “from $8.33”, and teams can only be accessed by team members. itsfootball.club gives a football club a public website, a live match centre in the browser, member passes, a shop and tournaments, free for clubs; card payers pay ${FEE_PHRASE}.`,
+    aiOverview: `Heja is a team app for coaches and parents: its free plan is ad-supported, Team Pro is $13.49 a team a month, and teams can only be accessed by team members. itsfootball.club gives a football club a public website, a live match centre in the browser, member passes, a shop and tournaments, free for clubs; card payers pay ${FEE_PHRASE}.`,
     keyTakeaways: [
       'Heja teams can only be accessed by team members. itsfootball.club gives the club a public website.',
       'Heja’s free plan has ads; Pro removes them for admins and Pro Max for everyone. There are no third-party ads here.',
@@ -339,7 +339,7 @@ export const COMPETITORS: Competitor[] = [
     ],
     checkedOn: '2026-10-14',
     rows: [
-      { label: 'Price for the club', us: FREE, them: { mark: 'part', text: 'Free plan is ad-supported. Team Pro "from $8.33"', source: 0 } },
+      { label: 'Price for the club', us: FREE, them: { mark: 'part', text: 'Free plan is ad-supported. Team Pro $13.49 a team a month', source: 0 } },
       { label: 'Ads', us: NO_ADS, them: { mark: 'part', text: 'Ads on Free. Pro removes them for admins, Pro Max for everyone', source: 1 } },
       { label: 'Public club website', us: WEBSITE, them: { mark: 'no', text: '"Teams can only be accessed by team members"', source: 0 } },
       { label: 'Live match centre', us: MATCH_CENTRE, them: { mark: 'info', text: 'Not listed on Heja\'s pricing or features pages', source: 1 } },
@@ -522,15 +522,15 @@ export const COMPETITORS: Competitor[] = [
     name: 'TeamSnap',
     tagline: 'A free TeamSnap alternative for grassroots football clubs',
     summary: 'TeamSnap is free to start for a single team, with custom pricing for clubs and leagues. itsfootball.club is free for clubs, with a website, live match centre and passes.',
-    aiOverview: `TeamSnap is $0 to start for a single team, and clubs and leagues get custom pricing from its sales team. TeamSnap ONE covers club websites, registration with payments, a team app and tournaments with brackets and live scoring. itsfootball.club is free for clubs, built for football, with the card fee (${FEE_PHRASE}) paid by the payer.`,
+    aiOverview: `TeamSnap offers free team management through TeamSnap Classic, and clubs and leagues get custom pricing from its sales team. TeamSnap ONE covers club websites, registration with payments, a team app and tournaments with brackets and live scoring. itsfootball.club is free for clubs, built for football, with the card fee (${FEE_PHRASE}) paid by the payer.`,
     keyTakeaways: [
-      'TeamSnap is $0 to start for one team; clubs and leagues get a custom quote. itsfootball.club has no paid plan.',
+      'TeamSnap Classic is free for team management; clubs and leagues get a custom quote. itsfootball.club has no paid plan.',
       'TeamSnap lists club websites as an add-on. Here every club gets a website with its colours and crest.',
       'Both do tournaments. itsfootball.club adds a live match centre that supporters open in the browser.',
     ],
     checkedOn: '2026-10-22',
     rows: [
-      { label: 'Price for the club', us: FREE, them: { mark: 'info', text: '$0 to start for a single team; custom pricing for clubs and leagues', source: 0 } },
+      { label: 'Price for the club', us: FREE, them: { mark: 'info', text: 'Free team management through TeamSnap Classic; custom pricing for clubs and leagues', source: 0 } },
       { label: 'Ads', us: NO_ADS, them: { mark: 'info', text: 'Not mentioned on the pricing page', source: 0 } },
       { label: 'Public club website', us: WEBSITE, them: { mark: 'part', text: 'Club websites, listed as an add-on with custom pricing', source: 2 } },
       { label: 'Live match centre', us: MATCH_CENTRE, them: { mark: 'info', text: 'Live scoring for tournaments, plus built-in live streaming', source: 1 } },
@@ -557,7 +557,7 @@ export const COMPETITORS: Competitor[] = [
     faqs: [
       {
         q: 'How much does TeamSnap cost?',
-        a: 'TeamSnap is $0 to start for a single team. Clubs and leagues get customised pricing, so ask TeamSnap for a quote. itsfootball.club has no paid plan.',
+        a: 'TeamSnap offers free team management through TeamSnap Classic. Clubs and leagues get customised pricing, so ask TeamSnap for a quote. itsfootball.club has no paid plan.',
       },
       ...OUR_FAQS.slice(1),
     ],
@@ -845,7 +845,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     pitchero: { mark: 'part', text: 'Free for 1 team. £38 or £99/month', source: 0 },
     spond: { mark: 'yes', text: 'Free app', source: 0 },
     teamapp: { mark: 'yes', text: 'Free, funded by ads', source: 0 },
-    heja: { mark: 'part', text: 'Free with ads. Pro from $8.33', source: 0 },
+    heja: { mark: 'part', text: 'Free with ads. Pro $13.49 a team a month', source: 0 },
     teamer: DASH } },
   { label: 'Ads', us: NO_ADS, them: {
     pitchero: { mark: 'part', text: 'On Free and Standard', source: 0 },

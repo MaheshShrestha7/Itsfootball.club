@@ -119,6 +119,20 @@ export default function CompareHubPage() {
               Read the Australian guide <ArrowRight size={16} />
             </Link>
           </div>
+          <div className="glass-panel" style={{ padding: '1.5rem 1.75rem', marginTop: '1rem', borderLeft: '4px solid var(--club-ink)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+            <div>
+              <div className="badge badge-primary" style={{ marginBottom: '0.4rem', fontSize: '0.72rem' }}>2026 AUSTRALIA GUIDE</div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 900, margin: '0 0 0.35rem 0' }}>
+                Team management apps for Australian football clubs (2026)
+              </h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem', margin: 0, maxWidth: '640px' }}>
+                itsfootball.club, Spond, Stack Team App, Heja, TeamSnap and Clubdeck on price, availability, lineups and live scores. We make itsfootball.club, so check each source yourself.
+              </p>
+            </div>
+            <Link href="/best-team-management-apps-australia" className="btn btn-primary" style={ctaStyle}>
+              Compare team apps <ArrowRight size={16} />
+            </Link>
+          </div>
         </section>
 
         {/* Direct Competitor Cards */}

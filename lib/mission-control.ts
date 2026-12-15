@@ -617,7 +617,7 @@ export const KIND_LABEL: Record<string, string> = {
 export const GROUP_LABEL: Record<string, string> = {
   home: 'Homepage', tools: 'Free tools', guides: 'Guides', grounds: 'Grounds', compare: 'Compare pages', tournaments: 'Tournaments',
   pricing: 'Pricing', about: 'About', faq: 'FAQ', 'create-club': 'Create a club', clubs: 'Clubs directory', 'live-scores': 'Live scores',
-  'best-free-football-club-website-builders-australia': 'Best builders page', privacy: 'Privacy', terms: 'Terms',
+  'best-free-football-club-website-builders-australia': 'Best builders page', 'best-team-management-apps-australia': 'Team apps page', privacy: 'Privacy', terms: 'Terms',
 };
 
 /** "/tools/lineup-builder" -> "Lineup builder"; "/" -> "Homepage" */

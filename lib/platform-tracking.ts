@@ -14,7 +14,7 @@ export function trackPlatformVisit(path: string) {
 /** Public pages that count as platform visits (the homepage counts itself in HomeClient). */
 const PUBLIC_PREFIXES = [
   '/tools', '/guides', '/grounds', '/compare', '/tournaments', '/pricing', '/about', '/faq', '/create-club',
-  '/best-free-football-club-website-builders-australia', '/live-scores', '/clubs', '/privacy', '/terms',
+  '/best-free-football-club-website-builders-australia', '/best-team-management-apps-australia', '/live-scores', '/clubs', '/privacy', '/terms',
 ];
 
 /** True for the public itsfootball.club pages the Overview's traffic card counts (never a club's pages). */

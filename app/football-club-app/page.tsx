@@ -107,6 +107,7 @@ export default function FootballClubAppPage() {
             <li>New families find the club in a search, then join from the same place. <Link href="/clubs">See clubs on it</Link></li>
             <li>The committee runs members, fees and sponsors behind it. <Link href="/football-club-management-software">Club management software</Link></li>
             <li>Supporters follow a game live without signing up. <Link href="/live-scores">How live scores work</Link></li>
+            <li>Coaches get availability and lineups without a separate team app. <Link href="/best-team-management-apps-australia">Team apps compared</Link></li>
           </ul>
         </section>
 
