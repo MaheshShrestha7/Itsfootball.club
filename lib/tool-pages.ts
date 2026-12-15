@@ -23,7 +23,7 @@ export const LINEUP_FORMAT_PAGES: ToolPageLink[] = [
 ];
 
 export const TOURNAMENT_FORMAT_PAGES: ToolPageLink[] = [
-  { path: '/tools/round-robin-fixture-generator', label: 'Round robin fixture generator', blurb: 'Everyone plays everyone once', short: 'Round robin' },
+  { path: '/tools/round-robin-fixture-generator', label: 'Round robin generator', blurb: 'Everyone plays everyone once', short: 'Round robin' },
   { path: '/tools/knockout-cup-bracket-maker', label: 'Knockout cup bracket maker', blurb: 'Single elimination with byes', short: 'Knockout cup' },
 ];
 

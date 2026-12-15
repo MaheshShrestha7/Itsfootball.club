@@ -12,11 +12,11 @@ import { ORGANIZATION_ID, WEBSITE_ID } from '@/lib/schema';
 import { SITE_URL, pageMetadata } from '@/lib/seo';
 
 const PATH = '/football-club-management-software';
-const TITLE = 'Free Football Club Management Software for Australian Clubs';
+const TITLE = 'Free Club Management Software for Australian Football Clubs';
 
 export const metadata = pageMetadata({
   title: TITLE,
-  description: 'Free football and soccer club management software for Australian grassroots clubs: registrations, fees, fixtures, live scores, sponsors and the club website.',
+  description: 'Free club management software for Australian football and soccer clubs: members, fees, fixtures, live scores, sponsors and the club website in one place.',
   path: PATH,
 });
 
@@ -33,10 +33,21 @@ const AUSSIE = [
   { text: 'Players still register with Football Australia on PlayFootball. Everything after that runs here.', href: '/guides/how-to-register-on-playfootball', link: 'PlayFootball guide' },
   { text: 'Card payments are in Australian dollars, paid straight to the club’s own Stripe account.', href: '/pricing', link: 'How payments work' },
   { text: 'Ground guides and council wet weather pages, so families know if the game is on.', href: '/grounds', link: 'Soccer fields' },
+  { text: 'Players and parents use it as an app on their phones, with nothing to download from a store.', href: '/football-club-app', link: 'Football club app' },
   { text: 'MiniRoos planners for equal playing time at 4, 7 and 9-a-side.', href: '/tools/equal-playing-time-calculator', link: 'Playing time calculator' },
 ];
 
+// What a committee should check on any platform, with our own answer, good or not
+const CHECKS = [
+  { ask: 'The real yearly cost', answer: 'Add the plan, the card fees and the website. Here the plan is $0 and the person paying by card covers the booking fee.' },
+  { ask: 'Who holds the money', answer: 'Card payments here go to the club’s own Stripe account, not ours.' },
+  { ask: 'Handover', answer: 'Committees change every year. Roles can be given to the next treasurer or secretary without sharing a password.' },
+  { ask: 'Children’s details', answer: 'Junior teams can hide scores from the public site, and parents manage their own children.' },
+  { ask: 'Fit with your association', answer: 'Registration and insurance stay on PlayFootball. No club software replaces that, including this one.' },
+];
+
 const QUESTIONS = [
+  { q: 'What is club management software?', a: 'It’s one place for the jobs a sports club’s volunteers do: the member list, fees, teams and fixtures, events, emails, sponsors and often the website. It replaces the spreadsheets and group chats most small clubs start with.' },
   { q: 'Is it really free?', a: `Yes. Every feature is free for the club, with no trial, no paid plan and no ads. When someone pays the club by card, they pay ${FEE_PHRASE} on top, so the club gets its full price.` },
   { q: 'Does it replace PlayFootball?', a: 'No. Players still register with Football Australia on PlayFootball, which is what your association uses. itsfootball.club runs the club side: members, fees, teams, matchdays, sponsors and the website.' },
   { q: 'Can several committee members use it?', a: 'Yes. The club owner sets up access roles, say one for coaches and one for the treasurer, and picks which admin pages each role can open and change.' },
@@ -72,7 +83,7 @@ export default function ClubManagementSoftwarePage() {
       <PlatformNavbar />
       <main className="container cms-page">
         <header className="cms-hero">
-          <h1>Football club management software, free</h1>
+          <h1>Free club management software for football clubs</h1>
           <p>Built for Australian grassroots soccer clubs, run by volunteers.</p>
           <div className="cms-actions">
             <Link href="/create-club" className="btn btn-primary btn-lg">Create your club free <ArrowRight size={18} aria-hidden="true" /></Link>
@@ -106,6 +117,18 @@ export default function ClubManagementSoftwarePage() {
               ))}
             </ul>
           </div>
+        </section>
+
+        <section className="glass-panel cms-jobs" aria-labelledby="checks">
+          <h2 id="checks">What to check before you pick club management software</h2>
+          <dl>
+            {CHECKS.map(c => (
+              <div key={c.ask}>
+                <dt>{c.ask}</dt>
+                <dd>{c.answer}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section aria-labelledby="moving">

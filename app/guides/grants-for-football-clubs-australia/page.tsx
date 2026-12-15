@@ -9,20 +9,20 @@ const PATH = '/guides/grants-for-football-clubs-australia';
 const guide = guideByPath(PATH);
 
 export const metadata = pageMetadata({
-  title: 'Grants for Football Clubs in Australia (2026–27)',
-  description: 'Grants a community soccer club can apply for: Football Australia, the Australian Sports Foundation, NSW, Victoria, ClubGRANTS and councils. Amounts and dates.',
+  title: 'Grants for Sporting Clubs in Australia (2026–27)',
+  description: 'Grants for sporting clubs in NSW, Victoria, Queensland, SA and the NT, plus Football Australia money for soccer clubs. Amounts, dates and how to apply.',
   path: PATH,
   image: toolOgImage(guide.tool.path),
 });
 
-const ANSWER = 'Most community football clubs can apply to three layers of funding: Football Australia’s Growing Football grants (up to $5,000), their state government’s club grants (in NSW, $2,000 to $20,000 through the Local Sport Grant Program), and their local council. Nearly all of them need the club to be incorporated, and most run once a year in a short window, so the trick is knowing the dates.';
+const ANSWER = 'Most community sporting clubs can apply to three layers of funding: their state government’s club grants (up to $20,000 in NSW, $5,000 in Victoria and $3,000 in Queensland), their local council, and their sport’s national body (for football, up to $5,000 from Football Australia). Nearly all of them need the club to be incorporated, and most run once a year in a short window, so the trick is knowing the dates.';
 
 export default function GrantsGuidePage() {
   return (
     <GuidePage
       path={PATH}
       badge="CLUB COMMITTEE · FUNDING"
-      h1="Grants for football clubs in Australia: what’s out there and when it opens"
+      h1="Grants for sporting clubs in Australia: what your football club can apply for, and when"
       answer={ANSWER}
       answerMore={
         <p>
@@ -58,12 +58,17 @@ export default function GrantsGuidePage() {
           body: (
             <div className="guide-body">
               <GuideTable
-                caption="State and local grants (checked 22 October 2026)"
+                caption="State and local grants (checked 15 December 2026, except ClubGRANTS Category 1 and WA, checked 22 October 2026)"
                 head={['Where', 'Grant', 'How much', 'Latest round']}
                 rows={[
                   ['NSW', 'Local Sport Grant Program', '$2,000 to $20,000', '27 July to 24 August 2026; results December 2026'],
                   ['NSW', 'ClubGRANTS (Category 1), funded with local registered clubs', 'Varies by area', 'Opens each March through ClubGRANTS online'],
-                  ['VIC', 'Sporting Club Grants Program', 'Uniforms and equipment up to $1,000; volunteering or officiating projects up to $5,000; governance up to $1,500; travel up to $750', '25 February to 7 April 2026'],
+                  ['NSW', 'Local Sport Defibrillator Program', 'Up to $3,000', '2026 round awarded 3 December 2026; next round not announced'],
+                  ['NSW', 'Clubgrants Category 3, for building and facility work', '$50,000 to $300,000', 'Opens 1 February, closes 22 February 2027'],
+                  ['VIC', 'Sporting Club Grants Program', 'Uniforms or equipment up to $1,000; volunteers and officials up to $5,000; access and events up to $5,000; governance up to $1,500; travel up to $750', 'Next round 18 February to 1 April 2027'],
+                  ['QLD', 'Club House Grant', 'Up to $3,000', 'Open now. Pools close 17 December 2026, 18 February 2027 and 1 April 2027'],
+                  ['SA', 'Active Club Program', '$1,500 (under 100 members) or $3,000', '28 August to 14 October 2026; results January 2027'],
+                  ['NT', 'Community Benefit Fund minor grants', 'Up to $15,000', 'Applications taken all year'],
                   ['WA', 'Every Club Grant Scheme', 'Up to $50,000 a year to councils', 'Councils apply; ask yours what club programs it runs'],
                   ['Everywhere', 'Your local council’s community grants', 'Usually small', 'Check your council’s grants page'],
                 ]}
@@ -75,8 +80,13 @@ export default function GrantsGuidePage() {
                 public liability cover if you&apos;re successful.
               </p>
               <p>
-                In Queensland, the state club funding we found open recently was disaster recovery money for clubs hit by the 2025 floods and Cyclone Alfred. If
-                you&apos;re in Queensland or another state not listed here, your state sport department&apos;s grants page is the place to start.
+                Queensland&apos;s Club House Grant covers on-field and off-field equipment, training for volunteers and participation programs, but not players&apos; uniforms,
+                insurance or building work. The club has to be incorporated with an ABN. If you miss out in one pool, an eligible application rolls into the next,
+                so it&apos;s worth getting in early. Don&apos;t spend anything until you have the approval letter.
+              </p>
+              <p>
+                In Victoria, a club that had a grant from most categories in 2025&ndash;26 couldn&apos;t apply for them again in the last round, so check that rule before you start.
+                If you&apos;re in Tasmania or the ACT, your state or territory sport department&apos;s grants page is the place to start.
               </p>
             </div>
           ),
@@ -115,8 +125,9 @@ export default function GrantsGuidePage() {
                 for when it&apos;s time to report back on a grant.
               </GuideJoin>
               <p>
-                Grants rarely cover the whole season, so most clubs also run a fundraiser or two. Our <Link href="/guides/bunnings-sausage-sizzle-fundraiser" style={linkStyle}>sausage sizzle guide</Link> and
-                {' '}<Link href="/guides/football-club-sponsorship-proposal-template" style={linkStyle}>sponsorship proposal template</Link> cover the other two usual routes.
+                Grants rarely cover the whole season, so most clubs also run a fundraiser or two. See our{' '}
+                <Link href="/guides/fundraising-ideas-for-sporting-clubs" style={linkStyle}>fundraising ideas for sporting clubs</Link>. The <Link href="/guides/bunnings-sausage-sizzle-fundraiser" style={linkStyle}>sausage sizzle guide</Link> and
+                {' '}<Link href="/guides/football-club-sponsorship-proposal-template" style={linkStyle}>sponsorship proposal template</Link> go step by step.
               </p>
             </div>
           ),
@@ -140,11 +151,15 @@ export default function GrantsGuidePage() {
           a: 'The 2026/27 round ran from 27 July to 24 August 2026, with results due in December 2026. Watch the NSW Office of Sport grants page from mid-year for the next one.',
         },
         {
+          q: 'What grants are open for Queensland sporting clubs?',
+          a: 'The Club House Grant, worth up to $3,000, is open until 1 April 2027. Applications are drawn in three pools, closing 17 December 2026, 18 February 2027 and 1 April 2027.',
+        },
+        {
           q: 'Are donations to a football club tax-deductible?',
           a: 'Not usually directly, but they can be if the club runs a fundraising project through the Australian Sports Foundation. Donations of $2 or more to it are tax-deductible.',
         },
       ]}
-      sources={[SOURCES.faGrowingFootball, SOURCES.asfActiveKids, SOURCES.asfFaqs, SOURCES.nswLsgp, SOURCES.clubGrants, SOURCES.vicClubGrants, SOURCES.waEveryClub]}
+      sources={[SOURCES.faGrowingFootball, SOURCES.asfActiveKids, SOURCES.asfFaqs, SOURCES.nswLsgp, SOURCES.nswDefib, SOURCES.nswClubgrants3, SOURCES.clubGrants, SOURCES.vicClubGrants, SOURCES.qldClubHouse, SOURCES.saActiveClub, SOURCES.ntCommunityBenefit, SOURCES.waEveryClub]}
     />
   );
 }

@@ -4,8 +4,8 @@ import { pageMetadata } from '@/lib/seo';
 import { TOURNAMENT_TOOL, toolOgImage } from '@/lib/tool-pages';
 
 const PATH = '/tools/round-robin-fixture-generator';
-const TITLE = 'Free Round Robin Fixture Generator | Soccer League Draw';
-const DESCRIPTION = 'Generate round robin soccer fixtures where every team plays once. Includes live league tables that update as scores are entered. Free, no sign-up.';
+const TITLE = 'Round Robin Generator: Free Fixtures and Live Table';
+const DESCRIPTION = 'Free round robin generator for soccer leagues and gala days. Paste up to 32 teams for a fair draw with byes, then share a live table. No ads.';
 
 export const metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: PATH, image: toolOgImage(PATH) });
 
@@ -35,11 +35,11 @@ export default function RoundRobinFixtureGeneratorPage() {
       path={PATH}
       parent={TOURNAMENT_TOOL}
       badge="FREE TOOL · ROUND ROBIN"
-      h1="Round robin fixture generator"
-      intro="With an even number of teams, a round robin has N × (N − 1) ÷ 2 matches over N − 1 rounds. So 6 teams play 6 × 5 ÷ 2 = 15 matches, and 8 teams play 8 × 7 ÷ 2 = 28. The generator below makes a fair draw with the circle method and keeps a standings table that updates as you enter results."
+      h1="Round robin generator for leagues and gala days"
+      intro="Paste your teams and get a full round robin draw straight away: every team plays every other team once, with a bye each round if you have an odd number. 6 teams make 15 matches over 5 rounds, and 8 teams make 28 over 7. Publish it for a live table that updates as you enter results."
       description={DESCRIPTION}
-      appName="Free Round Robin Fixture Generator"
-      alternateNames={['Round robin schedule maker', 'Soccer league fixture generator', 'League draw generator']}
+      appName="Free Round Robin Generator"
+      alternateNames={['Round robin fixture generator', 'Round robin draw generator', 'Round robin schedule maker', 'Soccer league fixture generator', 'League draw generator']}
       features={['Opens on League (round robin) format', 'Up to 32 teams', 'Circle-method fixtures, one bye a round for odd numbers', 'Live league table with goal difference', 'Change kick-off times and pitches after publishing', 'Embed the table on a club website', 'Free, with no ads']}
       tool={<TournamentMakerTool defaultFormat="league" />}
       maxWidth="1180px"
