@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Match } from '@/lib/supabase/types';
 import { AlertCircle, ArrowDown, ArrowUp, GripVertical, Printer } from 'lucide-react';
 import { DATE_LOCALE } from '@/lib/dates';
-import { runSheetMove, tournamentMatchLabel, slotTime, pitchDelays, pushBackPitch, teamBreaks } from '@/lib/tournament-engine';
+import { runSheetMove, tournamentMatchLabel, slotTime, pitchDelays, pushBackPitch, teamBreaks, isSettled, sideMark, scoreLine } from '@/lib/tournament-engine';
 import { getLiveMinuteLabel } from '@/lib/live-minute';
 import { fullMinutes } from '@/lib/match-length';
 
@@ -166,6 +166,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
   } : {};
   const isHi = (m: Match) => !!highlight && teams(m).includes(highlight);
   const state = (m: Match, flag?: string) => m.status === 'completed' ? <span className="ht-state" data-tone="ok">Played</span>
+    : m.status === 'cancelled' ? <span className="ht-state">No result</span>
     : isHalf(m) ? <span className="ht-state" data-tone="due">Half time</span>
     : m.status === 'live' ? <span className="ht-state" data-tone={lateOn.get(m.pitch_label || '')?.game.id === m.id ? 'warn' : 'due'}>Live {getLiveMinuteLabel(m, now)}&apos;</span>
     : likely(m) ? <span className="ht-state" data-tone="warn">Late</span>
@@ -176,9 +177,9 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
   // By time: played games fold into one line while there are games still to come
   const played = rows.filter(r => r.m.status === 'completed');
   const fold = !showPlayed && played.length > 0 && played.length < rows.length;
-  const listed = fold ? rows.filter(r => r.m.status !== 'completed') : rows;
+  const listed = fold ? rows.filter(r => !isSettled(r.m)) : rows;
   // By pitch: a time row stays while any of its games is still to finish
-  const shown = fold ? placed.filter(m => placed.some(o => keyOf(o) === keyOf(m) && o.status !== 'completed')) : placed;
+  const shown = fold ? placed.filter(m => placed.some(o => keyOf(o) === keyOf(m) && !isSettled(o))) : placed;
   const firstUp = onTheDay ? listed.findIndex(r => r.m.status === 'upcoming') : -1;
 
   const printGames = (skipPlayed ? placed.filter(m => m.status !== 'completed') : placed).filter(m => m.status !== 'cancelled');
@@ -324,9 +325,9 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                     <span className="ht-rs-pitch">{slot.pitch_label || ''}</span>
                     <button type="button" className="ht-rs-match" onClick={() => onSelectMatch(m)} title="Open this game">
                       <span className="ht-rs-team ht-rs-home">{m.home_team_name}</span>
-                      <span className="ht-rs-goal">{m.status === 'upcoming' ? '' : m.home_score}</span>
+                      <span className="ht-rs-goal">{sideMark(m, 'home')}</span>
                       <span className="ht-rs-v">v</span>
-                      <span className="ht-rs-goal">{m.status === 'upcoming' ? '' : m.away_score}</span>
+                      <span className="ht-rs-goal">{sideMark(m, 'away')}</span>
                       <span className="ht-rs-team">{m.away_team_name}</span>
                       {m.home_penalty_score != null && m.away_penalty_score != null && <span className="ht-rs-sub">{m.home_penalty_score}–{m.away_penalty_score} on pens</span>}
                     </button>
@@ -387,8 +388,8 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                         return (
                           <div key={m.id} className={cls} {...dragProps(m, swap)}>
                             <button type="button" onClick={() => onSelectMatch(m)} title="Open this game">
-                              <span>{m.home_team_name}</span><em>{m.status === 'upcoming' ? '' : m.home_score}</em>
-                              <span>{m.away_team_name}</span><em>{m.status === 'upcoming' ? '' : m.away_score}</em>
+                              <span>{m.home_team_name}</span><em>{sideMark(m, 'home')}</em>
+                              <span>{m.away_team_name}</span><em>{sideMark(m, 'away')}</em>
                             </button>
                             <div className="ht-rs-card-state">{soon ? <span className="ht-state" data-tone="warn">likely {soon}</span> : state(m, flagOf.get(m.id))}</div>
                           </div>
@@ -449,7 +450,7 @@ export default function RunSheet({ title, matches, matchMinutes, onSave, onSelec
                       {(i === 0 || dayOf(printGames[i - 1]) !== dayOf(m)) && <tr><th colSpan={6} className="ht-rs-pday">{dayLabel(dayOf(m))}</th></tr>}
                       <tr>
                         <td>{clock(m.match_time) || 'TBD'}</td><td>{m.pitch_label || ''}</td><td>{m.home_team_name}</td>
-                        <td>{m.status === 'completed' ? `${m.home_score}–${m.away_score}` : ''}</td><td>{m.away_team_name}</td><td>{stageName(m) || 'Group game'}</td>
+                        <td>{m.status === 'completed' ? scoreLine(m) : ''}</td><td>{m.away_team_name}</td><td>{stageName(m) || 'Group game'}</td>
                       </tr>
                     </React.Fragment>
                   ))}

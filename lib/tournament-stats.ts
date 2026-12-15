@@ -2,6 +2,7 @@
 // cards logged in Match Centre. Nothing is stored. A goal logged with the one-tap "<Team> Player"
 // stand-in counts for the team but has no scorer.
 import type { Match, MatchEvent, TournamentParticipant } from './supabase/types';
+import { isWinnerOnly } from './tournament-engine';
 
 export interface ScorerRow { name: string; team: string; goals: number; pens: number }
 export interface AssistRow { name: string; team: string; assists: number }
@@ -63,7 +64,8 @@ export function topScorers(matches: Match[], events: MatchEvent[]): ScorerRow[] 
 }
 
 export function tournamentStats(matches: Match[], events: MatchEvent[], participants: TournamentParticipant[]): TournamentStats {
-  const done = matches.filter(m => m.status === 'completed');
+  // A knockout game saved with only who went through has no goals to count
+  const done = matches.filter(m => m.status === 'completed' && !isWinnerOnly(m));
   const ids = new Set(done.map(m => m.id));
   const byId = new Map(done.map(m => [m.id, m]));
   const ev = events.filter(e => ids.has(e.match_id));

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Match } from '@/lib/supabase/types';
-import { STAGE_TITLES, fixtureWhenLabel } from '@/lib/tournament-engine';
+import { STAGE_TITLES, fixtureWhenLabel, isWinnerOnly, scoreLine } from '@/lib/tournament-engine';
 
 // "Winner M#13" -> "Winner of game 13", "Group A #1" -> "1st Group A"
 const sourceLabel = (src: string) => {
@@ -361,7 +361,7 @@ export default function TournamentBracketView({
                                   textAlign: 'right',
                                 }}
                               >
-                                {isCompleted || isLive ? match.home_score : '-'}
+                                {isWinnerOnly(match) ? (isHomeWinner ? '✓' : '') : isCompleted || isLive ? match.home_score : '-'}
                               </span>
                             </div>
                           </div>
@@ -424,7 +424,7 @@ export default function TournamentBracketView({
                                   textAlign: 'right',
                                 }}
                               >
-                                {isCompleted || isLive ? match.away_score : '-'}
+                                {isWinnerOnly(match) ? (isAwayWinner ? '✓' : '') : isCompleted || isLive ? match.away_score : '-'}
                               </span>
                             </div>
                           </div>
@@ -476,7 +476,7 @@ export default function TournamentBracketView({
               }}
             >
               {thirdPlaceMatch.status === 'completed'
-                ? `${thirdPlaceMatch.home_score}–${thirdPlaceMatch.away_score}`
+                ? scoreLine(thirdPlaceMatch)
                 : 'v'}
             </span>
             {isAdmin && <Edit3 size={14} color="var(--club-primary)" />}

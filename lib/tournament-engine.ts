@@ -935,6 +935,8 @@ export function progressKnockoutMatch(allMatches: Match[], updatedMatch: Match):
       winnerSide = updatedMatch.home_score > updatedMatch.away_score ? 'home' : 'away';
     } else if (hp != null && ap != null && hp !== ap) {
       winnerSide = hp > ap ? 'home' : 'away';
+    } else if (isWinnerOnly(updatedMatch)) {
+      winnerSide = updatedMatch.winner_side;
     }
   }
   updatedMatches[matchIndex] = { ...updatedMatch, winner_side: winnerSide };
@@ -970,6 +972,30 @@ export function progressKnockoutMatch(allMatches: Match[], updatedMatch: Match):
 
   return updatedMatches;
 }
+
+/** A game saved as "We don't have the score" in a group or league: left out of the table (stored as 'cancelled') */
+export const isNoResult = (m: Pick<Match, 'status'>) => m.status === 'cancelled';
+
+/** Finished as far as the draw goes: a full-time result, or no result */
+export const isSettled = (m: Pick<Match, 'status'>) => m.status === 'completed' || m.status === 'cancelled';
+
+/** A knockout game saved with only who went through: level score, no penalties, a winner. It has no score to show */
+export function isWinnerOnly(m: Pick<Match, 'status' | 'tournament_stage' | 'winner_side' | 'home_score' | 'away_score' | 'home_penalty_score' | 'away_penalty_score'>): boolean {
+  return m.status === 'completed' && !!m.tournament_stage && m.tournament_stage !== 'group' && !!m.winner_side
+    && m.home_score === m.away_score && m.home_penalty_score == null && m.away_penalty_score == null;
+}
+
+/** The team that went through a winner-only knockout game */
+export const winnerOnlyName = (m: Pick<Match, 'winner_side' | 'home_team_name' | 'away_team_name'>) =>
+  m.winner_side === 'home' ? m.home_team_name : m.away_team_name;
+
+/** A finished game's score for a line of text ("2–1"), or who went through when only that was saved */
+export const scoreLine = (m: Match, sep = '–') =>
+  isWinnerOnly(m) ? `${winnerOnlyName(m)} through` : `${m.home_score ?? 0}${sep}${m.away_score ?? 0}`;
+
+/** One side's box on a compact game row: the goals, a tick for who went through a winner-only game, or blank */
+export const sideMark = (m: Match, side: 'home' | 'away') =>
+  m.status === 'upcoming' || m.status === 'cancelled' ? '' : isWinnerOnly(m) ? (m.winner_side === side ? '✓' : '') : (side === 'home' ? m.home_score : m.away_score);
 
 /** A knockout side whose team the host picked by hand (Edit all): results never replace it */
 export const PICKED_SOURCE = 'Picked';
@@ -1032,7 +1058,7 @@ export function resolveTournament(
     for (const letter of GROUP_LETTERS.slice(0, tournament.group_count ?? 1)) {
       const groupMatches = own(result).filter(m => m.tournament_group === `Group ${letter}`);
       // Only a finished group decides who qualifies
-      if (groupMatches.length === 0 || groupMatches.some(m => m.status !== 'completed')) continue;
+      if (groupMatches.length === 0 || groupMatches.some(m => !isSettled(m))) continue;
       standingsByGroup[letter] = computeStandings(groupMatches, participants, {
         group: letter,
         pointsWin: tournament.points_win,
@@ -1066,14 +1092,14 @@ export function knockoutStarted(tournament: Pick<Tournament, 'id' | 'knockout_st
 /** The host's confirm that the group stage is over: shown by the Start button and by itself after the last group game */
 export const START_KNOCKOUT_CONFIRM = {
   title: 'Group stage finished?',
-  message: 'Every group game has a full-time result. Confirm the group tables are final: the qualified teams then go into the knockout games by name and the knockout games open. Check the group results first.',
+  message: 'Every group game has a full-time result or no result. Confirm the group tables are final: the qualified teams then go into the knockout games by name and the knockout games open. Check the group results first.',
   confirmLabel: 'Tables are final, start knockouts',
   cancelLabel: 'Not yet',
 };
 
-/** Group games of this tournament not yet at full time */
+/** Group games of this tournament not yet at full time or saved as no result */
 export const groupGamesLeft = (tournamentId: string, matches: Match[]) =>
-  matches.filter(m => m.tournament_id === tournamentId && (m.tournament_stage || 'group') === 'group' && m.status !== 'completed').length;
+  matches.filter(m => m.tournament_id === tournamentId && (m.tournament_stage || 'group') === 'group' && !isSettled(m)).length;
 
 /**
  * Why a knockout game can't be started or scored yet, or null when it can. A game waits for the games

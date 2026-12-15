@@ -5,6 +5,7 @@
 import { siteDay } from './dates';
 import { tournamentPath } from './slugs';
 import { topScorers, winnerSide } from './tournament-stats';
+import { isWinnerOnly } from './tournament-engine';
 import type { Match, MatchEvent, Tournament, TournamentStanding } from './supabase/types';
 
 /** The cup's name with years and seasons taken out: "Summer Cup 2026" and "2025/26 Summer Cup" are both "Summer Cup" */
@@ -63,8 +64,9 @@ export function cupResult(
     if (!side) return null;
     winner = side === 'home' ? final.home_team_name : final.away_team_name;
     runnerUp = side === 'home' ? final.away_team_name : final.home_team_name;
-    score = side === 'home' ? `${final.home_score}-${final.away_score}` : `${final.away_score}-${final.home_score}`;
-    if (final.home_score === final.away_score) {
+    // A final saved with only who won has no score to show
+    score = isWinnerOnly(final) ? null : side === 'home' ? `${final.home_score}-${final.away_score}` : `${final.away_score}-${final.home_score}`;
+    if (final.home_score === final.away_score && !isWinnerOnly(final)) {
       const [h, a] = [final.home_penalty_score ?? 0, final.away_penalty_score ?? 0];
       pens = side === 'home' ? `${h}-${a}` : `${a}-${h}`;
     }

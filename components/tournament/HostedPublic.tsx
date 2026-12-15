@@ -11,7 +11,7 @@ import { usePathname } from 'next/navigation';
 import ShareLinkButton from '@/components/ShareLinkButton';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { teamSummary, kickoffLabel, gameOutcome, ENTRY_POSITIONS } from '@/lib/hosted-tournaments';
-import { fixtureWhenLabel, tournamentMatchLabel } from '@/lib/tournament-engine';
+import { fixtureWhenLabel, tournamentMatchLabel, isWinnerOnly, scoreLine } from '@/lib/tournament-engine';
 import { drawTeamCard } from '@/lib/team-card';
 import LiveMinute from '@/components/LiveMinute';
 import { matchPath } from '@/lib/slugs';
@@ -89,7 +89,7 @@ export function TeamDetail({ team, tournament, matches, events, squad, participa
   const short = (name: string) => (teamOf(name)?.short_name?.trim() || name.slice(0, 3)).toUpperCase();
   const recent = s.games.filter(m => m.status === 'completed' || isOn(m));
   const upcoming = s.games.filter(m => m.status === 'upcoming');
-  const cleanSheetsOf = (name: string, games: Match[]) => games.filter(m => m.status === 'completed' && (m.home_team_name === name ? m.away_score : m.home_score) === 0).length;
+  const cleanSheetsOf = (name: string, games: Match[]) => games.filter(m => m.status === 'completed' && !isWinnerOnly(m) && (m.home_team_name === name ? m.away_score : m.home_score) === 0).length;
   const cleanSheets = cleanSheetsOf(team.name, s.games);
   // Compare clubs: any other team, side by side, and their games against each other
   const [rivalId, setRivalId] = useState('');
@@ -123,7 +123,9 @@ export function TeamDetail({ team, tournament, matches, events, squad, participa
               {stage && <span className="ht-sub">{stage}</span>}
             </span>
           </span>
-          {o ? (
+          {o && isWinnerOnly(m) ? (
+            <span className="ht-nores" data-tone={o === 'W' ? 'thru' : undefined}>{o === 'W' ? 'Through' : 'Out'}</span>
+          ) : o ? (
             <span className={`ht-game-res is-${o}`}>
               <span className="sr-only">{OUTCOME_WORD[o]} </span>{us}–{them}
               {pens && <span className="ht-game-pens">{pens}</span>}
@@ -131,7 +133,7 @@ export function TeamDetail({ team, tournament, matches, events, squad, participa
           ) : isOn(m) ? (
             <span className="ht-game-res is-live">{us}–{them}<span className="ht-game-pens">{m.status === 'halftime' || m.period === 'halftime' ? 'Half time' : <>Live <LiveMinute match={m} />&prime;</>}</span></span>
           ) : (
-            <span className="ht-game-res is-next">{m.status === 'cancelled' ? 'Off' : 'To play'}</span>
+            m.status === 'cancelled' ? <span className="ht-nores">No result</span> : <span className="ht-game-res is-next">To play</span>
           )}
         </Link>
       </li>
@@ -193,7 +195,7 @@ export function TeamDetail({ team, tournament, matches, events, squad, participa
                   <li key={m.id}>
                     <Link href={matchPath(clubSlug, m)} className="tp-result" data-o={o || 'live'}>
                       <span className="tp-result-ring">{crest(m.home_team_name, 26)}{crest(m.away_team_name, 26)}</span>
-                      <span className="tp-result-score">{short(m.home_team_name)} {m.home_score}-{m.away_score} {short(m.away_team_name)}</span>
+                      <span className="tp-result-score">{isWinnerOnly(m) ? `${short(m.home_team_name)} v ${short(m.away_team_name)}, ${o === 'W' ? 'through' : 'out'}` : `${short(m.home_team_name)} ${m.home_score}-${m.away_score} ${short(m.away_team_name)}`}</span>
                       <span className="sr-only">{o ? `${OUTCOME_WORD[o]} against ${opp}` : `Playing ${opp} now`}</span>
                     </Link>
                   </li>
@@ -275,7 +277,7 @@ export function TeamDetail({ team, tournament, matches, events, squad, participa
                   </dl>
                   <p className="tp-h2h">
                     {meetings.length
-                      ? <>Against each other: {meetings.map(m => `${m.home_team_name} ${m.home_score}-${m.away_score} ${m.away_team_name}`).join('; ')}</>
+                      ? <>Against each other: {meetings.map(m => isWinnerOnly(m) ? `${m.home_team_name} v ${m.away_team_name} (${scoreLine(m)})` : `${m.home_team_name} ${m.home_score}-${m.away_score} ${m.away_team_name}`).join('; ')}</>
                       : 'They haven\u2019t played each other yet.'}
                   </p>
                 </>
@@ -393,7 +395,9 @@ export function ChampionBanner({ tournament, matches, events, standingsLeader, s
     const [w, l] = homeWon ? [final.home_score, final.away_score] : [final.away_score, final.home_score];
     const pens = final.home_score === final.away_score && (final.home_penalty_score || final.away_penalty_score)
       ? ` (${homeWon ? final.home_penalty_score : final.away_penalty_score}–${homeWon ? final.away_penalty_score : final.home_penalty_score} on penalties)` : '';
-    finalLine = `Beat ${showName(homeWon ? final.away_team_name : final.home_team_name)} ${w}–${l}${pens} in the final.`;
+    finalLine = isWinnerOnly(final)
+      ? `Beat ${showName(homeWon ? final.away_team_name : final.home_team_name)} in the final.`
+      : `Beat ${showName(homeWon ? final.away_team_name : final.home_team_name)} ${w}–${l}${pens} in the final.`;
   }
   if (!champion) return null;
 

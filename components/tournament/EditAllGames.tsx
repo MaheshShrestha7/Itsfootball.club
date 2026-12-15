@@ -9,7 +9,7 @@ import type { Match, Tournament, TournamentParticipant } from '@/lib/supabase/ty
 import { DEFAULT_CREST } from '@/lib/crest';
 import { slotName } from '@/lib/tournament-paste';
 import { TeamPicker, type TeamOption } from './TeamPicker';
-import { PICKED_SOURCE, compareTournamentMatches, parseGroupSource, parseTournamentDate, tournamentMatchLabel } from '@/lib/tournament-engine';
+import { PICKED_SOURCE, compareTournamentMatches, parseGroupSource, parseTournamentDate, tournamentMatchLabel, scoreLine } from '@/lib/tournament-engine';
 
 type Slot = Pick<Match, 'match_date' | 'match_time' | 'pitch_label' | 'home_team_name' | 'away_team_name' | 'home_team_source' | 'away_team_source'>;
 const FIELDS: (keyof Slot)[] = ['match_date', 'match_time', 'pitch_label', 'home_team_name', 'away_team_name', 'home_team_source', 'away_team_source'];
@@ -217,7 +217,7 @@ export function EditAllGames({ tournament, matches, participants, onSave }: {
                 <span className="ht-ea-v">v</span>
                 {teamSel('away_team_name', 'Away')}
                 <span className="ht-ea-st">
-                  {locked ? <span className="ht-state"><Lock size={12} aria-hidden="true" />{m.status === 'completed' ? `Played ${m.home_score}–${m.away_score}` : 'Under way'}</span>
+                  {locked ? <span className="ht-state"><Lock size={12} aria-hidden="true" />{m.status === 'completed' ? `Played ${scoreLine(m)}` : m.status === 'cancelled' ? 'No result' : 'Under way'}</span>
                     : dup ? <span className="ht-state" data-tone="warn">Picked twice</span>
                     : msg !== undefined ? <span className="ht-state" data-tone="warn">Same time</span>
                     : ch.length ? <span className="ht-state ht-ea-chg">Changed</span>
