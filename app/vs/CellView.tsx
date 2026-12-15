@@ -14,7 +14,7 @@ export default function CellView({ cell, sources = [] }: { cell: Cell; sources?:
   const source = cell.source !== undefined ? sources[cell.source] : undefined;
   return (
     <span className="vs-cell">
-      {Icon && <span className="vs-mark" style={{ color, borderColor: color }} aria-label={label}><Icon size={14} strokeWidth={3} /></span>}
+      {Icon && <span className="vs-mark" style={{ color, borderColor: color }} role="img" aria-label={label}><Icon size={14} strokeWidth={3} /></span>}
       <span>
         {cell.text}
         {source && <SourceLink source={source} />}
