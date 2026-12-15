@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, sized } from '@/lib/crest';
 
 interface CoverImageProps {
   src?: string;
@@ -29,7 +29,7 @@ export default function CoverImage({ src, alt, crestUrl, width, height, loading 
         decoding="async"
         width={width}
         height={height}
-        src={src}
+        src={sized(src, 1200)}
         alt={alt}
         onError={() => setFailed(true)}
         style={{ objectFit: 'cover', ...style }}
@@ -51,7 +51,7 @@ export default function CoverImage({ src, alt, crestUrl, width, height, loading 
       }}
     >
       <img
-        src={crestUrl || DEFAULT_CREST}
+        src={sized(crestUrl, 240) || DEFAULT_CREST}
         alt=""
         loading={loading}
         decoding="async"

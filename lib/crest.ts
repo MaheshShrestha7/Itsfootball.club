@@ -39,3 +39,15 @@ export const crestOnError = (e: { currentTarget: HTMLImageElement }) => showDefa
 export const crestFallbackRef = (img: HTMLImageElement | null) => {
   if (img?.complete && img.naturalWidth === 0) showDefaultCrest(img);
 };
+
+// Uploaded images (R2_PUBLIC_DOMAIN, passed in by next.config.ts) are served full size, often
+// 100 KB+ for a 22px crest. Cloudflare Image Transformations (turned on for the zone) hand out a
+// smaller copy instead; onerror=redirect falls back to the original if resizing fails.
+const MEDIA_ORIGIN = process.env.MEDIA_ORIGIN;
+
+/** A copy of an uploaded image at most `width` px wide (pass about twice the shown size for sharp
+ *  phone screens). Other URLs (data:, Supabase, outside sites), SVGs and GIFs come back unchanged. */
+export function sized<T extends string | null | undefined>(url: T, width: number): T {
+  if (!MEDIA_ORIGIN || !url || !url.startsWith(`${MEDIA_ORIGIN}/`) || /\.(svg|gif)(\?|#|$)/i.test(url)) return url;
+  return `${MEDIA_ORIGIN}/cdn-cgi/image/width=${width},fit=scale-down,format=auto,onerror=redirect${url.slice(MEDIA_ORIGIN.length)}` as T;
+}
