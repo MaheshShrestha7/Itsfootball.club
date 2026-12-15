@@ -48,7 +48,7 @@ const S = {
   teamAppStore: { title: 'Stack Team App on the App Store', url: 'https://apps.apple.com/us/app/team-app-your-team-your-app/id625607532' },
   pitcheroPricing: { title: 'Pitchero pricing', url: 'https://www.pitchero.com/pricing' },
   pitcheroScores: { title: 'Pitchero help: Manage scores and events in the Club app', url: 'https://help.pitchero.com/knowledge/club-app/scores-match-events' },
-  spondFree: { title: 'Spond help: Spond is free to download and use', url: 'https://help.spond.com/en/articles/25998-spond-is-free-to-download-and-use' },
+  spondFree: { title: 'Spond help: About the Spond app', url: 'https://help.spond.com/app/en/articles/121230-about-the-spond-app' },
   spondWebsite: { title: 'Spond club website', url: 'https://www.spond.com/club-website/' },
   spondTrial: { title: 'Spond help: Set up your club website', url: 'https://help.spond.com/club/en/articles/148773-set-up-your-club-website' },
   spondFees: { title: 'Spond help: Transaction fees in Spond Club', url: 'https://help.spond.com/club/en/articles/58192-what-is-the-transaction-fee-in-spond-club' },
@@ -136,7 +136,7 @@ const BUILDERS: Builder[] = [
   {
     name: 'Spond',
     bestFor: 'Teams whose main job is availability, events and collecting payments in an app, with a website as an optional extra.',
-    price: { text: 'App free to download and use. Club website A$22 a month after a free trial (12 months in Australia)', source: S.spondWebsite },
+    price: { text: 'App free to download and use. Club website A$22 a month after a free trial', source: S.spondWebsite },
     ads: { text: 'Brand partner content in the app', source: S.spondPartners },
     website: { text: 'Paid add-on after the trial, linked to events, payments and memberships', source: S.spondTrial },
     domain: { text: 'Custom domain supported on the club website', source: S.spondWebsite },
@@ -330,7 +330,7 @@ export default function BestWebsiteBuildersAustraliaPage() {
           <h2 style={{ fontSize: '1.05rem', fontWeight: 800, margin: '0 0 0.6rem', color: 'var(--club-ink)' }}>The short answer</h2>
           <p style={{ fontSize: '1.05rem', lineHeight: 1.7, color: 'var(--text-primary)', margin: 0 }}>
             The free options for an Australian football club are itsfootball.club (free for clubs, no ads, live scores in the browser, football only), Stack Team App (free, ad-funded, multi-sport) and Pitchero&apos;s one-team free plan (with ads).
-            Spond&apos;s app is free but its club website is A$22 a month after a 12-month trial, and Playpass&apos;s free plan takes 3% of payments.
+            Spond&apos;s app is free but its club website is A$22 a month after a free trial, and Playpass&apos;s free plan takes 3% of payments.
             The right one depends on whether you play other sports, whether you mind ads, and who pays the card fees.
           </p>
           <p style={{ fontSize: '1.05rem', lineHeight: 1.7, color: 'var(--text-primary)', margin: '0.85rem 0 0' }}>

@@ -66,6 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...GUIDES.map(g => ({ url: url(g.path), lastModified: new Date(guideUpdated(g)), changeFrequency: 'monthly' as const, priority: 0.5 })),
     { url: url('/compare'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.7 },
     { url: url('/best-free-football-club-website-builders-australia'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.7 },
+    { url: url('/best-team-management-apps-australia'), lastModified: new Date('2026-12-15'), changeFrequency: 'monthly', priority: 0.7 },
     ...CHECKED_COMPETITORS.map(c => ({ url: url(`/compare/${c.alternativeSlug}`), lastModified: staticDate, changeFrequency: 'monthly' as const, priority: 0.7 })),
     { url: url('/privacy'), lastModified: staticDate, changeFrequency: 'yearly', priority: 0.2 },
     { url: url('/terms'), lastModified: staticDate, changeFrequency: 'yearly', priority: 0.2 },
