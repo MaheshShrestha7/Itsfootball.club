@@ -3,6 +3,9 @@
   "main": "worker.ts",
   "name": "itsfootball-club",
   "compatibility_date": "2024-12-30",
+  "placement": {
+    "mode": "smart"
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ],
