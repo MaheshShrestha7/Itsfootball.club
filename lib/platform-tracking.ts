@@ -32,9 +32,17 @@ export function trackToolUse(action: string) {
   record('tool_use', window.location.pathname, { action: action.slice(0, 40) }, 60 * 1000, action);
 }
 
+/** Tells Google Analytics about a sign-up, when its tag is on the page (production only).
+ *  Event names are GA4's recommended ones, so sign_up can be marked as a key event. */
+function gaEvent(name: 'sign_up' | 'generate_lead', method: string) {
+  const gtag = (window as { gtag?: (...args: unknown[]) => void }).gtag;
+  if (typeof gtag === 'function') gtag('event', name, { method });
+}
+
 /** A club was created: one row with the source that first brought this browser here (no name, no account) */
 export function trackClubCreated() {
   if (typeof window === 'undefined') return;
+  gaEvent('sign_up', 'club');
   const client = getSupabaseClient();
   if (!client) return;
   const { referrer, metadata } = signupRow('club');
@@ -47,6 +55,7 @@ export function trackClubCreated() {
  *  that first brought this browser to the club's site. Only the club's admins can read it. */
 export function trackClubSignup(clubId: string, kind: 'member' | 'ticket') {
   if (typeof window === 'undefined') return;
+  gaEvent('generate_lead', kind);
   const client = getSupabaseClient();
   if (!client) return;
   const { referrer, metadata } = signupRow(kind);
