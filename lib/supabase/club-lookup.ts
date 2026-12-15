@@ -11,6 +11,7 @@ import {
 import { fetchPaged } from '../paged';
 import { previewReady } from '../tournament-preview';
 import { WRITEUP_LABELS, writeupKinds, writeupTime, type WriteupKind } from '../tournament-writeups';
+import { cupNameWithAge } from '../hosted-tournaments';
 import { SITE_TIME_ZONE, zonedTimeToIso } from '../dates';
 import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
@@ -435,7 +436,7 @@ export async function listLatestClubContent(limit = 12): Promise<{ news: LatestN
   const cupSlug = (await slugsReady('tournaments')) ? 'slug,previous_slugs,' : '';
   type CupRow = { id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; name: string; start_date: string | null; banner_url: string | null; updated_at: string | null; created_at: string | null };
   const since = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date(Date.now() - 30 * 86400_000));
-  type PlayedCupRow = Omit<CupRow, 'start_date' | 'updated_at' | 'created_at'>;
+  type PlayedCupRow = Omit<CupRow, 'start_date' | 'updated_at' | 'created_at'> & { age_group: string | null };
   type CupGame = { tournament_id: string; status: string; tournament_stage: string | null; match_date: string | null; match_time: string | null };
   const [news, photos, cups, played] = await Promise.all([
     publicRows<LatestNewsRow>(`news_articles?select=id,club_id,title,slug,summary,cover_image_url,author_name,tags,published_at&published_at=lte.${now}&order=published_at.desc&limit=${limit}`, 60),
@@ -443,7 +444,7 @@ export async function listLatestClubContent(limit = 12): Promise<{ news: LatestN
     // Cups still to come or running: each has a preview once it has a start date and 4+ teams
     publicRows<CupRow>(`tournaments?select=id,${cupSlug}club_id,name,start_date,banner_url,updated_at,created_at&parent_id=is.null&start_date=not.is.null&status=neq.completed&or=(start_date.gte.${today},end_date.gte.${today})&order=start_date&limit=${limit}`, 120),
     // Cups played in the last 30 days: their group stage / semis / final write-ups (the club News page builds the same ones)
-    publicRows<PlayedCupRow>(`tournaments?select=id,${cupSlug}club_id,name,banner_url&start_date=gte.${since}&start_date=lte.${today}&order=start_date.desc&limit=${limit}`, 120),
+    publicRows<PlayedCupRow>(`tournaments?select=id,${cupSlug}club_id,name,age_group,banner_url&start_date=gte.${since}&start_date=lte.${today}&order=start_date.desc&limit=${limit}`, 120),
   ]);
   const ids = (cups || []).map(c => c.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
   const entries = ids.length ? await publicRows<{ tournament_id: string }>(`tournament_participants?select=tournament_id&tournament_id=in.(${ids.join(',')})`, 120) : [];
@@ -463,7 +464,7 @@ export async function listLatestClubContent(limit = 12): Promise<{ news: LatestN
     const kind = kinds.includes('final') ? 'final' : kinds.at(-1);
     if (!kind) return [];
     return [{
-      id: `${kind}-${c.id}`, club_id: c.club_id, title: `${c.name} ${kind === 'round-up' ? 'round-up' : WRITEUP_LABELS[kind].toLowerCase()}`, slug: '', summary: null,
+      id: `${kind}-${c.id}`, club_id: c.club_id, title: `${cupNameWithAge(c)} ${kind === 'round-up' ? 'round-up' : WRITEUP_LABELS[kind].toLowerCase()}`, slug: '', summary: null,
       cover_image_url: c.banner_url, author_name: null, tags: null, published_at: writeupTime(kind, ms),
       cup: { id: c.id, slug: c.slug, previous_slugs: c.previous_slugs, kind },
     }];

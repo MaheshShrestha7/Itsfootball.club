@@ -160,6 +160,12 @@ export function soleCup(event: Pick<ClubEvent, 'id' | 'ticket_price_cents'>, tou
 
 export const ageGroupLabel = (t: Tournament) => t.age_group?.trim() || t.name;
 
+/** "7th Barahi Cup Veterans 35+": the cup's name with its age group, so two age groups' winners can't be mixed up */
+export const cupNameWithAge = (t: Pick<Tournament, 'name' | 'age_group'>) => {
+  const age = t.age_group?.trim();
+  return age && !t.name.toLowerCase().includes(age.toLowerCase()) ? `${t.name} ${age}` : t.name;
+};
+
 // ------------------------------------------------------------------------------
 // One club in several age groups: each age group has its own team row; these tie them together by name
 // ------------------------------------------------------------------------------

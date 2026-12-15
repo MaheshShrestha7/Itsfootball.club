@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { computeStandings } from './tournament-engine';
 import { tournamentWriteup, writeupKinds, writeupPath } from './tournament-writeups';
 import { tournamentStats } from './tournament-stats';
+import { cupNameWithAge } from './hosted-tournaments';
 import type { Match, MatchEvent, TournamentParticipant } from './supabase/types';
 
 // Four teams, two groups of two (one goes through), then the final
@@ -85,5 +86,10 @@ assert.equal(st.cleanSheets?.teams.join(), 'Sherpa FC');
 // Write-ups sit under the cup's readable address once it has one (id before the slug migration)
 assert.equal(writeupPath('ancc', { id: 't1', slug: 'dashain-cup-2026', previous_slugs: [] }, 'final'), '/ancc/tournaments/dashain-cup-2026/news/final');
 assert.equal(writeupPath('ancc', { id: 't1' }, 'final'), '/ancc/tournaments/t1/news/final');
+
+// The age group goes with the cup's name, so two age groups' winners aren't mixed up
+assert.equal(cupNameWithAge({ name: '7th Barahi Cup', age_group: 'Veterans 35+' }), '7th Barahi Cup Veterans 35+');
+assert.equal(cupNameWithAge({ name: 'Barahi Cup U11', age_group: 'u11' }), 'Barahi Cup U11');
+assert.equal(cupNameWithAge({ name: 'Barahi Cup', age_group: null }), 'Barahi Cup');
 
 console.log('tournament-writeups ok');

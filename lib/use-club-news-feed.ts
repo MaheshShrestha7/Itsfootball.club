@@ -10,6 +10,7 @@ import { cupWriteupCards } from '@/lib/cup-writeup';
 import { plainText } from '@/lib/match-report';
 import { tournamentWriteups, writeupSourceFor } from '@/lib/tournament-writeups';
 import { clubTimeZone } from '@/lib/dates';
+import { cupNameWithAge } from '@/lib/hosted-tournaments';
 
 /** One item in a club's news: a posted article, or a match/cup/tournament report written from the results */
 export type NewsFeedItem = Pick<NewsArticle, 'id' | 'title' | 'published_at'> & Partial<Pick<NewsArticle, 'slug' | 'summary' | 'cover_image_url' | 'tags' | 'author_name' | 'is_featured'>> & { href: string };
@@ -36,7 +37,7 @@ export function useClubNewsFeed(club: Club | null | undefined): NewsFeedItem[] {
       // A completed cup's write-up (its card opens the event page)
       ...cupWriteupCards({ club, events, matches, matchEvents, clubTeams })
         .map(r => ({ id: r.id, href: r.href, title: r.title, summary: r.summary, published_at: r.published_at, cover_image_url: r.cover, tags: ['Cup Report'] })),
-      ...writeups.flatMap(({ t, list }) => list.map(w => ({ id: `${t.id}:${w.kind}`, href: w.href, title: w.writeup.headline, summary: plainText(w.writeup.lead), published_at: w.at, cover_image_url: t.banner_url || undefined, tags: ['Tournament Report', t.name] }))),
+      ...writeups.flatMap(({ t, list }) => list.map(w => ({ id: `${t.id}:${w.kind}`, href: w.href, title: w.writeup.headline, summary: plainText(w.writeup.lead), published_at: w.at, cover_image_url: t.banner_url || undefined, tags: ['Tournament Report', cupNameWithAge(t)] }))),
     ]);
   }, [news, club, matches, matchEvents, members, clubTeams, clubTeamMembers, playerStats, activityLogs, events, tournaments, tournamentParticipants, getTournamentStandings]);
 }
