@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clubSlug:
         description: fitDescription(
           place
             ? `${named} is a football club in ${place}. Live match centre, fixtures, results, squad, club news and sponsors.`
-            : `Official website of ${named}: live match centre, fixtures, results, squad, club news and sponsors.`,
+            : `${named}: live match centre, fixtures, results, squad, club news and sponsors.`,
           club.motto && `${club.motto.replace(/[.!\s]+$/, '')}.`,
           'Follow the club and join as a member today.',
           'Join the club today.',
