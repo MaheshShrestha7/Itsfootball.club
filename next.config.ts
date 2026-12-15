@@ -86,7 +86,7 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Inlined into middleware.ts at build time, like the host lookups above
-  env: { CSP_TEMPLATE: CSP_DIRECTIVES },
+  env: { CSP_TEMPLATE: CSP_DIRECTIVES, MEDIA_ORIGIN: R2_PUBLIC_ORIGIN ?? '' },
   // Render generateMetadata output inside <head> for every client. By default Next streams it into
   // the body for anything it doesn't recognise as a bot (including Googlebot), so crawlers and SEO
   // tools that don't run JavaScript saw club pages with no title, description or canonical. The club

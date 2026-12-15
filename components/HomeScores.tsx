@@ -11,7 +11,7 @@ import { getSupabaseClient } from '@/lib/supabase/client';
 import { sortSponsorsByTier, sponsorLabel } from '@/lib/sponsors';
 import { categoryLabel, sponsorSize } from '@/lib/tournament-sponsors';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, sized } from '@/lib/crest';
 import { SITE_TIME_ZONE } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
 import type { HomeResultRow, HomeUpcomingRow } from '@/lib/supabase/club-lookup';
@@ -81,7 +81,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 function Crest({ src, name, size = 22 }: { src: string | null | undefined; name: string; size?: number }) {
   return (
     <span className="sc-crest" style={{ width: size, height: size }}>
-      {src ? <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" /> : <i>{initials(name)}</i>}
+      {src ? <img src={sized(src, size * 3)} alt="" width={size} height={size} loading="lazy" decoding="async" /> : <i>{initials(name)}</i>}
     </span>
   );
 }
@@ -245,7 +245,7 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
   const live = isLive(lead);
   const side = (name: string, logo: string | null) => (
     <div className="stb-team">
-      <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>
+      <span className="stb-crest">{logo ? <img src={sized(logo, 192)} alt="" /> : <span>{initials(name)}</span>}</span>
       <span className="stb-name" style={{ '--longest': Math.max(...name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}>{name}</span>
     </div>
   );
@@ -257,7 +257,7 @@ export function HeroBoard({ games: initial, moreHref }: { games: ScoreGame[]; mo
   );
   if (!open && mini) {
     const mLive = isLive(mini);
-    const crest = (name: string, logo: string | null) => <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>;
+    const crest = (name: string, logo: string | null) => <span className="stb-crest">{logo ? <img src={sized(logo, 192)} alt="" /> : <span>{initials(name)}</span>}</span>;
     return (
       <div ref={board} className={`stb sc-gotw sc-hb is-mini${mLive ? ' is-live' : ''}`}>
         <div className="sc-hb-bar">
@@ -388,7 +388,7 @@ export function GameOfWeek({ game, club }: { game: HomeGameOfWeek; club: ScoreCl
   const played = live || game.status === 'completed';
   const side = (name: string, logo: string | null) => (
     <div className="stb-team">
-      <span className="stb-crest">{logo ? <img src={logo} alt="" /> : <span>{initials(name)}</span>}</span>
+      <span className="stb-crest">{logo ? <img src={sized(logo, 192)} alt="" /> : <span>{initials(name)}</span>}</span>
       <span className="stb-name" style={{ '--longest': Math.max(...name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}>{name}</span>
     </div>
   );

@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, sized } from '@/lib/crest';
 import { eventPath, newsPath, tournamentPath } from '@/lib/slugs';
 import type { HomeUpcomingRow, LatestNewsRow, LatestPhotoRow } from '@/lib/supabase/club-lookup';
 
@@ -141,8 +141,8 @@ export default function HomeLatestShelves({
               <Link key={n.id} href={n.href} className="lp-shelf-card lp-news-card">
                 <div className={`lp-news-cover${n.image ? '' : ' is-crest'}`}>
                   {n.image
-                    ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                    : <span className="lp-fx-crest"><img src={n.crest} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
+                    ? <img src={sized(n.image, 720)} alt="" loading="lazy" decoding="async" />
+                    : <span className="lp-fx-crest"><img src={sized(n.crest, 168)} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
                 </div>
                 <div className="lp-news-body">
                   <b className="lp-news-title">{n.title}</b>
@@ -171,8 +171,8 @@ export default function HomeLatestShelves({
                   {/* Owner 2026-12-09: every card has a picture: the flyer or cup banner, else the club's crest */}
                   <div className={`lp-news-cover${item.image ? '' : ' is-crest'}`}>
                     {item.image
-                      ? <img src={item.image} alt="" loading="lazy" decoding="async" />
-                      : <span className="lp-fx-crest"><img src={club.logo_url || DEFAULT_CREST} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
+                      ? <img src={sized(item.image, 720)} alt="" loading="lazy" decoding="async" />
+                      : <span className="lp-fx-crest"><img src={sized(club.logo_url, 168) || DEFAULT_CREST} alt="" width={56} height={56} loading="lazy" decoding="async" /></span>}
                     <span className="lp-news-tag">{cup ? 'Tournament' : 'Event'}</span>
                   </div>
                   <div className="lp-news-body">
@@ -203,14 +203,14 @@ export default function HomeLatestShelves({
           <div ref={galleryRef} className="lp-shelf">
             {galleryAlbums.map(al => (
               <Link key={al.key} href={`/${al.club.slug}/gallery`} className="lp-shelf-card lp-gal-card">
-                <img src={al.cover} alt="" className="lp-gal-bg" loading="lazy" decoding="async" />
+                <img src={sized(al.cover, 720)} alt="" className="lp-gal-bg" loading="lazy" decoding="async" />
                 <div className="lp-gal-scrim" aria-hidden="true" />
                 <span className="lp-gal-count">
                   <ImageIcon size={11} aria-hidden="true" />
                   {al.count} {al.count === 1 ? 'photo' : 'photos'}
                 </span>
                 <div className="lp-gal-cap">
-                  <img src={al.club.logo_url || DEFAULT_CREST} alt="" width={24} height={24} className="lp-gal-crest" loading="lazy" decoding="async" />
+                  <img src={sized(al.club.logo_url, 72) || DEFAULT_CREST} alt="" width={24} height={24} className="lp-gal-crest" loading="lazy" decoding="async" />
                   <div className="lp-gal-info">
                     <b>{al.title}</b>
                     <small>{al.club.short_name || al.club.name} · <LocalTime value={al.at} options={{ day: 'numeric', month: 'short' }} /></small>

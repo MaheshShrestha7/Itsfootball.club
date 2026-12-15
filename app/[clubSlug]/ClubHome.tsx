@@ -19,7 +19,7 @@ import LocalTime from '@/components/LocalTime';
 import RepeatNote from '@/components/RepeatNote';
 import { groupRepeats, isPastEvent } from '@/lib/club-lists';
 import EventCountdown from '@/components/EventCountdown';
-import { DEFAULT_CREST, crestFallbackRef, crestOnError } from '@/lib/crest';
+import { DEFAULT_CREST, crestFallbackRef, crestOnError, sized } from '@/lib/crest';
 import {
   Shield,
   CreditCard,
@@ -593,7 +593,7 @@ export default function ClubPublicPage({
           zIndex: 0,
         }}>
           {club.logo_url && !heroLogoError ? (
-            <img loading="eager" decoding="async" fetchPriority="high" src={club.logo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'grayscale(100%)' }} />
+            <img loading="eager" decoding="async" fetchPriority="high" src={sized(club.logo_url, 640)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'grayscale(100%)' }} />
           ) : (
             <Shield size={400} color="var(--text-primary)" />
           )}
@@ -786,7 +786,7 @@ export default function ClubPublicPage({
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1.5rem' }}>
                     <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
                       <img loading="eager" decoding="async" width={48} height={48}
-                        src={heroMatch.home_team_logo || DEFAULT_CREST}
+                        src={sized(heroMatch.home_team_logo, 144) || DEFAULT_CREST}
                         alt={`${heroMatch.home_team_name} crest`}
                         ref={crestFallbackRef}
                         onError={crestOnError}
@@ -815,7 +815,7 @@ export default function ClubPublicPage({
 
                     <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
                       <img loading="eager" decoding="async" width={48} height={48}
-                        src={heroMatch.away_team_logo || DEFAULT_CREST}
+                        src={sized(heroMatch.away_team_logo, 144) || DEFAULT_CREST}
                         alt={`${heroMatch.away_team_name} crest`}
                         ref={crestFallbackRef}
                         onError={crestOnError}
@@ -846,7 +846,7 @@ export default function ClubPublicPage({
               {currentSlide.category === 'event' && heroEvent && (heroEvent.flyer_url ? (
                 <Link href={eventPath(club.slug, heroEvent)} className="glass-panel glass-panel-interactive club-hero-flyer" aria-label={`${heroEvent.title} flyer`}>
                   <div aria-hidden style={{ position: 'absolute', inset: '-20px', backgroundImage: `url(${JSON.stringify(heroEvent.flyer_url)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(20px)', opacity: 0.45 }} />
-                  <img src={heroEvent.flyer_url} alt="" decoding="async" />
+                  <img src={sized(heroEvent.flyer_url, 1200)} alt="" decoding="async" />
                 </Link>
               ) : (
                 <div className="club-hero-countdown">
@@ -867,7 +867,7 @@ export default function ClubPublicPage({
                       aria-label={`${heroTournament.name} poster`}
                     >
                       <div aria-hidden style={{ position: 'absolute', inset: '-20px', backgroundImage: `url(${JSON.stringify(heroTournament.banner_url)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(20px)', opacity: 0.4 }} />
-                      <img src={heroTournament.banner_url} alt="" decoding="async" />
+                      <img src={sized(heroTournament.banner_url, 1600)} alt="" decoding="async" />
                     </Link>
                     {heroTournamentLive.length > 0 && (
                       <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.14)', paddingTop: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -1283,7 +1283,7 @@ export default function ClubPublicPage({
                 {evt.flyer_url && (
                   <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', height: '180px', overflow: 'hidden', background: 'rgba(var(--shade-rgb), 0.35)', flexShrink: 0 }}>
                     <div aria-hidden style={{ position: 'absolute', inset: '-20px', backgroundImage: `url(${JSON.stringify(evt.flyer_url)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(20px)', opacity: 0.45 }} />
-                    <img src={evt.flyer_url} alt={`${evt.title} flyer`} loading="lazy" decoding="async" style={{ position: 'relative', height: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+                    <img src={sized(evt.flyer_url, 900)} alt={`${evt.title} flyer`} loading="lazy" decoding="async" style={{ position: 'relative', height: '100%', maxWidth: '100%', objectFit: 'contain' }} />
                   </div>
                 )}
                 <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
