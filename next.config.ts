@@ -39,10 +39,11 @@ const CSP_DIRECTIVES = [
   "default-src 'self'",
   // challenges.cloudflare.com: the Turnstile bot check on sign-in forms (components/Captcha.tsx). With
   // 'strict-dynamic' modern browsers allow it because our own script adds it; the host is for older ones.
-  "script-src 'self' 'nonce-__NONCE__' 'strict-dynamic' https://challenges.cloudflare.com" + (IS_DEV ? " 'unsafe-eval'" : ''),
+  // www.googletagmanager.com: the Google Analytics tag (components/GoogleAnalytics.tsx), host kept for older browsers
+  "script-src 'self' 'nonce-__NONCE__' 'strict-dynamic' https://challenges.cloudflare.com https://www.googletagmanager.com" + (IS_DEV ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline'",
   // *.r2.dev: public R2 bucket URLs (club crests, photos), allowed even if R2_PUBLIC_DOMAIN is missing at build time
-  "img-src 'self' data: blob: https://images.unsplash.com https://api.dicebear.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://*.cloudflare.com" +
+  "img-src 'self' data: blob: https://images.unsplash.com https://api.dicebear.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://*.cloudflare.com https://*.google-analytics.com https://*.googletagmanager.com" +
     (SUPABASE_HOST ? ` https://${SUPABASE_HOST}` : '') +
     (R2_PUBLIC_ORIGIN ? ` ${R2_PUBLIC_ORIGIN}` : ''),
   // News article videos (.mp4) served from the club's own storage
@@ -55,7 +56,9 @@ const CSP_DIRECTIVES = [
   // suburbs and pitches from the admin's browser (lib/ground-import-fetch.ts)
   "connect-src 'self'" +
     (SUPABASE_HOST ? ` https://${SUPABASE_HOST} wss://${SUPABASE_HOST}` : ' https://*.supabase.co wss://*.supabase.co') +
-    " https://*.r2.cloudflarestorage.com https://geo.abs.gov.au https://overpass-api.de",
+    " https://*.r2.cloudflarestorage.com https://geo.abs.gov.au https://overpass-api.de" +
+    // Google Analytics hits (www/region1.google-analytics.com, analytics.google.com)
+    " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   // www.google.com: the stadium map embed on club home pages (www.google.com/maps -> /maps/embed)
   "frame-src https://www.openstreetmap.org https://www.youtube.com https://www.youtube-nocookie.com https://www.google.com https://challenges.cloudflare.com",
   // The service worker (public/sw.js). Without this, workers fall back to script-src, where
