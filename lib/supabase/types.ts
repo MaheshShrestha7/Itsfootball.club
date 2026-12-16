@@ -942,7 +942,13 @@ export interface TournamentRulesInfo {
   extra_rules?: string;
 }
 
-export interface TournamentPrize { label: string; prize: string }
+export interface TournamentPrize {
+  label: string; prize: string;
+  /** Who won it, typed by the host after the final (Awards card): a player's name, or empty for a team award */
+  winner?: string;
+  /** The winner's team (a participant name); alone for a team award like Fair Play */
+  team?: string;
+}
 
 export interface TournamentParticipant {
   id: string;

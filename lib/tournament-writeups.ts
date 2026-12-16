@@ -7,6 +7,8 @@
 // Built only from what the app holds: games, scores, goal and card events, the standings, the
 // tournament's own sponsors and its teams. Same house rules as the match article (lib/match-report.ts):
 // hyphen scores, plain verbs, no opinion words, no closing line, a sentence only when the data proves it.
+// Laid out like a news-desk report: a lead that says who, what, where and when, then how the game went,
+// how the teams got there, what's next, and the prize money and awards from the cup's own Prizes list.
 // Referees aren't stored, so they're thanked without names.
 import { cupNameWithAge, fairPlay } from './hosted-tournaments';
 import { formatClock, siteDay } from './dates';
@@ -24,10 +26,10 @@ export const WRITEUP_LABELS: Record<WriteupKind, string> = {
 };
 export const isWriteupKind = (k: string): k is WriteupKind => k in WRITEUP_LABELS;
 
-export interface Writeup { kind: WriteupKind; headline: string; lead: string; paragraphs: string[]; facts: { label: string; value: string }[] }
+export interface Writeup { kind: WriteupKind; headline: string; lead: string; paragraphs: string[]; facts: { label: string; value: string }[]; factsTitle?: string }
 
 export interface WriteupSource {
-  tournament: Pick<Tournament, 'name' | 'format' | 'venue' | 'teams_advancing_per_group' | 'player_of_tournament_name'>;
+  tournament: Pick<Tournament, 'name' | 'format' | 'venue' | 'teams_advancing_per_group' | 'player_of_tournament_name'> & Partial<Pick<Tournament, 'prizes'>>;
   /** This tournament's games */
   matches: Match[];
   events: MatchEvent[];
@@ -103,6 +105,44 @@ const beat = (m: Match, href?: string) => (isWinnerOnly(m) ? `beat ${L(m)}` : m.
   : `beat ${L(m)} ${link(scoreline(m), href)}`);
 const kickoff = (m: Match) => [m.match_time && `at ${formatClock(m.match_time)}`, m.pitch_label && `on ${m.pitch_label}`].filter(Boolean).join(' ');
 const dayOf = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** " at Rydalmere Park on Sunday 13 December": where and when these games were played */
+function wherewhen(ms: Match[], s: WriteupSource) {
+  const days = [...new Set(ms.filter(m => m.match_date).map(m => siteDay(m.match_date, s.zone)))].sort();
+  const when = days.length === 1 ? ` on ${dayOf(days[0])}` : days.length > 1 ? ` from ${dayOf(days[0])} to ${dayOf(days.at(-1)!)}` : '';
+  return `${s.tournament.venue ? ` at ${s.tournament.venue}` : ''}${when}`;
+}
+/** "3-1 on penalties after a 0-0 draw", "2-1", or nothing for a game saved with only who went through */
+const howWon = (m: Match) => (isWinnerOnly(m) ? '' : shootout(m) ? ` ${pens(m)} on penalties after a ${scoreline(m)} draw` : ` ${scoreline(m)}`);
+
+// ---- prizes and awards (tournaments.prizes; winners typed on the admin Awards card) ----------------
+type Prize = NonNullable<Tournament['prizes']>[number];
+const prizesOf = (s: WriteupSource) => (s.tournament.prizes ?? []).filter(p => p?.label?.trim() && p?.prize?.trim());
+const isWinnerPrize = (p: Prize) => /^(winners?|champions?)$/i.test(p.label.trim());
+const isRunnerUpPrize = (p: Prize) => /^runners?[- ]?ups?$/i.test(p.label.trim());
+const isPotPrize = (p: Prize) => /player of the (tournament|cup)/i.test(p.label);
+const isFinalPrize = (p: Prize) => /\bfinal\b/i.test(p.label);
+/** "Dawa Sherpa of Sherpa FC", "Sherpa FC" for a team award, or '' when nobody is entered */
+const awardee = (p: Prize, s: WriteupSource) => {
+  const who = p.winner?.trim() ? (s.showName || (n => n))(p.winner.trim()) : '';
+  const team = p.team?.trim() || '';
+  return who && team ? `${who} of ${team}` : who || team;
+};
+/** "The win is worth $6,000 to X. Y take $2,500 as runners-up." Before the final: "The winners take home ..." */
+function prizeLine(s: WriteupSource, champ?: string, second?: string) {
+  const ps = prizesOf(s);
+  const w = ps.find(isWinnerPrize), r = ps.find(isRunnerUpPrize);
+  if (!w && !r) return '';
+  if (!champ) return w && r ? `The winners take home ${w.prize.trim()} and the runners-up ${r.prize.trim()}.` : w ? `The winners take home ${w.prize.trim()}.` : `The runners-up take home ${r!.prize.trim()}.`;
+  return [w && `The win is worth ${w.prize.trim()} to ${champ}.`, r && second && `${second} take ${r.prize.trim()} as runners-up.`].filter(Boolean).join(' ');
+}
+/** The Player of the Tournament line: the award card's name, with the prize when the Prizes list has one for it */
+function potLine(s: WriteupSource) {
+  const pot = s.tournament.player_of_tournament_name?.trim();
+  if (!pot) return '';
+  const p = prizesOf(s).find(isPotPrize);
+  const extra = p && !/^trophy$/i.test(p.prize.trim()) ? ` and takes ${p.prize.trim()}` : '';
+  return `${(s.showName || (n => n))(pot)} was named ${p ? p.label.trim() : 'Player of the Tournament'}${extra}.`;
+}
 
 function whoScored(m: Match, s: WriteupSource) {
   const show = s.showName || (n => n);
@@ -133,6 +173,21 @@ function goalStory(m: Match, s: WriteupSource) {
     if (before === 0) return `${who} put ${team} back in front${pen} on ${e.minute} minutes.`;
     return `${who} made it ${Math.max(h, a)}-${Math.min(h, a)}${pen} on ${e.minute} minutes.`;
   }).join(' ');
+}
+
+/** The winner was behind at some point (only when the goal log matches the score) */
+function cameBack(m: Match, s: WriteupSource) {
+  const goals = s.events.filter(e => e.match_id === m.id && ['goal', 'penalty', 'own_goal'].includes(e.event_type))
+    .sort((a, b) => a.minute - b.minute || (a.added_minute ?? 0) - (b.added_minute ?? 0));
+  if (!goals.length || goals.length !== m.home_score + m.away_score || shootout(m)) return false;
+  const win = winnerSide(m);
+  let lead = 0;
+  for (const e of goals) {
+    const side = e.event_type === 'own_goal' ? (e.team_side === 'home' ? 'away' : 'home') : e.team_side;
+    lead += side === win ? 1 : -1;
+    if (lead < 0) return true;
+  }
+  return false;
 }
 
 const groupLetters = (ps: TournamentParticipant[]) => [...new Set(ps.map(p => p.group).filter((g): g is string => !!g))].sort();
@@ -179,11 +234,12 @@ function groupStage(s: WriteupSource): Writeup {
   return {
     kind: 'group-stage',
     headline: `${list(tops)} top the ${tables.length === 1 ? 'group' : 'groups'} at the ${name}`,
-    lead: `The group stage of the ${name} is over: ${plural(gm.length, 'game')} and ${plural(goals, 'goal')}${s.tournament.venue ? ` at ${s.tournament.venue}` : ''}. ${list(tables.map(x => `${x.t[0].name} won Group ${x.g}${level.includes(x.g) ? `, level on points with ${x.t[1].name}` : ''}`))}.`,
+    lead: `The group stage of the ${name} is over: ${plural(gm.length, 'game')} and ${plural(goals, 'goal')}${wherewhen(gm, s)}. ${list(tables.map(x => `${x.t[0].name} won Group ${x.g}${level.includes(x.g) ? `, level on points with ${x.t[1].name}` : ''}`))}.`,
     paragraphs: [
       ...paras,
       top[0] ? `${show(top[0].name)} of ${top[0].team} leads the scoring with ${plural(top[0].goals, 'goal')}${top[1] && top[1].goals < top[0].goals ? `, ahead of ${show(top[1].name)} of ${top[1].team} on ${num(top[1].goals)}` : ''}.` : '',
       nextLine(s, 'group'),
+      prizeLine(s),
     ].filter(Boolean),
     facts: [{ label: 'Games', value: String(gm.length) }, { label: 'Goals', value: String(goals) },
       ...tables.map(x => ({ label: `Group ${x.g}`, value: x.t.slice(0, through).map(r => r.name).join(', ') }))],
@@ -196,50 +252,72 @@ function semiFinals(s: WriteupSource): Writeup {
   return {
     kind: 'semi-finals',
     headline: `${list(sf.map(W))} reach the ${s.tournament.name} final`,
-    lead: `In the semi-finals, ${list(sf.map(m => `${W(m)} ${beat(m)}`))}.`,
+    lead: `${list(sf.map(W))} won their semi-finals${wherewhen(sf, s)}.`,
     paragraphs: [
-      ...sf.map(m => [
-        isWinnerOnly(m) ? `${W(m)} beat ${L(m)}.`
-        : m.home_score === m.away_score
-          ? `${m.home_team_name} and ${m.away_team_name} drew ${link(`${m.home_score}-${m.away_score}`, s.matchHref(m))}.`
-          : `${W(m)} beat ${L(m)} ${link(scoreline(m), s.matchHref(m))}.`,
-        whoScored(m, s),
-        shootout(m) ? `${W(m)} won the shoot-out ${pens(m)}.` : '',
-      ].filter(Boolean).join(' ')),
-      nextLine(s, 'semi_final'),
+      ...sf.map(m => {
+        const on = m.pitch_label ? ` on ${m.pitch_label}` : '';
+        return [
+          isWinnerOnly(m) ? `${W(m)} beat ${L(m)}${on} to go through.`
+          : shootout(m) ? `${W(m)} beat ${L(m)} ${pens(m)} on penalties after a ${link(scoreline(m), s.matchHref(m))} draw${on}.`
+          : `${W(m)} beat ${L(m)} ${link(scoreline(m), s.matchHref(m))}${on}.`,
+          whoScored(m, s),
+        ].filter(Boolean).join(' ');
+      }),
+      final && realTeams(final, s) && final.status !== 'completed' && kickoff(final) ? `The final kicks off ${kickoff(final)}.` : '',
+      prizeLine(s),
     ].filter(Boolean),
     facts: [...sf.map(m => ({ label: 'Semi-final', value: isWinnerOnly(m) ? `${W(m)} beat ${L(m)}` : `${W(m)} ${scoreline(m)}${m.home_score === m.away_score ? ` (${pens(m)} pens)` : ''} ${L(m)}` })),
       ...(final && realTeams(final, s) && final.match_time ? [{ label: 'Final', value: [formatClock(final.match_time), final.pitch_label].filter(Boolean).join(', ') }] : [])],
   };
 }
 
-/** How a team got to the final: its group record, then each knockout win */
-function pathTo(team: string, s: WriteupSource) {
+/** How a team got to the final: its group games, then each knockout win. `who` opens the paragraph ("They" for the winner). */
+function pathTo(team: string, s: WriteupSource, who = team) {
   const p = s.participants.find(x => x.name === team);
   const row = p?.group ? s.standings(p.group).find(r => r.name === team) : undefined;
+  const games = s.matches.filter(m => isDone(m) && stageOf(m) === 'group' && (m.home_team_name === team || m.away_team_name === team)).map(m => {
+    const other = m.home_team_name === team ? m.away_team_name : m.home_team_name;
+    const [f, a] = m.home_team_name === team ? [m.home_score, m.away_score] : [m.away_score, m.home_score];
+    return f > a ? `a ${f}-${a} win over ${other}` : f === a ? `a ${f}-${a} draw with ${other}` : `a ${f}-${a} defeat to ${other}`;
+  });
   const wins = s.matches.filter(m => isDone(m) && stageOf(m) !== 'group' && stageOf(m) !== 'final' && stageOf(m) !== 'third_place' && W(m) === team)
     .sort((a, b) => KO_ORDER.indexOf(stageOf(a) as Stage) - KO_ORDER.indexOf(stageOf(b) as Stage));
-  const ko = list(wins.map(m => `${beat(m)} in the ${ROUND_NAME[stageOf(m)]}`));
-  if (row?.played) return `${team} took ${plural(row.points, 'point')} from ${record(row)} in Group ${p!.group}${ko ? `, then ${ko}` : ''}.`;
-  return ko ? `On the way, ${team} ${ko}.` : '';
+  // Two wins in one round means a game was saved against the wrong team: leave that round out rather than print both
+  const ko = list(wins.filter(m => wins.filter(x => stageOf(x) === stageOf(m)).length === 1)
+    .map((m, i) => `${i ? '' : 'beat '}${L(m)}${howWon(m)} in the ${ROUND_NAME[stageOf(m)]}s`));
+  const group = row?.played && p?.group ? `${who} took ${plural(row.points, 'point')} in Group ${p.group}${games.length && games.length <= 3 ? `: ${list(games)}` : ` from ${record(row)}`}.` : '';
+  if (group) return ko ? `${group} Then they ${ko}.` : group;
+  return ko ? (who === team ? `${team} reached the final by ${ko.replace(/^beat /, 'beating ')}.` : `On the way, ${who.toLowerCase()} ${ko}.`) : '';
 }
 
 function final(s: WriteupSource): Writeup {
   const f = s.matches.find(m => stageOf(m) === 'final' && isDone(m))!;
-  const pot = s.tournament.player_of_tournament_name?.trim();
+  const story = goalStory(f, s) || whoScored(f, s);
+  const ko = kickoff(f);
+  const score = link(scoreline(f), s.matchHref(f));
+  const result = isWinnerOnly(f) ? `They beat ${L(f)} in the final`
+    : shootout(f) ? `They beat ${L(f)} ${pens(f)} on penalties after the final ended ${score}`
+    : `They beat ${L(f)} ${score} in the final`;
+  const manOfFinal = prizesOf(s).filter(p => isFinalPrize(p) && awardee(p, s)).map(p => `${awardee(p, s)} was named ${p.label.trim()}.`);
   return {
     kind: 'final',
-    headline: `${W(f)} win the ${s.tournament.name}`,
-    lead: `${link(W(f), s.teamHref(W(f)))} ${beat(f, s.matchHref(f))} in the final${s.tournament.venue ? ` at ${s.tournament.venue}` : ''}.`,
+    headline: `${W(f)} win the ${s.tournament.name}${shootout(f) ? ' on penalties' : cameBack(f, s) ? ' from behind' : ''}`,
+    lead: `${link(W(f), s.teamHref(W(f)))} won the ${s.tournament.name}${wherewhen([f], s)}. ${result}${!story && !shootout(f) && ko ? `, which kicked off ${ko}` : ''}.`,
     paragraphs: [
-      goalStory(f, s) || whoScored(f, s),
-      shootout(f) ? `${W(f)} won the shoot-out ${pens(f)}.` : '',
-      pathTo(W(f), s),
-      pot ? `${(s.showName || (n => n))(pot)} was named Player of the Tournament.` : '',
+      story ? `${story}${shootout(f) ? ' The game went to penalties.' : ''}`
+        : shootout(f) && ko ? `The final kicked off ${ko} and ${f.home_score ? `finished ${scoreline(f)}` : 'stayed goalless'}, so it went to penalties.` : '',
+      pathTo(W(f), s, 'They'),
+      pathTo(L(f), s),
+      ...manOfFinal,
+      potLine(s),
+      prizeLine(s, W(f), L(f)),
     ].filter(Boolean),
     facts: [{ label: 'Champions', value: W(f) }, { label: 'Runners-up', value: L(f) },
       ...(isWinnerOnly(f) ? [] : [{ label: 'Score', value: `${scoreline(f)}${f.home_score === f.away_score ? ` (${pens(f)} pens)` : ''}` }]),
-      ...(f.match_time ? [{ label: 'Kick-off', value: [formatClock(f.match_time), f.pitch_label].filter(Boolean).join(', ') }] : [])],
+      ...(f.match_time ? [{ label: 'Kick-off', value: [formatClock(f.match_time), f.pitch_label].filter(Boolean).join(', ') }] : []),
+      ...(s.tournament.venue ? [{ label: 'Venue', value: s.tournament.venue }] : []),
+      ...prizesOf(s).filter(isWinnerPrize).slice(0, 1).map(p => ({ label: "Winners' prize", value: p.prize.trim() })),
+      ...prizesOf(s).filter(p => isFinalPrize(p) && awardee(p, s)).map(p => ({ label: p.label.trim(), value: awardee(p, s) }))],
   };
 }
 
@@ -251,41 +329,55 @@ function roundUp(s: WriteupSource): Writeup {
   const f = done.find(m => stageOf(m) === 'final');
   const table = f ? [] : s.standings();
   const champ = f ? W(f) : table[0]?.name || '';
-  const dates = [...new Set(done.filter(m => m.match_date).map(m => siteDay(m.match_date, s.zone)))].sort();
-  const when = dates.length === 1 ? ` on ${dayOf(dates[0])}` : dates.length > 1 ? ` from ${dayOf(dates[0])} to ${dayOf(dates.at(-1)!)}` : '';
+  const second = f ? L(f) : table[1]?.name;
   const sfLosers = done.filter(m => stageOf(m) === 'semi_final').map(L);
   const third = done.find(m => stageOf(m) === 'third_place');
+  // Games saved with only who went through have no score, so goal totals would undercount
+  const scored = !done.some(isWinnerOnly);
   const top = st.scorers.filter(r => r.goals === st.scorers[0]?.goals);
   const { table: fair } = fairPlay(done, s.events, s.participants);
   const fairest = fair.filter(r => r.points === fair[0]?.points).map(r => r.team);
   const title = s.sponsors.find(x => x.placement === 'title');
   const others = s.sponsors.filter(x => x !== title).map(x => x.name);
-  const pot = s.tournament.player_of_tournament_name?.trim();
-  const thanks = [
-    title || others.length ? `Thank you to ${title ? `${title.name}, who presented the ${name}${others.length ? ', and to ' : ''}` : ''}${others.length ? `${list(others)} for their support` : ''}.` : '',
-    `Thank you to the referees and match officials who ran all ${plural(done.length, 'game')}, and to the ${num(s.participants.length)} teams who came to play: ${list(s.participants.map(p => p.name))}.`,
+  const prizes = prizesOf(s);
+  // Awards typed on the admin Awards card; Player of the Tournament has its own line, the winner and runner-up their own
+  const awards = prizes.filter(p => !isWinnerPrize(p) && !isRunnerUpPrize(p) && !isPotPrize(p) && awardee(p, s));
+  const finalAward = awards.filter(isFinalPrize);
+  const restAwards = awards.filter(p => !isFinalPrize(p));
+  const sponsorThanks = title || others.length ? `Thank you to ${title ? `${title.name}, who presented the ${name}${others.length ? ', and to ' : ''}` : ''}${others.length ? `${list(others)} for their support` : ''}.` : '';
+  const thanks = [sponsorThanks,
+    `Thank you ${sponsorThanks ? 'also ' : ''}to the referees and match officials, and to the ${num(s.participants.length)} teams who came to play: ${list(s.participants.map(p => p.name))}.`,
   ].filter(Boolean).join(' ');
+  const finalLine = !f || isWinnerOnly(f) ? '' : shootout(f) ? `, and the final against ${L(f)} finished ${scoreline(f)} before ${W(f)} won the shoot-out ${pens(f)}` : `, and they beat ${L(f)} ${scoreline(f)} in the final`;
   return {
     kind: 'round-up',
-    headline: `The ${name} in review`,
-    lead: `${cap(plural(s.participants.length, 'team'))} played ${plural(done.length, 'game')}${s.tournament.venue ? ` at ${s.tournament.venue}` : ''}${when}, and ${link(champ, s.teamHref(champ))} ${f ? 'won the cup' : 'finished top'}.`,
+    headline: `The ${name} round-up`,
+    lead: `${link(champ, s.teamHref(champ))} ${f ? 'won' : 'finished top of'} the ${name}${wherewhen(done, s)}. ${cap(plural(s.participants.length, 'team'))} took part${finalLine}.`,
     paragraphs: [
-      f ? [`${W(f)} ${beat(f)} in the final.`, third ? `${W(third)} ${beat(third)} to finish third.` : '', sfLosers.length ? `${list(sfLosers)} went out in the semi-finals.` : ''].filter(Boolean).join(' ')
+      f ? [third ? `${W(third)} ${beat(third)} to finish third.` : '', sfLosers.length ? `${list(sfLosers)} went out in the semi-finals.` : ''].filter(Boolean).join(' ')
         : table[1] ? `${champ} finished on ${plural(table[0].points, 'point')}, ${table[0].points === table[1].points ? `level with ${table[1].name}` : `ahead of ${table[1].name} on ${num(table[1].points)}`}.` : '',
-      [`The tournament had ${plural(st.goals, 'goal')}${done.length ? `, ${(st.goals / done.length).toFixed(1)} a game` : ''}.`,
-        top.length === 1 ? `${show(top[0].name)} of ${top[0].team} finished top scorer with ${plural(top[0].goals, 'goal')}.`
+      [potLine(s), ...finalAward.map(p => `${awardee(p, s)} was ${p.label.trim()}.`)].filter(Boolean).join(' '),
+      restAwards.length ? `The other awards went to ${list(restAwards.map(p => `${awardee(p, s)} as ${p.label.trim()}`))}.` : '',
+      [scored ? `The tournament had ${plural(st.goals, 'goal')}${done.length ? `, ${(st.goals / done.length).toFixed(1)} a game` : ''}.` : '',
+        restAwards.some(p => /scorer/i.test(p.label)) ? ''
+          : top.length === 1 ? `${show(top[0].name)} of ${top[0].team} finished top scorer with ${plural(top[0].goals, 'goal')}.`
           : top.length > 1 && top.length <= 3 ? `${list(top.map(r => `${show(r.name)} (${r.team})`))} shared the top scorer spot on ${plural(top[0].goals, 'goal')}.` : '',
-        st.fewestConceded && st.fewestConceded.teams.length <= 2 ? `${list(st.fewestConceded.teams)} let in the fewest, ${num(st.fewestConceded.value)}.` : ''].filter(Boolean).join(' '),
-      fair.length && fair[0].points === 0 ? (fairest.length > 3 ? `${cap(num(fairest.length))} teams finished without a card.` : `${list(fairest)} finished without a card.`)
+        scored && st.fewestConceded && st.fewestConceded.teams.length <= 2 ? `${list(st.fewestConceded.teams)} let in the fewest, ${num(st.fewestConceded.value)}.` : ''].filter(Boolean).join(' '),
+      restAwards.some(p => /fair ?play/i.test(p.label)) || !s.events.length ? ''
+        : fair.length && fair[0].points === 0 ? (fairest.length > 3 ? `${cap(num(fairest.length))} teams finished without a card.` : `${list(fairest)} finished without a card.`)
         : fairest.length && fairest.length <= 2 ? `${list(fairest)} ${fairest.length === 1 ? 'was the fairest team' : 'were the fairest teams'}, with ${plural(fair[0].points, 'card point')}.` : '',
-      pot ? `${show(pot)} was named Player of the Tournament.` : '',
+      prizeLine(s, champ, second),
       thanks,
     ].filter(Boolean),
+    factsTitle: awards.length || s.tournament.player_of_tournament_name?.trim() ? 'Awards' : 'Tournament facts',
     facts: [
-      { label: f ? 'Champions' : 'Winners', value: champ },
-      ...(f ? [{ label: 'Runners-up', value: L(f) }] : table[1] ? [{ label: 'Second', value: table[1].name }] : []),
-      ...(top.length ? [{ label: 'Top scorer', value: top.map(r => `${show(r.name)} (${r.goals})`).join(', ') }] : []),
-      { label: 'Games', value: String(done.length) }, { label: 'Goals', value: String(st.goals) },
+      { label: f ? 'Champions' : 'Winners', value: `${champ}${prizes.find(isWinnerPrize) ? ` (${prizes.find(isWinnerPrize)!.prize.trim()})` : ''}` },
+      ...(second ? [{ label: f ? 'Runners-up' : 'Second', value: `${second}${f && prizes.find(isRunnerUpPrize) ? ` (${prizes.find(isRunnerUpPrize)!.prize.trim()})` : ''}` }] : []),
+      ...(s.tournament.player_of_tournament_name?.trim() ? [{ label: prizes.find(isPotPrize)?.label.trim() || 'Player of the Tournament', value: show(s.tournament.player_of_tournament_name.trim()) }] : []),
+      ...awards.map(p => ({ label: p.label.trim(), value: awardee(p, s) })),
+      ...(top.length && !awards.some(p => /scorer/i.test(p.label)) ? [{ label: 'Top scorer', value: top.map(r => `${show(r.name)} (${r.goals})`).join(', ') }] : []),
+      { label: 'Games', value: String(done.length) },
+      ...(scored ? [{ label: 'Goals', value: String(st.goals) }] : []),
       ...(s.tournament.venue ? [{ label: 'Venue', value: s.tournament.venue }] : []),
     ],
   };

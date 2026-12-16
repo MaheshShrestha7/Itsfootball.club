@@ -12,6 +12,7 @@ import TournamentScoreModal from '@/components/tournament/TournamentScoreModal';
 import RunSheet from '@/components/tournament/RunSheet';
 import TournamentFormModal from '@/components/tournament/TournamentFormModal';
 import PlayerOfTournament from '@/components/tournament/PlayerOfTournament';
+import AwardsCard from '@/components/tournament/AwardsCard';
 import { Trophy, ArrowLeft, Calendar, Layers, MapPin, Shuffle, RefreshCw, Plus, Undo2, Users, ExternalLink, Clock, Pencil, AlertCircle, CheckCircle2, NotebookPen, ShieldCheck, Lock, Play, Handshake, MoreHorizontal, Award, Pin, Radio, Tv, Image as ImageIcon, Camera, ClipboardPaste, Table2, SkipForward } from 'lucide-react';
 import { DEFAULT_CREST } from '@/lib/crest';
 import { GROUP_LETTERS, parseTournamentDate, knockoutLockReason, knockoutStarted, tournamentMatchLabel, isGameDay, formatName, groupGamesLeft, START_KNOCKOUT_CONFIRM } from '@/lib/tournament-engine';
@@ -26,7 +27,7 @@ import { isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { useTournamentEntries } from '@/lib/use-tournament-entries';
 import { juniorPublicName } from '@/lib/teams';
 import { useMatchReviewsReady } from '@/lib/use-match-reviews';
-import { useHostedTournamentsReady, useKnockoutStartReady } from '@/lib/use-event-fixtures-ready';
+import { useHostedTournamentsReady, useKnockoutStartReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
 import { ageGroupFamily, ageGroupLabel } from '@/lib/hosted-tournaments';
 import GuestTeamsPanel from '@/components/tournament/GuestTeamsPanel';
 import AgeGroupSlider from '@/components/tournament/AgeGroupSlider';
@@ -82,6 +83,7 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
   const reviewsReady = useMatchReviewsReady();
   const hosted = useHostedTournamentsReady();
   const koStartReady = useKnockoutStartReady();
+  const prizesReady = useTournamentPrizesReady();
   // The tournament's own sponsors: the tab shows once migration 20261196 has run
   const sponsorApi = useTournamentSponsors(tournamentId);
   const [addAgeGroup, setAddAgeGroup] = useState(false);
@@ -665,6 +667,10 @@ export default function TournamentAdminScreen({ clubSlug, tournamentId }: { club
           hint={!awarded && cupOver ? awardHint : undefined}
           onSaved={updates => updateTournament(tournament.id, updates)}
         />
+      )}
+      {!isEvent && cupOver && prizesReady && (
+        <AwardsCard tournament={tournament} matches={tourneyMatches} events={matchEvents} participants={participants}
+          onSaved={updates => updateTournament(tournament.id, updates)} />
       )}
 
       {!isEvent && (

@@ -35,7 +35,7 @@ assert.equal(tournamentWriteup('final', src([...groups, finalUpcoming])), null);
 
 const g = tournamentWriteup('group-stage', src([...groups, finalUpcoming]))!;
 assert.equal(g.headline, 'Sherpa FC and Kathmandu Lions top the groups at the Harbour Cup');
-assert.equal(g.lead, 'The group stage of the Harbour Cup is over: two games and five goals at Bankstown Oval. Sherpa FC won Group A and Kathmandu Lions won Group B, level on points with Pokhara City.');
+assert.equal(g.lead, 'The group stage of the Harbour Cup is over: two games and five goals at Bankstown Oval on Sunday 29 November. Sherpa FC won Group A and Kathmandu Lions won Group B, level on points with Pokhara City.');
 assert.equal(g.paragraphs[0], '[Sherpa FC](/c/t?team=Sherpa FC) won Group A with three points from one win. Everest Rovers is out. The biggest win in the group was Sherpa FC\'s [3-0](/c/match/m1) against Everest Rovers.');
 // The one-tap "Sherpa FC Player" goal has no scorer
 assert.equal(g.paragraphs[2], 'Dawa Sherpa of Sherpa FC leads the scoring with two goals, ahead of Hari Pun of Pokhara City on one.');
@@ -47,24 +47,68 @@ const finEvents = [...events, ev(fin.id, 'away', 'Rajan Shrestha', 5), ev(fin.id
 const done = [...groups, fin];
 assert.deepEqual(writeupKinds(done), ['group-stage', 'final', 'round-up']);
 const f = tournamentWriteup('final', { ...src(done), events: finEvents })!;
-assert.equal(f.headline, 'Sherpa FC win the Harbour Cup');
-assert.equal(f.lead, '[Sherpa FC](/c/t?team=Sherpa FC) beat Kathmandu Lions on penalties after a [1-1](/c/match/m3) draw in the final at Bankstown Oval.');
-assert.equal(f.paragraphs[0], 'Rajan Shrestha opened the scoring for Kathmandu Lions after 5 minutes. Dawa Sherpa levelled for Sherpa FC on 18 minutes.');
-assert.equal(f.paragraphs[1], 'Sherpa FC won the shoot-out 4-3.');
-assert.equal(f.paragraphs[2], 'Sherpa FC took three points from one win in Group A.');
+assert.equal(f.headline, 'Sherpa FC win the Harbour Cup on penalties');
+assert.equal(f.lead, '[Sherpa FC](/c/t?team=Sherpa FC) won the Harbour Cup at Bankstown Oval on Sunday 29 November. They beat Kathmandu Lions 4-3 on penalties after the final ended [1-1](/c/match/m3).');
+assert.equal(f.paragraphs[0], 'Rajan Shrestha opened the scoring for Kathmandu Lions after 5 minutes. Dawa Sherpa levelled for Sherpa FC on 18 minutes. The game went to penalties.');
+assert.equal(f.paragraphs[1], 'They took three points in Group A: a 3-0 win over Everest Rovers.');
+assert.equal(f.paragraphs[2], 'Kathmandu Lions took one point in Group B: a 1-1 draw with Pokhara City.');
 
 // The round-up ends with the thank-yous: main sponsor first, officials unnamed, every team
 const r = tournamentWriteup('round-up', { ...src(done), events: finEvents, sponsors: [{ name: 'Momo House', placement: 'list' }, { name: 'Yeti Travel', placement: 'title' }] })!;
-assert.equal(r.headline, 'The Harbour Cup in review');
-assert.equal(r.lead, 'Four teams played three games at Bankstown Oval on Sunday 29 November, and [Sherpa FC](/c/t?team=Sherpa FC) won the cup.');
-assert.equal(r.paragraphs.at(-1), 'Thank you to Yeti Travel, who presented the Harbour Cup, and to Momo House for their support. Thank you to the referees and match officials who ran all three games, and to the four teams who came to play: Sherpa FC, Everest Rovers, Kathmandu Lions and Pokhara City.');
+assert.equal(r.headline, 'The Harbour Cup round-up');
+assert.equal(r.lead, '[Sherpa FC](/c/t?team=Sherpa FC) won the Harbour Cup at Bankstown Oval on Sunday 29 November. Four teams took part, and the final against Kathmandu Lions finished 1-1 before Sherpa FC won the shoot-out 4-3.');
+assert.equal(r.paragraphs.at(-1), 'Thank you to Yeti Travel, who presented the Harbour Cup, and to Momo House for their support. Thank you also to the referees and match officials, and to the four teams who came to play: Sherpa FC, Everest Rovers, Kathmandu Lions and Pokhara City.');
 assert.ok(r.paragraphs.includes('Four teams finished without a card.'));
-assert.ok(r.paragraphs[1].includes('Dawa Sherpa of Sherpa FC finished top scorer with three goals.'));
+assert.ok(r.paragraphs.some(p => p.includes('Dawa Sherpa of Sherpa FC finished top scorer with three goals.')));
+
+// A comeback in the final is in the headline
+const comeback = { ...finalUpcoming, status: 'completed', home_score: 2, away_score: 1 } as Match;
+const cbEvents = [ev(comeback.id, 'away', 'Rajan Shrestha', 5), ev(comeback.id, 'home', 'Dawa Sherpa', 18), ev(comeback.id, 'home', 'Dawa Sherpa', 40)];
+assert.equal(tournamentWriteup('final', { ...src([...groups, comeback]), events: cbEvents })!.headline, 'Sherpa FC win the Harbour Cup from behind');
+
+// A cup like Fewa FC's: knockout games saved with only who went through, a 0-0 final on penalties,
+// prizes from the cup's Prizes list and awards typed on the Awards card
+{
+  n = 100;
+  const t4 = ['Real Myagdi', 'Beni FC', 'Club Nepal', 'Hamro FC'].map((name, i) => ({ id: `q${i}`, tournament_id: 't', team_type: 'external', name, short_name: '', logo_url: '', group: null })) as unknown as TournamentParticipant[];
+  const ko = (h: number, a: number, stage: Match['tournament_stage'], extra: Partial<Match>) => ({
+    id: `k${++n}`, tournament_id: 't', tournament_stage: stage, home_team_name: t4[h].name, away_team_name: t4[a].name, home_score: 0, away_score: 0,
+    status: 'completed', match_date: '2026-12-13', match_time: '14:30', pitch_label: 'Pitch 1', ...extra,
+  }) as Match;
+  const ms = [ko(0, 3, 'semi_final', { home_penalty_score: 5, away_penalty_score: 4 }), ko(2, 1, 'semi_final', { winner_side: 'away' }),
+    ko(1, 0, 'final', { match_time: '15:35', home_penalty_score: 1, away_penalty_score: 3 })];
+  const prizes = [{ label: 'Winner', prize: '$6,000' }, { label: 'Runner-up', prize: '$2,500' }, { label: 'Best Player of the Tournament', prize: '$150 & Trophy' },
+    { label: 'Man of the Final', prize: 'Trophy', winner: 'Ram Gurung', team: 'Real Myagdi' }, { label: 'Best Goalkeeper', prize: 'Trophy', winner: 'Hari Thapa', team: 'Beni FC' },
+    { label: 'Fair Play Team', prize: 'Trophy', team: 'Club Nepal' }, { label: 'Highest Scorer', prize: 'Trophy' }];
+  const fs = { tournament: { name: 'Barahi Cup All Age', format: 'knockout' as const, venue: 'Rydalmere Park', teams_advancing_per_group: 1, player_of_tournament_name: 'Sita Rai', prizes },
+    matches: ms, events: [], participants: t4, standings: () => [], sponsors: [], matchHref: (m: Match) => `/m/${m.id}`, teamHref: () => '#' };
+  const sf = tournamentWriteup('semi-finals', fs)!;
+  assert.equal(sf.lead, 'Real Myagdi and Beni FC won their semi-finals at Rydalmere Park on Sunday 13 December.');
+  assert.deepEqual(sf.paragraphs, ['Real Myagdi beat Hamro FC 5-4 on penalties after a [0-0](/m/k101) draw on Pitch 1.', 'Beni FC beat Club Nepal on Pitch 1 to go through.',
+    'The winners take home $6,000 and the runners-up $2,500.']);
+  const fin = tournamentWriteup('final', fs)!;
+  assert.equal(fin.headline, 'Real Myagdi win the Barahi Cup All Age on penalties');
+  assert.equal(fin.lead, '[Real Myagdi](#) won the Barahi Cup All Age at Rydalmere Park on Sunday 13 December. They beat Beni FC 3-1 on penalties after the final ended [0-0](/m/k103).');
+  assert.deepEqual(fin.paragraphs, [
+    'The final kicked off at 3:35 pm on Pitch 1 and stayed goalless, so it went to penalties.',
+    'On the way, they beat Hamro FC 5-4 on penalties after a 0-0 draw in the semi-finals.',
+    'Beni FC reached the final by beating Club Nepal in the semi-finals.',
+    'Ram Gurung of Real Myagdi was named Man of the Final.',
+    'Sita Rai was named Best Player of the Tournament and takes $150 & Trophy.',
+    'The win is worth $6,000 to Real Myagdi. Beni FC take $2,500 as runners-up.']);
+  const ru = tournamentWriteup('round-up', fs)!;
+  assert.equal(ru.factsTitle, 'Awards');
+  // No goal totals: two games have no score saved. Highest Scorer has no name yet, so it stays out
+  assert.ok(!ru.paragraphs.some(p => p.includes('goal')));
+  assert.ok(ru.paragraphs.includes('The other awards went to Hari Thapa of Beni FC as Best Goalkeeper and Club Nepal as Fair Play Team.'));
+  assert.deepEqual(ru.facts.map(x => `${x.label}: ${x.value}`).slice(0, 6), ['Champions: Real Myagdi ($6,000)', 'Runners-up: Beni FC ($2,500)',
+    'Best Player of the Tournament: Sita Rai', 'Man of the Final: Ram Gurung of Real Myagdi', 'Best Goalkeeper: Hari Thapa of Beni FC', 'Fair Play Team: Club Nepal']);
+}
 
 // Games saved as UTC times are dated in the club's time zone: 13:30 UTC on 28 Nov is Sunday 29 Nov in Sydney
 const utcDone = done.map(m => ({ ...m, match_date: '2026-11-28T13:30:00.000Z' }));
-assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Sydney' })!.lead.includes('on Sunday 29 November,'));
-assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Perth' })!.lead.includes('on Saturday 28 November,'));
+assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Sydney' })!.lead.includes("on Sunday 29 November."));
+assert.ok(tournamentWriteup('round-up', { ...src(utcDone), events: finEvents, zone: 'Australia/Perth' })!.lead.includes("on Saturday 28 November."));
 
 // Junior names shortened everywhere a player is named
 const j = tournamentWriteup('final', { ...src(done), events: finEvents, showName: (x: string) => x.split(' ')[0] + ' ' + x.split(' ')[1][0] + '.' })!;
