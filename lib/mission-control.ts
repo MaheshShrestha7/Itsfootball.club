@@ -645,3 +645,45 @@ export function sparkBars(values: number[], n = 12): number[] {
   const max = Math.max(...sums);
   return sums.map(v => (max > 0 ? Math.round((v / max) * 100) : 0));
 }
+
+// Today, sorted by when it matters (calmer Today, 2026-12-16)
+export type TodayWhen = 'now' | 'week' | 'later';
+/** Money that can be lost goes first; follow-ups wait for the week; welcomes whenever there's time */
+export const QUEUE_WHEN: Record<QueueKind, TodayWhen> = {
+  transfers: 'now', payments: 'now', dispute: 'now',
+  backlog: 'week', enquiries: 'week', stalled: 'week', unscored: 'week', invite: 'week',
+  welcome: 'later',
+};
+
+// Since you last checked (app/api/platform/since)
+/** Items listed per category; the count covers the rest */
+export const SINCE_LIST = 10;
+/** With no "Mark as seen" yet (or a bad value), show the last 7 days */
+export function sinceStart(seenAt: unknown, now: number): string {
+  const t = typeof seenAt === 'string' ? Date.parse(seenAt) : NaN;
+  return new Date(Number.isFinite(t) && t <= now ? t : now - 7 * 86400000).toISOString();
+}
+export interface SinceClubCount { club_id: string; count: number; first?: string | null }
+/** Rows -> the clubs with the most, biggest first; `dateKey` keeps each club's earliest date (first fixture) */
+export function topClubs(rows: { club_id: string; [k: string]: unknown }[], dateKey?: string, n = SINCE_LIST): SinceClubCount[] {
+  const by = new Map<string, SinceClubCount>();
+  for (const r of rows) {
+    if (!r.club_id) continue;
+    const c = by.get(r.club_id) || { club_id: r.club_id, count: 0, first: null };
+    c.count += 1;
+    const d = dateKey ? (r[dateKey] as string | null | undefined) : null;
+    if (d && (!c.first || d < c.first)) c.first = d;
+    by.set(r.club_id, c);
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count).slice(0, n);
+}
+export interface SinceData {
+  since: string;
+  clubs: { count: number; items: { id: string; name: string; created_at: string }[] };
+  tournaments: { count: number; items: { id: string; name: string; club_id: string; start_date: string | null; created_at: string }[] };
+  fixtures: { count: number; items: SinceClubCount[] };
+  results: { count: number; items: { id: string; club_id: string; home_team_name: string; away_team_name: string; home_score: number | null; away_score: number | null; match_date: string }[] };
+  members: { count: number; items: SinceClubCount[] };
+  sponsors: { count: number; items: { id: string; name: string; tier: string; club_id: string }[] };
+  news: { count: number; items: { id: string; title: string; club_id: string; published_at: string }[] };
+}

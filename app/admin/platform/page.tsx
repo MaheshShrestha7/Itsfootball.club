@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import ThemeToggle from '@/components/ThemeToggle';
 import { RailLogo } from '@/components/admin/platform/McArt';
-import { readMissionUrl, missionUrl, type MissionTab } from '@/lib/mission-control';
+import { readMissionUrl, missionUrl, firstName, initials, type MissionTab } from '@/lib/mission-control';
 import './mission-control.css';
 import {
   PlatformMetrics,
@@ -62,6 +62,7 @@ const PERIOD_OPTIONS = [
 ];
 
 type TabType = MissionTab;
+const ROLE_LABEL: Record<string, string> = { super_admin: 'Super admin', operator: 'Operator', analyst: 'Analyst' };
 
 export default function PlatformOwnerDashboard() {
   const { user, isAuthenticated, isLoading: authLoading, isPlatformAdmin } = useAuth();
@@ -418,29 +419,36 @@ export default function PlatformOwnerDashboard() {
 
   type NavItem = { id: TabType; label: string; icon: React.ElementType; count?: number; warn?: boolean };
   const GROUPS: { label: string; items: NavItem[] }[] = [
-    { label: 'Work', items: [
+    { label: 'Daily', items: [
       { id: 'today', label: 'Today', icon: ListChecks, count: todayCount || undefined, warn: todayCount > 0 },
       { id: 'support', label: 'Support', icon: Inbox, count: supportOpen || undefined, warn: supportOpen > 0 },
-      { id: 'clubs', label: 'Clubs', icon: Building, count: clubs.length || undefined, warn: clubsNeedingAttention > 0 },
+      // Only the clubs that need a look: the total read like that many jobs
+      { id: 'clubs', label: 'Clubs', icon: Building, count: clubsNeedingAttention || undefined, warn: clubsNeedingAttention > 0 },
       { id: 'users', label: 'People', icon: Users },
     ] },
-    { label: 'Look', items: [
+    { label: 'Insights', items: [
       { id: 'overview', label: 'Overview', icon: Eye },
       { id: 'matchday', label: 'Matchday', icon: Trophy },
       { id: 'grounds', label: 'Grounds', icon: MapPin },
-      { id: 'health', label: 'System health', icon: Activity },
-      { id: 'ai', label: 'AI and chat', icon: MessageCircle },
     ] },
-    { label: 'Tell and record', items: [
+    { label: 'System', items: [
+      { id: 'health', label: 'Health', icon: Activity },
       { id: 'broadcasts', label: 'Broadcasts', icon: Radio },
-      { id: 'log', label: 'Action log', icon: History },
-      { id: 'emails', label: 'Email log', icon: Mail },
+      { id: 'log', label: 'Logs', icon: History },
     ] },
   ];
+  // AI and chat lives in Health, Email log in Logs: same tabs and URLs, one menu item each
+  const NAV_HOME: Partial<Record<TabType, TabType>> = { ai: 'health', emails: 'log' };
+  const navActive = NAV_HOME[activeTab] || activeTab;
+  const SUBTABS: Partial<Record<TabType, { id: TabType; label: string }[]>> = {
+    health: [{ id: 'health', label: 'System health' }, { id: 'ai', label: 'AI and chat' }],
+    log: [{ id: 'log', label: 'Action log' }, { id: 'emails', label: 'Email log' }],
+  };
+  const subTabs = SUBTABS[navActive];
   const ALL_NAV = GROUPS.flatMap(g => g.items);
   // The phone bar: the four daily pages, everything else under More
   const BAR: TabType[] = ['today', 'support', 'clubs', 'users'];
-  const inMore = !BAR.includes(activeTab);
+  const inMore = !BAR.includes(navActive);
 
   const go = (t: TabType) => { setActiveTab(t); setGroundsView('all'); window.scrollTo({ top: 0 }); };
   const openClub = (c: PlatformClubItem) => {
@@ -466,7 +474,7 @@ export default function PlatformOwnerDashboard() {
         key={item.id}
         type="button"
         className={className}
-        aria-current={activeTab === item.id ? 'page' : undefined}
+        aria-current={navActive === item.id ? 'page' : undefined}
         onClick={() => go(item.id)}
       >
         <Icon size={18} aria-hidden="true" />
@@ -498,11 +506,21 @@ export default function PlatformOwnerDashboard() {
         ))}
         <span className="mc-side-spacer" />
         <div className="mc-side-foot">
-          <button type="button" className="mc-nav" onClick={() => { fetchAdmins(); setAdminsModalOpen(true); }}>
-            <ShieldCheck size={18} aria-hidden="true" /><span>Manage admins</span>
-          </button>
-          <span className="mc-nav mc-theme-row"><span className="theme-toggle-slot"><ThemeToggle /></span><span>Light or dark</span></span>
-          <Link href="/" className="mc-nav"><LogOut size={18} aria-hidden="true" /><span>Back to the site</span></Link>
+          {/* One "you" row: admins, light or dark and the way out, opened on tap */}
+          <details className="mc-me">
+            <summary className="mc-nav">
+              <span className="mc-me-av" aria-hidden="true">{initials(user?.full_name || user?.email || '')}</span>
+              <span><b>{firstName(user?.full_name, user?.email) || 'You'}</b><small>{ROLE_LABEL[platformRole || ''] || 'Platform admin'}</small></span>
+              <MoreHorizontal size={16} aria-hidden="true" />
+            </summary>
+            <div className="mc-me-menu">
+              <button type="button" className="mc-nav" onClick={() => { fetchAdmins(); setAdminsModalOpen(true); }}>
+                <ShieldCheck size={18} aria-hidden="true" /><span>Manage admins</span>
+              </button>
+              <span className="mc-nav mc-theme-row"><span className="theme-toggle-slot"><ThemeToggle /></span><span>Light or dark</span></span>
+              <Link href="/" className="mc-nav"><LogOut size={18} aria-hidden="true" /><span>Back to the site</span></Link>
+            </div>
+          </details>
         </div>
       </nav>
 
@@ -511,7 +529,7 @@ export default function PlatformOwnerDashboard() {
         {BAR.map(id => {
           const item = ALL_NAV.find(i => i.id === id)!;
           const Icon = item.icon;
-          const badge = id === 'today' ? (todayCount || undefined) : id === 'support' ? (supportOpen || undefined) : undefined;
+          const badge = id === 'today' ? (todayCount || undefined) : id === 'support' ? (supportOpen || undefined) : id === 'clubs' ? (clubsNeedingAttention || undefined) : undefined;
           return (
             <button key={id} type="button" className="mc-tab" aria-current={activeTab === id && !moreOpen ? 'page' : undefined} onClick={() => go(id)}>
               <Icon size={19} aria-hidden="true" />
@@ -547,6 +565,11 @@ export default function PlatformOwnerDashboard() {
       <main className="mc-main">
         {platformRole === 'analyst' && (
           <p className="mc-card mc-role-note" role="note">You&apos;re an Analyst, so you can look at everything here but not change it. Ask a Super admin if you need more.</p>
+        )}
+        {subTabs && (
+          <span className="mc-seg mc-subtabs" role="group" aria-label="Show">
+            {subTabs.map(t => <button key={t.id} type="button" aria-pressed={activeTab === t.id} onClick={() => go(t.id)}>{t.label}</button>)}
+          </span>
         )}
         {/* ACTIVE TAB CONTENT */}
         {activeTab === 'today' && (
@@ -656,7 +679,7 @@ export default function PlatformOwnerDashboard() {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         clubs={clubs}
-        tabs={ALL_NAV.map(r => ({ id: r.id, label: r.label }))}
+        tabs={[...ALL_NAV.map(r => ({ id: r.id, label: r.label })), { id: 'ai' as TabType, label: 'AI and chat' }, { id: 'emails' as TabType, label: 'Email log' }]}
         onSelectClub={openClub}
         onSelectTab={go}
         onSearchPeople={searchPeople}
