@@ -512,9 +512,12 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
   type Row = Omit<HomeResultRow, 'team_name' | 'scores_hidden'>;
   const [live, done] = await Promise.all([
     publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=in.(live,halftime)&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=20`, 30),
-    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=${limit}`, 60),
+    publicRows<Row & { match_time?: string | null }>(`matches?select=${RESULT_COLUMNS},match_time&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,match_time.desc.nullslast,updated_at.desc&limit=${limit}`, 60),
   ]);
-  return withTeams([...(live || []), ...(done || [])]);
+  // Tournament games all sit at midnight of their day, so order by real kick-off: the day's last game first
+  const kick = (m: { match_date: string; match_time?: string | null }) => Date.parse(tournamentKickoff(m) || m.match_date) || 0;
+  const latest = (done || []).sort((a, b) => kick(b) - kick(a));
+  return withTeams([...(live || []), ...latest]);
 }
 
 /** Each result row with its club team's name and whether that team hides its scores */
