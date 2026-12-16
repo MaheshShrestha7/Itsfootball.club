@@ -60,6 +60,7 @@ import {
   ChevronRight,
   ArrowRight,
   BadgeCheck,
+  PencilLine,
 } from 'lucide-react';
 import { AuthAlert, AuthTabs, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
 import SocialSignIn from '@/components/auth/SocialSignIn';
@@ -205,6 +206,8 @@ export default function MemberPortalPage({
   const [sentTo, setSentTo] = useState<{ kind: 'link' | 'reset'; email: string } | null>(null);
   // The application form's step (1 about you, 2 membership, 3 confirm) and which way it last moved
   const [joinStep, setJoinStep] = useState(1);
+  // Step 1 first offers Google / Facebook / by hand; the form shows once they pick by hand (or are signed in)
+  const [fillByHand, setFillByHand] = useState(false);
   const [joinDir, setJoinDir] = useState<'back' | undefined>(undefined);
   const goJoinStep = (n: number) => { setJoinDir(n < joinStep ? 'back' : undefined); setJoinStep(n); joinShake.current?.closest('.auth-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const signInShake = useShake<HTMLFormElement>(loginError);
@@ -1114,9 +1117,18 @@ export default function MemberPortalPage({
                     </ol>
 
                     <div key={joinStep} className="auth-panel" data-dir={joinDir}>
-                    {joinStep === 1 && (<>
-                    {!signedInEmail && !addingChild && !reapplying && (
-                      <SocialSignIn returnPath={`/${club.slug}/member?join=1`} divider="or fill it in yourself" onError={setLoginError} />
+                    {joinStep === 1 && !signedInEmail && !addingChild && !reapplying && !fillByHand ? (<>
+                      <p className="auth-field-hint" style={{ textAlign: 'center', margin: '0 0 0.9rem' }}>How would you like to fill in your details?</p>
+                      <SocialSignIn returnPath={`/${club.slug}/member?join=1`} divider="" onError={setLoginError} />
+                      <button type="button" className="btn btn-secondary auth-social-btn" style={{ marginTop: '-0.5rem' }} onClick={() => setFillByHand(true)}>
+                        <PencilLine size={17} aria-hidden="true" /><span>Fill it in yourself</span>
+                      </button>
+                      {loginError && <div style={{ marginTop: '0.9rem' }}><AuthAlert kind="error">{loginError}</AuthAlert></div>}
+                    </>) : joinStep === 1 && (<>
+                    {fillByHand && !signedInEmail && (
+                      <div className="auth-field-hint" style={{ marginBottom: '0.9rem' }}>
+                        <button type="button" className="auth-link" onClick={() => setFillByHand(false)}>Use Google or Facebook instead</button>
+                      </div>
                     )}
                     <div className="form-row-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                       <div>
@@ -1413,7 +1425,7 @@ export default function MemberPortalPage({
 
                     {signupError && <AuthAlert kind="error">{signupError}</AuthAlert>}
 
-                    <div className="auth-step-nav">
+                    <div className="auth-step-nav" style={joinStep === 1 && !signedInEmail && !addingChild && !reapplying && !fillByHand ? { display: 'none' } : undefined}>
                       {joinStep > 1 && (
                         <button type="button" className="btn btn-secondary" onClick={() => goJoinStep(joinStep - 1)}>
                           <ArrowLeft size={16} /><span>Back</span>
