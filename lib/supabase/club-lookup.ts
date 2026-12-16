@@ -512,9 +512,14 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
   type Row = Omit<HomeResultRow, 'team_name' | 'scores_hidden'>;
   const [live, done] = await Promise.all([
     publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=in.(live,halftime)&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=20`, 30),
-    publicRows<Row>(`matches?select=${RESULT_COLUMNS}&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=match_date.desc,updated_at.desc&limit=${limit}`, 60),
+    publicRows<Row & { match_time?: string | null; updated_at?: string | null }>(`matches?select=${RESULT_COLUMNS},match_time,updated_at&status=eq.completed&${PUBLIC_RESULTS_FILTER}&order=updated_at.desc,match_date.desc,match_time.desc.nullslast&limit=${limit}`, 60),
   ]);
-  return withTeams([...(live || []), ...(done || [])]);
+  // Owner 2026-12-16: last updated result first; when several were saved together, the latest kick-off first
+  // (tournament games sit at midnight of their day, so kick-off comes from match_time)
+  const kick = (m: { match_date: string; match_time?: string | null }) => Date.parse(tournamentKickoff(m) || m.match_date) || 0;
+  const edited = (m: { updated_at?: string | null }) => Date.parse(m.updated_at || '') || 0;
+  const latest = (done || []).sort((a, b) => edited(b) - edited(a) || kick(b) - kick(a));
+  return withTeams([...(live || []), ...latest]);
 }
 
 /** Each result row with its club team's name and whether that team hides its scores */
