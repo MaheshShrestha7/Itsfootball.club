@@ -8,6 +8,7 @@ import Captcha, { captchaError, type CaptchaHandle } from '@/components/Captcha'
 import { openMfaChallenge } from '@/components/MfaChallenge';
 import { getMfaStatus } from '@/lib/mfa';
 import { AuthAlert, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
+import SocialSignIn from '@/components/auth/SocialSignIn';
 import {
   ShieldAlert,
   ArrowLeft,
@@ -181,6 +182,7 @@ export default function AdminGuard({ club, children }: AdminGuardProps) {
             </InboxSent>
           ) : (
           <form onSubmit={handleFormSubmit} ref={shake} style={{ textAlign: 'left', marginBottom: '0.5rem' }}>
+            <SocialSignIn onError={setLoginError} />
             <EmailField id="admin-guard-email" value={emailInput} onChange={setEmailInput} />
             <PasswordField id="admin-guard-password" value={passwordInput} onChange={setPasswordInput}
               aside={<button type="button" className="auth-link" onClick={handleForgot} disabled={submitting}>Forgot password?</button>} />

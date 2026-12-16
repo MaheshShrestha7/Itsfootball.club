@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { User } from '@supabase/supabase-js';
+import type { User, UserIdentity } from '@supabase/supabase-js';
 import { AlertTriangle, Bell, Lock, Shield, Trash2, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
@@ -16,6 +16,7 @@ import { uploadImage } from '@/components/ImageUploadZone';
 import TwoStepSignIn from '@/components/TwoStepSignIn';
 import PushToggle from '@/components/PushToggle';
 import { AuthAlert, EmailField, PasswordField } from '@/components/auth/AuthBits';
+import { oauthReturnUrl } from '@/components/auth/SocialSignIn';
 
 // One place for a person's own account: profile, sign-in & security, their clubs, notifications and
 // deleting the account. Served at /account (itsfootball.club) and /{club}/account (inside a club's
@@ -137,6 +138,7 @@ export default function AccountSettings({ club, onSignIn, signInHref }: Props) {
             <EmailRow email={user.email} pending={authUser?.new_email || null} returnPath={club ? `/${club.slug}/account` : '/account'} onChanged={reloadUser} />
             <PasswordRow />
             <div className="account-row"><div style={{ flex: '1 1 100%' }}><TwoStepSignIn embedded onStatus={onTwoStep} /></div></div>
+            <ConnectedSignInsRow />
             <SignOutOthersRow />
             {twoStepOn === false && adminOf.length > 0 && (
               <div className="account-nudge" role="note">
@@ -384,6 +386,66 @@ function PasswordRow() {
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+/** Google and Facebook sign-ins on this account: connect one, or take it off while another way in is left */
+function ConnectedSignInsRow() {
+  const [identities, setIdentities] = useState<UserIdentity[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = (await getSupabaseClient()?.auth.getUserIdentities()) || {};
+    setIdentities(data?.identities || []);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const PROVIDERS = [['google', 'Google'], ['facebook', 'Facebook']] as const;
+
+  const connect = async (provider: 'google' | 'facebook') => {
+    setBusy(true);
+    const path = window.location.pathname.endsWith('/account') ? window.location.pathname : '/account';
+    const { error } = (await getSupabaseClient()?.auth.linkIdentity({ provider, options: { redirectTo: oauthReturnUrl(path + '#security') } })) || {};
+    if (error) { setBusy(false); await notify('Could not connect', friendlyError(error.message)); }
+  };
+  const remove = async (provider: string, label: string) => {
+    const identity = identities?.find(i => i.provider === provider);
+    if (!identity) return;
+    const ok = await confirmAction({
+      title: `Remove ${label} sign-in?`,
+      message: `You won't be able to sign in with ${label} any more. Your email and password still work.`,
+      confirmLabel: 'Remove',
+    });
+    if (!ok) return;
+    setBusy(true);
+    const { error } = (await getSupabaseClient()?.auth.unlinkIdentity(identity)) || {};
+    setBusy(false);
+    if (error) await notify('Could not remove it', friendlyError(error.message));
+    void load();
+  };
+
+  return (
+    <div className="account-row" style={{ flexWrap: 'wrap' }}>
+      <div className="account-row-main">
+        <div className="account-row-label">Google and Facebook</div>
+        <div className="account-row-hint">Sign in with one tap instead of a password. Your clubs and membership stay the same.</div>
+      </div>
+      <div style={{ display: 'grid', gap: '0.5rem', flex: '1 1 100%' }}>
+        {PROVIDERS.map(([provider, label]) => {
+          const linked = identities?.find(i => i.provider === provider);
+          return (
+            <div key={provider} className="account-connected">
+              <span className={`account-connected-name is-${provider}`}>{label}</span>
+              <span className="account-row-hint" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                {identities === null ? '' : linked ? `Connected${linked.identity_data?.email ? ` as ${linked.identity_data.email}` : ''}` : 'Not connected'}
+              </span>
+              {identities !== null && (linked
+                // Supabase keeps at least one way in: the last sign-in can't be removed
+                ? <button type="button" className="btn btn-secondary btn-sm" disabled={busy || identities.length < 2} onClick={() => remove(provider, label)}>Remove</button>
+                : <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => connect(provider)}>Connect</button>)}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

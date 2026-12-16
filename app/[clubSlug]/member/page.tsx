@@ -62,6 +62,7 @@ import {
   BadgeCheck,
 } from 'lucide-react';
 import { AuthAlert, AuthTabs, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
+import SocialSignIn from '@/components/auth/SocialSignIn';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { DATE_LOCALE } from '@/lib/dates';
 import { featureOn } from '@/lib/club-features';
@@ -428,9 +429,15 @@ export default function MemberPortalPage({
       .then(({ data }) => data?.currency && setCurrency(data.currency));
   }, [club.id]);
 
-  // Signed in but not a member: apply with the address they signed in with
+  // Signed in but not a member: apply with the address they signed in with, and the name Google/Facebook gave us
   useEffect(() => {
-    if (signedInEmail) setSignupForm(f => (f.email ? f : { ...f, email: signedInEmail }));
+    if (!signedInEmail) return;
+    setSignupForm(f => (f.email ? f : { ...f, email: signedInEmail }));
+    getSupabaseClient()?.auth.getSession().then(({ data }) => {
+      const meta = data.session?.user.user_metadata || {};
+      const name = String(meta.full_name || meta.name || '').trim();
+      if (name) setSignupForm(f => (f.fullName ? f : { ...f, fullName: name }));
+    });
   }, [signedInEmail]);
 
   // Keep activeMember in sync with live members state (e.g. after approval)
@@ -963,6 +970,7 @@ export default function MemberPortalPage({
               </InboxSent>
             ) : (
               <>
+                {!signedInEmail && <SocialSignIn returnPath={`/${club.slug}/member`} onError={setLoginError} />}
                 <AuthTabs quiet idPrefix="signin" label="How to sign in" value={signInMethod}
                   onChange={m => { setSignInMethod(m); setLoginError(null); setLoginNotice(null); }}
                   options={[['link', 'Email me a link'], ['password', 'Password']] as const} />
@@ -1107,6 +1115,9 @@ export default function MemberPortalPage({
 
                     <div key={joinStep} className="auth-panel" data-dir={joinDir}>
                     {joinStep === 1 && (<>
+                    {!signedInEmail && !addingChild && !reapplying && (
+                      <SocialSignIn returnPath={`/${club.slug}/member?join=1`} divider="or fill it in yourself" onError={setLoginError} />
+                    )}
                     <div className="form-row-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                       <div>
                         <label htmlFor="member-full-name" className="form-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
