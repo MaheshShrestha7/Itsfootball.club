@@ -5344,7 +5344,9 @@ dialog.pc-dialog[open] { animation: pc-in 180ms cubic-bezier(0.23, 1, 0.32, 1); 
 .match-article-note { border-left: 3px solid rgba(var(--club-primary-rgb), 0.45); padding-left: 0.9rem; white-space: pre-line; }
 .match-article-in a:not(.btn) { color: var(--club-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .match-article-facts { margin-top: 1.4rem; padding: 1rem 1.1rem; border-radius: var(--radius-lg); background: rgba(var(--tint-rgb), 0.05); border: 1px solid var(--border-subtle); }
-.match-article-facts h3 { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.7rem; }
+.match-article-facts h3 { font-size: 0.85rem; font-weight: 800; color: var(--text-muted); margin: 0 0 0.7rem; }
+/* Reports and write-ups read as news: tags in normal case, not shouted */
+.match-article .badge { text-transform: none; letter-spacing: normal; }
 .match-article-facts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.75rem 1.25rem; margin: 0; }
 .match-article-facts dt { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.1rem; }
 .match-article-facts dd { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }

@@ -2023,3 +2023,21 @@ dialog.form-dialog.ht-dlg-wide { width: min(1120px, calc(100vw - 32px)); }
   .ht-ea-save { flex-direction: column; align-items: stretch; }
   .ht-ea-acts .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Awards card (AwardsCard.tsx): who won each prize, under Player of the Tournament */
+.ht-awards { padding: 1rem 1.25rem; margin-bottom: 1.5rem; border-radius: 14px; background: rgba(var(--club-primary-rgb), 0.06); border: 1px solid rgba(var(--club-primary-rgb), 0.45); }
+.ht-awards h2 { display: flex; align-items: center; gap: 0.4rem; font-size: 1.1rem; font-weight: 900; margin: 0 0 0.2rem; color: var(--text-primary); }
+.ht-awards h2 svg { color: var(--club-ink); }
+.ht-awards > p { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--text-secondary); }
+.ht-awards-row { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr); gap: 0.6rem; align-items: center; padding: 0.6rem 0; border-top: 1px solid var(--border-subtle); }
+.ht-awards-row b { display: block; font-size: 0.92rem; color: var(--text-primary); }
+.ht-awards-row small { font-size: 0.78rem; color: var(--text-muted); }
+.ht-awards-auto { grid-column: span 2; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+.ht-awards-auto small { font-weight: 500; }
+.ht-awards-hint { grid-column: 2 / -1; margin: -0.2rem 0 0; font-size: 0.78rem; color: var(--text-muted); }
+.ht-awards-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: flex-end; margin-top: 0.75rem; }
+.ht-awards-actions p { margin: 0; font-size: 0.82rem; }
+@media (max-width: 640px) {
+  .ht-awards-row { grid-template-columns: 1fr 1fr; }
+  .ht-awards-row > div:first-child, .ht-awards-auto, .ht-awards-hint { grid-column: 1 / -1; }
+}

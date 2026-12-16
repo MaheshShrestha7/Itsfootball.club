@@ -32,6 +32,9 @@ type ParticipantInput = Omit<TournamentParticipant, 'id' | 'tournament_id'> & { 
 /** Create a tournament, or edit one when `tournament` is given */
 const NEW_EVENT = 'new';
 
+/** A prize without its winner: other age groups and new cups copy what is on offer, not who won it */
+const prizeOnly = ({ label, prize }: TournamentPrize): TournamentPrize => ({ label, prize });
+
 export default function TournamentFormModal({
   club,
   tournament,
@@ -108,7 +111,7 @@ export default function TournamentFormModal({
   const [deadline, setDeadline] = useState(toDateTimeLocal(base?.entry_deadline ?? undefined));
   const [maxSquad, setMaxSquad] = useState(base?.max_squad ? String(base.max_squad) : '');
   const [teamInfo, setTeamInfo] = useState(base?.team_info ?? '');
-  const [prizes, setPrizes] = useState<TournamentPrize[]>(base?.prizes?.length ? base.prizes : []);
+  const [prizes, setPrizes] = useState<TournamentPrize[]>(base?.prizes?.length ? (base === tournament ? base.prizes : base.prizes.map(prizeOnly)) : []);
   const [organiser, setOrganiser] = useState(base?.organiser_name ?? '');
   const [orgPhone, setOrgPhone] = useState(base?.organiser_phone ?? '');
   const [orgEmail, setOrgEmail] = useState(base?.organiser_email ?? '');
@@ -176,7 +179,8 @@ export default function TournamentFormModal({
   };
 
   const prizeFields = (): Partial<Tournament> => {
-    const list = prizes.map(p => ({ label: p.label.trim().slice(0, 60), prize: p.prize.trim().slice(0, 120) })).filter(p => p.label && p.prize).slice(0, 20);
+    // Keeps any winner saved from the Awards card
+    const list = prizes.map(p => ({ ...p, label: p.label.trim().slice(0, 60), prize: p.prize.trim().slice(0, 120) })).filter(p => p.label && p.prize).slice(0, 20);
     return {
       prizes: list.length ? list : null,
       organiser_name: organiser.trim().slice(0, 120) || null,
@@ -458,7 +462,7 @@ export default function TournamentFormModal({
     if (!tournament.parent_id) followEvent({ title: fields.name, location: fields.venue, start_time: fields.start_date, end_time: fields.end_date });
     // "Use these prizes in every age group"
     const everywhere = prizesReady && prizesEverywhere && others.length > 0;
-    if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes });
+    if (everywhere) for (const t of others) saveTournament(t.id, { prizes: prizeFields().prizes?.map(prizeOnly) ?? null });
     if (everywhere) return onSaved(`Saved "${ageGroupLabel(tournament)}" and put its prizes in every age group.${eventNote}`);
     onSaved(structural ? `Saved "${fields.name}" and made the draw again.${eventNote}` : `Saved "${fields.name}".${eventNote}`);
   };
@@ -705,7 +709,7 @@ export default function TournamentFormModal({
                       <div className="tfm-differs">
                         <span><b>{ageGroupLabel(differs)}</b> has {differs.prizes?.length ? 'different prizes' : 'no prizes'}{differs.prizes?.[0] ? `: ${differs.prizes[0].label} ${differs.prizes[0].prize}${differs.prizes.length > 1 ? `, and ${differs.prizes.length - 1} more` : ''}` : ''}.</span>
                         {!!differs.prizes?.length && (
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrizes(differs.prizes!.map(p => ({ ...p })))}>Copy from {ageGroupLabel(differs)}</button>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrizes(differs.prizes!.map(prizeOnly))}>Copy from {ageGroupLabel(differs)}</button>
                         )}
                       </div>
                     )}

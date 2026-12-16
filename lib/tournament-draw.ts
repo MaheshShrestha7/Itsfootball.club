@@ -122,7 +122,7 @@ export function runAgainFields(t: Tournament, { name, start, prizes }: { name: s
     organiser_name: t.organiser_name,
     organiser_phone: t.organiser_phone,
     organiser_email: t.organiser_email,
-    ...(prizes ? { prizes: t.prizes, entry_fee_cents: t.entry_fee_cents, team_info: t.team_info } : {}),
+    ...(prizes ? { prizes: t.prizes && t.prizes.map(({ label, prize }) => ({ label, prize })), entry_fee_cents: t.entry_fee_cents, team_info: t.team_info } : {}),
   };
 }
 

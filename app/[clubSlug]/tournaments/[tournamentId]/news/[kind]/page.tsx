@@ -50,7 +50,7 @@ export default function TournamentWriteupPage({ params }: { params: Promise<{ cl
             tags={[WRITEUP_LABELS[writeup.kind], cupNameWithAge(tournament)]}
             publishedAt={writeupTime(writeup.kind, src.matches) || undefined}
             shareUrl={writeupPath(club.slug, tournament, writeup.kind)}
-            factsTitle={writeup.kind === 'round-up' ? 'Tournament facts' : 'Facts'}
+            factsTitle={writeup.factsTitle || (writeup.kind === 'round-up' ? 'Tournament facts' : 'Facts')}
             facts={writeup.facts}
             source="Written from the results, goals and cards logged on the day."
             moreHref={`${back}?tab=stats`}
