@@ -7,6 +7,7 @@ import { AuthProvider } from '@/lib/auth-context';
 import SyncStatusBanner from '@/components/SyncStatusBanner';
 import PlatformAnnouncementBanner from '@/components/PlatformAnnouncementBanner';
 import { ConfirmRoot } from '@/components/ConfirmDialog';
+import TranslateGuard from '@/components/TranslateGuard';
 import ServiceWorker from '@/components/ServiceWorker';
 import PlatformVisitTracker from '@/components/PlatformVisitTracker';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
@@ -85,6 +86,7 @@ export default async function RootLayout({
         <ConfirmRoot />
         <MfaChallenge />
         <ServiceWorker />
+        <TranslateGuard />
         <PlatformVisitTracker />
         <GoogleAnalytics />
       </body>

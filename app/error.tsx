@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { reportCrash } from '@/lib/report-crash';
+import { isChunkLoadError, reloadForNewBuild } from '@/lib/chunk-reload';
 
 export default function Error({
   error,
@@ -13,6 +14,7 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
+    if (isChunkLoadError(error) && reloadForNewBuild()) return;
     console.error('App Router caught error:', error);
     reportCrash(error);
   }, [error]);

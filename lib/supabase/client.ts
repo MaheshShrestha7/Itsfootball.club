@@ -17,6 +17,14 @@ export const isSupabaseConfigured = Boolean(
 
 let client: SupabaseClient | null = null;
 
+// Some in-app browsers have no WebSocket at all, and the Realtime client refuses to even start without
+// one, which took createClient (and the whole page) down with it. This stand-in only fails when live
+// updates try to connect, where club-context already catches it and turns them off.
+class NoWebSocket {
+  constructor() { throw new Error('WebSocket not available in this browser'); }
+}
+const noWebSocket = typeof window !== 'undefined' && typeof window.WebSocket === 'undefined';
+
 export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) {
     return null;
@@ -28,6 +36,8 @@ export function getSupabaseClient(): SupabaseClient | null {
         persistSession: true,
         autoRefreshToken: true,
       },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(noWebSocket ? { realtime: { transport: NoWebSocket as any } } : {}),
     });
   }
   

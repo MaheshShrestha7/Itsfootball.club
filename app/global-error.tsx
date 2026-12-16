@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { reportCrash } from '@/lib/report-crash';
+import { isChunkLoadError, reloadForNewBuild } from '@/lib/chunk-reload';
 
 export default function GlobalError({
   error,
@@ -11,7 +12,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => { reportCrash(error, 'global'); }, [error]);
+  useEffect(() => {
+    if (isChunkLoadError(error) && reloadForNewBuild()) return;
+    reportCrash(error, 'global');
+  }, [error]);
 
   return (
     <html lang="en-AU">
