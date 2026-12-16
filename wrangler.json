@@ -12,12 +12,6 @@
   "triggers": {
     "crons": ["0 22 * * *", "17 * * * *"]
   },
-  "r2_buckets": [
-    {
-      "binding": "NEXT_INC_CACHE_R2_BUCKET",
-      "bucket_name": "itsfootball-club-cache"
-    }
-  ],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
