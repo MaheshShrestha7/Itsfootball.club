@@ -3,15 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import {
-  DONE_UNTIL, QUEUE_GROUP, buildQueue, firstName, greeting, isDoneSnooze, queueItems, staleDoneKeys, timeAgo,
-  type HealthSignal, type MissionTab, type QueueKind, type TodayExtras,
+  DONE_UNTIL, QUEUE_GROUP, QUEUE_WHEN, buildQueue, firstName, greeting, isDoneSnooze, queueItems, staleDoneKeys, timeAgo,
+  type HealthSignal, type MissionTab, type QueueKind, type TodayExtras, type TodayWhen,
 } from '@/lib/mission-control';
 import type { HealthReport } from '@/lib/platform-health';
 import { platformApi } from '@/components/admin/platform/api';
 import type { PlatformAuditRow, PlatformClubItem, SupportRequest } from '@/lib/supabase/types';
 import type { EmailDraft } from '@/components/admin/platform/EmailComposer';
 import { Crest } from '@/components/admin/platform/McArt';
-import { Clock, CreditCard, Sparkles, UserPlus, Search, Inbox, AlertTriangle, Landmark, Mail, MapPin, ShieldAlert, Trophy, UserX, CalendarClock } from 'lucide-react';
+import SinceCard from '@/components/admin/platform/SinceCard';
+import { Clock, CreditCard, Sparkles, UserPlus, Search, Inbox, AlertTriangle, Landmark, Mail, MapPin, ShieldAlert, Trophy, UserX, CalendarClock, ChevronDown, History } from 'lucide-react';
 
 interface Props {
   clubs: PlatformClubItem[];
@@ -53,6 +54,13 @@ interface TodayData extends TodayExtras {
   reminders?: { note_id: string; club_id: string; body: string; created_at: string; remind_on: string }[];
 }
 
+/** One job on Today */
+interface Row {
+  key: string; when: TodayWhen; tone: string; icon: React.ElementType; title: string;
+  club?: PlatformClubItem; ago?: string; flag?: string;
+  primary: React.ReactNode; detail: React.ReactNode; more?: React.ReactNode;
+}
+
 type Filter = 'all' | 'support' | 'money' | 'clubs' | 'site';
 const dayOf = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : 'none');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -71,13 +79,15 @@ export default function TodayTab({ clubs, loading, userName, userEmail, onSelect
   const [todayLoaded, setTodayLoaded] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [lastDone, setLastDone] = useState<{ key: string; title: string } | null>(null);
+  const [openRows, setOpenRows] = useState<Set<string>>(new Set());
+  const [laterOpen, setLaterOpen] = useState(false);
 
   const load = useCallback(async () => {
     const client = getSupabaseClient();
     if (!client) return;
     const [s, a, q, h, t, w] = await Promise.all([
       client.from('platform_snoozes').select('key, until').gt('until', new Date().toISOString()),
-      client.rpc('get_platform_audit', { p_club_id: null, p_limit: 6 }),
+      client.rpc('get_platform_audit', { p_club_id: null, p_limit: 1 }),
       client.from('support_requests').select('*', { count: 'exact' }).eq('status', 'open').order('created_at').limit(10),
       platformApi<HealthReport>('health?quick=1'),
       client.rpc('get_platform_today'),
@@ -216,12 +226,142 @@ export default function TodayTab({ clubs, loading, userName, userEmail, onSelect
     </>
   );
 
+  // Every job as one row: what, how long, one button; the message and the other buttons open under it
+  const rows: Row[] = [];
+  if (show('support')) {
+    support.forEach(r => rows.push({
+      key: `support:${r.id}`, when: 'now', tone: 'support', icon: Inbox,
+      title: `${clubs.find(c => c.id === r.club_id)?.name || r.from_email}: ${r.topic}`, ago: timeAgo(r.created_at),
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenSupport(r.id)}>Reply</button>,
+      detail: <>{r.from_name || r.from_email}: &ldquo;{r.message.length > 240 ? `${r.message.slice(0, 240)}…` : r.message}&rdquo;</>,
+    }));
+    if (supportTotal > support.length) rows.push({
+      key: 'support:more', when: 'now', tone: 'support', icon: Inbox,
+      title: `${plural(supportTotal - support.length, 'more open request')} in Support`,
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('support')}>Open Support</button>,
+      detail: <>Today lists the oldest {support.length}. The rest are in the Support inbox.</>,
+    });
+    if (stale.oldest) rows.push({
+      key: 'support:stale', when: 'week', tone: 'wait', icon: Clock,
+      title: `${plural(stale.count, 'request')} waiting on them for more than 5 days`, ago: timeAgo(stale.oldest.updated_at),
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenSupport(stale.oldest!.id)}>Open the oldest</button>,
+      detail: <>Their answers go to the support mailbox, not here. Check it, then reopen or mark each one done. Oldest: &ldquo;{stale.oldest.topic}&rdquo;.</>,
+    });
+  }
+  if (show('site')) {
+    broken.forEach(sig => rows.push({
+      key: `broken:${sig.key}`, when: 'now', tone: 'money', icon: AlertTriangle, title: sig.label, flag: 'Broken',
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('health')}>Open Health</button>,
+      detail: sig.summary,
+    }));
+    if (showCrashes && crashes) rows.push({
+      key: crashKey, when: 'now', tone: 'site', icon: AlertTriangle,
+      title: `${plural(Number(crashes.count), 'page')} crashed for a visitor today`, ago: timeAgo(crashes.latest_at),
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('overview')}>See the crashes</button>,
+      detail: crashes.latest_path ? `The most recent was on ${crashes.latest_path}.` : 'The page was not recorded.',
+      more: doneButtons(crashKey, 'Page crashes'),
+    });
+  }
+  shownQueue.forEach(item => {
+    const k = KIND[item.kind];
+    rows.push({
+      key: item.key, when: QUEUE_WHEN[item.kind], tone: k.tone, icon: k.icon, club: item.club, title: item.title,
+      primary: item.inviteId ? (
+        <button type="button" className="mc-pill-btn" disabled={resending === item.inviteId} onClick={() => resendInvite(item.inviteId!)}>
+          {resending === item.inviteId ? 'Sending…' : 'Send the invite again'}
+        </button>
+      ) : (
+        <button type="button" className="mc-pill-btn" onClick={() => onEmail({ club: item.club, to: item.action.to, template: item.action.template })}>{item.action.label}</button>
+      ),
+      detail: item.detail,
+      more: <>
+        {item.kind === 'unscored' && <button type="button" className="mc-pill-btn ghost" onClick={() => onOpenTab('matchday')}>See the games</button>}
+        <button type="button" className="mc-pill-btn ghost" onClick={() => onSelectClub(item.club)}>Open club</button>
+        {doneButtons(item.key, item.title)}
+      </>,
+    });
+  });
+  if (show('clubs')) reminders.forEach(r => {
+    const c = clubs.find(x => x.id === r.club_id)!;
+    const first = r.body.split('\n')[0];
+    const next = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+    rows.push({
+      key: `note:${r.note_id}`, when: 'week', tone: 'setup', icon: CalendarClock, club: c, title: `Follow up with ${c.name}`,
+      primary: <button type="button" className="mc-pill-btn" onClick={() => onEmail({ club: c, to: 'owner', template: 'blank' })}>Email the owner</button>,
+      detail: <>Your note from {new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}: &ldquo;{first.length > 200 ? `${first.slice(0, 200)}…` : first}&rdquo;</>,
+      more: <>
+        <button type="button" className="mc-pill-btn ghost" onClick={() => onSelectClub(c)}>Open the note</button>
+        <button type="button" className="mc-pill-btn ghost" onClick={() => moveReminder(r.note_id, next)}>Next week</button>
+        <button type="button" className="mc-pill-btn ghost" onClick={() => moveReminder(r.note_id, null)}>Done</button>
+      </>,
+    });
+  });
+  if (show('site') && showSuggestions && suggestions) rows.push({
+    key: suggestKey, when: 'later', tone: 'site', icon: MapPin, title: `${plural(Number(suggestions.count), 'suggestion')} for grounds no club looks after`,
+    primary: <button type="button" className="mc-pill-btn" onClick={() => (onOpenGroundSuggestions ? onOpenGroundSuggestions() : onOpenTab('grounds'))}>Review</button>,
+    detail: <>Latest, for {suggestions.latest_ground}: &ldquo;{(suggestions.latest_message || '').slice(0, 200)}&rdquo;</>,
+    more: doneButtons(suggestKey, 'Ground suggestions', false),
+  });
+  if (show('site') && showDrafts && drafts) rows.push({
+    key: draftKey, when: 'later', tone: 'site', icon: MapPin, title: `${plural(Number(drafts.count), 'ground is a draft', 'grounds are drafts')} waiting to go live`,
+    primary: <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('grounds')}>Review</button>,
+    detail: <>Visitors can&apos;t find them in the grounds directory until you publish them.</>,
+    more: doneButtons(draftKey, 'Ground drafts', false),
+  });
+  if (filter === 'all') welcomes.forEach(item => rows.push({
+    key: item.key, when: 'later', tone: 'new', icon: UserPlus, club: item.club, title: item.title,
+    primary: <button type="button" className="mc-pill-btn" onClick={() => onEmail({ club: item.club, to: item.action.to, template: item.action.template })}>{item.action.label}</button>,
+    detail: item.detail,
+    more: <button type="button" className="mc-pill-btn ghost" onClick={() => snooze(item.key, DONE_UNTIL, item.title)}>Done</button>,
+  }));
+
+  const toggle = (key: string) => setOpenRows(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const renderRow = (r: Row) => {
+    const Icon = r.icon;
+    const isOpen = openRows.has(r.key);
+    const id = `mc-row-${r.key.replace(/[^a-z0-9]/gi, '-')}`;
+    return (
+      <li key={r.key} className={`mc-row${isOpen ? ' is-open' : ''}`}>
+        <div className="mc-row-h">
+          <span className={`mc-sq tone-${r.tone}`}><Icon size={15} aria-hidden="true" /></span>
+          {r.club && (
+            <button type="button" className="mc-q-club mc-row-crest" onClick={() => onSelectClub(r.club!)} aria-label={`Open ${r.club.name}`}>
+              <Crest logoUrl={r.club.logo_url} label={r.club.short_name} color={r.club.primary_color} />
+            </button>
+          )}
+          <button type="button" className="mc-row-title" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(r.key)}>
+            <b>{r.title}</b>
+            {r.flag && <span className="mc-flag bad">{r.flag}</span>}
+            {r.ago && <span className="when">{r.ago}</span>}
+          </button>
+          <span className="mc-row-go">{r.primary}</span>
+          <button type="button" className="mc-icon-btn mc-row-x" aria-expanded={isOpen} aria-controls={id} aria-label={isOpen ? 'Show less' : 'Show more'} onClick={() => toggle(r.key)}>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="mc-row-more" id={id} hidden={!isOpen}>
+          <p>{r.detail}</p>
+          {r.more && <div className="acts">{r.more}</div>}
+        </div>
+      </li>
+    );
+  };
+  const now = rows.filter(r => r.when === 'now');
+  const thisWeek = rows.filter(r => r.when === 'week');
+  const later = rows.filter(r => r.when === 'later');
+  const laterSummary = [
+    showDrafts && drafts && show('site') ? 'ground drafts' : '',
+    showSuggestions && suggestions && show('site') ? 'ground suggestions' : '',
+    filter === 'all' && welcomes.length ? plural(welcomes.length, 'welcome') + ' to send' : '',
+  ].filter(Boolean).join(', ');
+  const last = recent[0];
+
   return (
-    <div>
+    <div className="mc-calm">
       <div className="mc-page-h">
         <div>
           <h1>{greeting(new Date().getHours())}{name ? `, ${name}` : ''}</h1>
-          <p>{loading ? 'Loading clubs…' : urgent === 0 ? 'Nothing needs you right now.' : `${urgent} ${urgent === 1 ? 'thing needs' : 'things need'} you. Support and broken things come first.`}</p>
+          <p>{loading ? 'Loading clubs…' : urgent === 0 ? 'Nothing needs you right now.' : `${plural(urgent, 'thing')} today.${now.length ? ` ${now.length} ${now.length === 1 ? 'is' : 'are'} worth doing first.` : ''}`}</p>
         </div>
         <div className="right">
           <button type="button" className="mc-search-btn" onClick={onOpenPalette}>
@@ -230,217 +370,64 @@ export default function TodayTab({ clubs, loading, userName, userEmail, onSelect
         </div>
       </div>
 
-      <div className="mc-today">
-        <section className="mc-card" aria-labelledby="mc-needs-h">
-          <div className="mc-card-h" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <h2 id="mc-needs-h">Needs you</h2>
-            <span className="mc-seg" role="group" aria-label="Show">
-              {FILTERS.filter(f => f.id === 'all' || f.count > 0 || filter === f.id).map(f => (
-                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} {f.count}</button>
-              ))}
-            </span>
-          </div>
-
-          {lastDone && (
-            <div className="mc-undo" role="status">
-              <span><b>Marked done.</b> If this happens again, it comes back here.</span>
-              <button type="button" className="mc-pill-btn ghost" onClick={undo}>Undo</button>
-            </div>
-          )}
-
-          {show('support') && support.map(r => (
-            <div key={r.id} className="mc-q">
-              <span className="mc-sq tone-support"><Inbox size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{clubs.find(c => c.id === r.club_id)?.name || r.from_email}: {r.topic}</b> <span className="when">{timeAgo(r.created_at)}</span></div>
-                <p>{r.from_name || r.from_email}: &ldquo;{r.message.length > 160 ? `${r.message.slice(0, 160)}…` : r.message}&rdquo;</p>
-                <div className="acts"><button type="button" className="mc-pill-btn" onClick={() => onOpenSupport(r.id)}>Reply</button></div>
-              </div>
-            </div>
-          ))}
-
-          {show('support') && supportTotal > support.length && (
-            <div className="mc-q">
-              <span className="mc-sq tone-support"><Inbox size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{plural(supportTotal - support.length, 'more open request')} in Support</b></div>
-                <p>Today lists the oldest {support.length}. The rest are in the Support inbox.</p>
-                <div className="acts"><button type="button" className="mc-pill-btn ghost" onClick={() => onOpenTab('support')}>Open Support</button></div>
-              </div>
-            </div>
-          )}
-
-          {show('support') && stale.oldest && (
-            <div className="mc-q">
-              <span className="mc-sq tone-wait"><Clock size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{plural(stale.count, 'request')} waiting on them for more than 5 days</b> <span className="when">{timeAgo(stale.oldest.updated_at)}</span></div>
-                <p>Their answers go to the support mailbox, not here. Check it, then reopen or mark each one done. Oldest: &ldquo;{stale.oldest.topic}&rdquo;.</p>
-                <div className="acts"><button type="button" className="mc-pill-btn" onClick={() => onOpenSupport(stale.oldest!.id)}>Open the oldest</button></div>
-              </div>
-            </div>
-          )}
-
-          {show('site') && broken.map(s => (
-            <div key={s.key} className="mc-q">
-              <span className="mc-sq tone-money"><AlertTriangle size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{s.label}</b> <span className="mc-flag bad">Broken</span></div>
-                <p>{s.summary}</p>
-                <div className="acts"><button type="button" className="mc-pill-btn" onClick={() => onOpenTab('health')}>Open System health</button></div>
-              </div>
-            </div>
-          ))}
-
-          {shownQueue.map(item => {
-            const k = KIND[item.kind];
-            const Icon = k.icon;
-            return (
-              <div key={item.key} className="mc-q">
-                <span className={`mc-sq tone-${k.tone}`}><Icon size={16} /></span>
-                <div className="body">
-                  <div className="t">
-                    <button type="button" className="mc-q-club" onClick={() => onSelectClub(item.club)} aria-label={`Open ${item.club.name}`}>
-                      <Crest logoUrl={item.club.logo_url} label={item.club.short_name} color={item.club.primary_color} />
-                    </button>
-                    <b>{item.title}</b>
-                  </div>
-                  <p>{item.detail}</p>
-                  <div className="acts">
-                    {item.inviteId ? (
-                      <button type="button" className="mc-pill-btn" disabled={resending === item.inviteId} onClick={() => resendInvite(item.inviteId!)}>
-                        {resending === item.inviteId ? 'Sending…' : 'Send the invite again'}
-                      </button>
-                    ) : (
-                      <button type="button" className="mc-pill-btn" onClick={() => onEmail({ club: item.club, to: item.action.to, template: item.action.template })}>
-                        {item.action.label}
-                      </button>
-                    )}
-                    {item.kind === 'unscored' && <button type="button" className="mc-pill-btn ghost" onClick={() => onOpenTab('matchday')}>See the games</button>}
-                    <button type="button" className="mc-pill-btn ghost" onClick={() => onSelectClub(item.club)}>Open club</button>
-                    {doneButtons(item.key, item.title)}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {show('clubs') && reminders.map(r => {
-            const c = clubs.find(x => x.id === r.club_id)!;
-            const first = r.body.split('\n')[0];
-            const next = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-            return (
-              <div key={r.note_id} className="mc-q">
-                <span className="mc-sq tone-setup"><CalendarClock size={16} /></span>
-                <div className="body">
-                  <div className="t">
-                    <button type="button" className="mc-q-club" onClick={() => onSelectClub(c)} aria-label={`Open ${c.name}`}>
-                      <Crest logoUrl={c.logo_url} label={c.short_name} color={c.primary_color} />
-                    </button>
-                    <b>Follow up with {c.name}</b>
-                  </div>
-                  <p>Your note from {new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}: &ldquo;{first.length > 200 ? `${first.slice(0, 200)}…` : first}&rdquo;</p>
-                  <div className="acts">
-                    <button type="button" className="mc-pill-btn" onClick={() => onEmail({ club: c, to: 'owner', template: 'blank' })}>Email the owner</button>
-                    <button type="button" className="mc-pill-btn ghost" onClick={() => onSelectClub(c)}>Open the note</button>
-                    <button type="button" className="mc-pill-btn ghost" onClick={() => moveReminder(r.note_id, next)}>Next week</button>
-                    <button type="button" className="mc-pill-btn ghost" onClick={() => moveReminder(r.note_id, null)}>Done</button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {show('site') && showSuggestions && suggestions && (
-            <div className="mc-q">
-              <span className="mc-sq tone-site"><MapPin size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{plural(Number(suggestions.count), 'suggestion')} for grounds no club looks after</b></div>
-                <p>Latest, for {suggestions.latest_ground}: &ldquo;{(suggestions.latest_message || '').slice(0, 200)}&rdquo;</p>
-                <div className="acts">
-                  <button type="button" className="mc-pill-btn" onClick={() => (onOpenGroundSuggestions ? onOpenGroundSuggestions() : onOpenTab('grounds'))}>Review the suggestions</button>
-                  {doneButtons(suggestKey, 'Ground suggestions', false)}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {show('site') && showDrafts && drafts && (
-            <div className="mc-q">
-              <span className="mc-sq tone-site"><MapPin size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{plural(Number(drafts.count), 'ground is a draft', 'grounds are drafts')} waiting to go live</b></div>
-                <p>Visitors can&apos;t find them in the grounds directory until you publish them.</p>
-                <div className="acts">
-                  <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('grounds')}>Review the drafts</button>
-                  {doneButtons(draftKey, 'Ground drafts', false)}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {show('site') && showCrashes && crashes && (
-            <div className="mc-q">
-              <span className="mc-sq tone-site"><AlertTriangle size={16} /></span>
-              <div className="body">
-                <div className="t"><b>{plural(Number(crashes.count), 'page')} crashed for a visitor today</b></div>
-                <p>{crashes.latest_path ? `The most recent was on ${crashes.latest_path}, ${timeAgo(crashes.latest_at)}.` : `The most recent was ${timeAgo(crashes.latest_at)}.`}</p>
-                <div className="acts">
-                  <button type="button" className="mc-pill-btn" onClick={() => onOpenTab('overview')}>See the crashes in Overview</button>
-                  {doneButtons(crashKey, 'Page crashes')}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {nothing && <div className="mc-empty">All clear. Nothing waiting on you.</div>}
-          {loading && urgent === 0 && <div className="mc-empty">Loading…</div>}
-        </section>
-
-        <div className="mc-col">
-          {welcomes.length > 0 && (
-            <section className="mc-card" aria-labelledby="mc-new-h">
-              <div className="mc-card-h"><h2 id="mc-new-h">New this week</h2></div>
-              {welcomes.map(item => (
-                <div key={item.key} className="mc-q">
-                  <span className="mc-sq tone-new"><UserPlus size={16} /></span>
-                  <div className="body">
-                    <div className="t">
-                      <button type="button" className="mc-q-club" onClick={() => onSelectClub(item.club)} aria-label={`Open ${item.club.name}`}>
-                        <Crest logoUrl={item.club.logo_url} label={item.club.short_name} color={item.club.primary_color} />
-                      </button>
-                      <b>{item.title}</b>
-                    </div>
-                    <p>{item.detail}</p>
-                    <div className="acts">
-                      <button type="button" className="mc-pill-btn ghost" onClick={() => onEmail({ club: item.club, to: item.action.to, template: item.action.template })}>{item.action.label}</button>
-                      <button type="button" className="mc-pill-btn ghost" onClick={() => snooze(item.key, DONE_UNTIL, item.title)}>Done</button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
-          <section className="mc-card" aria-labelledby="mc-done-h">
-            <div className="mc-card-h">
-              <h2 id="mc-done-h">Done recently</h2>
-              <button type="button" className="mc-pill-btn ghost" onClick={onOpenLog}>Action log</button>
-            </div>
-            {recent.length === 0 && <p className="mc-muted">Nothing yet. Changes you make to clubs show here.</p>}
-            <div className="mc-feed">
-              {recent.map(r => (
-                <div key={r.id} className="mc-feed-row">
-                  <div>
-                    <b>{r.summary}</b>{r.club_name ? <>, {r.club_name}</> : null}
-                    <time dateTime={r.created_at}>{r.actor_email || 'system'}, {timeAgo(r.created_at)}</time>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+      {urgent > 0 && (
+        <div className="mc-calm-filter">
+          <span className="mc-seg" role="group" aria-label="Show only">
+            {FILTERS.filter(f => f.id === 'all' || f.count > 0 || filter === f.id).map(f => (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} {f.count}</button>
+            ))}
+          </span>
         </div>
-      </div>
+      )}
+
+      {lastDone && (
+        <div className="mc-undo mc-calm-undo" role="status">
+          <span><b>Marked done.</b> If this happens again, it comes back here.</span>
+          <button type="button" className="mc-pill-btn ghost" onClick={undo}>Undo</button>
+        </div>
+      )}
+
+      {now.length > 0 && (
+        <section className="mc-card mc-calm-card mc-calm-now" aria-labelledby="mc-now-h">
+          <div className="mc-calm-h"><h2 id="mc-now-h">Do first</h2><span className="mc-muted">Replies, money and anything broken</span></div>
+          <ul className="mc-rows">{now.map(renderRow)}</ul>
+        </section>
+      )}
+      {nothing && (
+        <section className="mc-card mc-calm-card mc-calm-now mc-calm-clear" aria-labelledby="mc-now-h">
+          <h2 id="mc-now-h">All clear</h2>
+          <p>New support requests, money problems and broken pages land here first.</p>
+        </section>
+      )}
+      {loading && urgent === 0 && <section className="mc-card mc-calm-card mc-calm-now"><div className="mc-empty">Loading…</div></section>}
+
+      <SinceCard clubs={clubs} onSelectClub={onSelectClub} showToast={showToast} refreshKey={refreshKey} />
+
+      {thisWeek.length > 0 && (
+        <section className="mc-card mc-calm-card mc-calm-week" aria-labelledby="mc-week-h">
+          <div className="mc-calm-h"><h2 id="mc-week-h">This week</h2><span className="mc-muted">No rush, but don&rsquo;t forget</span></div>
+          <ul className="mc-rows">{thisWeek.map(renderRow)}</ul>
+        </section>
+      )}
+
+      {later.length > 0 && (
+        <section className="mc-card mc-calm-card mc-calm-later" aria-labelledby="mc-later-h">
+          <button type="button" className="mc-calm-later-h" aria-expanded={laterOpen} aria-controls="mc-later-list" onClick={() => setLaterOpen(o => !o)}>
+            <h2 id="mc-later-h">When you have time</h2>
+            <span className="mc-muted">{plural(later.length, 'thing')}{laterSummary ? `: ${laterSummary}` : ''}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <ul className="mc-rows" id="mc-later-list" hidden={!laterOpen}>{later.map(renderRow)}</ul>
+        </section>
+      )}
+
+      {last && (
+        <p className="mc-calm-foot">
+          <History size={14} aria-hidden="true" />
+          <span>Last change: <b>{last.summary}{last.club_name ? `, ${last.club_name}` : ''}</b>, {last.actor_email || 'system'}, {timeAgo(last.created_at)}.</span>
+          <button type="button" className="mc-calm-link" onClick={onOpenLog}>Action log</button>
+        </p>
+      )}
     </div>
   );
 }

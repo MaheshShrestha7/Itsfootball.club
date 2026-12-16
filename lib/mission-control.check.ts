@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readMissionUrl, missionUrl, buildQueue, queueItems, unscoredByClub, matchdayRange, gameState, staleDoneKeys, isDoneSnooze, DONE_UNTIL, bucketTotals, emailTemplate, firstName, greeting, healthSignals, initials, setupSteps, shortAge, softTint, timeAgo, weekHeading, weekStrip, type HealthInput } from './mission-control';
 import { pctChange, changeLabel, pageLabel, ranked, sparkBars, setupFunnel, quietClubs, FEATURES } from './mission-control';
+import { QUEUE_WHEN, QUEUE_GROUP, sinceStart, topClubs } from './mission-control';
 import type { PlatformClubItem, PlatformDailyTrend } from './supabase/types';
 
 const day = (date: string, members: number, revenue_cents = 0): PlatformDailyTrend => ({ date, clubs: 0, users: 0, members, visits: 0, revenue_cents });
@@ -248,3 +249,16 @@ assert.equal(light({ missingMigrations: [] }, 'migrations'), 'green');
 assert.equal(light({ missingMigrations: ['20261177_mission_control_features.sql'] }, 'migrations'), 'amber');
 assert.ok(healthSignals({ ...base, missingMigrations: ['a.sql', 'b.sql'] }, NOW).find(s => s.key === 'migrations')!.summary.includes('a.sql, b.sql'));
 assert.equal(healthSignals(base, NOW).some(s => s.key === 'migrations'), false);
+// Calmer Today: every kind has a section; money first, welcomes last
+for (const k of Object.keys(QUEUE_GROUP)) assert.ok(QUEUE_WHEN[k as keyof typeof QUEUE_WHEN], k);
+assert.equal(QUEUE_WHEN.dispute, 'now');
+assert.equal(QUEUE_WHEN.welcome, 'later');
+// Since you last checked: saved time wins, else 7 days back; a future or broken value falls back
+const SNOW = Date.parse('2026-12-16T03:00:00Z');
+assert.equal(sinceStart('2026-12-14T10:12:00Z', SNOW), '2026-12-14T10:12:00.000Z');
+assert.equal(sinceStart(undefined, SNOW), '2026-12-09T03:00:00.000Z');
+assert.equal(sinceStart('2027-01-01T00:00:00Z', SNOW), '2026-12-09T03:00:00.000Z');
+assert.equal(sinceStart('nonsense', SNOW), '2026-12-09T03:00:00.000Z');
+const tc = topClubs([{ club_id: 'a', d: '2026-12-21' }, { club_id: 'b', d: '2026-12-20' }, { club_id: 'a', d: '2026-12-20' }, { club_id: '' }], 'd');
+assert.deepEqual(tc, [{ club_id: 'a', count: 2, first: '2026-12-20' }, { club_id: 'b', count: 1, first: '2026-12-20' }]);
+console.log('mission-control since: ok');

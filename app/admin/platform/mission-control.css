@@ -994,3 +994,100 @@ textarea.mc-input { resize: vertical; }
 .mc-ai-lim small { grid-column: 1; color: var(--mc-ink-3); font-size: 12px; }
 .mc-ai-lim input { grid-row: 1 / span 2; grid-column: 2; text-align: right; }
 @media (max-width: 900px) { .mc-ai-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Calmer Today (2026-12-16): three cards by when it matters + Since you last checked ---------- */
+.mc-calm { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 16px; align-items: start; max-width: 1240px;
+  grid-template-areas: 'head head' 'filter since' 'undo since' 'now since' 'week since' 'later since' 'foot since' '. since';
+  grid-template-rows: auto auto auto auto auto auto auto 1fr; }
+.mc-calm > .mc-page-h { grid-area: head; }
+.mc-calm-filter { grid-area: filter; margin-bottom: 16px; }
+.mc-calm-filter .mc-seg button { min-height: 32px; padding: 6px 14px; font-size: 12.5px; }
+.mc-calm-undo { grid-area: undo; margin-bottom: 12px; }
+.mc-calm-now { grid-area: now; } .mc-calm-week { grid-area: week; } .mc-calm-later { grid-area: later; } .mc-calm-foot { grid-area: foot; }
+.mc-calm .mc-since { grid-area: since; position: sticky; top: 16px; }
+.mc-calm-card { margin-bottom: 16px; padding: 16px 20px 8px; }
+.mc-calm-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.mc-calm-h h2, .mc-calm-later-h h2, .mc-calm-clear h2 { font-size: 15.5px; font-weight: 600; color: var(--mc-ink); margin: 0; }
+.mc-calm-clear { padding: 20px; }
+.mc-calm-clear p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--mc-ink-2); }
+
+/* A job is one line: what, how long, one button. Tap it for the rest. */
+.mc-rows { list-style: none; margin: 0; padding: 0; }
+.mc-row { border-top: 1px solid var(--mc-line); }
+.mc-row:first-child { border-top: 0; }
+.mc-row-h { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.mc-row-h > .mc-sq { width: 32px; height: 32px; border-radius: 10px; }
+.mc-row-crest .mc-crest { width: 28px; height: 28px; font-size: 10px; }
+.mc-row-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px 12px; border: 0; background: none; padding: 8px 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.mc-row-title b { font-size: 14px; font-weight: 600; color: var(--mc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mc-row-title .when { font-size: 12.5px; color: var(--mc-ink-3); white-space: nowrap; flex-shrink: 0; }
+.mc-row-title:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mc-row-go { flex-shrink: 0; }
+.mc-row-x { width: 34px; height: 34px; }
+.mc-row-x svg, .mc-calm-later-h svg { transition: transform var(--dur-short, 200ms) ease; }
+.mc-row.is-open .mc-row-x svg, .mc-calm-later-h[aria-expanded='true'] svg { transform: rotate(180deg); }
+.mc-row-more { padding: 0 0 16px 44px; }
+.mc-row-more p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--mc-ink-2); }
+.mc-row-more .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mc-calm-later { padding-bottom: 16px; }
+.mc-calm-later-h { width: 100%; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-height: 32px; }
+.mc-calm-later-h svg { margin-left: auto; align-self: center; color: var(--mc-ink-3); }
+.mc-calm-later .mc-rows { margin-top: 8px; }
+.mc-calm-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--mc-ink-3); margin: 4px 4px 16px; }
+.mc-calm-foot b { color: var(--mc-ink-2); font-weight: 600; }
+.mc-calm-link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 600; color: var(--mc-green-ink); cursor: pointer; }
+
+/* Since you last checked: news, not jobs, one block per category */
+.mc-since { padding: 16px 16px 12px; }
+.mc-since-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.mc-since-h h2 { font-size: 15.5px; font-weight: 600; margin: 0 0 2px; color: var(--mc-ink); }
+.mc-since-empty { margin: 8px 0 4px; font-size: 13.5px; line-height: 1.5; color: var(--mc-ink-2); }
+.mc-cat { border-top: 1px solid var(--mc-line); padding: 12px 0 8px; }
+.mc-cat h3 { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--mc-ink); margin: 0 0 4px; }
+.mc-cat h3 .mc-sq { width: 24px; height: 24px; border-radius: 8px; }
+.mc-cat h3 .mc-count { margin-left: auto; }
+.mc-cat ul { list-style: none; margin: 0; padding: 0; }
+.mc-cat-it { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0 4px 32px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.mc-cat-it:disabled { cursor: default; }
+.mc-cat-it .mc-crest { width: 24px; height: 24px; font-size: 9px; flex-shrink: 0; }
+.mc-cat-it > span:last-child { min-width: 0; display: grid; }
+.mc-cat-it b { font-size: 13px; font-weight: 600; color: var(--mc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-cat-it small { font-size: 12px; color: var(--mc-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-cat-it:not(:disabled):hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mc-cat-more { margin: 0 0 4px 32px; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--mc-green-ink); cursor: pointer; min-height: 32px; }
+.mc-cat-rest { margin: 0 0 4px 32px; font-size: 12px; color: var(--mc-ink-3); }
+
+/* Sub tabs for Health (System health / AI and chat) and Logs (Action log / Email log) */
+.mc-subtabs { margin: 4px 2px 12px; }
+.mc-subtabs button { min-height: 32px; padding: 6px 14px; font-size: 12.5px; }
+
+/* The "you" row at the foot of the sidebar */
+.mc-me summary { list-style: none; cursor: pointer; align-items: center; }
+.mc-me summary::-webkit-details-marker { display: none; }
+.mc-me summary > span:nth-child(2) b { display: block; font-size: 13.5px; color: var(--mc-ink); }
+.mc-me summary > span:nth-child(2) small { display: block; font-size: 11.5px; color: var(--mc-ink-3); }
+.mc-me-av { width: 30px; height: 30px; flex: 0 0 30px !important; border-radius: 50%; display: grid; place-items: center; background: var(--mc-mint); color: var(--mc-green-ink); font-size: 11px; font-weight: 700; }
+.mc-me-menu { display: grid; gap: 2px; padding-top: 4px; }
+
+.mc-row-title:focus-visible, .mc-row-x:focus-visible, .mc-cat-it:focus-visible, .mc-cat-more:focus-visible, .mc-calm-later-h:focus-visible, .mc-calm-link:focus-visible, .mc-me summary:focus-visible { outline: 2px solid var(--mc-green); outline-offset: 2px; transition: none; }
+@media (prefers-reduced-motion: reduce) { .mc-row-x svg, .mc-calm-later-h svg { transition: none; } }
+
+@media (max-width: 1180px) {
+  .mc-calm { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'filter' 'undo' 'now' 'since' 'week' 'later' 'foot'; grid-template-rows: none; }
+  .mc-calm .mc-since { position: static; margin-bottom: 16px; }
+}
+@media (max-width: 640px) {
+  .mc-calm-filter .mc-seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .mc-calm-card { padding: 12px 16px 4px; }
+  .mc-row-crest, .mc-row-x { display: none; }
+  /* Title on its own line, the button under it: long labels no longer squash the title */
+  .mc-row-h { gap: 0 8px; flex-wrap: wrap; padding-bottom: 8px; }
+  .mc-row-title { flex: 1 1 calc(100% - 40px); flex-direction: column; gap: 2px; }
+  .mc-row-go { margin-left: 40px; }
+  .mc-row-title b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .mc-row-more { padding-left: 40px; }
+  .mc-calm-h .mc-muted { display: none; }
+  .mc-calm-foot { display: block; }
+  .mc-calm-foot svg { vertical-align: -2px; margin-right: 4px; }
+  .mc-calm-link { margin-left: 4px; }
+}
