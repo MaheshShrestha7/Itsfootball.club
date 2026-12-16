@@ -11,7 +11,8 @@ import ClubTabBar from '@/components/ClubTabBar';
 import { hexToRgb, evaluateColorContrast, clubInkVars } from '@/lib/theme-utils';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { featureClosingPath } from '@/lib/club-features';
-import { isPrivateClub } from '@/lib/public-tournaments';
+import { isPrivateClub, isUnclaimedClub } from '@/lib/public-tournaments';
+import UnclaimedStrip from '@/components/UnclaimedStrip';
 import { useAuth } from '@/lib/auth-context';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { DEFAULT_CREST } from '@/lib/crest';
@@ -169,6 +170,7 @@ export default function ClubLayoutClient({
       }}
     >
       {!bare && <ClubNavbar club={club} />}
+      {!bare && !isAdmin && isUnclaimedClub(club) && <UnclaimedStrip club={club} />}
       <div style={{ flex: 1 }}>
         {closedBy ? (
           <div className="container" style={{ maxWidth: 560, padding: '5rem 1rem', textAlign: 'center' }}>

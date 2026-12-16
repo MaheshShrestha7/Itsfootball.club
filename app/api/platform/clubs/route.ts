@@ -18,6 +18,8 @@ import { stableId } from '@/lib/ids';
 //                              keeps the club out of lists, the sitemap and search (lib/public-tournaments.ts)
 //   POST { action: 'private', clubId, private }   the "Hide from public" switch there: sets clubs.config.private, which
 //                              does the same and also shows visitors a "private club" page (members still get in)
+//   POST { action: 'unclaimed', clubId, unclaimed }   the "Show as unclaimed" switch there: sets clubs.config.unclaimed,
+//                              which shows the unclaimed strip + claim / removal link and turns online joining off
 //   POST { action: 'feature', clubId, feature, on }   a switch in the club panel's Features: sets clubs.config.features_off,
 //                              the same setting as the club's own Admin -> Features page (lib/club-features.ts)
 //   POST { action: 'clubscore', clubId, on }   the ClubScore switch there: clubscore_rules.is_active
@@ -33,6 +35,7 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Nothing was sent.' }, { status: 400 });
   if (body.action === 'hidden') return setHidden(auth, body);
   if (body.action === 'private') return setPrivate(auth, body);
+  if (body.action === 'unclaimed') return setUnclaimed(auth, body);
   if (body.action === 'feature') return setFeature(auth, body);
   if (body.action === 'clubscore') return setClubScore(auth, body);
   if (body.action === 'chat') return setChatScoring(auth, body);
@@ -113,6 +116,31 @@ async function setPrivate(auth: Extract<AuthCheck, { ok: true }>, body: { clubId
     summary: on ? `Hid ${club.name} (/${club.slug}) from public view` : `Showed ${club.name} (/${club.slug}) to the public again`,
   });
   return NextResponse.json({ ok: true, private: on });
+}
+
+async function setUnclaimed(auth: Extract<AuthCheck, { ok: true }>, body: { clubId?: unknown; unclaimed?: unknown }) {
+  const clubId = body?.clubId;
+  const on = body?.unclaimed;
+  if (!isUuid(clubId) || typeof on !== 'boolean') return NextResponse.json({ error: 'Send a club and unclaimed true or false.' }, { status: 400 });
+  const db = getServiceClient();
+  if (!db) return NextResponse.json({ error: 'Not configured on the server.' }, { status: 503 });
+
+  const { data: club, error: readErr } = await db.from('clubs').select('name, slug, config').eq('id', clubId).maybeSingle();
+  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+  if (!club) return NextResponse.json({ error: 'Club not found.' }, { status: 404 });
+  const config = { ...(club.config && typeof club.config === 'object' ? club.config : {}) } as Record<string, unknown>;
+  if (on) config.unclaimed = true; else delete config.unclaimed;
+  const { error } = await db.from('clubs').update({ config, updated_at: new Date().toISOString() }).eq('id', clubId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logPlatformAction(db, auth, {
+    clubId,
+    action: on ? 'club_marked_unclaimed' : 'club_marked_claimed',
+    table: 'clubs',
+    targetId: clubId,
+    summary: on ? `Marked ${club.name} (/${club.slug}) as an unclaimed profile` : `Marked ${club.name} (/${club.slug}) as run by the club`,
+  });
+  return NextResponse.json({ ok: true, unclaimed: on });
 }
 
 async function setFeature(auth: Extract<AuthCheck, { ok: true }>, body: { clubId?: unknown; feature?: unknown; on?: unknown }) {

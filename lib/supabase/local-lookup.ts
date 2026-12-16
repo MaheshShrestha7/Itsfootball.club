@@ -1,5 +1,6 @@
 // Server reads for local search pages (public key, so row level security applies). Every read degrades to
 // "nothing" on failure: an area page then lists fewer details, never errors.
+import { isUnclaimedClub } from '@/lib/public-tournaments';
 import { listActiveClubs, publicQuery } from './club-lookup';
 import { clubsWithHomeGrounds, findClubHomeGround, listGrounds } from './grounds-lookup';
 import { COUNCILS, councilByKey, councilPath, councilPlace, type Council } from '../councils';
@@ -34,6 +35,8 @@ export interface AreaClubRow extends AreaClub, GroundClub {
   nextGameIso: string | null;
   /** The club's cover photo (Admin -> Branding), shown on its card; null keeps the plain card */
   banner_url: string | null;
+  /** An unclaimed club profile (Mission Control): tagged, and no Join button */
+  unclaimed: boolean;
 }
 
 /** Clubs that chose to be listed in the grounds directory (Admin -> Branding) with a home ground in the council */
@@ -53,12 +56,14 @@ export async function listAreaClubs(key: string): Promise<{ council: Council; gr
     listActiveClubs(),
   ]);
   const banners = new Map(active.map(c => [c.id, c.banner_url]));
+  const unclaimed = new Set(active.filter(isUnclaimedClub).map(c => c.id));
   const clubs = listed.map(c => {
     const g = byId.get(c.home_ground_id)!;
     const next = (games || []).find(m => m.club_id === c.id)?.match_date || null;
     return {
       id: c.id, slug: c.slug, name: c.name, short_name: c.short_name, logo_url: c.logo_url, primary_color: c.primary_color,
       banner_url: banners.get(c.id) || null,
+      unclaimed: unclaimed.has(c.id),
       suburb: g.suburb, ground: g.name, groundPath: groundPath(g),
       chips: teamChips(teams.filter(t => t.club_id === c.id)),
       price: priceFor(c.id, plans, currency),

@@ -3,6 +3,8 @@
 // and no new column is needed. Off only hides a feature: nothing is deleted, and turning it back on
 // brings everything back as it was.
 
+import { isUnclaimedClub } from './public-tournaments';
+
 export type ClubFeatureKey =
   | 'shop' | 'sponsor_page' | 'tournaments' | 'events' | 'gallery' | 'news'
   | 'friendlies' | 'expense_claims' | 'committee' | 'joining' | 'scanner' | 'perks'
@@ -65,7 +67,9 @@ export function featuresOff(club: WithConfig): ClubFeatureKey[] {
 }
 
 /** True unless the club switched the feature off (on by default) */
-export const featureOn = (club: WithConfig, key: ClubFeatureKey) => !featuresOff(club).includes(key);
+// Online joining is also off on an unclaimed club profile: nobody from the club is there to accept applications
+export const featureOn = (club: WithConfig, key: ClubFeatureKey) =>
+  !featuresOff(club).includes(key) && !(key === 'joining' && isUnclaimedClub(club));
 
 /** The config to save: the club's other settings kept, features_off replaced (left out when all are on) */
 export function configWithFeaturesOff(config: unknown, off: ClubFeatureKey[]): Record<string, unknown> {

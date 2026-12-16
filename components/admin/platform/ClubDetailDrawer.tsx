@@ -11,7 +11,7 @@ import PopupPanel from '@/components/PopupPanel';
 import { Crest } from '@/components/admin/platform/McArt';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { platformApi, useCanChange } from '@/components/admin/platform/api';
-import { isPrivateClub, isTestClub } from '@/lib/public-tournaments';
+import { isPrivateClub, isTestClub, isUnclaimedClub } from '@/lib/public-tournaments';
 import { CLUB_FEATURES, CLUBSCORE_FEATURE, SCORE_BY_CHAT_FEATURE, featuresOff, type ClubFeatureKey } from '@/lib/club-features';
 import { notify } from '@/components/ConfirmDialog';
 import { X, Mail, Users, ExternalLink, Shield, Link2, Check } from 'lucide-react';
@@ -55,7 +55,7 @@ export default function ClubDetailDrawer({
       .then(({ data, error }) => setDemoId(error ? 'missing' : (data?.club_id as string | null) ?? null));
   }, [club]);
   // The "Test club" switch (clubs.config.hidden) and the "Hide from public" switch (clubs.config.private)
-  const [hiddenFor, setHiddenFor] = React.useState<{ id: string; hidden: boolean; private: boolean } | null>(null);
+  const [hiddenFor, setHiddenFor] = React.useState<{ id: string; hidden: boolean; private: boolean; unclaimed: boolean } | null>(null);
   const [hiddenSaving, setHiddenSaving] = React.useState(false);
   // The club's Features switches: clubs.config.features_off, the same list as its Admin -> Features page
   const [offFor, setOffFor] = React.useState<{ id: string; off: ClubFeatureKey[] } | null>(null);
@@ -69,7 +69,7 @@ export default function ClubDetailDrawer({
     if (!client || !club) return;
     client.from('clubs').select('config').eq('id', club.id).maybeSingle()
       .then(({ data }) => {
-        setHiddenFor({ id: club.id, hidden: isTestClub(data), private: isPrivateClub(data) });
+        setHiddenFor({ id: club.id, hidden: isTestClub(data), private: isPrivateClub(data), unclaimed: isUnclaimedClub(data) });
         setOffFor({ id: club.id, off: featuresOff(data) });
       });
     client.from('clubscore_rules').select('is_active').eq('club_id', club.id).limit(1).maybeSingle()
@@ -79,6 +79,7 @@ export default function ClubDetailDrawer({
   }, [club]);
   const hidden = club && hiddenFor?.id === club.id ? hiddenFor.hidden : undefined;
   const isPrivate = club && hiddenFor?.id === club.id ? hiddenFor.private : undefined;
+  const unclaimed = club && hiddenFor?.id === club.id ? hiddenFor.unclaimed : undefined;
   const off = club && offFor?.id === club.id ? offFor.off : undefined;
   const scoreOn = club && scoreFor?.id === club.id ? scoreFor.on : undefined;
   const chatOn = club && chatFor?.id === club.id ? chatFor.on : undefined;
@@ -108,7 +109,7 @@ export default function ClubDetailDrawer({
     const res = await platformApi<{ hidden?: boolean }>('clubs', { action: 'hidden', clubId: club.id, hidden: !hidden });
     setHiddenSaving(false);
     if (res.error) return showToast(res.error);
-    setHiddenFor({ id: club.id, hidden: !!res.hidden, private: !!isPrivate });
+    setHiddenFor({ id: club.id, hidden: !!res.hidden, private: !!isPrivate, unclaimed: !!unclaimed });
     showToast(res.hidden
       ? `${club.name} is now a hidden test club. Lists and search drop it within a few minutes; direct links still work.`
       : `${club.name} is public again. It shows in club lists and search within a few minutes.`);
@@ -119,10 +120,21 @@ export default function ClubDetailDrawer({
     const res = await platformApi<{ private?: boolean }>('clubs', { action: 'private', clubId: club.id, private: !isPrivate });
     setHiddenSaving(false);
     if (res.error) return showToast(res.error);
-    setHiddenFor({ id: club.id, hidden: !!hidden, private: !!res.private });
+    setHiddenFor({ id: club.id, hidden: !!hidden, private: !!res.private, unclaimed: !!unclaimed });
     showToast(res.private
       ? `${club.name} is hidden from the public. Visitors see a private club page; members and admins still sign in as normal.`
       : `${club.name} is public again. It shows in club lists and search within a few minutes.`);
+  };
+
+  const toggleUnclaimed = async () => {
+    setHiddenSaving(true);
+    const res = await platformApi<{ unclaimed?: boolean }>('clubs', { action: 'unclaimed', clubId: club.id, unclaimed: !unclaimed });
+    setHiddenSaving(false);
+    if (res.error) return showToast(res.error);
+    setHiddenFor({ id: club.id, hidden: !!hidden, private: !!isPrivate, unclaimed: !!res.unclaimed });
+    showToast(res.unclaimed
+      ? `${club.name} now shows as an unclaimed profile, with the claim or removal link on every page.`
+      : `${club.name} no longer shows as unclaimed.`);
   };
 
   const toggleFeature = async (key: ClubFeatureKey, on: boolean) => {
@@ -176,7 +188,7 @@ export default function ClubDetailDrawer({
           <div className="mc-cp-top">
             <Crest logoUrl={club.logo_url} label={club.short_name} color={club.primary_color} />
             <div className="who">
-              <h2>{club.name} <span className={`mc-flag ${status.tone}`}>{status.label}</span>{isPrivate && <span className="mc-flag">Hidden from public</span>}{hidden && <span className="mc-flag">Test club</span>}</h2>
+              <h2>{club.name} <span className={`mc-flag ${status.tone}`}>{status.label}</span>{isPrivate && <span className="mc-flag">Hidden from public</span>}{hidden && <span className="mc-flag">Test club</span>}{unclaimed && <span className="mc-flag warn">Unclaimed</span>}</h2>
               <small title={`itsfootball.club/${club.slug}`}>itsfootball.club/{club.slug}</small>
             </div>
             <button type="button" className="mc-icon-btn" onClick={copyLink} aria-label="Copy a link to this panel" title="Copy a link to this panel">
@@ -245,6 +257,21 @@ export default function ClubDetailDrawer({
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
                   {CLUB_FEATURES.filter(f => f.home).map(f => featureRow(f.key, f.label, !off.includes(f.key), () => toggleFeature(f.key, off.includes(f.key))))}
                 </ul>
+              </section>
+            )}
+            {unclaimed !== undefined && (
+              <section className="mc-cp-sec" aria-labelledby="mc-cp-unclaimed">
+                <h3 id="mc-cp-unclaimed">Unclaimed profile</h3>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+                  <span>Show as unclaimed</span>
+                  <button type="button" className="mc-switch" role="switch" aria-checked={unclaimed} aria-label={`Show ${club.name} as unclaimed`}
+                    disabled={hiddenSaving} onClick={toggleUnclaimed} />
+                </div>
+                <p className="mc-muted">
+                  {unclaimed
+                    ? 'On: visitors see "Unclaimed club profile, Basic info only" and the Claim or request removal link on every page. Join the club is hidden. It switches off by itself when someone accepts an Owner or Club Admin invite.'
+                    : 'Off: the site shows as run by the club. Turn it on for a profile we set up that nobody from the club runs yet.'}
+                </p>
               </section>
             )}
             {isPrivate !== undefined && (

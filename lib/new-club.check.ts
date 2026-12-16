@@ -13,6 +13,7 @@ if ('row' in ok) {
   assert.equal(ok.row.contact_email, ''); // optional
   assert.equal(ok.ownerEmail, 'jo@club.com.au');
   assert.equal((ok.row.config as { theme: { primaryColor: string } }).theme.primaryColor, '#0369A1');
+  assert.equal((ok.row.config as { unclaimed?: boolean }).unclaimed, true);
 }
 assert.deepEqual(newClubRow({ name: 'X' }, ids), { error: 'Type the club’s name.' });
 assert.ok('error' in newClubRow({ name: 'Club', slug: 'admin' }, ids));

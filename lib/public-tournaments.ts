@@ -22,7 +22,7 @@ export function isEventClub(club: WithConfig): boolean {
   return !!config && typeof config === 'object' && (config as { kind?: unknown }).kind === 'event';
 }
 
-const configFlag = (club: WithConfig, key: 'hidden' | 'private') => {
+const configFlag = (club: WithConfig, key: 'hidden' | 'private' | 'unclaimed') => {
   const config = club?.config;
   return !!config && typeof config === 'object' && (config as Record<string, unknown>)[key] === true;
 };
@@ -34,6 +34,10 @@ export const isPrivateClub = (club: WithConfig) => configFlag(club, 'private');
 /** A hidden test club (config.hidden, Mission Control's "Test club" switch) or a private club: it stays out of
  *  club lists, the sitemap, search engines and the grounds directory. A test club still opens by direct link. */
 export const isHiddenClub = (club: WithConfig) => configFlag(club, 'hidden') || isPrivateClub(club);
+
+/** An unclaimed club profile (config.unclaimed, Mission Control's "Show as unclaimed" switch): set up by us, not
+ *  run by the club yet. Its pages show the unclaimed strip with the claim / removal link, and online joining is off. */
+export const isUnclaimedClub = (club: WithConfig) => configFlag(club, 'unclaimed');
 
 /** Only the "Test club" switch itself (config.hidden), for that switch in Mission Control */
 export const isTestClub = (club: WithConfig) => configFlag(club, 'hidden');
