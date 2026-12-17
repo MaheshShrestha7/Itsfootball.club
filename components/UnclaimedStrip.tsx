@@ -16,9 +16,9 @@ export default function UnclaimedStrip({ club }: { club: Club }) {
   return (
     <div className="uc-strip" role="note">
       <div className="container">
-        <span className="uc-tag"><Info size={16} aria-hidden="true" />Unclaimed club profile <small>Basic info only</small></span>
+        <span className="uc-tag" title="Unclaimed club profile: basic info only"><Info size={14} aria-hidden="true" />Unclaimed profile</span>
         <button type="button" className="uc-link" onClick={() => setOpen(true)} aria-haspopup="dialog">
-          Are you from this club? Claim or request removal
+          Your club? Claim or remove
         </button>
       </div>
       {open && <ClaimClubModal club={club} onClose={() => setOpen(false)} />}
