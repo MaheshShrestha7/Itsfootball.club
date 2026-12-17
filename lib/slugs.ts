@@ -56,6 +56,17 @@ export function authReturnUrl(origin: string, path: string): string {
   return isPlatformHost(new URL(origin).host) ? url : `${SITE_URL}${CONFIRM_PATH}?to=${encodeURIComponent(url)}`;
 }
 
+/**
+ * Where Google/Facebook send someone back to. Supabase only returns to allowlisted URLs and tokens must
+ * never land on a club's own domain (SEC17-1), so from a club domain the same page on SITE_URL is used,
+ * with the club's slug put back in front (club domains serve /{slug}/x as /x).
+ */
+export function oauthReturnUrl(origin: string, path: string, clubSlug?: string): string {
+  if (isPlatformHost(new URL(origin).host)) return `${origin}${path}`;
+  const own = !clubSlug || path === `/${clubSlug}` || path.startsWith(`/${clubSlug}/`) || path.startsWith(`/${clubSlug}?`);
+  return `${SITE_URL}${own ? path : `/${clubSlug}${path === '/' ? '' : path}`}`;
+}
+
 /** The page an authReturnUrl was asked for, or null when `redirectTo` isn't one */
 export function authReturnTarget(redirectTo: string): URL | null {
   try {
