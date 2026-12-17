@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X, Send, CheckCircle2 } from 'lucide-react';
+import { X, Send, CheckCircle2 } from 'lucide-react';
 import type { Club } from '@/lib/supabase/types';
 import { useDialog } from '@/lib/use-escape-to-close';
 import { useAuth } from '@/lib/auth-context';
@@ -16,7 +16,7 @@ export default function UnclaimedStrip({ club }: { club: Club }) {
   return (
     <div className="uc-strip" role="note">
       <div className="container">
-        <span className="uc-tag" title="Unclaimed club profile: basic info only"><Info size={14} aria-hidden="true" />Unclaimed profile</span>
+        <span className="uc-tag" title="Unclaimed club profile: basic info only">Unclaimed profile</span>
         <button type="button" className="uc-link" onClick={() => setOpen(true)} aria-haspopup="dialog">
           Your club? Claim or remove
         </button>
