@@ -2,12 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MapPin, PlusCircle, Search } from 'lucide-react';
+import { Info, MapPin, PlusCircle, Search } from 'lucide-react';
 import PlatformNavbar from '@/components/PlatformNavbar';
 import Footer from '@/components/Footer';
 import { useClub } from '@/lib/club-context';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { isListedClub } from '@/lib/public-tournaments';
+import { isListedClub, isUnclaimedClub } from '@/lib/public-tournaments';
 import type { Club } from '@/lib/supabase/types';
 import type { NearYouArea } from '@/lib/local-clubs';
 import './clubs.css';
@@ -184,6 +184,9 @@ export default function ClubsDirectory({ initialClubs, areas }: { initialClubs: 
                         {club.stadium_name && <MapPin size={12} aria-hidden="true" style={{ flexShrink: 0 }} />}
                         <span>{subtitle}</span>
                       </span>
+                    )}
+                    {isUnclaimedClub(club) && (
+                      <span className="uc-chip"><Info size={12} aria-hidden="true" />Unclaimed</span>
                     )}
                   </div>
                 </Link>

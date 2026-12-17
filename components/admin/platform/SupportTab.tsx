@@ -128,7 +128,7 @@ export default function SupportTab({ clubs, initialId, onSelectClub, onSearchPeo
       <div className="mc-page-h">
         <div>
           <h1>Support</h1>
-          <p>Messages from club admins. Replies go by email and are kept here.</p>
+          <p>Messages from club admins, plus claim and removal requests from unclaimed club pages. Replies go by email and are kept here.</p>
         </div>
         <div className="right">
           <span className="mc-seg" role="group" aria-label="Show">

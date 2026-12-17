@@ -3,6 +3,7 @@
 // what it costs, all server-rendered from the clubs' own data. Only clubs that chose to be listed in the
 // grounds directory appear (Admin -> Branding), and the page is indexed only once it is more than one
 // club's details copied out (lib/local-clubs.ts isIndexableArea).
+import { Info } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -158,7 +159,7 @@ export default async function AreaClubsPage({ params }: Params) {
             {clubs.map(c => (
               <article key={c.id} className={`glass-panel area-club${c.banner_url ? ' area-has-cover' : ''}`}>
                 {c.banner_url && <img className="area-cover" src={c.banner_url} alt={`${c.name} club photo`} width={640} height={200} loading="lazy" />}
-                <header><Crest club={c} /><div><h3>{c.name}</h3><p>{c.suburb} {council.state}</p></div></header>
+                <header><Crest club={c} /><div><h3>{c.name}</h3><p>{c.suburb} {council.state}</p>{c.unclaimed && <span className="uc-chip"><Info size={12} aria-hidden="true" />Unclaimed club profile</span>}</div></header>
                 <dl className="area-facts">
                   <dt>Home ground</dt><dd><Link href={c.groundPath}>{c.ground}</Link>, {c.suburb}</dd>
                   {c.chips.length > 0 && <><dt>Teams</dt><dd><ul className="area-chips">{c.chips.map(t => <li key={t}>{t}</li>)}</ul></dd></>}
@@ -166,7 +167,7 @@ export default async function AreaClubsPage({ params }: Params) {
                   {c.nextGame && <><dt>Next game</dt><dd>{c.nextGame}</dd></>}
                 </dl>
                 <div className="council-actions">
-                  <Link className="btn btn-primary" href={`/${c.slug}/member`}>Join the club</Link>
+                  {!c.unclaimed && <Link className="btn btn-primary" href={`/${c.slug}/member`}>Join the club</Link>}
                   <Link className="btn btn-secondary" href={`/${c.slug}`}>Club site</Link>
                 </div>
               </article>
