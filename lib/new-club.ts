@@ -47,5 +47,7 @@ export function newClubRow(input: NewClubInput, ids: { id: string; ownerId: stri
     contact_phone: text(input.contact_phone, 40),
     is_active: true,
   });
+  // Made for a club by us, so it starts as an unclaimed profile; accepting an admin or Owner invite clears it
+  row.config = { ...(row.config && typeof row.config === 'object' ? row.config as Record<string, unknown> : {}), unclaimed: true };
   return { row, ownerEmail };
 }

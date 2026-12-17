@@ -42,4 +42,10 @@ assert.equal(featureOn(more, 'home_ground'), false);
 assert.equal(featureOn(more, 'home_numbers'), true);
 assert.deepEqual(configWithFeaturesOff({}, ['home_ground', 'scanner']), { features_off: ['scanner', 'home_ground'] }, 'saved in list order');
 
+// An unclaimed club profile has online joining off, without touching the saved switches
+const unclaimed = { config: { unclaimed: true } };
+assert.equal(featureOn(unclaimed, 'joining'), false);
+assert.equal(featureOn(unclaimed, 'news'), true);
+assert.deepEqual(featuresOff(unclaimed), []);
+
 console.log('club-features: all checks passed');
