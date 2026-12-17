@@ -63,7 +63,7 @@ import {
   PencilLine,
 } from 'lucide-react';
 import { AuthAlert, AuthTabs, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
-import SocialSignIn from '@/components/auth/SocialSignIn';
+import SocialSignIn, { SOCIAL_PROVIDERS } from '@/components/auth/SocialSignIn';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { DATE_LOCALE } from '@/lib/dates';
 import { featureOn } from '@/lib/club-features';
@@ -207,7 +207,7 @@ export default function MemberPortalPage({
   // The application form's step (1 about you, 2 membership, 3 confirm) and which way it last moved
   const [joinStep, setJoinStep] = useState(1);
   // Step 1 first offers Google / Facebook / by hand; the form shows once they pick by hand (or are signed in)
-  const [fillByHand, setFillByHand] = useState(false);
+  const [fillByHand, setFillByHand] = useState(!SOCIAL_PROVIDERS.length);
   const [joinDir, setJoinDir] = useState<'back' | undefined>(undefined);
   const goJoinStep = (n: number) => { setJoinDir(n < joinStep ? 'back' : undefined); setJoinStep(n); joinShake.current?.closest('.auth-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const signInShake = useShake<HTMLFormElement>(loginError);
@@ -1125,9 +1125,11 @@ export default function MemberPortalPage({
                       </button>
                       {loginError && <div style={{ marginTop: '0.9rem' }}><AuthAlert kind="error">{loginError}</AuthAlert></div>}
                     </>) : joinStep === 1 && (<>
-                    {fillByHand && !signedInEmail && (
+                    {fillByHand && !signedInEmail && SOCIAL_PROVIDERS.length > 0 && (
                       <div className="auth-field-hint" style={{ marginBottom: '0.9rem' }}>
-                        <button type="button" className="auth-link" onClick={() => setFillByHand(false)}>Use Google or Facebook instead</button>
+                        <button type="button" className="auth-link" onClick={() => setFillByHand(false)}>
+                          Use {SOCIAL_PROVIDERS.map(p => (p === 'google' ? 'Google' : 'Facebook')).join(' or ')} instead
+                        </button>
                       </div>
                     )}
                     <div className="form-row-2" style={{ gap: '1rem', marginBottom: '1rem' }}>

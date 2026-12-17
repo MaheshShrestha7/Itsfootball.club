@@ -16,6 +16,7 @@ import { uploadImage } from '@/components/ImageUploadZone';
 import TwoStepSignIn from '@/components/TwoStepSignIn';
 import PushToggle from '@/components/PushToggle';
 import { AuthAlert, EmailField, PasswordField } from '@/components/auth/AuthBits';
+import { SOCIAL_PROVIDERS } from '@/components/auth/SocialSignIn';
 
 // One place for a person's own account: profile, sign-in & security, their clubs, notifications and
 // deleting the account. Served at /account (itsfootball.club) and /{club}/account (inside a club's
@@ -137,7 +138,7 @@ export default function AccountSettings({ club, onSignIn, signInHref }: Props) {
             <EmailRow email={user.email} pending={authUser?.new_email || null} returnPath={club ? `/${club.slug}/account` : '/account'} onChanged={reloadUser} />
             <PasswordRow />
             <div className="account-row"><div style={{ flex: '1 1 100%' }}><TwoStepSignIn embedded onStatus={onTwoStep} /></div></div>
-            <ConnectedSignInsRow clubSlug={club?.slug} />
+            {SOCIAL_PROVIDERS.length > 0 && <ConnectedSignInsRow clubSlug={club?.slug} />}
             <SignOutOthersRow />
             {twoStepOn === false && adminOf.length > 0 && (
               <div className="account-nudge" role="note">
@@ -398,7 +399,7 @@ function ConnectedSignInsRow({ clubSlug }: { clubSlug?: string }) {
     setIdentities(data?.identities || []);
   }, []);
   useEffect(() => { void load(); }, [load]);
-  const PROVIDERS = [['google', 'Google'], ['facebook', 'Facebook']] as const;
+  const PROVIDERS = ([['google', 'Google'], ['facebook', 'Facebook']] as const).filter(([p]) => SOCIAL_PROVIDERS.includes(p));
 
   const connect = async (provider: 'google' | 'facebook') => {
     setBusy(true);
@@ -424,7 +425,7 @@ function ConnectedSignInsRow({ clubSlug }: { clubSlug?: string }) {
   return (
     <div className="account-row" style={{ flexWrap: 'wrap' }}>
       <div className="account-row-main">
-        <div className="account-row-label">Google and Facebook</div>
+        <div className="account-row-label">{PROVIDERS.map(([, label]) => label).join(' and ')}</div>
         <div className="account-row-hint">Sign in with one tap instead of a password. Your clubs and membership stay the same.</div>
       </div>
       <div style={{ display: 'grid', gap: '0.5rem', flex: '1 1 100%' }}>

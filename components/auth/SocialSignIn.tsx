@@ -10,6 +10,11 @@ import { oauthReturnUrl } from '@/lib/slugs';
 
 type Provider = 'google' | 'facebook';
 
+/** Providers switched on for this build (Workers Builds variable NEXT_PUBLIC_SOCIAL_SIGNIN, e.g. "google,facebook").
+ *  Off until each is set up in Supabase, so nobody meets a half-configured button. */
+export const SOCIAL_PROVIDERS = (process.env.NEXT_PUBLIC_SOCIAL_SIGNIN || '')
+  .split(',').map(s => s.trim().toLowerCase()).filter((p): p is Provider => p === 'google' || p === 'facebook');
+
 function GoogleMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -66,16 +71,17 @@ export default function SocialSignIn({ returnPath, clubSlug, divider = 'or use y
       onError?.('Could not reach ' + (provider === 'google' ? 'Google' : 'Facebook') + '. Please try again.');
     }
   };
+  if (!SOCIAL_PROVIDERS.length) return null;
   return (
     <div className="auth-social">
-      <button type="button" className="auth-social-btn is-google" disabled={!!busy} aria-busy={busy === 'google'} onClick={() => go('google')}>
+      {SOCIAL_PROVIDERS.includes('google') && <button type="button" className="auth-social-btn is-google" disabled={!!busy} aria-busy={busy === 'google'} onClick={() => go('google')}>
         {busy === 'google' ? <span className="auth-spinner" aria-hidden="true" /> : <GoogleMark />}
         <span>Continue with Google</span>
-      </button>
-      <button type="button" className="auth-social-btn is-facebook" disabled={!!busy} aria-busy={busy === 'facebook'} onClick={() => go('facebook')}>
+      </button>}
+      {SOCIAL_PROVIDERS.includes('facebook') && <button type="button" className="auth-social-btn is-facebook" disabled={!!busy} aria-busy={busy === 'facebook'} onClick={() => go('facebook')}>
         {busy === 'facebook' ? <span className="auth-spinner" aria-hidden="true" /> : <FacebookMark />}
         <span>Continue with Facebook</span>
-      </button>
+      </button>}
       {divider && <div className="auth-or" role="separator"><span>{divider}</span></div>}
     </div>
   );
