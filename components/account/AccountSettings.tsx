@@ -9,14 +9,13 @@ import { useClub } from '@/lib/club-context';
 import { getAccessToken, getSupabaseClient } from '@/lib/supabase/client';
 import { isEventClub } from '@/lib/public-tournaments';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { SITE_URL, authReturnUrl, isPlatformHost } from '@/lib/slugs';
+import { SITE_URL, authReturnUrl, isPlatformHost, oauthReturnUrl } from '@/lib/slugs';
 import type { Club } from '@/lib/supabase/types';
 import { confirmAction, notify } from '@/components/ConfirmDialog';
 import { uploadImage } from '@/components/ImageUploadZone';
 import TwoStepSignIn from '@/components/TwoStepSignIn';
 import PushToggle from '@/components/PushToggle';
 import { AuthAlert, EmailField, PasswordField } from '@/components/auth/AuthBits';
-import { oauthReturnUrl } from '@/components/auth/SocialSignIn';
 
 // One place for a person's own account: profile, sign-in & security, their clubs, notifications and
 // deleting the account. Served at /account (itsfootball.club) and /{club}/account (inside a club's
@@ -138,7 +137,7 @@ export default function AccountSettings({ club, onSignIn, signInHref }: Props) {
             <EmailRow email={user.email} pending={authUser?.new_email || null} returnPath={club ? `/${club.slug}/account` : '/account'} onChanged={reloadUser} />
             <PasswordRow />
             <div className="account-row"><div style={{ flex: '1 1 100%' }}><TwoStepSignIn embedded onStatus={onTwoStep} /></div></div>
-            <ConnectedSignInsRow />
+            <ConnectedSignInsRow clubSlug={club?.slug} />
             <SignOutOthersRow />
             {twoStepOn === false && adminOf.length > 0 && (
               <div className="account-nudge" role="note">
@@ -391,7 +390,7 @@ function PasswordRow() {
 }
 
 /** Google and Facebook sign-ins on this account: connect one, or take it off while another way in is left */
-function ConnectedSignInsRow() {
+function ConnectedSignInsRow({ clubSlug }: { clubSlug?: string }) {
   const [identities, setIdentities] = useState<UserIdentity[] | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -403,8 +402,7 @@ function ConnectedSignInsRow() {
 
   const connect = async (provider: 'google' | 'facebook') => {
     setBusy(true);
-    const path = window.location.pathname.endsWith('/account') ? window.location.pathname : '/account';
-    const { error } = (await getSupabaseClient()?.auth.linkIdentity({ provider, options: { redirectTo: oauthReturnUrl(path + '#security') } })) || {};
+    const { error } = (await getSupabaseClient()?.auth.linkIdentity({ provider, options: { redirectTo: oauthReturnUrl(window.location.origin, clubSlug ? `/${clubSlug}/account` : '/account', clubSlug) } })) || {};
     if (error) { setBusy(false); await notify('Could not connect', friendlyError(error.message)); }
   };
   const remove = async (provider: string, label: string) => {

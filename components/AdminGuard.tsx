@@ -182,7 +182,7 @@ export default function AdminGuard({ club, children }: AdminGuardProps) {
             </InboxSent>
           ) : (
           <form onSubmit={handleFormSubmit} ref={shake} style={{ textAlign: 'left', marginBottom: '0.5rem' }}>
-            <SocialSignIn onError={setLoginError} />
+            <SocialSignIn clubSlug={club.slug} onError={setLoginError} />
             <EmailField id="admin-guard-email" value={emailInput} onChange={setEmailInput} />
             <PasswordField id="admin-guard-password" value={passwordInput} onChange={setPasswordInput}
               aside={<button type="button" className="auth-link" onClick={handleForgot} disabled={submitting}>Forgot password?</button>} />

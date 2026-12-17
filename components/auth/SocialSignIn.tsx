@@ -1,20 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
-import { SITE_URL, isPlatformHost } from '@/lib/slugs';
+import { oauthReturnUrl } from '@/lib/slugs';
 
 // "Continue with Google / Facebook" above the email sign-in. Supabase sends the person to the provider
 // and back with a session. The way back is always on SITE_URL, never a club's own domain (SEC17-1):
 // someone signing in on yourclub.com comes back to itsfootball.club/{club}/... signed in there.
 
 type Provider = 'google' | 'facebook';
-
-/** Where the provider returns to: this page on the platform, or the same path on SITE_URL from a club domain */
-export function oauthReturnUrl(path: string): string {
-  const origin = isPlatformHost(window.location.host) ? window.location.origin : SITE_URL;
-  return `${origin}${path}`;
-}
 
 function GoogleMark() {
   return (
@@ -40,19 +34,31 @@ function FacebookMark() {
  * The two provider buttons and an "or" line under them.
  * returnPath: the page to come back to, e.g. `/${slug}/member?join=1`; this page when left out.
  */
-export default function SocialSignIn({ returnPath, divider = 'or use your email', onError }: {
+export default function SocialSignIn({ returnPath, clubSlug, divider = 'or use your email', onError }: {
   returnPath?: string;
+  /** The club whose page this is, so a club domain's /admin comes back as SITE_URL/{slug}/admin */
+  clubSlug?: string;
   divider?: string;
   onError?: (message: string) => void;
 }) {
   const [busy, setBusy] = useState<Provider | null>(null);
+  // Coming back after a refusal or a failure (e.g. a Facebook account with no email): say so here
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search + '&' + window.location.hash.slice(1));
+    const reason = params.get('error_description');
+    if (!reason) return;
+    onError?.(/email/i.test(reason)
+      ? 'We couldn\'t get an email address from that account. Please use your email instead.'
+      : 'That sign-in didn\'t finish. Please try again, or use your email instead.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const go = async (provider: Provider) => {
     const client = getSupabaseClient();
     if (!client) return onError?.('Sign-in is not available right now.');
     setBusy(provider);
     const { error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: oauthReturnUrl(returnPath || window.location.pathname + window.location.search), ...(provider === 'facebook' ? { scopes: 'email' } : {}) },
+      options: { redirectTo: oauthReturnUrl(window.location.origin, returnPath || window.location.pathname + window.location.search, clubSlug), ...(provider === 'facebook' ? { scopes: 'email' } : {}) },
     });
     // On success the browser is already leaving for the provider
     if (error) {
