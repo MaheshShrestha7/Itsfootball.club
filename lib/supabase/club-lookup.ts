@@ -16,6 +16,7 @@ import { SITE_TIME_ZONE, zonedTimeToIso } from '../dates';
 import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
 import type { ClubMember, ClubTeam, ClubTeamMember, MatchType } from './types';
+import { cachedPublicJson } from '../edge-cache';
 
 // Lightweight server-side lookups for <title>/OG metadata (findClubBySlug and friends) and the sitemap.
 // Mirrors the slug/previous_slugs matching logic in lib/club-context.tsx's selectClubBySlug.
@@ -46,19 +47,13 @@ export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
 
   if (!url || !key) return null;
 
-  try {
-    const res = await fetch(
-      `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
-      {
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
-        next: { revalidate: 30 },
-      }
-    );
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
+  // Shared for 60 s across page views (lib/edge-cache.ts): this ran on every page's metadata
+  const rows = await cachedPublicJson<ClubMetadataRow[]>(
+    `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
+    { apikey: key, Authorization: `Bearer ${key}` },
+    60
+  );
+  return Array.isArray(rows) ? rows : null;
 }
 
 export async function findClubBySlug(slug: string): Promise<ClubMetadataRow | null> {
@@ -113,14 +108,9 @@ export async function publicRows<T>(path: string, revalidate = 30): Promise<T[] 
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  try {
-    const res = await fetch(`${url}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, next: { revalidate } });
-    if (!res.ok) return null;
-    const rows: unknown = await res.json();
-    return Array.isArray(rows) ? (rows as T[]) : null;
-  } catch {
-    return null;
-  }
+  // Shared across page views for `revalidate` seconds (lib/edge-cache.ts)
+  const rows = await cachedPublicJson<unknown>(`${url}/rest/v1/${path}`, { apikey: key, Authorization: `Bearer ${key}` }, revalidate);
+  return Array.isArray(rows) ? (rows as T[]) : null;
 }
 
 /**

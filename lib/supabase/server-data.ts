@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseSync, type EntityKey, type SyncState } from './sync';
 import { clubSlugFromPath } from '../slugs';
+import { edgeCached } from '../edge-cache';
 
 // A slow database shouldn't hold the whole page: past this the browser loads the data itself, as before
 const TIMEOUT_MS = 3000;
@@ -23,6 +24,10 @@ const CRAWLER_UA = new RegExp(
 );
 // Loads slower than this are logged (Cloudflare Workers logs), as are timeouts
 const SLOW_LOG_MS = 1500;
+// How long one club's (or the platform's) server data is shared between page views. The server
+// render is always signed out, so every visitor gets the same rows; the browser's own load then
+// brings anything newer (live scores keep updating there as before).
+const SHARED_SECONDS = 60;
 
 // Tables no public page shows (member inbox, gate scans, contact messages, draft lineups): the
 // server render is always signed out, so reading them only adds requests and delays the page.
@@ -48,17 +53,20 @@ const loadForSlug = cache(async (slug: string): Promise<Partial<SyncState> | nul
   // One database call (supabase/migrations/20261108_public_club_data.sql); the table-by-table load
   // if that call fails, e.g. before the migration is applied
   let oneCall = true;
-  const load = sync
+  let complete = true;
+  // Shared between page views for SHARED_SECONDS (lib/edge-cache.ts); a load with errors isn't kept
+  const load = edgeCached(`club-data:${slug}`, SHARED_SECONDS, () => sync
     .loadInOneCall(scope)
     .catch(() => null)
     .then(result => result ?? ((oneCall = false), sync.load(scope)))
     .then(({ data, errors }) => {
       const ms = Date.now() - started;
+      complete = errors.length === 0;
       if (ms > SLOW_LOG_MS || errors.length) {
         console.warn(`server data "${slug || '(platform)'}": ${ms} ms${oneCall ? '' : ' (table by table)'}${ms > limit ? ` (over the ${limit} ms limit)` : ''}${errors.length ? `, errors: ${errors.join('; ')}` : ''}`);
       }
       return data;
-    })
+    }), () => complete)
     .catch(err => {
       console.warn(`server data "${slug || '(platform)'}" failed after ${Date.now() - started} ms`, err);
       return null;
