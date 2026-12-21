@@ -12,6 +12,7 @@ import { platformApi, platformDownload } from '@/components/admin/platform/api';
 import { Check, Circle, Clock, Download, ExternalLink, KeyRound } from 'lucide-react';
 import { formatMoney } from '@/lib/finance';
 import { Avatar } from '@/components/admin/platform/McArt';
+import { formatDate } from '@/lib/dates';
 
 /** The day a closing club is deleted for good */
 const closesOn = (closedAt: string) =>
@@ -23,13 +24,32 @@ interface Props {
   showToast: (msg: string) => void;
   /** The club list needs reloading (owner changed) */
   onChanged: () => void;
-  /** Sections the panel adds after Who runs it (money, members and games) */
-  middle?: React.ReactNode;
-  /** A section just before Data and closing (the home page demo) */
+  /** Which of the club page's tabs is showing (sections stay mounted, so typing isn't lost) */
+  tab: ClubTab;
+  /** The Settings tab's switches (features, public view, test club, home page demo) */
   beforeClosing?: React.ReactNode;
   /** Suspend or turn back on, at the top of Data and closing */
   statusControl?: React.ReactNode;
 }
+
+export type ClubTab = 'summary' | 'people' | 'settings' | 'notes' | 'closing';
+
+const POLICY: Record<string, string> = {
+  require_payment: 'Must pay to join',
+  allow_waiver: 'Pay to join, fee can be waived',
+  auto_approve: 'Free, joins straight away',
+  auto_approve_with_waiver: 'Joins straight away, fee can be waived',
+};
+/** Two weeks with no owner or admin signing in reads as a quiet club (same as Overview's Quiet clubs) */
+const QUIET_DAYS = 14;
+/** "3 weeks ago", "9 months ago", "2 years ago": timeAgo gives a date past a few weeks */
+const howLongAgo = (iso: string) => {
+  const days = (Date.now() - new Date(iso).getTime()) / 86400000;
+  if (days < 45) return timeAgo(iso);
+  const months = Math.round(days / 30.44);
+  return months < 24 ? `${months} months ago` : `${Math.round(days / 365.25)} years ago`;
+};
+const dollars = (cents: number) => formatMoney(cents, 'AUD').replace(/\.00$/, '');
 
 const INVITE_COLS = 'id, club_id, email, role, keep_old_owner, invited_by_email, created_at, sent_at, expires_at, accepted_at, cancelled_at';
 /** "expires in 6 days" / "expired" */
@@ -45,7 +65,7 @@ const atTime = (iso: string) => new Date(iso).toLocaleString('en-AU', { weekday:
 
 /** The working parts of the club panel, in the order they're used: setup, who runs it, (money,
  *  members), web address, notes, history, then data and closing. */
-export default function ClubConsole({ club, onEmail, showToast, onChanged, middle, beforeClosing, statusControl }: Props) {
+export default function ClubConsole({ club, onEmail, showToast, onChanged, tab, beforeClosing, statusControl }: Props) {
   const [people, setPeople] = useState<PlatformClubPerson[]>([]);
   const [notes, setNotes] = useState<PlatformClubNote[]>([]);
   const [history, setHistory] = useState<PlatformAuditRow[]>([]);
@@ -254,12 +274,87 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
 
   const steps = setupSteps(club);
   const done = steps.filter(s => s.done).length;
+  const admins = people.filter(p => !p.is_owner);
+  const lastSeenDays = club.admin_last_seen_at ? (Date.now() - new Date(club.admin_last_seen_at).getTime()) / 86400000 : Infinity;
+  const signedIn = (iso: string | null) => (iso ? `Signed in ${timeAgo(iso)}` : 'Never signed in');
 
   return (
-    <>
+    <div className="mc-cp-body" data-tab={tab}>
       {loadError && <p role="alert" className="mc-cp-warn">{loadError}</p>}
 
-      <section className="mc-cp-sec" aria-labelledby="mc-cp-setup">
+      <div className="mc-cp-summary" data-tab="summary">
+        <div className="mc-blocks two">
+          <section className="mc-card mc-block" aria-labelledby="mc-b-owner">
+            <span className="t" id="mc-b-owner">Owner</span>
+            {owner || club.owner_name || club.owner_email ? (
+              <>
+                <div className="mc-block-who">
+                  <Avatar name={owner?.name || club.owner_name || club.owner_email || '?'} className="big" />
+                  <span><b className="v">{owner?.name || club.owner_name || club.owner_email}</b><span className="s">{owner?.email || club.owner_email || 'No email'}</span></span>
+                </div>
+                {owner && (
+                  <dl className="mc-kv">
+                    <dt>Last sign in</dt><dd>{owner.last_sign_in_at ? timeAgo(owner.last_sign_in_at) : 'Never'}</dd>
+                    {owner.is_member !== undefined && <><dt>Member</dt><dd>{owner.is_member ? 'Yes' : 'No, runs it without a membership'}</dd></>}
+                  </dl>
+                )}
+              </>
+            ) : <b className="v">No owner yet</b>}
+          </section>
+          <section className="mc-card mc-block" aria-labelledby="mc-b-admins">
+            <span className="t" id="mc-b-admins">Admins <em className="mc-count num">{admins.length}</em></span>
+            {admins.length === 0 && invites.length === 0 && <span className="s">Only the owner runs it. Invite an admin on People and access.</span>}
+            <ul className="mc-block-people">
+              {admins.map(p => (
+                <li key={`${p.member_id}-${p.user_id}`}>
+                  <Avatar name={p.name} />
+                  <span><b>{p.name}</b><small>{memberLabels(p.role, p.roles).join(', ') || 'Club Admin'}{p.is_member === false ? ', no membership' : ''}</small></span>
+                  <em className={p.last_sign_in_at ? '' : 'warn'}>{signedIn(p.last_sign_in_at)}</em>
+                </li>
+              ))}
+              {invites.map(inv => (
+                <li key={inv.id} className="wait">
+                  <span className="mc-sq tone-wait"><Clock size={14} aria-hidden="true" /></span>
+                  <span><b>{inv.email}</b><small>{inv.role === 'owner' ? 'Owner invite' : 'Club Admin invite'}, sent {timeAgo(inv.sent_at)}, {expiresIn(inv.expires_at)}</small></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <div className="mc-blocks">
+          <div className="mc-card mc-block"><span className="t">Created</span><b className="v">{formatDate(club.created_at)}</b><span className="s">{howLongAgo(club.created_at)}</span></div>
+          <div className={`mc-card mc-block${lastSeenDays > QUIET_DAYS ? ' warn' : ''}`}>
+            <span className="t">Last admin activity</span>
+            <b className="v">{club.admin_last_seen_at ? timeAgo(club.admin_last_seen_at) : 'Never'}</b>
+            <span className="s">{lastSeenDays > QUIET_DAYS ? 'Quiet: nobody running it has signed in for two weeks' : 'Owner or an admin signed in'}</span>
+          </div>
+          <div className="mc-card mc-block">
+            <span className="t">Setup</span><b className="v num">{done} of {steps.length}</b>
+            <span className="s">{done < steps.length ? `Next: ${steps.find(x => !x.done)?.label}` : 'All done'}</span>
+            <span className="mc-meter" aria-hidden="true"><i style={{ width: `${Math.round((done / Math.max(1, steps.length)) * 100)}%` }} /></span>
+          </div>
+          <div className={`mc-card mc-block${club.pending_count >= 5 ? ' warn' : ''}`}>
+            <span className="t">Waiting for approval</span><b className="v num">{club.pending_count}</b>
+            <span className="s">{club.oldest_pending_at ? `Oldest ${timeAgo(club.oldest_pending_at)}` : 'Nobody waiting'}</span>
+          </div>
+          <div className="mc-card mc-block"><span className="t">Members</span><b className="v num">{club.member_count.toLocaleString('en-AU')}</b><span className="s">{recent ? `${recent.new_members} new in the last 30 days` : 'Approved and waiting'}</span></div>
+          <div className="mc-card mc-block"><span className="t">Teams</span><b className="v num">{club.team_count}</b><span className="s">Across every age group</span></div>
+          <div className={`mc-card mc-block${recent?.games_unscored ? ' warn' : ''}`}><span className="t">Games</span><b className="v num">{club.match_count}</b><span className="s">{recent ? `${recent.games_played} played in the last 30 days${recent.games_unscored ? `, ${recent.games_unscored} with no score` : ''}` : 'All fixtures'}</span></div>
+          <div className="mc-card mc-block"><span className="t">Visits</span><b className="v num">{club.visits_30d.toLocaleString('en-AU')}</b><span className="s">Last 30 days</span></div>
+        </div>
+        <div className="mc-blocks two">
+          <div className="mc-card mc-block"><span className="t">Money taken</span><b className="v num">{dollars(club.gmv_cents)}</b><span className="s">All time through the site{recent ? `, ${dollars(Number(recent.paid_cents) || 0)} in the last 30 days` : ''}</span></div>
+          <div className="mc-card mc-block">
+            <span className="t">How members pay</span>
+            <b className="v">{POLICY[club.membership_payment_policy] || club.membership_payment_policy.replace(/_/g, ' ')}</b>
+            <span className="s">{club.stripe_ready
+              ? <span className="mc-flag ok">Stripe connected</span>
+              : <span className={`mc-flag${club.membership_payment_policy === 'require_payment' ? ' bad' : ''}`}>Bank transfer only</span>}</span>
+          </div>
+        </div>
+      </div>
+
+      <section className="mc-cp-sec" data-tab="summary" aria-labelledby="mc-cp-setup">
         <h3 id="mc-cp-setup">Setup <span className="mc-muted num">{done} of {steps.length}</span></h3>
         <ul className="mc-steps">
           {steps.map(s => (
@@ -276,7 +371,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
         )}
       </section>
 
-      <section className="mc-cp-sec" aria-labelledby="mc-cp-who">
+      <section className="mc-cp-sec" data-tab="people" aria-labelledby="mc-cp-who">
         <h3 id="mc-cp-who">Who runs it</h3>
         {people.length === 0 && !loadError && <p className="mc-muted">No Owner or admins found.</p>}
         {people.map(p => {
@@ -342,7 +437,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
       </section>
 
       {access !== null && (
-        <section id="mc-cp-access-sec" className="mc-cp-sec" aria-labelledby="mc-cp-access">
+        <section id="mc-cp-access-sec" className="mc-cp-sec" data-tab="people" aria-labelledby="mc-cp-access">
           <h3 id="mc-cp-access">Support access</h3>
           {mine?.status === 'approved' ? (
             <>
@@ -386,7 +481,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
       )}
 
       {recent && (
-        <section className="mc-cp-sec" aria-labelledby="mc-cp-recent">
+        <section className="mc-cp-sec" data-tab="summary" aria-labelledby="mc-cp-recent">
           <h3 id="mc-cp-recent">Last 30 days</h3>
           <dl className="mc-kv">
             <dt>Games played</dt><dd className="num">{recent.games_played}{recent.games_unscored ? `, ${recent.games_unscored} with no score` : ''}</dd>
@@ -398,9 +493,8 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
         </section>
       )}
 
-      {middle}
 
-      <section className="mc-cp-sec" aria-labelledby="mc-cp-web">
+      <section className="mc-cp-sec" data-tab="settings" aria-labelledby="mc-cp-web">
         <h3 id="mc-cp-web">Web address</h3>
         <form onSubmit={changeSlug} className="mc-cp-inline">
           <label htmlFor="mc-slug" className="sr-only">Club web address</label>
@@ -416,7 +510,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
         {club.custom_domain && <p className="mc-muted" style={{ marginTop: 6 }}>The domain needs a CNAME record pointing to cname.itsfootball.club.</p>}
       </section>
 
-      <section className="mc-cp-sec" aria-labelledby="mc-cp-notes">
+      <section className="mc-cp-sec" data-tab="notes" aria-labelledby="mc-cp-notes">
         <h3 id="mc-cp-notes">Notes and emails</h3>
         <form onSubmit={addNote} className="mc-cp-form">
           <label htmlFor="mc-note" className="sr-only">Private note</label>
@@ -444,7 +538,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
       </section>
 
       {history.length > 0 && (
-        <section className="mc-cp-sec" aria-labelledby="mc-cp-history">
+        <section className="mc-cp-sec" data-tab="notes" aria-labelledby="mc-cp-history">
           <h3 id="mc-cp-history">Recent admin changes</h3>
           <div className="mc-feed">
             {history.map(h => (
@@ -461,7 +555,7 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
 
       {beforeClosing}
 
-      <section className="mc-cp-sec danger" aria-labelledby="mc-cp-close">
+      <section className="mc-cp-sec danger" data-tab="closing" aria-labelledby="mc-cp-close">
         <h3 id="mc-cp-close">Data and closing</h3>
         {statusControl}
         <button type="button" className="mc-pill-btn ghost" disabled={exporting} onClick={exportAll}>
@@ -485,6 +579,6 @@ export default function ClubConsole({ club, onEmail, showToast, onChanged, middl
           </>
         )}
       </section>
-    </>
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import HealthTab from '@/components/admin/platform/HealthTab';
 import BroadcastsTab from '@/components/admin/platform/BroadcastsTab';
 import GroundsTab from '@/components/admin/platform/GroundsTab';
 import MatchdayTab from '@/components/admin/platform/MatchdayTab';
+import HomePageTab from '@/components/admin/platform/HomePageTab';
 import ClubDetailDrawer from '@/components/admin/platform/ClubDetailDrawer';
 import PlatformAdminsModal from '@/components/admin/platform/PlatformAdminsModal';
 import TodayTab from '@/components/admin/platform/TodayTab';
@@ -34,22 +35,17 @@ import { PlatformRole, platformApi } from '@/components/admin/platform/api';
 
 import {
   ListChecks,
-  History,
   Inbox,
-  Eye,
   Building,
   Users,
-  Activity,
-  Radio,
-  MapPin,
+  Globe,
+  BarChart3,
+  Server,
   RefreshCw,
   ShieldCheck,
   Lock,
   LogOut,
   MoreHorizontal,
-  Trophy,
-  Mail,
-  MessageCircle,
 } from 'lucide-react';
 import { confirmAction, notify } from '@/components/ConfirmDialog';
 import NewClubForm from '@/components/admin/platform/NewClubForm';
@@ -417,42 +413,37 @@ export default function PlatformOwnerDashboard() {
 
   const clubsNeedingAttention = clubs.filter(c => c.pending_count >= 5 || (c.membership_payment_policy === 'require_payment' && !c.stripe_ready)).length;
 
+  // The open club, refreshed whenever the list reloads (e.g. after an owner change)
+  const drawerClub = selectedClub ? clubs.find(c => c.id === selectedClub.id) || selectedClub : null;
+
   type NavItem = { id: TabType; label: string; icon: React.ElementType; count?: number; warn?: boolean };
-  const GROUPS: { label: string; items: NavItem[] }[] = [
-    { label: 'Daily', items: [
-      { id: 'today', label: 'Today', icon: ListChecks, count: todayCount || undefined, warn: todayCount > 0 },
-      { id: 'support', label: 'Support', icon: Inbox, count: supportOpen || undefined, warn: supportOpen > 0 },
-      // Only the clubs that need a look: the total read like that many jobs
-      { id: 'clubs', label: 'Clubs', icon: Building, count: clubsNeedingAttention || undefined, warn: clubsNeedingAttention > 0 },
-      { id: 'users', label: 'People', icon: Users },
-    ] },
-    { label: 'Insights', items: [
-      { id: 'overview', label: 'Overview', icon: Eye },
-      { id: 'matchday', label: 'Matchday', icon: Trophy },
-      { id: 'grounds', label: 'Grounds', icon: MapPin },
-    ] },
-    { label: 'System', items: [
-      { id: 'health', label: 'Health', icon: Activity },
-      { id: 'broadcasts', label: 'Broadcasts', icon: Radio },
-      { id: 'log', label: 'Logs', icon: History },
-    ] },
+  // One menu item per job. Site, Numbers and System hold several screens behind one tab row (SUBTABS);
+  // every screen keeps its own ?tab= id, so old links and the Ctrl K palette still open it.
+  const NAV: NavItem[] = [
+    { id: 'today', label: 'Today', icon: ListChecks, count: todayCount || undefined, warn: todayCount > 0 },
+    { id: 'support', label: 'Support', icon: Inbox, count: supportOpen || undefined, warn: supportOpen > 0 },
+    // Only the clubs that need a look: the total read like that many jobs
+    { id: 'clubs', label: 'Clubs', icon: Building, count: clubsNeedingAttention || undefined, warn: clubsNeedingAttention > 0 },
+    { id: 'users', label: 'People', icon: Users },
+    { id: 'home', label: 'Site', icon: Globe },
+    { id: 'overview', label: 'Numbers', icon: BarChart3 },
+    { id: 'health', label: 'System', icon: Server },
   ];
-  // AI and chat lives in Health, Email log in Logs: same tabs and URLs, one menu item each
-  const NAV_HOME: Partial<Record<TabType, TabType>> = { ai: 'health', emails: 'log' };
+  const NAV_HOME: Partial<Record<TabType, TabType>> = { matchday: 'home', grounds: 'home', broadcasts: 'home', ai: 'health', log: 'health', emails: 'health' };
   const navActive = NAV_HOME[activeTab] || activeTab;
   const SUBTABS: Partial<Record<TabType, { id: TabType; label: string }[]>> = {
-    health: [{ id: 'health', label: 'System health' }, { id: 'ai', label: 'AI and chat' }],
-    log: [{ id: 'log', label: 'Action log' }, { id: 'emails', label: 'Email log' }],
+    home: [{ id: 'home', label: 'Home page' }, { id: 'matchday', label: 'Matchday' }, { id: 'grounds', label: 'Grounds' }, { id: 'broadcasts', label: 'Broadcasts' }],
+    health: [{ id: 'health', label: 'Health' }, { id: 'ai', label: 'AI and chat' }, { id: 'log', label: 'Action log' }, { id: 'emails', label: 'Email log' }],
   };
-  const subTabs = SUBTABS[navActive];
-  const ALL_NAV = GROUPS.flatMap(g => g.items);
+  const subTabs = drawerClub ? undefined : SUBTABS[navActive];
   // The phone bar: the four daily pages, everything else under More
   const BAR: TabType[] = ['today', 'support', 'clubs', 'users'];
   const inMore = !BAR.includes(navActive);
 
-  const go = (t: TabType) => { setActiveTab(t); setGroundsView('all'); window.scrollTo({ top: 0 }); };
+  const go = (t: TabType) => { if (selectedClub) closeClub(); setActiveTab(t); setGroundsView('all'); window.scrollTo({ top: 0 }); };
   const openClub = (c: PlatformClubItem) => {
     setSelectedClub(c);
+    window.scrollTo({ top: 0 });
     window.history.replaceState(null, '', `${window.location.pathname}${missionUrl(window.location.search, { club: c.id })}`);
   };
   const closeClub = () => {
@@ -464,8 +455,6 @@ export default function PlatformOwnerDashboard() {
     setSupportId(id);
     window.history.replaceState(null, '', `${window.location.pathname}${missionUrl(window.location.search, { tab: 'support', request: id })}`);
   };
-  // The open club, refreshed whenever the list reloads (e.g. after an owner change)
-  const drawerClub = selectedClub ? clubs.find(c => c.id === selectedClub.id) || selectedClub : null;
 
   const navButton = (item: NavItem, className: string) => {
     const Icon = item.icon;
@@ -498,12 +487,9 @@ export default function PlatformOwnerDashboard() {
           <RailLogo />
           <span><b>Mission Control</b><small>itsfootball.club</small></span>
         </Link>
-        {GROUPS.map(g => (
-          <div key={g.label} className="mc-side-group">
-            <div className="mc-group-label">{g.label}</div>
-            {g.items.map(item => navButton(item, 'mc-nav'))}
-          </div>
-        ))}
+        <div className="mc-side-group">
+          {NAV.map(item => navButton(item, 'mc-nav'))}
+        </div>
         <span className="mc-side-spacer" />
         <div className="mc-side-foot">
           {/* One "you" row: admins, light or dark and the way out, opened on tap */}
@@ -527,7 +513,7 @@ export default function PlatformOwnerDashboard() {
       {/* BOTTOM BAR + MORE (phones) */}
       <nav className="mc-tabbar" aria-label="Mission Control">
         {BAR.map(id => {
-          const item = ALL_NAV.find(i => i.id === id)!;
+          const item = NAV.find(i => i.id === id)!;
           const Icon = item.icon;
           const badge = id === 'today' ? (todayCount || undefined) : id === 'support' ? (supportOpen || undefined) : id === 'clubs' ? (clubsNeedingAttention || undefined) : undefined;
           return (
@@ -546,12 +532,7 @@ export default function PlatformOwnerDashboard() {
       {moreOpen && (
         <div className="mc-sheet-scrim" onClick={() => setMoreOpen(false)}>
           <div className="mc-sheet" role="dialog" aria-label="More" onClick={e => e.stopPropagation()}>
-            {GROUPS.slice(1).map(g => (
-              <div key={g.label}>
-                <div className="mc-group-label">{g.label}</div>
-                {g.items.map(item => navButton(item, 'mc-nav'))}
-              </div>
-            ))}
+            {NAV.filter(i => !BAR.includes(i.id)).map(item => navButton(item, 'mc-nav'))}
             <div className="mc-group-label">You</div>
             <button type="button" className="mc-nav" onClick={() => { setMoreOpen(false); fetchAdmins(); setAdminsModalOpen(true); }}>
               <ShieldCheck size={18} aria-hidden="true" /><span>Manage admins</span>
@@ -571,6 +552,20 @@ export default function PlatformOwnerDashboard() {
             {subTabs.map(t => <button key={t.id} type="button" aria-pressed={activeTab === t.id} onClick={() => go(t.id)}>{t.label}</button>)}
           </span>
         )}
+        {/* An open club takes the whole page; the tab behind it comes back with Back */}
+        {drawerClub && (
+          <ClubDetailDrawer
+            key={drawerClub.id}
+            club={drawerClub}
+            onClose={closeClub}
+            onToggleStatus={handleToggleClubStatus}
+            statusUpdating={statusUpdatingId === drawerClub.id}
+            onEmail={setEmailDraft}
+            showToast={showToast}
+            onChanged={() => fetchClubs('')}
+          />
+        )}
+        {!drawerClub && <>
         {/* ACTIVE TAB CONTENT */}
         {activeTab === 'today' && (
           <TodayTab
@@ -589,6 +584,10 @@ export default function PlatformOwnerDashboard() {
             refreshKey={refreshKey}
             onCount={setTodayCount}
           />
+        )}
+
+        {activeTab === 'home' && (
+          <HomePageTab clubs={clubs} onSelectClub={openClub} onOpenMatchday={() => go('matchday')} />
         )}
 
         {activeTab === 'matchday' && (
@@ -660,18 +659,8 @@ export default function PlatformOwnerDashboard() {
         {activeTab === 'broadcasts' && (
           <BroadcastsTab showToast={showToast} clubs={clubs} />
         )}
+        </>}
       </main>
-
-      {/* CLUB PANEL */}
-      <ClubDetailDrawer
-        club={drawerClub}
-        onClose={closeClub}
-        onToggleStatus={handleToggleClubStatus}
-        statusUpdating={statusUpdatingId === selectedClub?.id}
-        onEmail={setEmailDraft}
-        showToast={showToast}
-        onChanged={() => fetchClubs('')}
-      />
 
       <EmailComposer draft={emailDraft} onClose={() => setEmailDraft(null)} onSent={showToast} />
 
@@ -679,7 +668,7 @@ export default function PlatformOwnerDashboard() {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         clubs={clubs}
-        tabs={[...ALL_NAV.map(r => ({ id: r.id, label: r.label })), { id: 'ai' as TabType, label: 'AI and chat' }, { id: 'emails' as TabType, label: 'Email log' }]}
+        tabs={[...NAV.filter(r => !SUBTABS[r.id]).map(r => ({ id: r.id, label: r.label })), ...Object.values(SUBTABS).flat().map(t => ({ id: t!.id, label: t!.label }))]}
         onSelectClub={openClub}
         onSelectTab={go}
         onSearchPeople={searchPeople}
