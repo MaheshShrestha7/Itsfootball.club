@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { clubExists } from '@/lib/supabase/server-data';
 import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, groundPlaceName, pageMetadata } from '@/lib/seo';
@@ -9,18 +9,21 @@ import { fetchActiveClubs, findClubBySlug, newsMissing, resolveEventParam, resol
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
 import { isEventClub, isListedClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { ClubLinksProvider } from '@/components/ClubLinksProvider';
+import { appTheme, startupImages } from '@/lib/app-art';
 import ClubLayoutClient from './ClubLayoutClient';
 
 // The club home page. Every child route sets its own metadata, so this only ever applies to /[clubSlug].
 export async function generateMetadata({ params }: { params: Promise<{ clubSlug: string }> }): Promise<Metadata> {
   const { clubSlug } = await params;
+  // The installed app opens in the theme the visitor uses (same cookie as the root layout's getTheme)
+  const theme = appTheme((await cookies()).get('theme')?.value);
   return clubPageMetadata(clubSlug, async club => {
     const place = groundPlaceName(await findClubHomeGround(club.id));
     const named = club.short_name && club.short_name.toLowerCase() !== club.name.toLowerCase() ? `${club.name} (${club.short_name})` : club.name;
     return {
       // Installing from a club's pages gives that club's app (child pages inherit these two)
-      manifest: `/${club.slug}/manifest.webmanifest`,
-      appleWebApp: { capable: true, title: club.short_name || club.name, statusBarStyle: 'default' },
+      manifest: `/${club.slug}/manifest.webmanifest${theme === 'light' ? '?t=light' : ''}`,
+      appleWebApp: { capable: true, title: club.short_name || club.name, statusBarStyle: 'default', startupImage: startupImages(club.slug, theme) },
       ...pageMetadata({
         title: clubPageTitle(club, place),
         description: fitDescription(

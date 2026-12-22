@@ -30,6 +30,7 @@ import { useFamilyNotes } from '@/lib/use-player-notes';
 import TrainingToday, { trainingToday } from '@/components/TrainingToday';
 import { useFamilyTeams } from '@/lib/use-training';
 import PushToggle from '@/components/PushToggle';
+import { IphoneSteps, isIos } from '@/components/InstallGuide';
 import { featureClosingPath } from '@/lib/club-features';
 import { featureOn } from '@/lib/club-features';
 
@@ -335,8 +336,10 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
   // Install: Android/desktop Chrome offer a prompt; iPhone needs Share -> Add to Home Screen
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [standalone, setStandalone] = useState(true);
+  const [iphone, setIphone] = useState(false);
   useEffect(() => {
     setStandalone(window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
+    setIphone(isIos());
     const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvent(e as BeforeInstallPromptEvent); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
@@ -572,12 +575,19 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
           <span style={{ flex: 1, minWidth: 200, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
             {installEvent
               ? `Install the ${club.short_name || club.name} app for one-tap access.`
-              : 'Add this page to your home screen for one-tap access: on iPhone tap Share, then Add to Home Screen.'}
+              : iphone
+                ? `Put the ${club.short_name || club.name} app on your Home Screen in three taps:`
+                : 'Add this page to your home screen for one-tap access: open your browser menu and choose Install app or Add to Home screen.'}
           </span>
           {installEvent && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => installEvent.prompt().then(() => setInstallEvent(null))}>
               Install
             </button>
+          )}
+          {!installEvent && iphone && (
+            <div style={{ flexBasis: '100%' }}>
+              <IphoneSteps name={club.short_name || club.name} />
+            </div>
           )}
         </div>
       )}

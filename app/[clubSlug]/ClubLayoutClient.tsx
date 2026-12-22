@@ -8,6 +8,7 @@ import { useClub } from '@/lib/club-context';
 import ClubNavbar from '@/components/ClubNavbar';
 import Footer from '@/components/Footer';
 import ClubTabBar from '@/components/ClubTabBar';
+import { InstallBanner } from '@/components/InstallGuide';
 import { hexToRgb, evaluateColorContrast, clubInkVars } from '@/lib/theme-utils';
 import { isSponsorOnSite, sortSponsorsByTier } from '@/lib/sponsors';
 import { featureClosingPath } from '@/lib/club-features';
@@ -183,6 +184,7 @@ export default function ClubLayoutClient({
       {/* Admin pages get a slim footer: the public sponsors block and site links only made them longer */}
       {!bare && <Footer club={club} sponsors={ownSponsorBlock ? undefined : clubSponsors} compact={isAdmin} />}
       {!bare && <ClubTabBar club={club} />}
+      {!bare && <InstallBanner clubId={club.id} name={club.short_name || club.name} crest={club.logo_url || DEFAULT_CREST} />}
     </div>
   );
 }
