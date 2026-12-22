@@ -27,7 +27,8 @@ import {
   ExternalLink,
   ArrowRight
 } from 'lucide-react';
-import { squadForMatch } from '@/lib/teams';
+import SafetyCardLink from '@/components/admin/SafetyCardLink';
+import { squadForMatch, teamOfMatch } from '@/lib/teams';
 import { cupGames, defaultFixture, matchKind, prepFixtures, teamSideIn, tournamentTeamGroups, type MatchKind } from '@/lib/fixtures';
 import { clubSidePlayers } from '@/lib/tournament-engine';
 import { fixtureLabel } from '@/lib/fixture-label';
@@ -344,6 +345,7 @@ function AvailabilityHub() {
 
             {/* Quick Action Buttons */}
             <div className="row row-loose">
+              {targetMatch && <SafetyCardLink clubSlug={club.slug} teamId={teamOfMatch(targetMatch, clubTeams)?.id} />}
               <button
                 onClick={handleCopyLink}
                 className="btn btn-secondary btn-sm row"

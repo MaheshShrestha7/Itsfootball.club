@@ -64,8 +64,9 @@ export function areaFromPath(pathname: string): string | null {
   return pathname.match(/\/admin\/([^/?#]+)/)?.[1] ?? null;
 }
 
-/** Admin pages with no area of their own: "Start here" (the welcome pack) shows each person their own steps */
-export const OPEN_ADMIN_PAGES = ['start'] as const;
+/** Admin pages with no area of their own: "Start here" (the welcome pack) shows each person their own steps, and the
+ *  safety card opens by team (the database only gives it to that team's staff and club admins) */
+export const OPEN_ADMIN_PAGES = ['start', 'safety'] as const;
 
 /** People page tabs (?tab=) that show applications and passes; the rest of the page is the squad */
 export const PEOPLE_MEMBER_TABS = ['applications', 'passes', 'rejected'] as const;

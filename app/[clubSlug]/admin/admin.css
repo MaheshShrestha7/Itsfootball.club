@@ -1758,6 +1758,10 @@ a.admin-tab { text-decoration: none; }
 .roll-count b { display: block; font-family: var(--font-outfit); font-size: 1.9rem; line-height: 1.1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .roll-count span { color: var(--text-muted); font-size: .85rem; }
 .roll-count .btn { min-height: 44px; }
+/* Empty for a session with no team, or before its migration */
+.roll-safety:empty { display: none; }
+.roll-safety { margin-bottom: .8rem; }
+.roll-safety .btn { min-height: 44px; }
 .roll-find { position: relative; display: block; margin-bottom: .8rem; }
 .roll-find svg { position: absolute; left: .9rem; top: 50%; translate: 0 -50%; color: var(--text-muted); pointer-events: none; }
 .roll-find .form-input { width: 100%; min-height: 48px; padding-left: 2.6rem; font-size: 1rem; }
@@ -1777,3 +1781,23 @@ a.admin-tab { text-decoration: none; }
 .roll-others { margin: 1.1rem 0 .5rem; font-size: .9rem; font-weight: 600; color: var(--text-muted); }
 .roll-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1.1rem; color: var(--text-muted); font-size: .88rem; }
 .roll-foot .btn { min-height: 44px; }
+
+/* Pitch-side safety card (shares .roll-page, .roll-when and .roll-find with the training roll) */
+.safety-back { background: none; border: 0; padding: .4rem 0; font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.safety-sos { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; margin-bottom: .9rem; font-size: .92rem; color: var(--text-primary); }
+.safety-sos .btn { min-height: 44px; white-space: nowrap; }
+.safety-head { margin: 1.3rem 0 .5rem; font-size: 1.05rem; }
+.safety-head + .roll-when { margin: -.3rem 0 .7rem; }
+.safety-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+@media (min-width: 44rem) { .safety-list { grid-template-columns: 1fr 1fr; align-items: start; } }
+.safety-kid { padding: .9rem 1rem; }
+.safety-kid.has-note { border-color: var(--c-amber); }
+.safety-kid h3 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.safety-note { display: flex; gap: .55rem; margin: .55rem 0 .2rem; font-size: 1rem; line-height: 1.45; color: var(--text-primary); white-space: pre-line; overflow-wrap: anywhere; }
+.safety-note svg { flex: none; margin-top: .2rem; color: var(--c-amber); }
+.safety-line { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: .6rem; font-size: .92rem; color: var(--text-primary); }
+.safety-line > span { min-width: 0; overflow-wrap: anywhere; }
+.safety-line small { display: block; font-size: .85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.safety-line .btn { min-width: 92px; min-height: 44px; flex: none; }
+.safety-miss { margin: .6rem 0 0; font-size: .88rem; color: var(--color-danger); }
+.mc-sheet-head + .btn { margin-bottom: .75rem; }

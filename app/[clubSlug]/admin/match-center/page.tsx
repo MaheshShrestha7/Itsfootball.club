@@ -67,7 +67,8 @@ import { confirmAction } from '@/components/ConfirmDialog';
 import { useKnockoutStartReady } from '@/lib/use-event-fixtures-ready';
 import '@/components/tournament/hosted.css';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { GOAL_EVENT_TYPES, goalScoringSide, juniorPublicName, publicScoreHidden, squadForMatch } from '@/lib/teams';
+import { GOAL_EVENT_TYPES, goalScoringSide, juniorPublicName, publicScoreHidden, squadForMatch, teamOfMatch } from '@/lib/teams';
+import SafetyCardLink from '@/components/admin/SafetyCardLink';
 import { useTournamentEntries } from '@/lib/use-tournament-entries';
 import LocalTime from '@/components/LocalTime';
 import { defaultFixture, kickoff, kickoffIso, matchKind, type MatchKind } from '@/lib/fixtures';
@@ -903,6 +904,8 @@ export default function AdminMatchCenterControllerPage({
             <span>{match.is_audited ? 'Stats saved, fix them' : 'Save player stats'}</span>
           </button>
 
+          <SafetyCardLink clubSlug={club.slug} teamId={teamOfMatch(match, clubTeams)?.id} className="btn btn-secondary btn-sm touch-target mc-action-extra" />
+
           <button
             type="button"
             className="btn btn-secondary btn-sm touch-target mc-actions-more-toggle"
@@ -1531,6 +1534,7 @@ export default function AdminMatchCenterControllerPage({
           <PopupPanel onClose={() => setTouchMore(false)} label="What happened?" className="mc-sheet" onClick={e => e.stopPropagation()}>
             <div className="mc-sheet-grab" aria-hidden="true" />
             <div className="mc-sheet-head"><h2>What happened?</h2></div>
+            <SafetyCardLink clubSlug={club.slug} teamId={teamOfMatch(match, clubTeams)?.id} className="btn btn-secondary touch-target row" />
             {(ourSides.length ? ourSides : (['home'] as const)).map(side => (
               <div key={side}>
                 {ourSides.length > 1 && <h3 className="mc-tl-more-title">{shortName(side)}</h3>}
