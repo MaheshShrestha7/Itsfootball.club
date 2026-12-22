@@ -6,6 +6,7 @@ import { useClub } from '@/lib/club-context';
 import LocalTime from '@/components/LocalTime';
 import type { Club, ClubEvent } from '@/lib/supabase/types';
 import { sessionSquad } from '@/lib/training';
+import { useSessionPlansReady } from '@/lib/use-event-fixtures-ready';
 import { useTrainingRoll } from '@/lib/use-training';
 
 /** Training on today that has a roll to take (ticketed sessions check people in by ticket) */
@@ -16,7 +17,7 @@ export function trainingToday(events: ClubEvent[], clubId: string): ClubEvent[] 
     .sort((a, b) => a.start_time.localeCompare(b.start_time));
 }
 
-function Session({ club, event }: { club: Club; event: ClubEvent }) {
+function Session({ club, event, plans }: { club: Club; event: ClubEvent; plans: boolean }) {
   const { members, clubTeamMembers } = useClub();
   const { roll } = useTrainingRoll(event.id);
   const squad = sessionSquad(event, members, clubTeamMembers);
@@ -31,7 +32,10 @@ function Session({ club, event }: { club: Club; event: ClubEvent }) {
         <div style={{ fontWeight: 700, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{event.title}</div>
         <span className="text-meta">{[event.location, roll && counts].filter(Boolean).join('. ')}</span>
       </div>
-      <Link href={`/${club.slug}/admin/events/roll?event=${event.id}`} className="btn btn-primary" style={{ minHeight: 44 }}>Take the roll</Link>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+        {plans && <Link href={`/${club.slug}/admin/events/plan?event=${event.id}`} className="btn btn-secondary" style={{ minHeight: 44 }}>Session plan</Link>}
+        <Link href={`/${club.slug}/admin/events/roll?event=${event.id}`} className="btn btn-primary" style={{ minHeight: 44 }}>Take the roll</Link>
+      </div>
     </div>
   );
 }
@@ -41,10 +45,11 @@ export default function TrainingToday({ club, sessions }: { club: Club; sessions
   // "Today" is the viewer's own day, so nothing is drawn until the browser has the page
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const plans = useSessionPlansReady();
   if (!mounted || !sessions.length) return null;
   return (
     <section style={{ marginBottom: '1.5rem', display: 'grid', gap: '0.6rem' }} aria-label="Training today">
-      {sessions.map(e => <Session key={e.id} club={club} event={e} />)}
+      {sessions.map(e => <Session key={e.id} club={club} event={e} plans={plans} />)}
     </section>
   );
 }

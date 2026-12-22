@@ -36,12 +36,13 @@ import {
   Repeat,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
 } from 'lucide-react';
 import Link from 'next/link';
 import EventFixturesModal from '@/components/admin/EventFixturesModal';
 import EventFixturesPoster from '@/components/admin/EventFixturesPoster';
 import { soonestFirst } from '@/lib/fixtures';
-import { useCupFormatReady, useEventFixturesReady, useEventGroundReady } from '@/lib/use-event-fixtures-ready';
+import { useCupFormatReady, useEventFixturesReady, useEventGroundReady, useSessionPlansReady } from '@/lib/use-event-fixtures-ready';
 import MatchGroundPicker from '@/components/grounds/MatchGroundPicker';
 import { venueText } from '@/lib/grounds';
 import { defaultSeasonLabel } from '@/lib/season';
@@ -264,6 +265,13 @@ export default function AdminEventsPage({
 
   // "Add event" from a calendar day (?new=YYYY-MM-DD): open the form once, for people who can add
   const canAddEvent = can(club.id, 'events', 'edit');
+  const plansReady = useSessionPlansReady();
+  const planLink = (evt: ClubEvent, label: string) => plansReady && canAddEvent && evt.category === 'training' && !isPastEvent(evt, now) && (
+    <Link href={`/${club.slug}/admin/events/plan?event=${evt.id}`} className="btn btn-secondary btn-sm row">
+      <ClipboardList size={14} aria-hidden="true" />
+      <span>{label}</span>
+    </Link>
+  );
   useEffect(() => {
     if (!canAddEvent) return;
     const req = takeNewItemRequest();
@@ -385,6 +393,7 @@ export default function AdminEventsPage({
   // Pin, Door QR, flyer and check-in before the day; Summary report and Completed after it
   const dayActions = (evt: ClubEvent) => (
     <>
+                {planLink(evt, 'Session plan')}
                 {/* From the day before, so a coach can look at the list early; afterwards to fix it */}
                 {rollReady && canAddEvent && evt.category === 'training' && !evt.ticket_price_cents && Date.parse(evt.start_time) < now + 24 * 3600 * 1000 && (
                   <Link href={`/${club.slug}/admin/events/roll?event=${evt.id}`} className="btn btn-secondary btn-sm row">
@@ -510,6 +519,7 @@ export default function AdminEventsPage({
           Checked in: {evt.rsvp_count}{evt.max_capacity > 0 ? ` / ${evt.max_capacity}` : ''}
         </span>
         <span className="row">
+          {planLink(evt, 'Plan')}
           {isPastEvent(evt, now) && rollReady && canAddEvent && evt.category === 'training' && !evt.ticket_price_cents && (
             <Link href={`/${club.slug}/admin/events/roll?event=${evt.id}`} className="btn btn-secondary btn-sm row">
               <ListChecks size={14} aria-hidden="true" />

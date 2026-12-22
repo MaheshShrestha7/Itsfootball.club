@@ -50,3 +50,6 @@ export const useEventGroundReady = () => useColumnReady('events', 'ground_id');
 
 /** True once a fixture's opponent can be linked to their club on itsfootball.club (matches.opponent_club_id, migration 20261204) */
 export const useOpponentClubReady = () => useColumnReady('matches', 'opponent_club_id');
+
+/** True once session plans can be saved (session_plans, migration 20261216). Until then Session plan stays hidden. */
+export const useSessionPlansReady = () => useColumnReady('session_plans', 'event_id');
