@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { notify } from '@/components/ConfirmDialog';
+import { getAccessToken } from '@/lib/supabase/client';
 
 const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -10,9 +11,11 @@ const keyBytes = (b64url: string) =>
   Uint8Array.from(atob(b64url.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
 async function call(action: 'status' | 'follow' | 'unfollow', clubId: string, subscription: PushSubscription) {
+  // Signed in, the device is linked to the person too, so coaches' notes about their children reach it
+  const token = await getAccessToken().catch(() => null);
   const res = await fetch('/api/push', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ action, clubId, subscription: subscription.toJSON() }),
   });
   const data = await res.json().catch(() => ({}));

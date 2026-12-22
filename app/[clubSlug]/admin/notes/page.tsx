@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { formatShortDay } from '@/lib/dates';
 import { subPlayers } from '@/lib/match-subs';
-import { getSupabaseClient } from '@/lib/supabase/client';
+import { getSupabaseClient, getAccessToken } from '@/lib/supabase/client';
 import { earlierNotes, type PlayerNote } from '@/lib/use-player-notes';
 
 interface Row { member_id: string; full_name: string; has_parent: boolean; came: boolean; note_id: string | null; note: string | null; note_by: string | null; last_note_at: string | null }
@@ -117,6 +117,12 @@ export default function NotesHomePage({ params, searchParams }: {
       return setMessage({ bad: true, text: 'The notes weren’t sent. They’re still here, so check your connection and send them again.' });
     }
     const sent = new Set(data as string[]);
+    // Each parent's phone gets a notification (if they turned them on); the notes are sent either way
+    if (sent.size) void getAccessToken().then(token => token ? fetch('/api/push/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ eventId: args!.p_event_id, matchId: args!.p_match_id, memberIds: [...sent] }),
+    }) : null).catch(() => undefined);
     const beaten = ready.filter(r => !sent.has(r.member_id));
     keep(Object.fromEntries(Object.entries(drafts).filter(([id]) => !ready.some(r => r.member_id === id))));
     await load();
