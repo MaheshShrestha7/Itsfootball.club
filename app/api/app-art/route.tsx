@@ -43,9 +43,9 @@ const Bar = ({ width, p, height = 30 }: { width: number | string; p: Palette; he
   <div style={{ width, height, borderRadius: height / 2, background: p.skeleton, display: 'flex' }} />
 );
 
-function Card({ p, children, pad = 40 }: { p: Palette; children: React.ReactNode; pad?: number }) {
+function Card({ p, children, pad = 52 }: { p: Palette; children: React.ReactNode; pad?: number }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: pad, background: p.card, borderRadius: 36, border: `2px solid ${p.line}` }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: pad, background: p.card, borderRadius: 44, border: `2px solid ${p.line}` }}>
       {children}
     </div>
   );
@@ -94,26 +94,26 @@ function Shot({ kind, label, club, crest, p, theme, fixtures, news, zone }: {
   let body: React.ReactNode;
   if (kind === 'fixtures') {
     body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
         {(fixtures.length ? fixtures : [null, null, null]).map((f, i) => (
           <Card key={i} p={p}>
             {f ? (
-              <>
-                <div style={{ display: 'flex', fontSize: 30, color: p.muted, fontWeight: 600 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', fontSize: 38, color: p.muted, fontWeight: 600 }}>
                   {[day(f.match_date), f.match_time ? formatClock(f.match_time) : null].filter(Boolean).join(' · ')}
                 </div>
-                <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(`${f.home_team_name} v ${f.away_team_name}`, 44, 28), color: p.ink }}>
+                <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(`${f.home_team_name} v ${f.away_team_name}`, 58, 26), color: p.ink }}>
                   {`${f.home_team_name} v ${f.away_team_name}`}
                 </div>
                 {(f.status === 'live' || f.status === 'halftime') && (
-                  <div style={{ display: 'flex', alignSelf: 'flex-start', padding: '6px 18px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 26, fontWeight: 700 }}>LIVE</div>
+                  <div style={{ display: 'flex', alignSelf: 'flex-start', padding: '6px 18px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 30, fontWeight: 700 }}>LIVE</div>
                 )}
-              </>
+              </div>
             ) : (
-              <>
-                <Bar width={260} p={p} />
-                <Bar width={560} height={44} p={p} />
-              </>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <Bar width={300} height={36} p={p} />
+                <Bar width={640} height={56} p={p} />
+              </div>
             )}
           </Card>
         ))}
@@ -121,49 +121,49 @@ function Shot({ kind, label, club, crest, p, theme, fixtures, news, zone }: {
     );
   } else if (kind === 'pass') {
     body = (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 48, gap: 32, borderRadius: 44, background: c.main, color: c.onMain }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 64, gap: 44, borderRadius: 52, background: c.main, color: c.onMain }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 24, alignSelf: 'stretch' }}>
-          <CrestImg crest={crest} box={110} />
+          <CrestImg crest={crest} box={140} />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(club.name, 46, 22) }}>{club.name}</div>
-            <div style={{ display: 'flex', fontSize: 30, opacity: 0.85 }}>{`Member pass ${new Date().getFullYear()}`}</div>
+            <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(club.name, 56, 20) }}>{club.name}</div>
+            <div style={{ display: 'flex', fontSize: 38, opacity: 0.85 }}>{`Member pass ${new Date().getFullYear()}`}</div>
           </div>
         </div>
         <div style={{ display: 'flex', padding: 28, borderRadius: 28, background: '#ffffff' }}>
-          <PassCode seed={club.slug} size={420} ink="#0b0d12" />
+          <PassCode seed={club.slug} size={560} ink="#0b0d12" />
         </div>
-        <div style={{ display: 'flex', fontSize: 30, opacity: 0.85 }}>Show this at the gate</div>
+        <div style={{ display: 'flex', fontSize: 38, opacity: 0.85 }}>Show this at the gate</div>
       </div>
     );
   } else {
     body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
         {/* A phone notification: what a follower sees when the club posts */}
-        <div style={{ display: 'flex', gap: 24, alignItems: 'center', padding: 32, borderRadius: 36, background: theme === 'light' ? 'rgba(255,255,255,0.92)' : 'rgba(30,37,48,0.95)', boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
-          <CrestImg crest={crest} box={84} />
+        <div style={{ display: 'flex', gap: 28, alignItems: 'center', padding: 40, borderRadius: 44, background: theme === 'light' ? 'rgba(255,255,255,0.92)' : 'rgba(30,37,48,0.95)', boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
+          <CrestImg crest={crest} box={110} />
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 4 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 28, color: p.muted, fontWeight: 600 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 34, color: p.muted, fontWeight: 600 }}>
               <span>{club.short}</span>
               <span>now</span>
             </div>
-            <div style={{ display: 'flex', fontSize: 32, color: p.ink, fontWeight: 600 }}>
+            <div style={{ display: 'flex', fontSize: 42, color: p.ink, fontWeight: 600 }}>
               {news[0] ? news[0].title.slice(0, 70) : 'Kick-off times, scores and club news'}
             </div>
           </div>
         </div>
-        {(news.length ? news : [null, null]).map((n, i) => (
+        {(news.length ? news.slice(1) : [null, null]).map((n, i) => (
           <Card key={i} p={p}>
             {n ? (
-              <>
-                <div style={{ display: 'flex', fontSize: 28, color: p.muted, fontWeight: 600 }}>{day(n.published_at)}</div>
-                <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(n.title, 42, 34), color: p.ink }}>{n.title.slice(0, 90)}</div>
-              </>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', fontSize: 36, color: p.muted, fontWeight: 600 }}>{day(n.published_at)}</div>
+                <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 800, fontSize: fitSize(n.title, 54, 30), color: p.ink }}>{n.title.slice(0, 90)}</div>
+              </div>
             ) : (
-              <>
-                <Bar width={200} p={p} />
-                <Bar width={620} height={42} p={p} />
-                <Bar width={480} height={42} p={p} />
-              </>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <Bar width={240} height={36} p={p} />
+                <Bar width={700} height={54} p={p} />
+                <Bar width={520} height={54} p={p} />
+              </div>
             )}
           </Card>
         ))}
@@ -175,14 +175,14 @@ function Shot({ kind, label, club, crest, p, theme, fixtures, news, zone }: {
   const active = kind === 'pass' ? 'Pass' : kind === 'fixtures' ? 'Fixtures' : 'My Club';
   return (
     <div style={{ width: SHOT_W, height: SHOT_H, display: 'flex', flexDirection: 'column', background: p.bg, color: p.ink, fontFamily: 'Plus Jakarta Sans', position: 'relative' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '96px 72px 72px', backgroundImage: `linear-gradient(160deg, ${c.main} 0%, ${rgba(c.main, 0.82)} 100%)`, color: c.onMain }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '120px 72px 96px', backgroundImage: `linear-gradient(160deg, ${c.main} 0%, ${rgba(c.main, 0.82)} 100%)`, color: c.onMain }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 34, fontWeight: 600, opacity: 0.9 }}>
           <CrestImg crest={crest} box={64} />
           {club.short}
         </div>
-        <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 900, fontSize: 84, lineHeight: 1.05 }}>{label}</div>
+        <div style={{ display: 'flex', fontFamily: 'Outfit', fontWeight: 900, fontSize: 100, lineHeight: 1.05 }}>{label}</div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', padding: '56px 64px', flex: 1 }}>{body}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', padding: '72px 64px', flex: 1 }}>{body}</div>
       <div style={{ display: 'flex', justifyContent: 'space-around', padding: '28px 24px 52px', background: p.card, borderTop: `2px solid ${p.line}` }}>
         {tabs.map(t => (
           <div key={t} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 600, color: t === active ? c.main : p.muted }}>
@@ -232,7 +232,7 @@ export async function GET(request: NextRequest) {
         ? publicQuery<Fixture>(`matches?select=home_team_name,away_team_name,match_date,match_time,status&club_id=eq.${club.id}&match_date=gte.${today}&order=match_date,match_time&limit=3`, 600)
         : null,
       open && kind === 'news'
-        ? publicQuery<News>(`news_articles?select=title,published_at&club_id=eq.${club.id}&published_at=lte.${new Date().toISOString().slice(0, 13)}:59:59Z&order=published_at.desc&limit=2`, 600)
+        ? publicQuery<News>(`news_articles?select=title,published_at&club_id=eq.${club.id}&published_at=lte.${new Date().toISOString().slice(0, 13)}:59:59Z&order=published_at.desc&limit=3`, 600)
         : null,
     ]);
     element = (
