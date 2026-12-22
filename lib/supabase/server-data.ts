@@ -24,10 +24,11 @@ const CRAWLER_UA = new RegExp(
 );
 // Loads slower than this are logged (Cloudflare Workers logs), as are timeouts
 const SLOW_LOG_MS = 1500;
-// How long one club's (or the platform's) server data is shared between page views. The server
+// How long one club's (or the platform's) server data is shared between page views (5 min: each
+// Cloudflare location keeps its own copy, so 60 s still left about 6 GB a month of egress, 22 Dec). The server
 // render is always signed out, so every visitor gets the same rows; the browser's own load then
 // brings anything newer (live scores keep updating there as before).
-const SHARED_SECONDS = 60;
+const SHARED_SECONDS = 300;
 
 // Tables no public page shows (member inbox, gate scans, contact messages, draft lineups): the
 // server render is always signed out, so reading them only adds requests and delays the page.

@@ -47,11 +47,11 @@ export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
 
   if (!url || !key) return null;
 
-  // Shared for 60 s across page views (lib/edge-cache.ts): this ran on every page's metadata
+  // Shared for 5 minutes across page views (lib/edge-cache.ts): this ran on every page's metadata
   const rows = await cachedPublicJson<ClubMetadataRow[]>(
     `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
     { apikey: key, Authorization: `Bearer ${key}` },
-    60
+    300
   );
   return Array.isArray(rows) ? rows : null;
 }
