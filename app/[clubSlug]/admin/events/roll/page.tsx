@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Search } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE, formatShortDay } from '@/lib/dates';
 import type { ClubMember } from '@/lib/supabase/types';
+import SafetyCardLink from '@/components/admin/SafetyCardLink';
 import { teamsOfMember } from '@/lib/teams';
 import { nameMatches, otherPlayers, sessionSquad } from '@/lib/training';
 import { useTrainingRoll, type RollEntry } from '@/lib/use-training';
@@ -100,6 +101,8 @@ export default function TrainingRollPage({ params, searchParams }: {
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => mark(saidIn, true)}>Tick everyone who said in</button>
             )}
           </div>
+
+          <div className="roll-safety"><SafetyCardLink clubSlug={club.slug} teamId={event.team_id} /></div>
 
           <label className="roll-find">
             <Search size={18} aria-hidden="true" />
