@@ -553,7 +553,7 @@ export default function AdminMatchesPage({
 
   const newMatchFormat = (teamId: string | null): MatchFormat | undefined => {
     const format = teams.find(t => t.id === teamId)?.match_format;
-    return format === '7v7' || format === '9v9' ? format : undefined;
+    return format === '11v11' ? undefined : format;
   };
 
   // Half length (migration 20261151): a fixture follows its team's usual length unless the admin

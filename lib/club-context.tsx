@@ -785,6 +785,8 @@ export function ClubProvider({
       }
       const row = payload.new;
       if (!row?.id) return;
+      // Undone moments after it was added: the late echo of the add must not bring it back
+      if (pendingDeletesRef.current[key]?.has(row.id)) return;
       setter(prev => {
         const existing = prev.find(r => r.id === row.id);
         const merged = engine.applyRemote(key, existing as any, row) as T;

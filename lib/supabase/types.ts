@@ -678,7 +678,7 @@ export interface GamificationActivityLog {
 // ==============================================================================
 // 7. MATCHDAY & COACHING TOOLS (SquadGod parity)
 // ==============================================================================
-export type MatchFormat = '11v11' | '9v9' | '7v7';
+export type MatchFormat = '11v11' | '9v9' | '7v7' | '5v5' | '4v4';
 export type AvailabilityStatus = 'available' | 'unavailable' | 'maybe' | 'pending';
 
 export interface PlayerAvailability {
