@@ -4,7 +4,7 @@
 // The clock, stoppage time ("12+2'") and minutes played all read from here.
 
 /** Usual half length by format, in minutes */
-export const DEFAULT_HALF_MINUTES: Record<string, number> = { '5v5': 20, '7v7': 25, '9v9': 30, '11v11': 45 };
+export const DEFAULT_HALF_MINUTES: Record<string, number> = { '4v4': 20, '5v5': 20, '7v7': 25, '9v9': 30, '11v11': 45 };
 
 export const MIN_HALF_MINUTES = 1;
 export const MAX_HALF_MINUTES = 60;

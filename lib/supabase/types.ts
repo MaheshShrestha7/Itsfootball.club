@@ -794,7 +794,7 @@ export interface MemberApplicationInput {
 // ==============================================================================
 export type ClubTeamType = 'senior' | 'reserve' | 'academy' | 'youth' | 'women' | 'veterans' | 'other';
 export type ClubTeamGender = 'mixed' | 'boys' | 'girls' | 'men' | 'women';
-export type ClubTeamFormat = '5v5' | '7v7' | '9v9' | '11v11';
+export type ClubTeamFormat = '4v4' | '5v5' | '7v7' | '9v9' | '11v11';
 export type ClubTeamRole = 'player' | 'coach' | 'assistant' | 'manager' | 'physio' | 'other';
 
 export interface ClubTeam {

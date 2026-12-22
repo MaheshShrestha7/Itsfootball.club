@@ -16,7 +16,7 @@ import type {
   Club, ClubEvent, ClubMember, ClubTeam, ClubTeamGender, ClubTeamMember,
   EventAttendee, Match, PlayerAvailability, PlayerStats,
 } from './supabase/types';
-import { ageGroupCutoff, ageOnDate, clubTeamsOf, juniorMemberIds, safeguardingCheckStatus, squadPlayerIds, teamOfMatch } from './teams';
+import { ageOnDate, clubTeamsOf, juniorMemberIds, safeguardingCheckStatus, squadPlayerIds, teamOfMatch } from './teams';
 import { zipFiles } from './zip';
 
 // ------------------------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ export function buildGrantReport(input: GrantReportInput): GrantImpactReport {
 
   const ageRefDate = input.period.to
     ? new Date(`${input.period.to}T00:00:00Z`)
-    : ageGroupCutoff(input.period.from || null, todayDate);
+    : input.period.from ? new Date(`${input.period.from}T00:00:00Z`) : todayDate;
 
   const bracketCounts = {
     under12: 0,
