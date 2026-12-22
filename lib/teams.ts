@@ -27,7 +27,7 @@ export const TEAM_GENDERS: { value: ClubTeamGender; label: string }[] = [
   { value: 'women', label: 'Women' },
 ];
 
-export const TEAM_FORMATS: ClubTeamFormat[] = ['5v5', '7v7', '9v9', '11v11'];
+export const TEAM_FORMATS: ClubTeamFormat[] = ['4v4', '5v5', '7v7', '9v9', '11v11'];
 
 /** U5 ... U23, the range the database accepts */
 export const AGE_GROUPS: string[] = Array.from({ length: 19 }, (_, i) => `U${i + 5}`);
@@ -50,13 +50,25 @@ export function ageGroupAge(ageGroup: string | null | undefined): number | null 
   return m ? Number(m[1]) : null;
 }
 
-/** Suggested format for an age group (FA-style grassroots progression); open age plays 11v11 */
+/** Suggested format for an age group: Football Australia's MiniRoos formats (4v4 to U7, 7v7 to U9, 9v9 to
+ *  U11), then 9v9 at U12, which some states keep and others play 11v11. Open age plays 11v11 */
 export function suggestedFormat(ageGroup: string | null | undefined): ClubTeamFormat {
   const age = ageGroupAge(ageGroup);
   if (age === null || age >= 13) return '11v11';
-  if (age >= 11) return '9v9';
+  if (age >= 10) return '9v9';
   if (age >= 8) return '7v7';
-  return '5v5';
+  return '4v4';
+}
+
+/** Usual half length for an age group: MiniRoos formats to U11, then Football NSW and Victoria's youth
+ *  lengths. Null = the format's own usual length. Associations differ, so the form only suggests it. */
+export function suggestedHalfMinutes(ageGroup: string | null | undefined): number | null {
+  const age = ageGroupAge(ageGroup);
+  if (age === null || age > 17) return null;
+  if (age <= 9) return 20;
+  if (age <= 11) return 25;
+  if (age <= 14) return 30;
+  return age <= 16 ? 35 : 40;
 }
 
 /** URL-safe slug matching the database check (lowercase words joined by single hyphens) */
@@ -270,16 +282,18 @@ export function juniorMemberIds(
 }
 
 /**
- * The date age groups are counted on: the current season's start (else 1 September of the year
- * the season started). U10 = under 10 on that date.
+ * The date age groups are counted on. Australian football goes by birth year: U10 is everyone born in
+ * the season's year minus 10 or later, so the cut-off is the last day of the year before the season starts.
  */
 export function ageGroupCutoff(seasonStart: string | null | undefined, today = new Date()): Date {
-  if (seasonStart && /^\d{4}-\d{2}-\d{2}/.test(seasonStart)) {
-    const [y, m, d] = seasonStart.slice(0, 10).split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d));
-  }
-  const year = today.getUTCMonth() >= 8 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
-  return new Date(Date.UTC(year, 8, 1));
+  const year = /^\d{4}-\d{2}-\d{2}/.test(seasonStart || '') ? Number(seasonStart!.slice(0, 4)) : today.getFullYear();
+  return new Date(Date.UTC(year - 1, 11, 31));
+}
+
+/** The first birth year an age group takes at a cut-off ("U10" in a 2026 season -> 2016) */
+export function ageGroupBirthYear(ageGroup: string | null | undefined, cutoff: Date): number | null {
+  const age = ageGroupAge(ageGroup);
+  return age === null ? null : cutoff.getUTCFullYear() + 1 - age;
 }
 
 /** Age in whole years on a date, or null for a missing / invalid date of birth */

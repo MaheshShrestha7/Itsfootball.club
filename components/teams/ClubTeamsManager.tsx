@@ -3,10 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
+import { getSupabaseClient } from '@/lib/supabase/client';
 import type { ClubMember, ClubTeam, ClubTeamFormat, ClubTeamGender, ClubTeamRole, ClubTeamType } from '@/lib/supabase/types';
 import {
   AGE_GROUPS, STAFF_ROLES, TEAM_FORMATS, TEAM_GENDERS, TEAM_ROLE_LABELS, TEAM_TYPES,
-  ageGroupAge, ageGroupCutoff, ageGroupFit, clubTeamsOf, isJuniorAgeGroup, safeguardingCheckStatus, suggestedFormat,
+  ageGroupAge, ageGroupBirthYear, ageGroupCutoff, ageGroupFit, clubTeamsOf, isJuniorAgeGroup, safeguardingCheckStatus, suggestedFormat, suggestedHalfMinutes,
   teamMemberIds, uniqueTeamSlug, type SafeguardingCheckStatus,
 } from '@/lib/teams';
 import { useEscapeToClose } from '@/lib/use-escape-to-close';
@@ -16,6 +17,17 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import HalfLengthField, { parseHalfMinutes, useHalfLengthReady } from '@/components/HalfLengthField';
 import { DEFAULT_HALF_MINUTES, validHalfMinutes } from '@/lib/match-length';
 import { Plus, Edit2, Trash2, Users, Star, X, Search, Baby, EyeOff, ShieldAlert, ShieldCheck, CheckCircle2 } from 'lucide-react';
+
+/** The formats this database takes: 4v4 arrives with migration 20261212, so it's offered only once that has run */
+function useTeamFormats(): ClubTeamFormat[] {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getSupabaseClient()?.rpc('club_team_formats').then(({ error }) => { if (live) setReady(!error); });
+    return () => { live = false; };
+  }, []);
+  return ready ? TEAM_FORMATS : TEAM_FORMATS.filter(f => f !== '4v4');
+}
 
 const COLOR_PRESETS = ['#10B981', '#2563EB', '#EF4444', '#F59E0B', '#8B5CF6', '#06B6D4', '#334155'];
 
@@ -118,7 +130,9 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
   const canEditClub = can(club.id, 'branding', 'edit');
   // Half length needs migration 20261151; hidden (and never sent) until it has run
   const halfReady = useHalfLengthReady();
-  // Age groups are counted on the season's start date (U10 = under 10 on that day)
+  // 4v4 needs migration 20261212; until it runs under 6s and 7s keep 5v5
+  const formats = useTeamFormats();
+  // Age groups go by birth year in the season's year (U10 in 2026 = born 2016 or later)
   const cutoff = ageGroupCutoff(getActiveSeason(club.id)?.start_date);
 
   const teams = useMemo(() => clubTeamsOf(clubTeams, club.id, { includeInactive: true }), [clubTeams, club.id]);
@@ -154,10 +168,13 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
   // Picking an age group fills in the usual settings for it; the admin can still change each one
   const pickAgeGroup = (ageGroup: string) => {
     const age = ageGroupAge(ageGroup);
+    const format = suggestedFormat(ageGroup);
+    const half = suggestedHalfMinutes(ageGroup);
     setForm(f => ({
       ...f,
       age_group: ageGroup,
-      match_format: suggestedFormat(ageGroup),
+      match_format: formats.includes(format) ? format : '5v5',
+      ...(halfReady ? { half_minutes: half ? String(half) : '' } : {}),
       is_junior: isJuniorAgeGroup(ageGroup, includeU18),
       hide_public_scores: age !== null && age <= 11,
       team_type: age !== null && (f.team_type === 'senior' || f.team_type === 'reserve') ? 'youth' : f.team_type,
@@ -492,7 +509,7 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
               </div>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="team-age">Age group</label>
-                <select id="team-age" className="form-input" value={form.age_group} onChange={e => pickAgeGroup(e.target.value)}>
+                <select id="team-age" className="form-input" aria-describedby={form.age_group ? 'team-age-note' : undefined} value={form.age_group} onChange={e => pickAgeGroup(e.target.value)}>
                   <option value="">Open age</option>
                   {AGE_GROUPS.map(a => <option key={a} value={a}>{a}</option>)}
                 </select>
@@ -506,10 +523,17 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="team-format">Match format</label>
                 <select id="team-format" className="form-input" value={form.match_format} onChange={e => setForm({ ...form, match_format: e.target.value as ClubTeamFormat })}>
-                  {TEAM_FORMATS.map(f => <option key={f} value={f}>{f}</option>)}
+                  {formats.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>
             </div>
+
+            {form.age_group && (
+              <p className="text-note" id="team-age-note" style={{ margin: 0 }}>
+                <b>{form.age_group} is for players born in {ageGroupBirthYear(form.age_group, cutoff)} or later.</b>{' '}
+                The format and half length are the usual ones for that age. Your association may play it differently, so change them if it does.
+              </p>
+            )}
 
             {halfReady && (() => {
               const usual = DEFAULT_HALF_MINUTES[form.match_format] ?? 45;
@@ -538,7 +562,7 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
               <input type="checkbox" checked={form.hide_public_scores} onChange={e => setForm({ ...form, hide_public_scores: e.target.checked })} style={{ marginTop: 3 }} />
               <span>
                 <strong className="text-primary" style={{ fontSize: '0.88rem' }}>Hide scores on the public site</strong>
-                <span className="text-note" style={{ display: 'block' }}>Fixtures still show; results and scores don&apos;t. Usual for U7 to U11.</span>
+                <span className="text-note" style={{ display: 'block' }}>Fixtures still show; results and scores don&apos;t. Usual for U6 to U11.</span>
               </span>
             </label>
 
@@ -656,7 +680,7 @@ export default function ClubTeamsManager({ clubSlug }: { clubSlug: string }) {
                       {!isPlayerLike(m) && <span className="text-meta">, {m.role}</span>}
                     </span>
                     {rosterTeam.age_group && ageGroupFit(m.date_of_birth, rosterTeam.age_group, cutoff) === 'too_old' && (
-                      <span className="admin-pill is-warn" title={`Too old for ${rosterTeam.age_group} on the season's cut-off date`}>
+                      <span className="admin-pill is-warn" title={`${rosterTeam.age_group} takes players born in ${ageGroupBirthYear(rosterTeam.age_group, cutoff)} or later`}>
                         Over {rosterTeam.age_group}
                       </span>
                     )}
