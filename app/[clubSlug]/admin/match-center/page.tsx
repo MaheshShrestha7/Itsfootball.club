@@ -43,6 +43,7 @@ import {
   AlertTriangle,
   Share2,
   PenLine,
+  MessageSquareHeart,
   Sun,
   WifiOff,
   Loader2,
@@ -82,6 +83,7 @@ import { subDetail } from '@/lib/match-subs';
 import type { SubSwap } from '@/lib/sub-plan';
 import MatchEventSheet, { type SheetMode, type SheetResult } from '@/components/admin/MatchEventSheet';
 import { useMatchReviewsReady } from '@/lib/use-match-reviews';
+import { usePlayerNotesReady } from '@/lib/use-event-fixtures-ready';
 
 // What the confirmation line says, in words rather than codes
 const EVENT_LABEL: Partial<Record<MatchEventType, string>> = {
@@ -160,6 +162,7 @@ export default function AdminMatchCenterControllerPage({
   const { user, can } = useAuth();
   // The coach's match review (migration 20261173): its buttons stay hidden until the table exists
   const reviewsReady = useMatchReviewsReady();
+  const notesReady = usePlayerNotesReady();
   const koStartReady = useKnockoutStartReady();
 
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
@@ -1033,6 +1036,11 @@ export default function AdminMatchCenterControllerPage({
             {reviewsReady && (
               <Link href={`/${club.slug}/admin/match-center/review?match=${match.id}`} className="btn btn-secondary btn-sm touch-target">
                 <PenLine size={14} aria-hidden="true" /> Match review
+              </Link>
+            )}
+            {notesReady && (
+              <Link href={`/${club.slug}/admin/notes?match=${match.id}`} className="btn btn-secondary btn-sm touch-target">
+                <MessageSquareHeart size={14} aria-hidden="true" /> Notes home
               </Link>
             )}
           </div>

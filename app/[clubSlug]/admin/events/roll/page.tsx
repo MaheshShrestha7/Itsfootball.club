@@ -9,6 +9,7 @@ import type { ClubMember } from '@/lib/supabase/types';
 import SafetyCardLink from '@/components/admin/SafetyCardLink';
 import { teamsOfMember } from '@/lib/teams';
 import { nameMatches, otherPlayers, sessionSquad } from '@/lib/training';
+import { usePlayerNotesReady } from '@/lib/use-event-fixtures-ready';
 import { useTrainingRoll, type RollEntry } from '@/lib/use-training';
 
 const ANSWER = { available: 'in', maybe: 'maybe', unavailable: 'out' } as const;
@@ -31,6 +32,8 @@ export default function TrainingRollPage({ params, searchParams }: {
   const event = events.find(e => e.id === eventId && e.club_id === club.id && e.category === 'training');
   const { roll, failed, load, mark, saving, notSaved } = useTrainingRoll(event?.id);
   const [typed, setTyped] = useState('');
+  const notesReady = usePlayerNotesReady();
+  const [openedAt] = useState(() => Date.now());
 
   // The attendance table and summary read the check-ins, so bring them up to date on the way out
   const loadedId = event?.id;
@@ -125,6 +128,7 @@ export default function TrainingRollPage({ params, searchParams }: {
 
           <div className="roll-foot">
             <Link href={back} className="btn btn-primary">Done</Link>
+            {notesReady && squadHere > 0 && Date.parse(event.start_time) <= openedAt && <Link href={`/${club.slug}/admin/notes?event=${event.id}`} className="btn btn-secondary">Write notes home</Link>}
             <span role="status">{saving ? 'Saving…' : 'Each tap saves straight away. Tap again to undo.'}</span>
           </div>
           {notSaved && <p role="alert" className="roll-error">That tick wasn&apos;t saved, so we took it back. Check your connection and tap again.</p>}
