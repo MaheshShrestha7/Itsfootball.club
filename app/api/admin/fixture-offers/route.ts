@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
     half_minutes: source.half_minutes,
     ground_id: source.ground_id,
     pitch_label: source.pitch_label,
-    match_format: team.match_format === '7v7' || team.match_format === '9v9' ? team.match_format : source.match_format,
+    match_format: team.match_format !== '11v11' ? team.match_format : source.match_format,
     team_id: team.id,
     door_qr_checkin_enabled: false,
     linked_match_id: source.id,

@@ -19,41 +19,7 @@ export type LineupFormat = '5v5' | '7v7' | '9v9' | '11v11';
 type Format = LineupFormat;
 type Shape = { position: string; x: number; y: number }[];
 
-// x runs from your own goal (0) to theirs (100), y across the pitch, as in TacticalPitch
-const FIVE_A_SIDE: Record<string, { name: string; coords: Shape }> = {
-  '1-2-1': {
-    name: '1-2-1 Diamond',
-    coords: [
-      { position: 'GK', x: 8, y: 50 },
-      { position: 'CB', x: 28, y: 50 },
-      { position: 'LM', x: 54, y: 22 },
-      { position: 'RM', x: 54, y: 78 },
-      { position: 'ST', x: 84, y: 50 },
-    ],
-  },
-  '2-1-1': {
-    name: '2-1-1 Pyramid',
-    coords: [
-      { position: 'GK', x: 8, y: 50 },
-      { position: 'CB', x: 28, y: 32 },
-      { position: 'CB', x: 28, y: 68 },
-      { position: 'CM', x: 55, y: 50 },
-      { position: 'ST', x: 84, y: 50 },
-    ],
-  },
-  '2-2': {
-    name: '2-2 Box',
-    coords: [
-      { position: 'GK', x: 8, y: 50 },
-      { position: 'CB', x: 30, y: 32 },
-      { position: 'CB', x: 30, y: 68 },
-      { position: 'ST', x: 72, y: 32 },
-      { position: 'ST', x: 72, y: 68 },
-    ],
-  },
-};
-
-// Shorthand for the extra shapes below: [position, x, y]
+// Shorthand for the extra shapes below: [position, x, y]; x runs from your own goal (0) to theirs (100), y across the pitch
 type Row = [string, number, number];
 const shape = (name: string, rows: Row[]) => ({ name, coords: rows.map(([position, x, y]) => ({ position, x, y })) });
 const BACK_FOUR: Row[] = [['GK', 8, 50], ['LB', 26, 15], ['CB', 22, 38], ['CB', 22, 62], ['RB', 26, 85]];
@@ -87,7 +53,7 @@ const EXTRA: Record<Format, Record<string, { name: string; coords: Shape }>> = {
 };
 
 const SHAPES: Record<Format, Record<string, { name: string; coords: Shape }>> = {
-  '5v5': { ...FIVE_A_SIDE, ...EXTRA['5v5'] },
+  '5v5': { ...FORMAT_PRESETS['5v5'], ...EXTRA['5v5'] },
   '7v7': { ...FORMAT_PRESETS['7v7'], ...EXTRA['7v7'] },
   '9v9': { ...FORMAT_PRESETS['9v9'], ...EXTRA['9v9'] },
   '11v11': { ...FORMAT_PRESETS['11v11'], ...EXTRA['11v11'] },

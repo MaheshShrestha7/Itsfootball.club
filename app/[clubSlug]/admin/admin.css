@@ -1801,3 +1801,58 @@ a.admin-tab { text-decoration: none; }
 .safety-line .btn { min-width: 92px; min-height: 44px; flex: none; }
 .safety-miss { margin: .6rem 0 0; font-size: .88rem; color: var(--color-danger); }
 .mc-sheet-head + .btn { margin-bottom: .75rem; }
+
+/* Fair game time: the sub plan page, its card in Match Centre and the season table (pages share .roll-page) */
+.sp-panel, .sp-card { padding: 1rem 1.1rem; margin-bottom: .9rem; color: var(--text-primary); }
+.sp-panel h2 { margin: 0; font-size: 1.05rem; }
+.sp-big, .sp-card h2 { margin: 0 0 .2rem; font-family: var(--font-outfit); font-size: 1.7rem; font-weight: 700; line-height: 1.15; letter-spacing: 0; color: var(--text-primary); }
+.sp-note { margin: 0; color: var(--text-muted); font-size: .9rem; }
+.sp-card.is-due { border-color: var(--c-amber); }
+.sp-card .sp-swaps { margin: .7rem 0 .2rem; }
+.sp-swaps { list-style: none; margin: 0; padding: 0; }
+.sp-swaps li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .7rem; align-items: center; padding: .45rem 0; }
+.sp-swaps span { color: var(--text-muted); overflow-wrap: anywhere; }
+.sp-swaps b { font-weight: 600; overflow-wrap: anywhere; }
+.sp-swaps svg { color: var(--color-ok); }
+.admin-shell .sp-go { width: 100%; min-height: 52px; justify-content: center; margin-top: .7rem; }
+.sp-two { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
+.admin-shell .sp-two .btn { min-height: 44px; justify-content: center; }
+.sp-later { margin: .9rem 0 0; padding-top: .8rem; border-top: 1px solid var(--border-subtle); font-size: .9rem; color: var(--text-muted); }
+.sp-later b { display: block; color: var(--text-primary); }
+.sp-people { margin-top: .9rem; }
+.sp-pair, .sp-edit { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: .9rem; }
+.sp-pair .form-group, .sp-edit .form-group { margin: 0; min-width: 0; }
+.sp-pair .form-select, .sp-edit .form-select { width: 100%; min-height: 48px; font-size: 1rem; }
+.sp-today { text-align: left; }
+.sp-cancel .btn { width: 100%; min-height: 48px; justify-content: center; }
+.sp-squad { list-style: none; display: grid; gap: .1rem 1rem; }
+@media (min-width: 40rem) { .sp-squad { grid-template-columns: 1fr 1fr; } }
+.sp-squad label { display: flex; align-items: center; gap: .75rem; min-height: 48px; cursor: pointer; }
+.sp-squad input { width: 22px; height: 22px; flex: none; accent-color: var(--color-accent); }
+.sp-squad small { display: block; color: var(--text-muted); font-size: .8rem; }
+.sp-warn { margin: 0 0 .9rem; font-size: .9rem; color: var(--c-amber); }
+.sp-warn a { color: inherit; text-decoration: underline; }
+.sp-when { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: .35rem; margin-bottom: .25rem; border-bottom: 1px solid var(--border-subtle); }
+.sp-when small { color: var(--text-muted); }
+.sp-start { margin: .5rem 0 0; }
+.sp-bars { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .55rem; font-size: .88rem; }
+.sp-bars li { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 3.6rem; gap: .6rem; align-items: center; }
+.sp-bars li > span:first-child { overflow-wrap: anywhere; }
+.sp-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-track { position: relative; height: 14px; border-radius: 4px; background: var(--color-paper-3); }
+.sp-track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: #22A45D; }
+.sp-track u { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-muted); }
+.sp-used { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; }
+.sp-used p { display: flex; gap: .55rem; margin: 0; flex: 1 1 16rem; }
+.sp-used svg { flex: none; margin-top: .15rem; color: var(--color-ok); }
+.sp-team { max-width: 320px; }
+.sp-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.sp-table :is(th, td) { padding: .6rem .4rem; border-bottom: 1px solid var(--border-subtle); text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.sp-table th:first-child { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+.sp-table thead th { color: var(--text-muted); font-size: .82rem; }
+.sp-table th small { display: block; color: var(--text-muted); font-weight: 400; }
+.sp-table .is-low { color: var(--c-amber); font-weight: 700; }
+.sp-fold { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 1rem; text-align: left; font: inherit; color: var(--text-primary); cursor: pointer; }
+.sp-fold.is-due { border-color: var(--c-amber); }
+.sp-fold b, .sp-fold small { display: block; }
+.sp-fold small { color: var(--text-muted); font-size: .85rem; }

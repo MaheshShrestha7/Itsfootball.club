@@ -229,6 +229,64 @@ export const FORMAT_PRESETS: Record<MatchFormat, Record<string, { name: string; 
       ],
     },
   },
+  '5v5': {
+    '1-2-1': {
+      name: '1-2-1 Diamond',
+      description: 'One defender, two wide and one up front.',
+      coords: [
+        { position: 'GK', x: 8, y: 50, role: 'Goalkeeper' },
+        { position: 'CB', x: 28, y: 50, role: 'Defender' },
+        { position: 'LM', x: 54, y: 22, role: 'Left' },
+        { position: 'RM', x: 54, y: 78, role: 'Right' },
+        { position: 'ST', x: 84, y: 50, role: 'Forward' },
+      ],
+    },
+    '2-1-1': {
+      name: '2-1-1 Pyramid',
+      description: 'Two defenders, one in the middle and one up front.',
+      coords: [
+        { position: 'GK', x: 8, y: 50, role: 'Goalkeeper' },
+        { position: 'CB', x: 28, y: 32, role: 'Defender' },
+        { position: 'CB', x: 28, y: 68, role: 'Defender' },
+        { position: 'CM', x: 55, y: 50, role: 'Midfielder' },
+        { position: 'ST', x: 84, y: 50, role: 'Forward' },
+      ],
+    },
+    '2-2': {
+      name: '2-2 Box',
+      description: 'Two at the back and two up front.',
+      coords: [
+        { position: 'GK', x: 8, y: 50, role: 'Goalkeeper' },
+        { position: 'CB', x: 30, y: 32, role: 'Defender' },
+        { position: 'CB', x: 30, y: 68, role: 'Defender' },
+        { position: 'ST', x: 72, y: 32, role: 'Forward' },
+        { position: 'ST', x: 72, y: 68, role: 'Forward' },
+      ],
+    },
+  },
+  // Under 6 and under 7 games have no goalkeeper, so nobody stands in goal
+  '4v4': {
+    Diamond: {
+      name: 'Diamond',
+      description: 'One at the back, two wide and one up front.',
+      coords: [
+        { position: 'CB', x: 18, y: 50, role: 'Defender' },
+        { position: 'LM', x: 46, y: 22, role: 'Left' },
+        { position: 'RM', x: 46, y: 78, role: 'Right' },
+        { position: 'ST', x: 78, y: 50, role: 'Forward' },
+      ],
+    },
+    Square: {
+      name: 'Square',
+      description: 'Two at the back and two up front.',
+      coords: [
+        { position: 'CB', x: 24, y: 30, role: 'Defender' },
+        { position: 'CB', x: 24, y: 70, role: 'Defender' },
+        { position: 'ST', x: 70, y: 30, role: 'Forward' },
+        { position: 'ST', x: 70, y: 70, role: 'Forward' },
+      ],
+    },
+  },
 };
 
 // Flattened presets, keyed by shape name regardless of format (e.g. "4-3-3" -> its 11v11 coords)
@@ -236,6 +294,8 @@ const FORMATION_PRESETS: Record<string, { name: string; description: string; coo
   ...FORMAT_PRESETS['11v11'],
   ...FORMAT_PRESETS['9v9'],
   ...FORMAT_PRESETS['7v7'],
+  ...FORMAT_PRESETS['5v5'],
+  ...FORMAT_PRESETS['4v4'],
 };
 
 const TACTICAL_ROLES = [
@@ -262,7 +322,7 @@ const TACTICAL_ROLES = [
 ];
 
 export const defaultPresetFor = (fmt: MatchFormat): string =>
-  fmt === '7v7' ? '2-3-1' : fmt === '9v9' ? '3-2-3' : '4-3-3';
+  Object.keys(FORMAT_PRESETS[fmt] || FORMAT_PRESETS['11v11'])[0];
 
 /** A slot with nobody in it (a starter was sent to the bench). Legacy benched slots were saved as "Position X". */
 export function isEmptySlot(p: PitchPosition): boolean {
@@ -464,9 +524,7 @@ export default function TacticalPitch({
   // Helper to determine active format
   const detectFormat = (fName: string, propFormat?: MatchFormat): MatchFormat => {
     if (propFormat) return propFormat;
-    if (['3-2-3', '3-3-2', '4-3-1'].includes(fName)) return '9v9';
-    if (['2-3-1', '3-2-1', '2-2-2'].includes(fName)) return '7v7';
-    return '11v11';
+    return (Object.keys(FORMAT_PRESETS) as MatchFormat[]).find(f => fName in FORMAT_PRESETS[f]) || '11v11';
   };
 
   const [activeFormat, setActiveFormat] = useState<MatchFormat>(() => detectFormat(formation, matchFormat));
@@ -559,7 +617,7 @@ export default function TacticalPitch({
     setPositions(prev => buildLineupForPreset(players, presetKey, prev));
   };
 
-  // Change Match Format (11v11, 9v9, 7v7)
+  // Change Match Format (11v11 down to 4v4)
   const handleFormatChange = (fmt: MatchFormat) => {
     setActiveFormat(fmt);
     if (onFormatChange) onFormatChange(fmt);
@@ -864,7 +922,7 @@ export default function TacticalPitch({
         border: '1px solid var(--border-subtle)',
         width: '100%',
       }}>
-        {/* Row 1: Format Switcher (11v11, 9v9, 7v7) & Shape Presets */}
+        {/* Row 1: Format Switcher (11v11 down to 4v4) & Shape Presets */}
         {showFormationControls && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', width: '100%' }}>
           {/* Format Tabs */}
@@ -877,7 +935,7 @@ export default function TacticalPitch({
             border: '1px solid var(--border-subtle)',
             flexShrink: 0,
           }}>
-            {(['11v11', '9v9', '7v7'] as MatchFormat[]).map(fmt => (
+            {(Object.keys(FORMAT_PRESETS) as MatchFormat[]).map(fmt => (
               <button
                 key={fmt}
                 type="button"
@@ -894,7 +952,7 @@ export default function TacticalPitch({
                   transition: 'all 0.15s ease',
                 }}
               >
-                {fmt === '11v11' ? '11v11' : fmt === '9v9' ? '9v9' : '7v7'}
+                {fmt}
               </button>
             ))}
           </div>
@@ -1087,12 +1145,12 @@ export default function TacticalPitch({
             gap: '0.35rem',
             fontSize: '0.7rem',
             fontWeight: 800,
-            color: activeFormat === '7v7' ? 'var(--c-amber)' : activeFormat === '9v9' ? 'var(--c-sky)' : 'var(--c-green)',
+            color: activeFormat === '11v11' ? 'var(--c-green)' : activeFormat === '9v9' ? 'var(--c-sky)' : 'var(--c-amber)',
             letterSpacing: '0.05em',
             textTransform: 'uppercase',
             pointerEvents: 'none',
           }}>
-            <span>{activeFormat === '7v7' ? '7-a-side' : activeFormat === '9v9' ? '9-a-side' : '11-a-side'}</span>
+            <span>{parseInt(activeFormat, 10)}-a-side</span>
           </div>
 
           <div style={{

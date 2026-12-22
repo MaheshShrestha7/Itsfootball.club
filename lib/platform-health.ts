@@ -105,6 +105,7 @@ export const MIGRATION_PROBES: { file: string; table: string; column?: string }[
   { file: '20261187_social_posts.sql', table: 'social_post_marks' },
   { file: '20261188_social_accounts.sql', table: 'social_post_marks', column: 'results' },
   { file: '20261209_home_game_of_week.sql', table: 'platform_home_demo', column: 'gotw_match_id' },
+  { file: '20261215_sub_plans.sql', table: 'match_sub_plans' },
 ];
 
 /** Postgres and PostgREST codes for "no such table / column"; anything else is a hiccup, not a missing migration */
