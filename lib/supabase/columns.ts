@@ -9,7 +9,9 @@ export const TABLE_COLUMNS: Record<string, string[]> = {
   match_events: ['id', 'match_id', 'club_id', 'minute', 'added_minute', 'event_type', 'team_side', 'player_name', 'assist_player_name', 'detail_text', 'logged_via', 'created_at'],
   events: ['id', 'club_id', 'title', 'description', 'category', 'season', 'start_time', 'end_time', 'location', 'max_capacity', 'rsvp_count', 'is_public', 'door_qr_checkin_enabled', 'ticket_price_cents', 'ticket_member_price_cents', 'flyer_url', 'completed_at', 'completed_by_name', 'cup_finish', 'cup_winner', 'writeup_note', 'cup_format', 'created_at',
     // Migration 20261207: only sent once the app has seen the column (useEventGroundReady)
-    'ground_id'],
+    'ground_id',
+    // Sent once training by team is on (migration 20261213, useFamilyTeams)
+    'team_id'],
   sponsors: ['id', 'club_id', 'event_id', 'name', 'logo_url', 'website_url', 'tier', 'label', 'size_scale', 'display_order', 'is_active', 'contact_name', 'contact_email', 'contact_phone', 'package_value', 'package_status', 'season', 'ends_on', 'link_sent_at', 'pending_logo_url', 'pending_website_url', 'pending_sent_at', 'package_id'],
   news_articles: ['id', 'club_id', 'title', 'slug', 'summary', 'content', 'cover_image_url', 'video_embed_url', 'author_name', 'tags', 'is_featured', 'published_at'],
   media_gallery: ['id', 'club_id', 'title', 'media_type', 'media_url', 'thumbnail_url', 'album_name', 'is_album_cover', 'event_id', 'created_at'],

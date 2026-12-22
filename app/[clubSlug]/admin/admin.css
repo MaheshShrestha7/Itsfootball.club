@@ -1749,3 +1749,31 @@ a.admin-tab { text-decoration: none; }
   .ev-series-list li { grid-template-columns: minmax(0, 1fr) auto; }
   .ev-series-state { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Training roll: one big tap per player */
+.roll-page { max-width: 860px; }
+.roll-page h1 { font-size: var(--text-2xl, 1.5rem); overflow-wrap: anywhere; }
+.roll-when { margin: .25rem 0 1rem; color: var(--text-muted); font-size: .9rem; }
+.roll-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: .9rem 1.1rem; margin-bottom: .9rem; }
+.roll-count b { display: block; font-family: var(--font-outfit); font-size: 1.9rem; line-height: 1.1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.roll-count span { color: var(--text-muted); font-size: .85rem; }
+.roll-count .btn { min-height: 44px; }
+.roll-find { position: relative; display: block; margin-bottom: .8rem; }
+.roll-find svg { position: absolute; left: .9rem; top: 50%; translate: 0 -50%; color: var(--text-muted); pointer-events: none; }
+.roll-find .form-input { width: 100%; min-height: 48px; padding-left: 2.6rem; font-size: 1rem; }
+.roll-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+@media (min-width: 44rem) { .roll-list { grid-template-columns: 1fr 1fr; } }
+.roll-row { width: 100%; min-height: 64px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: .8rem; padding: .55rem .8rem; text-align: left; font: inherit; color: var(--text-primary); background: var(--bg-surface-elevated); border: 1px solid var(--border-medium); border-radius: 12px; cursor: pointer; }
+.roll-initials, .roll-mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.roll-initials { background: var(--color-paper-3); font-size: .78rem; font-weight: 700; }
+.roll-mark { border: 2px solid var(--border-strong, var(--border-medium)); }
+.roll-who b { display: block; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.roll-who small { color: var(--text-muted); font-size: .8rem; }
+.roll-who .is-out, .roll-error { color: var(--color-danger); }
+.roll-who .is-maybe { color: var(--c-amber); }
+/* Green means here in every club's colours */
+.roll-row[aria-checked='true'] { border-color: #15803D; }
+.roll-row[aria-checked='true'] .roll-mark { background: #15803D; border-color: #15803D; color: #fff; }
+.roll-others { margin: 1.1rem 0 .5rem; font-size: .9rem; font-weight: 600; color: var(--text-muted); }
+.roll-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1.1rem; color: var(--text-muted); font-size: .88rem; }
+.roll-foot .btn { min-height: 44px; }

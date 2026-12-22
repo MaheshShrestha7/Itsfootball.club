@@ -10,7 +10,8 @@ import ReviewSaveNote from '@/components/admin/ReviewSaveNote';
 import { buildEventReport, EVENT_NOTE_MAX, EVENT_TYPES } from '@/lib/event-report';
 import { formatDate, formatShortDay } from '@/lib/dates';
 import { SITE_URL } from '@/lib/slugs';
-import { isPlayerMember, type ClubEvent } from '@/lib/supabase/types';
+import type { ClubEvent } from '@/lib/supabase/types';
+import { sessionSquad } from '@/lib/training';
 import { gameWhen } from '@/lib/use-cup-games';
 import { useEventNotes, useEventShare, useEventWrapupReady } from '@/lib/use-match-reviews';
 
@@ -33,7 +34,7 @@ export default function EventReportPage({ params, searchParams }: {
 }) {
   const { clubSlug } = use(params);
   const { event: eventId } = use(searchParams);
-  const { clubs, selectClubBySlug, events, members, gateScans, matches, updateEvent } = useClub();
+  const { clubs, selectClubBySlug, events, members, clubTeamMembers, gateScans, matches, updateEvent } = useClub();
   const { user } = useAuth();
   const club = selectClubBySlug(clubSlug) || clubs[0];
   const event = events.find(e => e.id === eventId && e.club_id === club.id);
@@ -46,16 +47,13 @@ export default function EventReportPage({ params, searchParams }: {
     if (!event) return null;
     const nameOf = (id: string) => members.find(m => m.id === id)?.full_name;
     // The squad, as Training attendance counts it
-    const squad = members
-      .filter(m => m.club_id === club.id && isPlayerMember(m) && m.status !== 'alumni' && (m.membership_status ?? 'approved') === 'approved')
-      .map(m => ({ id: m.id, name: m.full_name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const squad = sessionSquad(event, members, clubTeamMembers).map(m => ({ id: m.id, name: m.full_name }));
     const input = {
       club: club.name, event, meta: eventMeta(event), eventId: event.id, scans: gateScans.filter(s => s.club_id === club.id),
       squad, nameOf, games: matches.filter(m => m.club_id === club.id && m.event_id === event.id), when: gameWhen, notes,
     };
     return { committee: buildEventReport({ ...input, committee: true }), shared: buildEventReport({ ...input, committee: false }) };
-  }, [event, members, club.id, club.name, gateScans, matches, notes]);
+  }, [event, members, clubTeamMembers, club.id, club.name, gateScans, matches, notes]);
 
   const back = `/${club.slug}/admin/events`;
   if (!event || !reports) {
