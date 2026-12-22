@@ -269,6 +269,8 @@ interface ClubContextType {
   rejectMemberApplication: (memberId: string, reason: string, adminName?: string) => Promise<{ success: boolean; member?: ClubMember; message: string; emailed?: boolean }>;
   /** Re-reads one member from the database (after a server-side change such as a payment approving them) */
   refreshMemberRow: (memberId: string) => Promise<void>;
+  /** Pull one event's check-ins again after the roll changed them in the database */
+  refreshEventScans: (eventId: string) => Promise<void>;
   /** Cash or bank payment taken by hand for an application (Finance edit). Under an auto-approve policy it also approves. */
   recordMembershipSignupPayment: (
     memberId: string,
@@ -2986,6 +2988,18 @@ export function ClubProvider({
     if (data) applyServerRow('members', setMembers, data);
   }, [applyServerRow]);
 
+  const refreshEventScans = useCallback(async (eventId: string) => {
+    const { data } = await (getSupabaseClient()?.from('gate_scans').select('*').eq('event_id', eventId) ?? Promise.resolve({ data: null }));
+    if (!data) return;
+    const kept = new Set(data.map(r => r.id));
+    setGateScans(prev => prev.filter(s => {
+      if (s.event_id !== eventId || kept.has(s.id)) return true;
+      syncRef.current?.removeRemote('gateScans', s.id);
+      return false;
+    }));
+    data.forEach(row => applyServerRow('gateScans', setGateScans, row));
+  }, [applyServerRow]);
+
   const recordMembershipSignupPayment = useCallback(async (
     memberId: string,
     payment: { amountCents: number; method: 'cash' | 'bank_transfer' | 'other'; note?: string }
@@ -3788,6 +3802,7 @@ export function ClubProvider({
         rejectMemberApplication,
         recordMembershipSignupPayment,
         refreshMemberRow,
+        refreshEventScans,
         sendMemberMessage,
         replyToMemberMessage,
         markMemberMessageRead,

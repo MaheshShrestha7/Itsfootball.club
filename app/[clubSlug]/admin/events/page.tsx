@@ -31,6 +31,7 @@ import {
   FileText,
   Check,
   RotateCcw,
+  ListChecks,
   ImageDown,
   Repeat,
   ChevronDown,
@@ -51,6 +52,9 @@ import CompleteEventModal from '@/components/admin/CompleteEventModal';
 import { useDoorCheckinUrl } from '@/lib/door-code';
 import { confirmAction } from '@/components/ConfirmDialog';
 import TrainingAttendance from '@/components/TrainingAttendance';
+import TrainingToday, { trainingToday } from '@/components/TrainingToday';
+import { useFamilyTeams } from '@/lib/use-training';
+import { clubTeamsOf, teamLabel } from '@/lib/teams';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { formatMoney } from '@/lib/finance';
 import { toDateTimeLocal } from '@/lib/tournament-engine';
@@ -95,6 +99,10 @@ export default function AdminEventsPage({
   // How an outside cup is played (migration 20261192): hidden and never sent until it has run
   const cupFormatReady = useCupFormatReady();
   const groundReady = useEventGroundReady();
+  // Training by team and the roll need migration 20261213
+  const rollReady = !!useFamilyTeams(club.id);
+  const teams = clubTeamsOf(clubTeams, club.id);
+  const teamOf = (e: ClubEvent) => rollReady ? teams.find(t => t.id === e.team_id) : undefined;
   // "No, we're out" from Match Centre (?complete=<event>): open Mark as completed once the event has loaded
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('complete');
@@ -218,6 +226,7 @@ export default function AdminEventsPage({
     start_time: toDateTimeLocal(new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString()),
     location: club.stadium_name,
     ground_id: '',
+    team_id: '',
     max_capacity: 0, // 0 = no limit
     is_public: true,
     door_qr_checkin_enabled: true,
@@ -240,6 +249,7 @@ export default function AdminEventsPage({
       start_time: prefill ? `${prefill.date}T${prefill.time || '19:00'}` : toDateTimeLocal(new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString()),
       location: club.stadium_name,
       ground_id: '',
+      team_id: '',
       max_capacity: 0, // 0 = no limit
       is_public: true,
       door_qr_checkin_enabled: true,
@@ -274,6 +284,7 @@ export default function AdminEventsPage({
       start_time: toDateTimeLocal(evt.start_time),
       location: evt.location,
       ground_id: evt.ground_id || '',
+      team_id: evt.team_id || '',
       max_capacity: evt.max_capacity,
       is_public: evt.is_public,
       door_qr_checkin_enabled: evt.door_qr_checkin_enabled ?? true,
@@ -292,9 +303,10 @@ export default function AdminEventsPage({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title) return;
-    const { ticket_price, ticket_member_price, repeat_weeks, flyer_url, cup_format, ground_id, ...fields } = form;
+    const { ticket_price, ticket_member_price, repeat_weeks, flyer_url, cup_format, ground_id, team_id, ...fields } = form;
     // The ground guide link (migration 20261207); the free-text location stays as typed
     const ground = groundReady ? { ground_id: ground_id || null } : {};
+    const forTeam = rollReady ? { team_id: team_id || null } : {};
     // Only tournaments have a format; sent once the column exists
     const cupFormat = cupFormatReady ? { cup_format: form.category === 'tournament' && cup_format ? cup_format : null } : {};
     const ticket_price_cents = Math.max(0, Math.round((Number(ticket_price) || 0) * 100));
@@ -331,6 +343,7 @@ export default function AdminEventsPage({
           ...memberPrice,
           ...cupFormat,
           ...ground,
+          ...forTeam,
         });
       }
       if (seriesIds) {
@@ -357,6 +370,7 @@ export default function AdminEventsPage({
           ...flyer,
           ...cupFormat,
           ...ground,
+          ...forTeam,
         });
       }
       if (repeat_weeks > 1) {
@@ -371,6 +385,13 @@ export default function AdminEventsPage({
   // Pin, Door QR, flyer and check-in before the day; Summary report and Completed after it
   const dayActions = (evt: ClubEvent) => (
     <>
+                {/* From the day before, so a coach can look at the list early; afterwards to fix it */}
+                {rollReady && canAddEvent && evt.category === 'training' && !evt.ticket_price_cents && Date.parse(evt.start_time) < now + 24 * 3600 * 1000 && (
+                  <Link href={`/${club.slug}/admin/events/roll?event=${evt.id}`} className="btn btn-secondary btn-sm row">
+                    <ListChecks size={14} aria-hidden="true" />
+                    <span>{isPastEvent(evt, now) ? 'Edit the roll' : 'Take the roll'}</span>
+                  </Link>
+                )}
                 {isPastEvent(evt, now) ? (
                   <>
                     <Link href={`/${club.slug}/admin/events/report?event=${evt.id}`} className={`btn ${evt.completed_at || !wrapupReady ? 'btn-primary' : 'btn-secondary'} btn-sm row`}>
@@ -489,6 +510,12 @@ export default function AdminEventsPage({
           Checked in: {evt.rsvp_count}{evt.max_capacity > 0 ? ` / ${evt.max_capacity}` : ''}
         </span>
         <span className="row">
+          {isPastEvent(evt, now) && rollReady && canAddEvent && evt.category === 'training' && !evt.ticket_price_cents && (
+            <Link href={`/${club.slug}/admin/events/roll?event=${evt.id}`} className="btn btn-secondary btn-sm row">
+              <ListChecks size={14} aria-hidden="true" />
+              <span>Roll</span>
+            </Link>
+          )}
           {isPastEvent(evt, now) && (
             <Link href={`/${club.slug}/admin/events/report?event=${evt.id}`} className="btn btn-secondary btn-sm row">
               <FileText size={14} aria-hidden="true" />
@@ -512,6 +539,7 @@ export default function AdminEventsPage({
         <div>
           <div className="row row-wrap" style={{ gap: '0.6rem', marginBottom: '0.4rem' }}>
             <span className="admin-pill" style={{ textTransform: 'capitalize' }}>{first.category}</span>
+            {teamOf(first) && <span className="admin-pill">{teamLabel(teamOf(first)!)}</span>}
             <span className="admin-pill">{seasonOf(first)} Season</span>
             <span className="admin-pill is-ok"><Repeat size={11} aria-hidden="true" /> Every {weekday}, {sessions.length} sessions</span>
             {first.flyer_url && <span className="admin-pill"><ImageIcon size={11} aria-hidden="true" /> Flyer</span>}
@@ -597,6 +625,8 @@ export default function AdminEventsPage({
         </div>
       </div>
 
+      {rollReady && canAddEvent && <TrainingToday club={club} sessions={trainingToday(events, club.id)} />}
+
       <div className="admin-toolbar">
         <div className="admin-chips" role="group" aria-label="Show">
           {whenChips.map(({ key, label, n }) => (
@@ -651,6 +681,7 @@ export default function AdminEventsPage({
                   <span className="admin-pill" style={{ textTransform: 'capitalize' }}>
                     {evt.category}
                   </span>
+                  {teamOf(evt) && <span className="admin-pill">{teamLabel(teamOf(evt)!)}</span>}
                   {evt.category === 'tournament' && evt.cup_format && (
                     <span className="admin-pill">{CUP_FORMATS.find(([v]) => v === evt.cup_format)?.[1]}</span>
                   )}
@@ -832,6 +863,21 @@ export default function AdminEventsPage({
                   />
                 </div>
               </div>
+
+              {rollReady && teams.length > 1 && (
+                <div className="form-group">
+                  <label htmlFor="events-team" className="form-label">Who is it for?</label>
+                  <select id="events-team" className="form-select" value={form.team_id} onChange={e => setForm({ ...form, team_id: e.target.value })} aria-describedby="events-team-hint">
+                    <option value="">Whole club</option>
+                    {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                  <p id="events-team-hint" className="text-note" style={{ margin: '0.3rem 0 0' }}>
+                    {form.team_id
+                      ? `Only ${teams.find(t => t.id === form.team_id)?.name || 'that team'} players and their parents are asked if they can come.`
+                      : 'All players and parents in the club are asked if they can come.'}
+                  </p>
+                </div>
+              )}
 
               {cupFormatReady && form.category === 'tournament' && (
                 <fieldset className="form-group" style={{ border: 0, padding: 0, minWidth: 0 }}>

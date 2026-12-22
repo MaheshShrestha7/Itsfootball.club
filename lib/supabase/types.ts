@@ -375,6 +375,8 @@ export interface ClubEvent {
   cup_format?: CupFormat | null;
   /** Ground guide link (migration 20261207) */
   ground_id?: string | null;
+  /** The team it's for; null = the whole club */
+  team_id?: string | null;
   created_at?: string;
 }
 
