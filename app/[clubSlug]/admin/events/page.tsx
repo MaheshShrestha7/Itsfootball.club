@@ -37,12 +37,13 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  MessageSquareHeart,
 } from 'lucide-react';
 import Link from 'next/link';
 import EventFixturesModal from '@/components/admin/EventFixturesModal';
 import EventFixturesPoster from '@/components/admin/EventFixturesPoster';
 import { soonestFirst } from '@/lib/fixtures';
-import { useCupFormatReady, useEventFixturesReady, useEventGroundReady, useSessionPlansReady } from '@/lib/use-event-fixtures-ready';
+import { useCupFormatReady, useEventFixturesReady, useEventGroundReady, usePlayerNotesReady, useSessionPlansReady } from '@/lib/use-event-fixtures-ready';
 import MatchGroundPicker from '@/components/grounds/MatchGroundPicker';
 import { venueText } from '@/lib/grounds';
 import { defaultSeasonLabel } from '@/lib/season';
@@ -266,6 +267,7 @@ export default function AdminEventsPage({
   // "Add event" from a calendar day (?new=YYYY-MM-DD): open the form once, for people who can add
   const canAddEvent = can(club.id, 'events', 'edit');
   const plansReady = useSessionPlansReady();
+  const notesReady = usePlayerNotesReady();
   const planLink = (evt: ClubEvent, label: string) => plansReady && canAddEvent && evt.category === 'training' && !isPastEvent(evt, now) && (
     <Link href={`/${club.slug}/admin/events/plan?event=${evt.id}`} className="btn btn-secondary btn-sm row">
       <ClipboardList size={14} aria-hidden="true" />
@@ -394,6 +396,12 @@ export default function AdminEventsPage({
   const dayActions = (evt: ClubEvent) => (
     <>
                 {planLink(evt, 'Session plan')}
+                {notesReady && canAddEvent && evt.category === 'training' && Date.parse(evt.start_time) < now && (
+                  <Link href={`/${club.slug}/admin/notes?event=${evt.id}`} className="btn btn-secondary btn-sm row">
+                    <MessageSquareHeart size={14} aria-hidden="true" />
+                    <span>Notes home</span>
+                  </Link>
+                )}
                 {/* From the day before, so a coach can look at the list early; afterwards to fix it */}
                 {rollReady && canAddEvent && evt.category === 'training' && !evt.ticket_price_cents && Date.parse(evt.start_time) < now + 24 * 3600 * 1000 && (
                   <Link href={`/${club.slug}/admin/events/roll?event=${evt.id}`} className="btn btn-secondary btn-sm row">

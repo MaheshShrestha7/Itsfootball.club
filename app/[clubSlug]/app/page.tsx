@@ -25,6 +25,8 @@ import { useShopOpen } from '@/lib/use-shop-open';
 import { useClubSections } from '@/lib/use-club-sections';
 import { useMyChildren } from '@/lib/use-my-children';
 import MyTickets from '@/components/MyTickets';
+import CoachNote from '@/components/CoachNote';
+import { useFamilyNotes } from '@/lib/use-player-notes';
 import TrainingToday, { trainingToday } from '@/components/TrainingToday';
 import { useFamilyTeams } from '@/lib/use-training';
 import PushToggle from '@/components/PushToggle';
@@ -114,6 +116,14 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
   const kids = children.filter(c => (c.membership_status || 'approved') === 'approved');
   // A parent with no membership of their own: the name they gave on their child's form, not the email
   const greetName = (user && user.full_name === user.email.split('@')[0] && children.find(c => c.guardian_name?.trim())?.guardian_name) || user?.full_name || '';
+
+  // Coaches' notes about their children: new ones, and any from the last week
+  const familyNotes = useFamilyNotes(club.id, kids.map(k => k.id));
+  const unseen = familyNotes.notes.filter(n => !n.read_at);
+  const homeNotes = [...unseen, ...familyNotes.notes.filter(n => n.read_at && Date.now() - Date.parse(n.created_at) < 7 * 86400000)].slice(0, Math.max(3, unseen.length));
+  const { markRead } = familyNotes;
+  const newNotes = unseen.length > 0;
+  useEffect(() => { if (newNotes) markRead(); }, [newNotes, markRead]);
 
   // Who they are here, as chips
   const chips = [
@@ -436,6 +446,16 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
       )}
 
       <TrainingToday club={club} sessions={rollToday} />
+
+      {homeNotes.length > 0 && (
+        <section style={{ marginBottom: '1.5rem' }}>
+          <h2 className="app-heading">From the coach</h2>
+          <ul className="coach-notes">
+            {homeNotes.map(n => <CoachNote key={n.id} note={n} heading={kids.find(k => k.id === n.member_id)?.full_name.split(' ')[0]} isNew={!n.read_at} />)}
+          </ul>
+          {familyNotes.notes.length > homeNotes.length && <Link href={`${base}/member`} className="app-me-link">All notes <ChevronRight size={14} aria-hidden="true" /></Link>}
+        </section>
+      )}
 
       {/* Coming up, with an answer for members */}
       <section style={{ marginBottom: '1.5rem' }}>

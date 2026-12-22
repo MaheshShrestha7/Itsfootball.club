@@ -1888,3 +1888,12 @@ a.admin-tab { text-decoration: none; }
 .sess-left strong { color: var(--text-primary); }
 .sess-run.is-on { outline: 2px solid var(--club-primary); outline-offset: -1px; }
 .sess-run.is-done b, .sess-run.is-done .sess-time, .sess-run.is-done p { color: var(--text-muted); }
+
+/* Notes home (shares .roll-*, .sess-bar and .sess-list) */
+.note-kid { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: .8rem; align-items: center; padding: .7rem .9rem; }
+.note-kid .btn { min-height: 44px; }
+.note-kid p { margin: .3rem 0 0; font-size: .92rem; color: var(--text-primary); overflow-wrap: anywhere; white-space: pre-line; }
+.note-kid .note-sent { display: inline-flex; align-items: center; gap: .25rem; color: var(--text-primary); font-weight: 600; }
+.note-starts { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.note-starts button { min-height: 44px; padding: 0 .9rem; border-radius: 22px; border: 1px solid var(--border-medium); background: var(--bg-surface-elevated); color: var(--text-primary); font: inherit; font-size: .9rem; cursor: pointer; }
+.note-body { width: 100%; font-size: 1rem; }

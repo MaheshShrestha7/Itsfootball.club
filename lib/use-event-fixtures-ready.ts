@@ -53,3 +53,6 @@ export const useOpponentClubReady = () => useColumnReady('matches', 'opponent_cl
 
 /** True once session plans can be saved (session_plans, migration 20261216). Until then Session plan stays hidden. */
 export const useSessionPlansReady = () => useColumnReady('session_plans', 'event_id');
+
+/** True once coaches can send notes home (player_notes, migration 20261217). Until then Notes home stays hidden. */
+export const usePlayerNotesReady = () => useColumnReady('player_notes', 'id');
