@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Users, UserPlus, QrCode, CreditCard, MessageSquare, Send, CheckCircle2, Clock, AlertCircle, HeartPulse, Save, Gift, MessageSquareHeart } from 'lucide-react';
+import { Users, UserPlus, QrCode, CreditCard, MessageSquare, Send, CheckCircle2, Clock, AlertCircle, HeartPulse, Save, Gift, MessageSquareHeart, TrendingUp } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import PaymentStep from '@/components/PaymentStep';
 import VirtualPassCard from '@/components/VirtualPassCard';
@@ -18,6 +18,7 @@ import { featureOn } from '@/lib/club-features';
 import CoachNote from '@/components/CoachNote';
 import { useFamilyNotes } from '@/lib/use-player-notes';
 import MemberPerks from '@/components/MemberPerks';
+import ChildSeason from '@/components/ChildSeason';
 
 // A parent or guardian's view of the children they look after at this club (my_children RPC,
 // matched on their confirmed sign-in email = club_members.guardian_email): each child's application
@@ -39,7 +40,7 @@ interface GuardianPortalProps {
   feesOwed?: Map<string, number>;
 }
 
-type Section = 'pass' | 'renew' | 'notes' | 'messages' | 'details';
+type Section = 'pass' | 'season' | 'renew' | 'notes' | 'messages' | 'details';
 
 const daysUntil = (date: string) => Math.ceil((new Date(date).getTime() - Date.now()) / 86400000);
 const longDate = (date: string) => new Date(date).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -218,6 +219,11 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
                     <QrCode size={15} /> Pass
                   </button>
                 )}
+                {approved && (
+                  <button type="button" className={`btn btn-sm row-inline row-tight ${section === 'season' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'season'} onClick={() => toggle(child.id, 'season')}>
+                    <TrendingUp size={15} aria-hidden="true" /> Season so far
+                  </button>
+                )}
                 {canRenew && (
                   <button type="button" className={`btn btn-sm ${section === 'renew' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'renew'} onClick={() => toggle(child.id, 'renew')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                     <CreditCard size={15} /> Renew
@@ -241,6 +247,8 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
                   <VirtualPassCard club={club} member={child} teams={childTeams} nextMatch={nextMatch} />
                 </div>
               )}
+
+              {section === 'season' && approved && <ChildSeason club={club} child={child} noteDates={childNotes.map(n => n.created_at)} />}
 
               {section === 'renew' && canRenew && plan && child.membership_expires_at && (
                 <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
