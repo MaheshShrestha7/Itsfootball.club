@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SITE_URL, isPlatformHost } from './lib/slugs';
+import { RESERVED_SLUGS, SITE_URL, isPlatformHost } from './lib/slugs';
 
 // Pages that only exist on itsfootball.club itself: on a club's own domain they send you back there
 const PLATFORM_PAGES = ['about', 'clubs', 'create-club', 'my-clubs', 'faq', 'unsubscribe', 'pricing.md', 'privacy', 'terms', 'vs', 'tools', 'guides', 'grounds', 'ground-closures'];
@@ -64,6 +64,10 @@ export async function middleware(request: NextRequest) {
     // /api and /auth (sign-in links, see authReturnUrl) are the same on every domain
     if (first !== 'api' && first !== 'auth' && first !== slug) rewriteTo = `/${slug}${pathname === '/' ? '' : pathname}`;
   }
+
+  // A club's Year in review (/{club}/2026) fills the screen, so it's drawn outside the club's own layout
+  const [, club, year, more] = (rewriteTo || pathname).split('/');
+  if (/^20\d\d$/.test(year || '') && !more && club && !RESERVED_SLUGS.includes(club.toLowerCase())) rewriteTo = `/year-review/${club}/${year}`;
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('Content-Security-Policy', csp);

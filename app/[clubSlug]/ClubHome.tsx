@@ -99,11 +99,13 @@ export default function ClubPublicPage({
   params,
   play,
   homeGround,
+  yearReview,
 }: {
   params: Promise<{ clubSlug: string }>;
   /** "Play football in {suburb}", rendered on the server (components/PlayFootball.tsx) */
   play?: React.ReactNode;
   /** The club's home ground page in the grounds directory, and its area page when the club is listed there */
+  yearReview?: React.ReactNode;
   homeGround?: { path: string; area: { path: string; name: string } | null } | null;
 }) {
   const resolvedParams = use(params);
@@ -1094,6 +1096,9 @@ export default function ClubPublicPage({
 
       {/* 4.15 MATCHDAY STRIP: the live or next match, always in view under the hero */}
       <MatchdayStrip club={club} live={liveMatch} next={stripNextMatch} hideScore={!!liveMatch && publicScoreHidden(liveMatch, clubTeams)} />
+
+      {/* 4.18 YEAR IN REVIEW: from the day it's published until 31 January */}
+      {yearReview && <section aria-label="Year in review" className="yc-home"><div className="container">{yearReview}</div></section>}
 
       {/* 4.2 DEDICATED CLUB IDENTITY SECTION (DYNAMIC SUM COUNTS FROM RAW DATASET); home page sections can be
           switched off on Admin -> Features (lib/club-features.ts) */}

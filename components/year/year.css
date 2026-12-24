@@ -1,0 +1,59 @@
+/* Year in review: the full-screen story, its video popup and the club page's card */
+.ys-page { position: fixed; inset: 0; z-index: 9990; display: grid; place-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: #04060A; }
+.ys-frame { --ys-ink: #fff; position: relative; width: min(100vw, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16)); height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100vw * 2.3); overflow: hidden; background: #07090C; color: var(--ys-ink); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.ys-frame.is-light { --ys-ink: #0F172A; }
+.ys-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ys-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-weight: 600; }
+.ys-tap { position: absolute; z-index: 1; top: 0; bottom: 0; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ys-tap:disabled { cursor: default; }
+.ys-tap.is-back { left: 0; width: 30%; }
+.ys-tap.is-next { right: 0; width: 70%; }
+.ys-frame :is(button, a):focus-visible { outline: 3px solid var(--ys-ink); outline-offset: -4px; }
+.ys-bars { position: absolute; z-index: 2; top: 10px; left: 12px; right: 12px; display: flex; gap: 4px; pointer-events: none; }
+.ys-bars span { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ys-ink) 28%, transparent); }
+.ys-bars i { display: block; height: 100%; background: var(--ys-ink); transform: scaleX(0); transform-origin: 0 50%; }
+.ys-top { position: absolute; z-index: 3; top: 18px; right: 4px; display: flex; }
+.ys-top :is(button, a) { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.ys-pick { position: absolute; z-index: 2; border: 0; border-radius: 16px; background: none; cursor: pointer; }
+.ys-pick:hover:not(:disabled) { background: rgba(15, 23, 42, .05); }
+.ys-pick:disabled { pointer-events: none; }
+.ys-acts { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; gap: 8px; padding: 0 clamp(16px, 5%, 28px) 16px; }
+.ys-acts button { min-height: 46px; border: 0; border-radius: 12px; background: #fff; color: #0F172A; font: 700 16px var(--font-body); cursor: pointer; }
+.ys-acts button.is-quiet { background: rgba(255, 255, 255, .15); color: #fff; }
+.ys-acts button:disabled { opacity: .6; }
+
+.yv-back { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 12px; background: rgba(3, 7, 18, .78); }
+.yv-panel { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: center; width: min(640px, 100%); max-height: calc(100dvh - 24px); overflow: auto; padding: 16px; border: 1px solid var(--border-medium); border-radius: 20px; background: var(--bg-surface-elevated); color: var(--text-primary); }
+.yv-screen { width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #0a1424; }
+.yv-screen video { display: block; width: 100%; height: 100%; }
+.yv-side h2 { margin: 0 0 8px; font-size: 1.5rem; line-height: 1.15; }
+.yv-side p { margin: 0 0 14px; color: var(--text-secondary); font-size: .95rem; }
+.yv-bar { height: 8px; margin-bottom: 14px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.yv-bar i { display: block; height: 100%; background: var(--club-primary); transform-origin: 0 50%; }
+.yv-acts { display: grid; gap: 8px; }
+@media (max-width: 560px) {
+  .yv-panel { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .yv-screen { width: min(100%, max(130px, calc((100dvh - 370px) * 9 / 16))); margin-inline: auto; }
+}
+
+/* The card on the club page (until 31 January) and the About page */
+.yc { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 176px; overflow: hidden; border-radius: 20px; color: #fff; text-decoration: none; }
+.yc-fan { position: relative; align-self: stretch; }
+.yc-fan > span { position: absolute; display: grid; place-items: center; width: 74px; aspect-ratio: 9 / 16; border: 3px solid #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); font: 900 34px var(--font-heading); }
+.yc-fan img { width: 100%; height: 100%; object-fit: cover; }
+.yc-fan > span:nth-child(1) { left: 18px; top: 24px; transform: rotate(-9deg); }
+.yc-fan > span:nth-child(2) { left: 58px; top: 34px; transform: rotate(7deg); }
+.yc h2 { margin: 0 0 6px; color: #fff; font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 900; line-height: 1.1; text-wrap: balance; }
+.yc p { margin: 0; color: #fff; }
+.yc-go { margin-right: 24px; padding: 11px 20px; border-radius: 12px; background: #fff; color: #0F172A; font-weight: 700; }
+.yc:focus-visible { outline: 3px solid var(--club-ink); outline-offset: 3px; }
+.yc-home { padding: 1.5rem 0; }
+@media (max-width: 640px) {
+  .yc { grid-template-columns: 124px minmax(0, 1fr); gap: 14px; }
+  .yc-fan > span:nth-child(1) { left: 10px; width: 62px; }
+  .yc-fan > span:nth-child(2) { left: 46px; width: 62px; font-size: 28px; }
+  .yc-tx { padding: 18px 16px 18px 0; }
+  .yc-go { display: inline-block; margin: 12px 0 0; padding: 9px 16px; }
+  .yc > .yc-go { display: none; }
+}
+@media (min-width: 641px) { .yc-tx .yc-go { display: none; } }

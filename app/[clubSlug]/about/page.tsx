@@ -11,6 +11,8 @@ import ClubContactSection from '@/components/ClubContactSection';
 import ClubSubPage from '@/components/ClubSubPage';
 import { useMatchGround } from '@/components/grounds/GettingThere';
 import { groundPath } from '@/lib/grounds';
+import YearReviewCard from '@/components/year/YearReviewCard';
+import { useYearTeaser } from '@/lib/use-year-review';
 
 /** The club's About page: its story (written on the Branding page), home ground, contacts and committee */
 export default function AboutPage({ params }: { params: Promise<{ clubSlug: string }> }) {
@@ -25,6 +27,8 @@ export default function AboutPage({ params }: { params: Promise<{ clubSlug: stri
   const ground = [club.stadium_address, club.stadium_pitch_type].filter(Boolean);
   // The home ground's guide in the grounds directory (Branding, Home ground), when it is published
   const guide = useMatchGround(club.stadium_name ? { club_id: club.id, is_club_home: true, venue: club.stadium_name } : undefined);
+
+  const yearReview = useYearTeaser(club.id);
 
   return (
     <ClubSubPage
@@ -77,6 +81,8 @@ export default function AboutPage({ params }: { params: Promise<{ clubSlug: stri
               </div>
             </section>
           )}
+
+          {yearReview && <YearReviewCard club={club} teaser={yearReview} />}
 
           {/* Email, phone and the contact form (always: the form works without either) */}
           <ClubContactSection club={club} />
