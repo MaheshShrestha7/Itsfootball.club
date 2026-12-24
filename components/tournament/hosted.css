@@ -2041,3 +2041,34 @@ dialog.form-dialog.ht-dlg-wide { width: min(1120px, calc(100vw - 32px)); }
   .ht-awards-row { grid-template-columns: 1fr 1fr; }
   .ht-awards-row > div:first-child, .ht-awards-auto, .ht-awards-hint { grid-column: 1 / -1; }
 }
+
+/* Free tournaments: account panel in the maker, "keep this cup" on Manage, "is one of these your team" on the page */
+.cup-ask, .cup-live { padding: 1.3rem 1.4rem; margin-bottom: 1.25rem; }
+.glass-panel.cup-ask { border-color: rgba(var(--club-primary-rgb), 0.5); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; align-items: start; }
+.cup-ask h2, .cup-live h2, .cup-start h2 { margin: 0 0 0.35rem; font-size: 1.2rem; font-weight: 900; line-height: 1.25; }
+.cup-ask p, .cup-live p, .cup-start p { margin: 0 0 0.9rem; font-size: 0.93rem; line-height: 1.6; color: var(--text-secondary); }
+.cup-ask p b { color: var(--text-primary); }
+.cup-ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; font-size: 0.92rem; line-height: 1.5; color: var(--text-secondary); }
+.cup-ticks li { position: relative; padding-left: 1.6rem; }
+.cup-ticks li::before { content: '✓' / ''; position: absolute; left: 0; color: var(--club-ink); font-weight: 900; }
+.cup-ticks b { color: var(--text-primary); }
+.cup-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.cup-link code { flex: 1 1 240px; min-width: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--border-subtle); border-radius: 10px; font: 600 0.86rem var(--font-mono); overflow-wrap: anywhere; }
+.cup-quiet { display: block; width: 100%; min-height: 44px; margin-top: 0.3rem; background: none; border: 0; font: inherit; font-size: 0.87rem; color: var(--text-secondary); cursor: pointer; }
+.cup-quiet b { color: var(--club-ink); }
+.cup-foot { margin: 0.4rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--border-subtle); font-size: 0.87rem; line-height: 1.55; color: var(--text-secondary); }
+.cup-error { margin: 0.9rem 0 0; color: var(--c-red); font-size: 0.87rem; font-weight: 700; }
+.cup-start form > .btn { width: 100%; min-height: 48px; margin-top: 1.1rem; justify-content: center; }
+.cup-start .cup-ticks + p { margin: 0.8rem 0 0; font-size: 0.87rem; }
+.cup-link-field { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.cup-link-field span { flex: none; font-size: 0.85rem; color: var(--text-muted); }
+.cup-link-field input { min-width: 0; }
+.cup-colours { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 1.1rem; padding: 0; border: 0; }
+.cup-colours label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.cup-colours i { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-medium); }
+.cup-colours input:checked + i { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.cup-colours input:focus-visible + i { outline: 3px solid var(--club-ink); outline-offset: 2px; }
+.cup-teams { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 0.6rem; }
+.cup-teams a { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; min-height: 50px; padding: 0.5rem 0.9rem; border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-primary); font-weight: 700; font-size: 0.9rem; text-decoration: none; overflow-wrap: anywhere; }
+.cup-teams a:hover { border-color: rgba(var(--club-primary-rgb), 0.5); }
+.cup-teams span { flex: none; color: var(--club-ink); font-size: 0.82rem; }

@@ -4,6 +4,7 @@ import Footer from '@/components/Footer';
 import JsonLd from '@/components/JsonLd';
 import PublicTournamentView from '@/components/tournament/PublicTournamentView';
 import { findClubBySlug, findEventTournament } from '@/lib/supabase/club-lookup';
+import { sendToClubCup } from '@/lib/supabase/started-club';
 import { fitDescription, fitTitle, pageMetadata } from '@/lib/seo';
 import { publicTournamentSchema } from '@/lib/schema';
 import { TIME_ZONE } from '@/lib/email/format';
@@ -70,6 +71,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PublicTournamentPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await sendToClubCup(slug);
   const { club, tournament } = await lookup(slug);
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'rgb(var(--dk-9-13-22))' }}>

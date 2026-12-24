@@ -19,7 +19,7 @@ import { DEFAULT_CREST } from '@/lib/crest';
 import { CONTACT_EMAIL } from '@/lib/faq';
 import { SITE_URL } from '@/lib/seo';
 import { GROUP_LETTERS, formatName, parseTournamentDate } from '@/lib/tournament-engine';
-import { MAKER_PATH, isEventClub, tournamentManagePath, tournamentPagePath, tournamentProgress, tournamentSummary } from '@/lib/public-tournaments';
+import { MAKER_PATH, cupClubStartedFrom, isEventClub, tournamentManagePath, tournamentPagePath, tournamentProgress, tournamentSummary } from '@/lib/public-tournaments';
 import type { Club, Match, Tournament } from '@/lib/supabase/types';
 import ShareLinkButton from '@/components/ShareLinkButton';
 import '@/components/tournament/hosted.css';
@@ -46,8 +46,10 @@ const tabStyle = (active: boolean): React.CSSProperties => ({
 function usePublicTournament(slug: string) {
   const { clubs, selectClubBySlug, tournaments, tournamentParticipants, matches, getTournamentStandings, isHydrated, syncStatus } = useClub();
   const found = selectClubBySlug(slug);
-  const club = found && isEventClub(found) ? found : null;
-  const tournament = club ? tournaments.find(t => t.club_id === club.id) || null : null;
+  // A cup that became a club still shows in the embeds other sites have (its page redirects to the club)
+  const cupId = cupClubStartedFrom(found, slug);
+  const club = found && (isEventClub(found) || cupId) ? found : null;
+  const tournament = club ? tournaments.find(t => (cupId ? t.id === cupId : t.club_id === club.id)) || null : null;
   return {
     club,
     tournament,
@@ -262,6 +264,28 @@ function Loading({ name }: { name?: string }) {
   );
 }
 
+/** Every team in the cup is a club that could use a page of its own: its name goes ahead to the create-club form */
+function YourTeam({ teams }: { teams: string[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? teams : teams.slice(0, 8);
+  return (
+    <section className="glass-panel cup-ask" style={{ marginTop: '2rem' }} aria-labelledby="your-team-title">
+      <div>
+        <h2 id="your-team-title">Is one of these your team?</h2>
+        <p style={{ margin: 0 }}>Give it a free page with fixtures, live scores and who&apos;s available on Saturday. Pick your team and we&apos;ll fill in the name.</p>
+      </div>
+      <div className="cup-teams">
+        {shown.map(name => (
+          <Link key={name} href={`/create-club?name=${encodeURIComponent(name)}`} rel="nofollow">{name}<span>Start page</span></Link>
+        ))}
+      </div>
+      {!all && teams.length > shown.length && (
+        <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }} onClick={() => setAll(true)}>Show all {teams.length} teams</button>
+      )}
+    </section>
+  );
+}
+
 export default function PublicTournamentView({ slug, fallbackName }: { slug: string; fallbackName?: string }) {
   const { club, tournament, participants, matches, getTournamentStandings, loading } = usePublicTournament(slug);
   const { hasClubAdminAccess } = useAuth();
@@ -371,6 +395,8 @@ export default function PublicTournamentView({ slug, fallbackName }: { slug: str
           </section>
         )}
 
+        {teamNames.length > 0 && <YourTeam teams={[...new Set(teamNames)]} />}
+
         <section className="glass-panel" style={{ marginTop: '2rem', padding: '1.4rem 1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.25rem' }}>
           <div>
             <h2 style={{ fontWeight: 900, fontSize: '1.1rem' }}>Running a club?</h2>
@@ -409,7 +435,7 @@ export function TournamentEmbedView({ slug, view }: { slug: string; view: string
         <div style={{ fontWeight: 900, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Trophy size={18} color="var(--club-ink)" aria-hidden="true" /> {tournament.name}
         </div>
-        <a href={`${SITE_URL}${tournamentPagePath(club.slug)}`} target="_blank" rel="noopener" style={{ color: 'var(--club-ink)', fontWeight: 700, fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+        <a href={`${SITE_URL}${tournamentPagePath(slug)}`} target="_blank" rel="noopener" style={{ color: 'var(--club-ink)', fontWeight: 700, fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
           Live on itsfootball.club <ArrowRight size={12} />
         </a>
       </div>

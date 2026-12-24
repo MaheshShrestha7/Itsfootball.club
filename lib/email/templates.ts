@@ -874,6 +874,22 @@ export function featureBuilt(p: { name: string; feature: string; asked: string; 
   });
 }
 
+/** A free tournament's organiser, a few days before it's deleted (lib/free-tournaments-server.ts) */
+export function freeTournamentEnding(p: { name: string; comesDown: string; lastMatchDay?: string | null; link: string }): RenderedEmail {
+  return renderEmail({
+    subject: `${p.name} comes down on ${p.comesDown}`,
+    preheader: 'Start a free club to keep it, with every score and table.',
+    heading: `${p.name} comes down on ${p.comesDown}`,
+    paragraphs: [
+      `${p.lastMatchDay ? `Your cup's last match day was ${p.lastMatchDay}. ` : ''}Free tournament pages are deleted 15 days after they were last played or changed, so this one goes on ${p.comesDown}. It can't be brought back after that.`,
+      'Start a free club and we\'ll keep the cup, with every team, score and table. The link you shared keeps working.',
+    ],
+    cta: { label: 'Keep my cup', url: p.link },
+    note: 'Don\'t need it any more? You don\'t have to do anything.',
+    reason: 'You\'re receiving this because you made this tournament on itsfootball.club.',
+  });
+}
+
 /** The admin welcome pack: the setup steps this person can do, sent when they start running a club */
 export function welcomePack(p: {
   firstName?: string | null;

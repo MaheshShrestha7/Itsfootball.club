@@ -36,7 +36,7 @@ export interface ClubMetadataRow {
   stadium_address: string | null;
   founded_year: number | null;
   /** config.kind 'event': a tournament-only club; config.hidden: a hidden test club; config.private: hidden from public view (lib/public-tournaments.ts) */
-  config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown } | null;
+  config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown; from_cup?: { id: string; slug: string } } | null;
 }
 
 export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {

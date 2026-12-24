@@ -680,7 +680,7 @@ export function topClubs(rows: { club_id: string; [k: string]: unknown }[], date
 export interface SinceData {
   since: string;
   clubs: { count: number; items: { id: string; name: string; created_at: string }[] };
-  tournaments: { count: number; items: { id: string; name: string; club_id: string; start_date: string | null; created_at: string }[] };
+  tournaments: { count: number; items: { id: string; name: string; club_id: string; start_date: string | null; created_at: string; free?: boolean }[] };
   fixtures: { count: number; items: SinceClubCount[] };
   results: { count: number; items: { id: string; club_id: string; home_team_name: string; away_team_name: string; home_score: number | null; away_score: number | null; match_date: string }[] };
   members: { count: number; items: SinceClubCount[] };
