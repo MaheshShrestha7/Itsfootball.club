@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { isEventClub, tournamentManagePath, tournamentPagePath } from '@/lib/public-tournaments';
+import { MAKER_DRAFT_KEY, MAKER_PATH, isEventClub, tournamentManagePath, tournamentPagePath } from '@/lib/public-tournaments';
 import { clubInkVars } from '@/lib/theme-utils';
 import Link from 'next/link';
 import PlatformNavbar from '@/components/PlatformNavbar';
@@ -49,6 +49,17 @@ export default function MyClubsPage() {
         : reason
     );
     window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  // Made an account to publish a tournament: the confirmation email's link opens here, not the maker
+  const [unpublished, setUnpublished] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(MAKER_DRAFT_KEY) || 'null');
+      if (draft?.pendingPublish && draft.name) setUnpublished(String(draft.name));
+    } catch {
+      // no storage or a broken draft: nothing to carry on with
+    }
   }, []);
 
   // Determine clubs owned by the active user
@@ -180,6 +191,16 @@ export default function MyClubsPage() {
                 </div>
               )}
             </div>
+
+            {unpublished && (
+              <section className="glass-panel" style={{ padding: '1.1rem 1.25rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', borderColor: 'rgba(16, 185, 129, 0.5)' }}>
+                <div className="min-w-0">
+                  <h2 style={{ fontSize: '1.1rem', fontWeight: 900 }}>{unpublished} isn&apos;t online yet</h2>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Your draw is saved in this browser. Publish it to get your link.</p>
+                </div>
+                <Link href={MAKER_PATH} className="btn btn-primary">Publish my cup</Link>
+              </section>
+            )}
 
             {ownTournaments.length > 0 && (
               <section style={{ marginBottom: '2.5rem' }} aria-labelledby="your-tournaments">

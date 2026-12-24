@@ -6,6 +6,7 @@ import { clubExists } from '@/lib/supabase/server-data';
 import { SITE_NAME, clubImage, clubName, clubPageMetadata, clubPageTitle, fitDescription, fitTitle, groundPlaceName, pageMetadata } from '@/lib/seo';
 import { findClubHomeGround } from '@/lib/supabase/grounds-lookup';
 import { fetchActiveClubs, findClubBySlug, newsMissing, resolveEventParam, resolveMatchParam, resolveTournamentParam } from '@/lib/supabase/club-lookup';
+import { freshClub } from '@/lib/supabase/started-club';
 import { decodeSlugParam, oldAddressRedirect } from '@/lib/slugs';
 import { isEventClub, isListedClub, isPrivateClub, tournamentPagePath } from '@/lib/public-tournaments';
 import { ClubLinksProvider } from '@/components/ClubLinksProvider';
@@ -99,7 +100,7 @@ export default async function ClubLayout({
   // still names the club (same lookup as generateMetadata, so no extra request)
   const lookup = await findClubBySlug(clubSlug);
   // A tournament-only club has no club site: everything under it goes to its tournament page
-  if (isEventClub(lookup)) redirect(tournamentPagePath(lookup!.slug));
+  if (isEventClub(lookup) && isEventClub(await freshClub(lookup!))) redirect(tournamentPagePath(lookup!.slug));
   // An old address (previous_slugs): move permanently to the same page at the current one
   const moved = oldAddressRedirect(clubSlug, lookup?.slug, pathname, head.get('x-search') || '');
   if (moved) permanentRedirect(moved);

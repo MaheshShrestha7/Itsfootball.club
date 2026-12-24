@@ -12,9 +12,11 @@ import Footer from '@/components/Footer';
 import AdminGuard from '@/components/AdminGuard';
 import { confirmAction } from '@/components/ConfirmDialog';
 import TournamentAdminScreen from '@/components/tournament/TournamentAdminScreen';
+import KeepCupPanel from '@/components/tournament/KeepCupPanel';
 import { useClub } from '@/lib/club-context';
-import { MAKER_PATH, TEAM_SIZES, isCleanName, isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
+import { MAKER_PATH, TEAM_SIZES, cupClubStartedFrom, isCleanName, isEventClub, tournamentPagePath } from '@/lib/public-tournaments';
 import type { Club, ClubConfig } from '@/lib/supabase/types';
+import '@/components/tournament/hosted.css';
 
 /** "Name | https://site" per line <-> sponsors */
 const sponsorsToText = (s: ClubConfig['sponsors']) => (s || []).map(x => (x.url ? `${x.name} | ${x.url}` : x.name)).join('\n');
@@ -99,8 +101,10 @@ export default function ManagePublicTournamentPage({ params }: { params: Promise
   const { slug } = use(params);
   const { selectClubBySlug, tournaments } = useClub();
   const found = selectClubBySlug(slug);
-  const club = found && isEventClub(found) ? found : null;
-  const tournament = club ? tournaments.find(t => t.club_id === club.id) : undefined;
+  // Still shown for the moment between "Start my club" and that club's admin opening
+  const cupId = cupClubStartedFrom(found, slug);
+  const club = found && (isEventClub(found) || cupId) ? found : null;
+  const tournament = club ? tournaments.find(t => (cupId ? t.id === cupId : t.club_id === club.id)) : undefined;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -111,6 +115,7 @@ export default function ManagePublicTournamentPage({ params }: { params: Promise
           <p className="text-secondary" style={{ padding: '4rem 0', textAlign: 'center' }}>Loading your tournament...</p>
         ) : (
           <AdminGuard club={club}>
+            <KeepCupPanel club={club} cup={tournament} />
             <PageDetails club={club} />
             <TournamentAdminScreen clubSlug={club.slug} tournamentId={tournament.id} />
           </AdminGuard>

@@ -112,6 +112,8 @@ export interface ClubConfig {
   organiser?: string;
   /** Public tournament pages: e.g. '6-a-side' */
   team_size?: string;
+  /** The free tournament this club was started from: its old /tournaments/{slug} links go to that cup */
+  from_cup?: { id: string; slug: string };
   /** Public tournament pages: shown in a "Thanks to our sponsors" row */
   sponsors?: { name: string; url?: string }[];
   /** The club's time zone (lib/dates.ts CLUB_TIME_ZONES), picked in Admin -> Branding. Unset: Sydney */
@@ -1577,3 +1579,20 @@ export interface PlatformAnnouncement {
   club_ids?: string[] | null;
 }
 
+
+/** One free tournament, from free_tournaments() (migration 20261225) */
+export interface FreeTournamentRow {
+  club_id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  created_at: string;
+  owner_email: string | null;
+  teams: number;
+  games: number;
+  played: number;
+  last_active_at: string;
+  last_match_day: string | null;
+  comes_down_at: string;
+  warned_at: string | null;
+}

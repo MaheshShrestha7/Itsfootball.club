@@ -54,7 +54,7 @@ export default function SinceCard({ clubs, onSelectClub, showToast, refreshKey =
     { id: 'clubs', label: 'New clubs', icon: Building, tone: 'new', count: data.clubs.count,
       items: data.clubs.items.map(c => { const k = club(c.id); return { key: c.id, clubId: c.id, title: c.name, detail: `Joined ${dayDate(c.created_at)}${k ? `, ${k.member_count} ${k.member_count === 1 ? 'member' : 'members'}` : ''}` }; }) },
     { id: 'tournaments', label: 'New tournaments', icon: Trophy, tone: 'wait', count: data.tournaments.count,
-      items: data.tournaments.items.map(t => ({ key: t.id, clubId: t.club_id, title: t.name, detail: `${clubName(t.club_id)}${t.start_date ? `, starts ${dayDate(t.start_date)}` : ''}` })) },
+      items: data.tournaments.items.map(t => ({ key: t.id, clubId: t.club_id, title: t.name, detail: `${t.free ? 'Free tournament' : clubName(t.club_id)}${t.start_date ? `, starts ${dayDate(t.start_date)}` : ''}` })) },
     { id: 'fixtures', label: 'New fixtures', icon: CalendarClock, tone: 'wait', count: data.fixtures.count,
       items: data.fixtures.items.map(f => ({ key: f.club_id, clubId: f.club_id, title: clubName(f.club_id), detail: `${f.count} ${f.count === 1 ? 'fixture' : 'fixtures'}${f.first ? `, first ${dayDate(f.first)}` : ''}` })) },
     { id: 'results', label: 'Results in', icon: Check, tone: 'new', count: data.results.count,

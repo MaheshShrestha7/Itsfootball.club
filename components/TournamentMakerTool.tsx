@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shuffle, Link2, Lock, Trophy, Layers, Loader2 } from 'lucide-react';
+import { Shuffle, Link2, Trophy, Layers, Loader2 } from 'lucide-react';
 import AuthModal from '@/components/AuthModal';
 import TournamentBracketView from '@/components/tournament/TournamentBracketView';
 import TournamentStandingsTable from '@/components/tournament/TournamentStandingsTable';
@@ -14,12 +14,13 @@ import { useClub, isClubSlugAvailable, validateClubSlug } from '@/lib/club-conte
 import { useAuth } from '@/lib/auth-context';
 import { GROUP_LETTERS, buildTiesheet, computeStandings, effectiveGroupRules, toDateTimeLocal } from '@/lib/tournament-engine';
 import {
-  MONTHLY_LIMIT, TEAM_SIZES, isCleanName, isEventClub, parseTeamNames, teamCode, tournamentManagePath,
+  KEEP_DAYS, MAKER_DRAFT_KEY, MONTHLY_LIMIT, TEAM_SIZES, isCleanName, isEventClub, parseTeamNames, teamCode, tournamentManagePath,
 } from '@/lib/public-tournaments';
 import type { Tournament, TournamentFormat, TournamentParticipant } from '@/lib/supabase/types';
 import { trackToolUse } from '@/lib/platform-tracking';
+import '@/components/tournament/hosted.css';
 
-const DRAFT_KEY = 'itsfootball_tournament_draft_v1';
+const DRAFT_KEY = MAKER_DRAFT_KEY;
 const MAX_TEAMS = 32;
 
 const FORMATS: { key: TournamentFormat; label: string }[] = [
@@ -91,7 +92,7 @@ export default function TournamentMakerTool({ defaultFormat }: Props = {}) {
   const [draft, setDraft] = useState<Draft>(() => (defaultFormat ? { ...EMPTY, format: defaultFormat } : EMPTY));
   const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState<'table' | 'bracket'>('table');
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState<'signup' | 'login' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
@@ -166,13 +167,13 @@ export default function TournamentMakerTool({ defaultFormat }: Props = {}) {
     return null;
   };
 
-  const publish = async () => {
+  const publish = async (account: 'signup' | 'login' = 'signup') => {
     if (publishingRef.current) return;
     const issue = problem();
     if (issue) return setError(issue);
     if (!user) {
       setDraft(d => ({ ...d, pendingPublish: true }));
-      setAuthOpen(true);
+      setAuthOpen(account);
       return;
     }
     publishingRef.current = true;
@@ -352,7 +353,14 @@ export default function TournamentMakerTool({ defaultFormat }: Props = {}) {
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={shuffle} disabled={teamNames.length < 2}><Shuffle size={14} /> Shuffle the draw</button>
 
-          <h2 className="lineup-tool-section">Publish</h2>
+          <h2 className="lineup-tool-section">{user ? 'Publish' : 'Create a free account to put it online'}</h2>
+          {!user && (
+            <ul className="cup-ticks" style={{ marginBottom: '1.1rem' }}>
+              <li><b>One link for everyone.</b> Teams and families follow it with nothing to install.</li>
+              <li><b>Scores from your phone.</b> Tables and the bracket fill in as you go.</li>
+              <li><b>Only you can change it.</b> All it takes is a name, an email and a password.</li>
+            </ul>
+          )}
           <div className="form-group">
             <label className="form-label" htmlFor="tm-link">Your link</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
@@ -362,12 +370,12 @@ export default function TournamentMakerTool({ defaultFormat }: Props = {}) {
           </div>
           {error && <div role="alert" style={{ color: 'var(--c-red)', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.6rem' }}>{error}</div>}
           <button type="submit" className="btn btn-primary" disabled={publishing} style={{ width: '100%', minHeight: 48 }}>
-            {publishing ? <Loader2 size={16} className="spin" /> : <Link2 size={16} />} {publishing ? 'Publishing...' : user ? 'Publish & get my link' : 'Sign in & publish'}
+            {publishing ? <Loader2 size={16} className="spin" /> : <Link2 size={16} />} {publishing ? 'Publishing...' : user ? 'Publish & get my link' : 'Create account and publish'}
           </button>
-          <div className="lineup-tool-prompt">
-            <Lock size={14} style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
-            Free, with no ads. You sign in once when you publish, so only you can enter scores. Your draft stays in this browser until then.
-          </div>
+          {!user && <button type="button" className="cup-quiet" onClick={() => void publish('login')}>Already have an account? <b>Sign in</b></button>}
+          <p className="cup-foot">
+            Free, with no ads. Cup pages stay up until {KEEP_DAYS} days after your last match day. Start a free club to keep yours for good.
+          </p>
         </form>
 
         <div className="lineup-tool-glass" style={{ padding: '1.25rem', minWidth: 0 }}>
@@ -400,7 +408,7 @@ export default function TournamentMakerTool({ defaultFormat }: Props = {}) {
           )}
         </div>
       </div>
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} defaultMode="signup" redirectTo="" />
+      <AuthModal key={authOpen || ''} isOpen={!!authOpen} onClose={() => setAuthOpen(null)} defaultMode={authOpen || 'signup'} redirectTo="" />
     </>
   );
 }

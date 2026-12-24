@@ -134,7 +134,7 @@ export function buildHomePulse({
     const club = clubById.get(f.club_id);
     const tourney = tournamentById.get(f.tournament_id);
     const winner = finalWinnerName(f);
-    if (!club || !tourney || !winner) continue;
+    if (!club || !tourney || !winner || isEventClub(club)) continue;
     crownedTournamentIds.add(tourney.id);
     raw.push({
       id: `winner-${tourney.id}`,
@@ -168,7 +168,8 @@ export function buildHomePulse({
   for (const t of tournaments) {
     if (crownedTournamentIds.has(t.id)) continue;
     const club = clubById.get(t.club_id);
-    if (!club) continue;
+    // Free tournaments (event clubs) aren't a club's news
+    if (!club || isEventClub(club)) continue;
     const verb = t.status === 'in_progress' || t.status === 'active' || t.status === 'ongoing' ? 'is underway' : 'announced';
     raw.push({
       id: `tournament-${t.id}`,

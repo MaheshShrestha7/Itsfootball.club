@@ -136,7 +136,8 @@ interface ClubContextType {
   /** Saves now; true once everything is in the database (false on an error, or while changes wait for a sign-in) */
   saveNow: () => Promise<boolean>;
   /** Saves now and waits (up to 15s) until the server has a club just created here, before navigating to its pages */
-  waitForClubSaved: (clubId: string) => Promise<boolean>;
+  /** `startedAs`: wait until a free tournament has become a club at this slug (KeepCupPanel) */
+  waitForClubSaved: (clubId: string, opts?: { startedAs?: string }) => Promise<boolean>;
 
   // Selection
   selectClubBySlug: (slug: string) => Club | null;
@@ -926,14 +927,16 @@ export function ClubProvider({
 
   // A new club is saved in the background a moment after it's created; its pages (server-checked)
   // 404 until the server has it. Used by the create-club wizard and the free Tournament Maker.
-  const waitForClubSaved = useCallback(async (clubId: string) => {
+  const waitForClubSaved = useCallback(async (clubId: string, opts?: { startedAs?: string }) => {
     const client = getSupabaseClient();
     if (!client) return false;
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 400));
       await saveNow();
-      const { data } = await client.from('clubs').select('id').eq('id', clubId).maybeSingle();
+      let row = client.from('clubs').select('id').eq('id', clubId);
+      if (opts?.startedAs) row = row.eq('slug', opts.startedAs).is('config->>kind', null);
+      const { data } = await row.maybeSingle();
       if (data) return true;
     }
     return false;

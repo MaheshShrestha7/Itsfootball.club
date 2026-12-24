@@ -1,13 +1,43 @@
 // Free public tournament pages (/tools/tournament-maker -> /tournaments/{slug}).
 // Each public tournament lives in a small hidden club of its own, marked with config.kind = 'event',
 // so the tournament engine, admin screens, permissions (is_club_admin) and live updates all work
-// unchanged. Those clubs are left out of club lists, and their club pages send people to the tournament.
+// unchanged. Those clubs are never shown or counted as clubs, and their club pages send people to the tournament.
+// They're deleted after 15 quiet days unless the organiser starts a real club from them (clubFromCup).
 
 export const TOURNAMENTS_PATH = '/tournaments';
 export const MAKER_PATH = '/tools/tournament-maker';
 
+/** The maker's draft in this browser (localStorage); pendingPublish: they went off to make an account */
+export const MAKER_DRAFT_KEY = 'itsfootball_tournament_draft_v1';
+
 /** Public tournaments one account can publish in 30 days (a speed bump against spam) */
 export const MONTHLY_LIMIT = 5;
+
+/** A free tournament comes down this many days after it was last changed or played (migration 20261225, which
+ *  works out the date), and its organiser is emailed this many days before */
+export const KEEP_DAYS = 15;
+export const WARN_DAYS = 5;
+
+/** "Sunday 7 February", for the day a free tournament comes down */
+export const comesDownLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+
+/** The free tournament a club started from (config.from_cup): its old /tournaments/{slug} links go to that cup */
+export function cupClubStartedFrom(club: WithConfig, slug: string): string | null {
+  const cup = (club?.config as { from_cup?: { id?: string; slug?: string } } | null | undefined)?.from_cup;
+  return cup?.id && cup.slug === slug.toLowerCase() ? cup.id : null;
+}
+
+/** The clubs row changes that turn a free tournament's hidden record into a real club, keeping its cup */
+export function clubFromCup(club: { slug: string; config?: unknown }, cupId: string, form: { name: string; slug: string; primary: string; secondary: string; accent: string; email?: string }) {
+  const { kind: _kind, organiser: _organiser, team_size: _size, sponsors: _sponsors, ...config } = (club.config || {}) as Record<string, unknown>;
+  return {
+    name: form.name, short_name: teamCode(form.name), slug: form.slug,
+    primary_color: form.primary, secondary_color: form.secondary, accent_color: form.accent,
+    contact_email: form.email || '',
+    config: { ...config, from_cup: { id: cupId, slug: club.slug } },
+  };
+}
 
 /** A page is listed for search engines once it has this many teams */
 export const MIN_INDEXABLE_TEAMS = 4;
