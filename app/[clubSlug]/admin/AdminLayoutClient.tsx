@@ -42,7 +42,8 @@ import {
   ChevronsUpDown,
   PanelLeftClose,
   PanelLeftOpen,
-  ToggleRight } from 'lucide-react';
+  ToggleRight,
+  Clapperboard } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { DEFAULT_CREST } from '@/lib/crest';
 import AdminSearch from '@/components/AdminSearch';
@@ -383,6 +384,7 @@ export default function AdminLayout({
         { area: 'content', label: 'News', href: `/${club.slug}/admin/content`, icon: FileText },
         { area: 'content', label: 'Social media', href: `/${club.slug}/admin/social`, icon: Megaphone },
         { area: 'gallery', label: 'Photo gallery', href: `/${club.slug}/admin/gallery`, icon: Images },
+        { area: 'content', label: 'Year in review', href: `/${club.slug}/admin/year-review`, icon: Clapperboard },
         { area: 'hero-slider', label: 'Homepage slider', href: `/${club.slug}/admin/hero-slider`, icon: Sparkles },
       ],
     },

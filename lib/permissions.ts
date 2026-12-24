@@ -79,8 +79,8 @@ export function areaFromLocation(pathname: string, tab: string | null): string |
   const area = areaFromPath(pathname);
   // Pages for everyone with admin access, like the dashboard (each shows only what their roles allow)
   if (area && (OPEN_ADMIN_PAGES as readonly string[]).includes(area)) return null;
-  // Social media posts belong to whoever runs the News
-  if (area === 'social') return 'content';
+  // Social media posts and the Year in review belong to whoever runs the News
+  if (area === 'social' || area === 'year-review') return 'content';
   // In-house sides are only used in cups, so whoever runs Tournaments manages them (the database agrees)
   if (area === 'sides') return 'tournaments';
   if (area !== 'people') return area;
