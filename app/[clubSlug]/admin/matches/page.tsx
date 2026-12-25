@@ -57,7 +57,7 @@ import HalfLengthField, { parseHalfMinutes, useHalfLengthReady } from '@/compone
 import { defaultSeasonLabel } from '@/lib/season';
 import { todayIso } from '@/lib/finance';
 import { useDoorCheckinUrl } from '@/lib/door-code';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, hasCrest } from '@/lib/crest';
 import { confirmAction } from '@/components/ConfirmDialog';
 import { DATE_LOCALE, formatClock, formatShortDay } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
@@ -349,7 +349,7 @@ export default function AdminMatchesPage({
     setOppTeamId(teamId);
     setOppOffer('');
     const name = ourSide(c.name, team?.name);
-    const crest = team?.logo_url || c.logo_url || '';
+    const crest = [team?.logo_url, c.logo_url].find(hasCrest) || '';
     setForm(f => editingMatchId
       ? { ...f, opponent_logo: f.opponent_logo || crest }
       : { ...f, opponent_name: name, opponent_short_name: initials(name).slice(0, 8), opponent_logo: crest });
@@ -374,7 +374,7 @@ export default function AdminMatchesPage({
   /** The opponent's own crest on a fixture, or '' for the plain shield */
   const opponentLogoOf = (m: Match) => {
     const logo = (m.is_club_home ? m.away_team_logo : m.home_team_logo) || '';
-    return logo === DEFAULT_CREST || logo === club.logo_url ? '' : logo;
+    return !hasCrest(logo) || logo === club.logo_url ? '' : logo;
   };
 
   /** The friendly invitation a fixture was made from (or confirmed to), for the update email */

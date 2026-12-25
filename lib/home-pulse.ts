@@ -25,6 +25,8 @@ export interface PulseClubRow {
   short_name?: string | null;
   slug: string;
   logo_url?: string | null;
+  primary_color?: string | null;
+  secondary_color?: string | null;
   created_at?: string | null;
   config?: { kind?: string; hidden?: boolean } | null;
 }

@@ -18,7 +18,7 @@ assert.equal(asLinkedGame(m('Sherpa FC', 'Himalayan United'), 'ANCC FC U12', nul
 assert.equal(asLinkedGame(m('Winner SF1', 'Winner SF2'), 'ANCC FC U12', null, 'g'), null, 'knockout slot not filled yet');
 // One invitation per tournament, however many age groups the club is in
 const inv = (participant_id: string, id: string, parent_id: string | null, age_group: string | null, host = 'gorkhali'): LinkInvite =>
-  ({ participant_id, tournament: { id, name: 'Cup', slug: 'cup', start_date: null, venue: null, parent_id, age_group }, host: { name: host, slug: host, logo_url: null }, team: null, club_team: null });
+  ({ participant_id, tournament: { id, name: 'Cup', slug: 'cup', start_date: null, venue: null, parent_id, age_group }, host: { name: host, short_name: null, slug: host, logo_url: null, primary_color: null, secondary_color: null }, team: null, club_team: null });
 const grouped = groupInvites([inv('p13', 'u13', 'u9', 'Under 13s'), inv('p9', 'u9', null, 'Under 9s'), inv('px', 'other', null, null), inv('p11', 'u11', 'u9', 'Under 11s')]);
 assert.equal(grouped.length, 2);
 assert.deepEqual(grouped[0].map(i => i.participant_id), ['p9', 'p11', 'p13'], 'age groups of one tournament together, youngest first');
