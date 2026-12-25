@@ -1897,3 +1897,109 @@ a.admin-tab { text-decoration: none; }
 .note-starts { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
 .note-starts button { min-height: 44px; padding: 0 .9rem; border-radius: 22px; border: 1px solid var(--border-medium); background: var(--bg-surface-elevated); color: var(--text-primary); font: inherit; font-size: .9rem; cursor: pointer; }
 .note-body { width: 100%; font-size: 1rem; }
+
+/* Club colours (branding/ClubColoursPanel.tsx) */
+/* Sized by the panel, not the screen: the sidebar takes a different share of each */
+.cc-panel { container-type: inline-size; }
+.cc { display: grid; gap: var(--space-lg); align-items: start; }
+.cc-lede { margin: 0 0 var(--space-md); color: var(--color-muted); font-size: var(--text-sm); max-width: 60ch; }
+
+/* The strip: the main colour takes the most room, as it does on the site */
+.cc-strip { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3.4fr) minmax(0, 2.6fr); gap: var(--space-xs); margin: 0; padding: 0; border: 0; }
+.cc-part { position: relative; display: flex; align-items: flex-end; min-width: 0; height: 84px; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--c); box-shadow: inset 0 0 0 1px var(--color-field-edge); color: var(--on); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.cc-part input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cc-part:has(:checked) { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.cc-part:has(:focus-visible) { outline: 3px solid var(--club-ink); outline-offset: 2px; }
+.cc-use { margin: var(--space-md) 0 0; color: var(--color-ink-2); font-size: var(--text-sm); }
+.cc-use strong { color: var(--color-ink); }
+
+.cc-label { display: block; margin: var(--space-md) 0 var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 600; }
+.cc-swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-xs); }
+.cc-swatch { display: grid; place-items: center; height: 44px; padding: 0; border: 1px solid var(--color-field-edge); border-radius: var(--radius-control); background: var(--c); color: var(--on); cursor: pointer; }
+.cc-swatch svg { width: 18px; height: 18px; visibility: hidden; }
+.cc-swatch[aria-pressed='true'] { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.cc-swatch[aria-pressed='true'] svg { visibility: visible; }
+.cc-own { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem; gap: var(--space-xs); margin-top: var(--space-md); }
+.cc-any { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; }
+.cc-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cc-any:has(:focus-visible), .cc-swatch:focus-visible, .cc-set:focus-visible { outline: 3px solid var(--club-ink); outline-offset: 2px; }
+/* ff joined up in codes like #ffffff: every character has to read on its own */
+.admin-shell .cc-code { min-height: 44px; padding: 0 var(--space-sm); font-size: 1rem; font-variant-ligatures: none; letter-spacing: 0.03em; }
+.admin-shell .cc-code[aria-invalid='true'] { border-color: var(--color-danger); }
+.cc-msg { margin: 0; color: var(--color-warn); font-size: var(--text-sm); line-height: 1.4; }
+.cc-msg:not(:empty) { margin-top: var(--space-xs); }
+.cc-msg.is-bad { color: var(--color-danger); }
+
+/* Samples: the site's own pieces at a smaller size, not drawings of them */
+.cc-samples { min-width: 0; }
+.cc-sets-label { margin-top: var(--space-lg); }
+.cc-samples .cc-label { margin-top: 0; }
+.cc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3xs); padding: var(--space-3xs); border-radius: var(--radius-control); background: var(--color-paper-3); }
+.cc-tabs button { min-height: 40px; padding: 0 var(--space-2xs); border: 0; border-radius: 6px; background: none; color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.cc-tabs button[aria-pressed='true'] { background: var(--color-paper-2); color: var(--color-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--color-rule-strong); }
+.cc-tabs button:focus-visible { outline: 3px solid var(--club-ink); outline-offset: 1px; }
+.cc-tabs button:active { color: var(--color-ink); }
+.cc-stage { height: 412px; margin-top: var(--space-sm); }
+
+/* Ready-made sets: the same strip, small */
+.cc-sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); }
+.cc-set { display: grid; align-content: start; min-width: 0; padding: var(--space-xs); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-card); background: none; color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 500; text-align: left; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
+.cc-set-strip { display: grid; grid-template-columns: 4fr 3.4fr 2.6fr; height: 32px; margin-bottom: var(--space-xs); overflow: hidden; border-radius: 5px; position: relative; }
+.cc-set-strip::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--color-field-edge); border-radius: inherit; }
+.cc-set[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-wash); color: var(--color-ink); font-weight: 600; }
+.cc-set:active { background: var(--color-paper-3); }
+@media (hover: hover) { .cc-set:not([aria-pressed='true']):hover { border-color: var(--color-muted); } }
+
+/* The three samples. Their type and colours are copies of the public pages', so they don't follow the admin's own scale */
+.cc-home { display: grid; grid-template-rows: 46px 176px minmax(0, 1fr) 80px; height: 100%; overflow: hidden; border: 1px solid var(--color-rule-strong); border-radius: 14px; background: #0A0F17; color: #F8FAFC; font-family: var(--font-body); }
+[data-theme='light'] .cc-home { background: #F3F5F9; color: #0F172A; }
+.cc-home strong, .cc-home b { display: block; min-width: 0; overflow: hidden; font-family: var(--font-heading); text-overflow: ellipsis; white-space: nowrap; }
+.cc-home-nav { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; }
+.cc-home-nav b { font-weight: 800; }
+.cc-home-nav img { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; }
+.cc-home-nav svg { flex: none; width: 17px; margin-left: auto; }
+.cc-home-hero { padding: 16px 12px 0; color: #F8FAFC; background: linear-gradient(to bottom, rgba(7, 10, 15, .45) 0%, rgba(7, 10, 15, .88) 75%, #0A0F17 100%), var(--cc-photo, var(--club-primary)); }
+.cc-home-kick { display: block; color: var(--club-ink-dark); font-size: 11px; font-weight: 700; }
+.cc-home-kick i { margin-left: 7px; font-style: normal; font-weight: 500; }
+.cc-home-hero strong { margin: 5px 0 12px; font-size: 21px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; }
+.cc-home-btn { display: inline-block; padding: 9px 14px; border-radius: 9px; background: var(--club-primary); color: var(--club-primary-contrast); font-size: 12px; font-weight: 700; }
+.cc-home-pills { display: flex; gap: 6px; margin-top: 15px; }
+.cc-home-pills span { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 30px; background: rgba(0, 0, 0, .45); color: #94A3B8; font-size: 11px; font-weight: 700; }
+.cc-home-pills .on { border-color: var(--club-primary); background: rgba(var(--club-primary-rgb), .2); color: #F8FAFC; }
+.cc-home-games { padding: 11px 12px 0; }
+.cc-home-games strong { font-size: 14px; font-weight: 800; }
+.cc-home-seg { display: grid; grid-template-columns: 1fr 1fr; margin: 6px 0 5px; padding: 2px; border-radius: 8px; background: rgba(var(--tint-rgb), .07); font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; }
+.cc-home-seg span { padding: 6px; border-radius: 7px; }
+.cc-home-seg .on { background: var(--club-primary); color: var(--club-primary-contrast); }
+.cc-home-link { color: var(--club-ink); font-size: 11px; font-weight: 700; }
+/* The silk prints the number itself (SilkBackdrop reads .cc-no's box); without WebGL the flat club colour stays */
+.cc-silk { position: relative; isolation: isolate; overflow: hidden; background: var(--cc-field); color: #FFFFFF; }
+.cc-silk::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(0, 0, 0, .4), transparent 60%); }
+.cc-no { position: absolute; right: 8px; top: -6px; visibility: hidden; font: 900 92px/1 var(--font-heading); letter-spacing: -.07em; }
+.cc-home-top { margin: 0 12px; padding: 18px 14px; border-radius: 12px 12px 0 0; }
+.cc-home-top strong { font-size: 18px; font-weight: 900; line-height: 1.1; }
+.cc-home-top small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; }
+.cc-card { position: relative; isolation: isolate; overflow: hidden; height: 100%; max-width: 100%; aspect-ratio: 1 / 1.5; margin-inline: auto; border-radius: 14px; color: #FFFFFF; }
+.cc-card .cc-no { right: -4px; top: 50px; font-size: 170px; }
+.cc-card-club { display: flex; align-items: center; gap: 8px; padding: 14px; font: 700 14px/1.15 var(--font-heading); overflow-wrap: anywhere; }
+.cc-card-club img { flex: none; width: 34px; height: 34px; object-fit: contain; }
+.cc-card-name { position: absolute; left: 14px; right: 14px; bottom: 14px; font: 900 27px/1.05 var(--font-heading); }
+.cc-card-name small { display: block; margin-top: 4px; font: 500 14px var(--font-body); }
+.cc-pass { border: 1px solid rgba(255, 255, 255, .32); background: #0B1120; }
+.cc-pass-glow { position: absolute; inset: 0; z-index: -1; }
+.cc-pass-face { display: grid; place-items: center; width: 72px; height: 72px; margin: 14px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 12px; background: rgba(255, 255, 255, .14); font: 700 24px var(--font-heading); }
+
+@container (max-width: 36rem) {
+  .cc-part { height: 72px; }
+  .cc-sets { display: flex; margin-inline: calc(-1 * var(--space-md)); padding: var(--space-2xs) var(--space-md); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--space-md); scrollbar-width: none; }
+  .cc-set { flex: 0 0 8.6rem; scroll-snap-align: start; }
+}
+@container (min-width: 46rem) {
+  .cc { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl); }
+  .cc-sets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cc-stage { height: 366px; }
+  .cc-home { grid-template-rows: 40px 160px minmax(0, 1fr) 66px; }
+  .cc-home-hero { padding-top: 12px; }
+  .cc-home-top { padding-block: 11px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cc-set { transition: none; } }

@@ -10,7 +10,7 @@ import { renderPassImage, savePassImage } from '@/lib/pass-image';
 import { useOneSponsor } from './GroundSponsors';
 import SponsorTrackedLink from './SponsorTrackedLink';
 import SponsorLogo from './SponsorLogo';
-import { hexToRgb, getRelativeLuminance } from '@/lib/theme-utils';
+import { hexToRgb, getRelativeLuminance, passTintAlpha } from '@/lib/theme-utils';
 import {
   Shield,
   CheckCircle2,
@@ -216,7 +216,6 @@ export default function VirtualPassCard({ club, member, teams = [], nextMatch, o
   // Glass tint from the club's colours. Light colours are toned down so white text stays readable.
   const primary = hexToRgb(club.primary_color || '#10B981');
   const accent = hexToRgb(club.accent_color || '#F59E0B');
-  const tintAlpha = (c: { r: number; g: number; b: number }) => (getRelativeLuminance(c.r, c.g, c.b) > 0.35 ? 0.4 : 0.9);
   const jerseyInk = getRelativeLuminance(primary.r, primary.g, primary.b) > 0.45 ? '#0E1420' : '#FFFFFF';
 
   const faceStyle = (back: boolean): React.CSSProperties => ({
@@ -254,8 +253,8 @@ export default function VirtualPassCard({ club, member, teams = [], nextMatch, o
           pointerEvents: 'none',
           zIndex: 0,
           background: [
-            `radial-gradient(circle at ${mirrored ? '85% 12%' : '10% 8%'}, rgba(${primary.rgbString}, ${tintAlpha(primary)}) 0%, rgba(${primary.rgbString}, ${tintAlpha(primary) * 0.35}) 45%, transparent 75%)`,
-            `radial-gradient(circle at ${mirrored ? '15% 95%' : '92% 96%'}, rgba(${accent.rgbString}, ${tintAlpha(accent) * 0.75}) 0%, transparent 55%)`,
+            `radial-gradient(circle at ${mirrored ? '85% 12%' : '10% 8%'}, rgba(${primary.rgbString}, ${passTintAlpha(primary)}) 0%, rgba(${primary.rgbString}, ${passTintAlpha(primary) * 0.35}) 45%, transparent 75%)`,
+            `radial-gradient(circle at ${mirrored ? '15% 95%' : '92% 96%'}, rgba(${accent.rgbString}, ${passTintAlpha(accent) * 0.75}) 0%, transparent 55%)`,
             `radial-gradient(circle at ${mirrored ? '70% 60%' : '35% 62%'}, rgba(${primary.rgbString}, 0.18) 0%, transparent 45%)`,
             `radial-gradient(circle at ${mirrored ? '20% 35%' : '80% 30%'}, rgba(${accent.rgbString}, 0.14) 0%, transparent 45%)`,
           ].join(', '),
