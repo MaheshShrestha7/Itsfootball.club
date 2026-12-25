@@ -4,7 +4,7 @@ import React, { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, CreditCard, Info, Lock, Plus, Shirt, Trash2, Trophy, Upload, Users, CalendarDays, ClipboardList } from 'lucide-react';
 import { DATE_LOCALE } from '@/lib/dates';
-import { DEFAULT_CREST, crestOnError } from '@/lib/crest';
+import { crestOnError, crestOf, hasCrest } from '@/lib/crest';
 import { ENTRY_POSITIONS, money, parsePlayers, type EntryPlayer } from '@/lib/hosted-tournaments';
 import { juniorPublicName } from '@/lib/teams';
 import type { EntryView } from '@/lib/tournament-entries-server';
@@ -116,7 +116,7 @@ export default function TeamEntryPage({ params }: { params: Promise<{ clubSlug: 
 
         {/* The team's own kit runs under the header: it is their page */}
         <header className="te-head">
-          <span className="te-crest"><img src={crestPreview || view.team.logo_url || DEFAULT_CREST} onError={crestOnError} alt="" /></span>
+          <span className="te-crest"><img src={crestPreview || crestOf(view.team)} onError={crestOnError} alt="" /></span>
           <div className="min-w-0">
             <h1>{view.team.name}</h1>
             <p className="te-meta">{t.name}{t.age_group ? `, ${t.age_group}` : ''}. Hosted by {view.club.name}, {t.when}{t.venue ? ` at ${t.venue}` : ''}.</p>
@@ -196,7 +196,7 @@ export default function TeamEntryPage({ params }: { params: Promise<{ clubSlug: 
             <fieldset className="glass-panel te-card" disabled={ro}>
               <legend><Shirt size={18} aria-hidden="true" /> Crest and kit</legend>
               <div className="te-crest-row">
-                <span className="te-crest is-big"><img src={crestPreview || view.team.logo_url || DEFAULT_CREST} onError={crestOnError} alt={`${view.team.name} crest`} /></span>
+                <span className="te-crest is-big"><img src={crestPreview || crestOf(view.team)} onError={crestOnError} alt={`${view.team.name} crest`} /></span>
                 <div>
                   <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => {
                     const f = e.target.files?.[0] || null;
@@ -204,7 +204,7 @@ export default function TeamEntryPage({ params }: { params: Promise<{ clubSlug: 
                     setCrest(f);
                     setCrestPreview(f ? URL.createObjectURL(f) : null);
                   }} />
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Upload size={14} aria-hidden="true" /> {view.team.logo_url && view.team.logo_url !== DEFAULT_CREST ? 'Change crest' : 'Upload crest'}</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Upload size={14} aria-hidden="true" /> {hasCrest(view.team.logo_url) ? 'Change crest' : 'Upload crest'}</button>
                   <p className="te-hint">PNG, JPG or WebP, up to 2 MB. A square picture with a see-through background looks best.</p>
                 </div>
               </div>

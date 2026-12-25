@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './auth-context';
 import {
@@ -68,7 +68,7 @@ type DrawOptions = TiesheetOptions & { noDraw?: boolean; prebuilt?: ReturnType<t
 import { getAccessToken, getSupabaseClient, isSupabaseConfigured } from './supabase/client';
 import { newId, stableId, secureToken, isUuid } from './ids';
 import { defaultSeasonLabel } from './season';
-import { DEFAULT_CREST } from './crest';
+import { DEFAULT_CREST, withCrest, withMatchCrests, type CrestOwner } from './crest';
 import { keepEditsMadeDuringLoad, SupabaseSync, SyncState, EntityKey, cleanPhotoUrl, dropSharedPhotos } from './supabase/sync';
 import { cacheSafeMembers, cacheSafeSponsors } from './cache-safe';
 import { checkClubSlug, clubSlugFromPath, normalizeDomain } from './slugs';
@@ -1165,7 +1165,7 @@ export function ClubProvider({
     const found = clubs.find(c => c.slug.toLowerCase() === clean)
       || clubs.find(c => c.previous_slugs?.some(prev => prev.toLowerCase() === clean))
       || null;
-    return found;
+    return found && withCrest(found);
   }, [clubs]);
 
   // 1. Create Club with validation & sanitization
@@ -3692,7 +3692,7 @@ export function ClubProvider({
     const tourney = tournaments.find(t => t.id === tournamentId);
     const tourneyMatches = matches.filter(m => m.tournament_id === tournamentId);
     const participants = tournamentParticipants.filter(p => p.tournament_id === tournamentId);
-    return computeStandings(tourneyMatches, participants, {
+    return computeStandings(tourneyMatches, participants.map(withCrest), {
       group,
       pointsWin: tourney?.points_win ?? 3,
       pointsDraw: tourney?.points_draw ?? 1,
@@ -3704,14 +3704,28 @@ export function ClubProvider({
     });
   }, [tournaments, matches, tournamentParticipants, matchEvents]);
 
+  // What the screens get: a team without an uploaded crest shows its short name. The state itself (which
+  // syncs to the database) keeps what was saved, so a new name, colour or crest shows straight away.
+  const shownClubs = useMemo(() => clubs.map(withCrest), [clubs]);
+  const shownInternalTeams = useMemo(() => internalTeams.map(withCrest), [internalTeams]);
+  const shownParticipants = useMemo(() => tournamentParticipants.map(withCrest), [tournamentParticipants]);
+  const shownMatches = useMemo(() => {
+    const clubOf = new Map(clubs.map(c => [c.id, c]));
+    const teamsOf = new Map<string, CrestOwner[]>();
+    const add = (key: string, t: CrestOwner) => { const list = teamsOf.get(key); if (list) list.push(t); else teamsOf.set(key, [t]); };
+    tournamentParticipants.forEach(p => add(p.tournament_id, p));
+    internalTeams.forEach(t => add(t.club_id, t));
+    return matches.map(m => withMatchCrests(m, teamsOf.get(m.tournament_id || (m.match_type === 'internal' ? m.club_id : '')) || [], clubOf.get(m.club_id)));
+  }, [matches, clubs, tournamentParticipants, internalTeams]);
+
   const getTournamentMatches = useCallback((tournamentId: string) => {
-    return matches.filter(m => m.tournament_id === tournamentId);
-  }, [matches]);
+    return shownMatches.filter(m => m.tournament_id === tournamentId);
+  }, [shownMatches]);
 
   return (
     <ClubContext.Provider
       value={{
-        clubs,
+        clubs: shownClubs,
         isHydrated,
         syncStatus,
         retrySync,
@@ -3719,10 +3733,10 @@ export function ClubProvider({
         reloadFromServer,
         saveNow,
         waitForClubSaved,
-        activeClub,
+        activeClub: activeClub && withCrest(activeClub),
         members,
         playerStats,
-        matches,
+        matches: shownMatches,
         matchEvents,
         events,
         sponsors,
@@ -3823,9 +3837,9 @@ export function ClubProvider({
         deleteClubTeam,
         setClubTeamRoster,
         // Tournaments & Internal Teams
-        internalTeams,
+        internalTeams: shownInternalTeams,
         tournaments,
-        tournamentParticipants,
+        tournamentParticipants: shownParticipants,
         createInternalTeam,
         updateInternalTeam,
         deleteInternalTeam,

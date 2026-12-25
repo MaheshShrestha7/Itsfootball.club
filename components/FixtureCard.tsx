@@ -7,7 +7,7 @@ import type { Match } from '@/lib/supabase/types';
 import { clubResult, hasKickoffTime } from '@/lib/fixtures';
 import { matchPath } from '@/lib/slugs';
 import { isAwaitingResult } from '@/lib/club-lists';
-import { DEFAULT_CREST, crestFallbackRef, crestOnError } from '@/lib/crest';
+import { DEFAULT_CREST, crestFallbackRef, crestOnError, hasCrest } from '@/lib/crest';
 import LocalTime from '@/components/LocalTime';
 import ResultChip from '@/components/ResultChip';
 import MatchGlideLink from '@/components/MatchGlideLink';
@@ -77,8 +77,9 @@ export default function FixtureCard({ match, clubSlug, club, hideScore, meta, cu
     // Our own side never links (isUs); a host club's side in its cup does, so no club is left out here.
     const linked = us || match.match_type === 'internal' ? null
       : findClubLink(clubLinks, '', name, (side === 'home') !== match.is_club_home && !byNameOnly ? match.opponent_club_id : null);
-    // Our crest stands in on our side when the fixture has none, a linked club's own crest on theirs; anyone else gets the plain shield
-    const crest = (side === 'home' ? match.home_team_logo : match.away_team_logo) || (us ? club.logo_url : linked?.logo_url) || DEFAULT_CREST;
+    // Our crest stands in on our side when the fixture has none, a linked club's own crest on theirs; anyone else gets the short-name shield
+    const own = side === 'home' ? match.home_team_logo : match.away_team_logo;
+    const crest = [own, us ? club.logo_url : linked?.logo_url].find(hasCrest) || own || (us ? club.logo_url : null) || DEFAULT_CREST;
     return (
       <div className={`fx-m-team is-${side}${us ? ' is-us' : ''}${(side === 'home' ? homeLost : awayLost) ? ' is-loser' : ''}`}>
         <img className="fx-m-crest" src={crest} alt="" width={40} height={40} loading="lazy" decoding="async"

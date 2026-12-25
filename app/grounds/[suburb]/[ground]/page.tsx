@@ -22,6 +22,7 @@ import { OSM_COPYRIGHT_URL } from '@/lib/ground-import';
 import { councilPath, councilPlace } from '@/lib/councils';
 import { areaPath } from '@/lib/local-clubs';
 import { clubsWithHomeGrounds, findGround, groundFixtures, groundUse, listGrounds } from '@/lib/supabase/grounds-lookup';
+import { crestOf } from '@/lib/crest';
 
 type Params = { params: Promise<{ suburb: string; ground: string }> };
 
@@ -195,9 +196,7 @@ export default async function GroundPage({ params }: Params) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
               {homeClubs.map(c => (
                 <Link key={c.id} href={`/${c.slug}`} className="glass-panel" style={{ padding: '1rem 1.2rem', display: 'flex', alignItems: 'center', gap: '1rem', color: 'var(--text-primary)', textDecoration: 'none' }}>
-                  {c.logo_url
-                    ? <img src={c.logo_url} alt="" width={46} height={46} style={{ borderRadius: '50%', objectFit: 'cover', background: '#fff' }} />
-                    : <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: '50%', background: c.primary_color || 'var(--club-primary)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: '0.8rem' }}>{c.short_name.slice(0, 4)}</span>}
+                  <img src={crestOf(c)} alt="" width={46} height={46} style={{ borderRadius: '50%', objectFit: 'cover', background: '#fff' }} />
                   <div style={{ flex: 1 }}>
                     <strong>{c.name}</strong>
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Home ground</div>

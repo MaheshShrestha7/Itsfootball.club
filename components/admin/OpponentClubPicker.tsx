@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link2, Search, X } from 'lucide-react';
-import { DEFAULT_CREST, crestOnError } from '@/lib/crest';
+import { crestOnError, crestOf, hasCrest } from '@/lib/crest';
 import { findClubs, type FoundClub } from '@/lib/tournament-links';
 
 /**
@@ -40,7 +40,7 @@ export default function OpponentClubPicker({ hostClubId, editing, typedName, lin
     return (
       <div className="oc">
         <div className="oc-card is-on">
-          <img className="oc-crest" src={team?.logo_url || linked.logo_url || DEFAULT_CREST} alt="" width={40} height={40} onError={crestOnError} />
+          <img className="oc-crest" src={hasCrest(team?.logo_url) ? team.logo_url : crestOf(linked)} alt="" width={40} height={40} onError={crestOnError} />
           <div className="oc-text">
             <b>{editing ? `Linked to ${linked.name}` : linked.name}</b>
             <small>{status || 'Linked to their club page. Name and crest copied from their profile.'}</small>
@@ -90,7 +90,7 @@ export default function OpponentClubPicker({ hostClubId, editing, typedName, lin
             <ul className="oc-found" aria-live="polite">
               {list.map(c => (
                 <li key={c.id} className="oc-card">
-                  <img className="oc-crest" src={c.logo_url || DEFAULT_CREST} alt="" width={38} height={38} onError={crestOnError} />
+                  <img className="oc-crest" src={crestOf(c)} alt="" width={38} height={38} onError={crestOnError} />
                   <div className="oc-text">
                     <b>{c.name}</b>
                     <small>{c.teams.length > 1 ? `${c.teams.length} teams` : `itsfootball.club/${c.slug}`}</small>
