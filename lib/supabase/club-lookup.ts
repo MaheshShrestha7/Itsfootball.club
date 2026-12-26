@@ -553,18 +553,19 @@ export async function listResultsBetween(from: string, to: string, revalidate = 
 }
 
 /** Cups by id, for naming the finals in a weekend round-up */
-export async function listTournamentsById(ids: string[]): Promise<{ id: string; club_id: string; name: string; slug?: string | null }[]> {
+export async function listTournamentsById(ids: string[]): Promise<{ id: string; club_id: string; name: string; slug?: string | null; previous_slugs?: string[] | null }[]> {
   const clean = ids.filter(id => /^[0-9a-f-]{36}$/i.test(id));
   if (!clean.length) return [];
-  const cupSlug = (await slugsReady('tournaments')) ? 'slug,' : '';
-  return (await publicRows<{ id: string; club_id: string; name: string; slug?: string | null }>(`tournaments?select=id,${cupSlug}club_id,name&id=in.(${clean.join(',')})`, 600)) || [];
+  // previous_slugs too, or tournamentPath links the id (see listUpcoming)
+  const cupSlug = (await slugsReady('tournaments')) ? 'slug,previous_slugs,' : '';
+  return (await publicRows<{ id: string; club_id: string; name: string; slug?: string | null; previous_slugs?: string[] | null }>(`tournaments?select=id,${cupSlug}club_id,name&id=in.(${clean.join(',')})`, 600)) || [];
 }
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
   | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null; tournament_id?: string | null; competition?: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null }
-  | { kind: 'cup'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null };
+  | { kind: 'cup'; id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; at: string; title: string; location: string | null; image?: string | null };
 
 /** Tournament games keep the day as midnight UTC plus a local "14:30" match_time; the site's clock is Sydney */
 function tournamentKickoff(m: { match_date: string; match_time?: string | null }): string | null {
@@ -578,10 +579,12 @@ function tournamentKickoff(m: { match_date: string; match_time?: string | null }
 export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
-  const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]).then(r => r.map(ok => (ok ? 'slug,' : '')));
+  // A cup's link uses its slug only when previous_slugs comes too (tournamentPath): without it the card linked
+  // to the id, and the id-to-slug redirect during an in-app tap left the page blank until a reload
+  const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]).then(([e, c]) => [e ? 'slug,' : '', c ? 'slug,previous_slugs,' : '']);
   type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; tournament_id?: string | null; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null };
   type EventRow = { id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null; flyer_url?: string | null };
-  type CupRow = { id: string; club_id: string; slug?: string | null; name: string; start_date: string; end_date?: string | null; venue?: string | null; banner_url?: string | null; event_id?: string | null };
+  type CupRow = { id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; name: string; start_date: string; end_date?: string | null; venue?: string | null; banner_url?: string | null; event_id?: string | null };
   const eventsQuery = (cols: string) => publicRows<EventRow>(`events?select=id,${eventSlug}club_id,title,start_time,location${cols}&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120);
   const [games, cupGames, events, cups] = await Promise.all([
     publicRows<GameRow>(
@@ -613,7 +616,7 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   return [
     ...(await withGameCrests([...(games || []), ...cup])).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue || (g.tournament_id ? cupOf.get(g.tournament_id)?.venue : null) || null, tournament_id: g.tournament_id ?? null, competition: cupName(g.tournament_id) })),
     ...(events || []).filter(e => !cupEvent.has(e.id)).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location, image: e.flyer_url || null })),
-    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: cupStartIso(c.start_date), title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
+    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, previous_slugs: c.previous_slugs, at: cupStartIso(c.start_date), title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
