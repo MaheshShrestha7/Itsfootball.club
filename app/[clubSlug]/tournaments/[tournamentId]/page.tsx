@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, use } from 'react';
 import LocalTime from '@/components/LocalTime';
+import { PageSkeleton } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useClub } from '@/lib/club-context';
 import { eventPath, findByParam, tournamentPath } from '@/lib/slugs';
@@ -62,6 +63,8 @@ export default function PublicTournamentDetailPage({
     matchEvents,
     events,
     gallery,
+    isHydrated,
+    syncStatus,
   } = useClub();
 
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
@@ -112,12 +115,14 @@ export default function PublicTournamentDetailPage({
 
 
   if (!tournament) {
+    // Opened in-app or before the club's data is in: wait for the load before calling the cup missing
+    if (!isHydrated || syncStatus.phase === 'loading') return <PageSkeleton label="Loading the tournament" />;
     return (
       <div style={{ minHeight: '100vh', background: 'rgb(var(--dk-9-13-22))', color: 'var(--text-primary)' }}>
         <div style={{ padding: '6rem 1.5rem', textAlign: 'center' }}>
           <h2>Tournament Not Found</h2>
           <p className="text-secondary">The requested tournament does not exist or has concluded.</p>
-          <Link href={`/${club.slug}/tournaments`} className="btn btn-primary" style={{ marginTop: '1rem', display: 'inline-block' }}>
+          <Link href={`/${club?.slug || resolvedParams.clubSlug}/tournaments`} className="btn btn-primary" style={{ marginTop: '1rem', display: 'inline-block' }}>
             Back to Tournaments
           </Link>
         </div>

@@ -585,6 +585,9 @@ export function ClubProvider({
   const scopeSlug = hostSlug || clubSlugFromPath(pathname);
   const scopeClubIdsKey = Object.keys(user?.club_roles || {}).sort().join(',');
   const [loadedClubIds, setLoadedClubIds] = useState<string[]>([]);
+  // The scope of the load running or done; a page reached in-app has a new scope a render before its load starts
+  const [loadScope, setLoadScope] = useState(`${scopeSlug}|${scopeClubIdsKey}`);
+  const scopeKey = `${scopeSlug}|${scopeClubIdsKey}`;
 
   // Deletions the user made, waiting for the next flush (nothing is deleted just for being absent)
   const pendingDeletesRef = useRef<Partial<Record<EntityKey, Set<string>>>>({});
@@ -612,6 +615,7 @@ export function ClubProvider({
     loadBaselineRef.current ??= syncStateRef.current;
     setSyncReady(false);
     setSyncStatus({ phase: 'loading' });
+    setLoadScope(`${scopeSlug}|${scopeClubIdsKey}`);
 
     saved
       .then(() => engine.load({ slug: scopeSlug, clubIds: scopeClubIdsKey ? scopeClubIdsKey.split(',') : [] }))
@@ -3727,7 +3731,8 @@ export function ClubProvider({
       value={{
         clubs: shownClubs,
         isHydrated,
-        syncStatus,
+        // Not loaded for this page's club yet: say so, so a page shows its loading state, not "not found"
+        syncStatus: isSupabaseConfigured && scopeKey !== loadScope ? { phase: 'loading' } : syncStatus,
         retrySync,
         liveFeed,
         reloadFromServer,
