@@ -45,6 +45,7 @@ import { type PositionGroup, type StatKey, hasSeasonStats, inPositionGroup, rank
 import TopPlayerLeader from '@/components/TopPlayerLeader';
 import { featureOn } from '@/lib/club-features';
 import { useTournamentSponsors } from '@/lib/use-tournament-sponsors';
+import { gameSlug, useLinkedGames, type LinkedGame } from '@/lib/tournament-links';
 import { titleSponsor } from '@/lib/tournament-sponsors';
 
 
@@ -175,6 +176,8 @@ export default function ClubPublicPage({
 
   // Filtered data for this club
   const clubId = club?.id || '';
+  // Our games in cups other clubs run, once we've accepted the invitation
+  const linkedGames = useLinkedGames(clubId);
   const clubSeasons = seasons.filter(s => s.club_id === clubId);
   const activeSeason = getActiveSeason ? getActiveSeason(clubId) : null;
   const clubMembers = members.filter(m => m.club_id === clubId);
@@ -192,7 +195,8 @@ export default function ClubPublicPage({
   // A junior or reserve game names our side after its team ("Rovers U12"), not the club
   const clubMatches = matches.filter(m => m.club_id === clubId).map(m => (club ? withTeamSide(m, club, clubTeams) : m));
   // Half-time is still the live game: it stays on the page through the break
-  const liveMatch = publicFixtures(clubMatches).find(m => m.status === 'live') || publicFixtures(clubMatches).find(m => m.status === 'halftime');
+  const publicGames = [...publicFixtures(clubMatches), ...linkedGames];
+  const liveMatch = publicGames.find(m => m.status === 'live') || publicGames.find(m => m.status === 'halftime');
 
   const resolvedSeasonName = fixturesSeasonFilter === 'CURRENT'
     ? (activeSeason?.name || defaultSeasonLabel())
@@ -211,9 +215,16 @@ export default function ClubPublicPage({
 
   // Only games the club's own players are in: a hosted cup between other clubs stays on its tournament page
   // and in-house games (two of the club's own sides) stay with the squad, not the public fixture list
-  const ourMatches = publicFixtures(filteredClubMatches.filter(m => clubPlaysIn(m, tournamentParticipants, club?.name || '')), clubMatches);
+  // plus our games in other clubs' cups, which open on the host's site
+  const ourMatches = [
+    ...publicFixtures(filteredClubMatches.filter(m => clubPlaysIn(m, tournamentParticipants, club?.name || '')), clubMatches),
+    ...linkedGames.filter(m => fixturesSeasonFilter === 'ALL' || inCurrentSeason(m)),
+  ];
   // What's coming up never hides behind a season label: the current view lists every future game
-  const ourAllMatches = publicFixtures(clubMatches.filter(m => clubPlaysIn(m, tournamentParticipants, club?.name || '')), clubMatches);
+  const ourAllMatches = [
+    ...publicFixtures(clubMatches.filter(m => clubPlaysIn(m, tournamentParticipants, club?.name || '')), clubMatches),
+    ...linkedGames,
+  ];
   const upcomingSource = fixturesSeasonFilter === 'CURRENT' ? ourAllMatches : ourMatches;
   // The hero and matchday strip lead with the main team's games;
   // another team's game only when the main team has nothing coming up
@@ -708,10 +719,10 @@ export default function ClubPublicPage({
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
                 {currentSlide.category === 'match' && heroMatch && (
                   <>
-                    <Link href={matchPath(club.slug, heroMatch)} className="btn btn-primary">
+                    <Link href={matchPath(gameSlug(heroMatch, club.slug), heroMatch)} className="btn btn-primary">
                       {heroIsLive ? 'Follow live' : heroMatch.status === 'completed' ? 'Match report' : 'Match preview'}
                     </Link>
-                    {isClubAdmin && (
+                    {isClubAdmin && heroMatch.club_id === club.id && (
                       <Link href={`/${club.slug}/availability`} className="btn btn-secondary">
                         <Users size={16} aria-hidden="true" /> Squad availability
                       </Link>
@@ -770,7 +781,7 @@ export default function ClubPublicPage({
                   side card is only for a live score or a pinned game the strip doesn't show */}
               {currentSlide.category === 'match' && heroMatch && (
                 <Link
-                  href={matchPath(club.slug, heroMatch)}
+                  href={matchPath(gameSlug(heroMatch, club.slug), heroMatch)}
                   className="glass-panel glass-panel-interactive"
                   style={{ display: 'block', padding: '1.5rem', color: 'inherit', background: 'rgba(var(--dk-18-26-38), 0.92)' }}
                 >
@@ -1218,12 +1229,14 @@ export default function ClubPublicPage({
                     teamTag && !clubNames.has(teamTag.toLowerCase()) ? teamTag : '',
                     fixturesSeasonFilter === 'ALL' && match.season ? match.season : '',
                   ].filter(Boolean).join(', ');
-                  const cup = match.tournament_id ? tournaments.find(t => t.id === match.tournament_id) : undefined;
+                  const slug = gameSlug(match, club.slug);
+                  const cup = (match as Partial<LinkedGame>).hostCup
+                    || (match.tournament_id ? tournaments.find(t => t.id === match.tournament_id) : undefined);
                   return (
-                    <FixtureCard key={match.id} match={match} clubSlug={club.slug} club={club}
+                    <FixtureCard key={match.id} match={match} clubSlug={slug} club={club}
                       hideScore={publicScoreHidden(match, clubTeams)} meta={meta}
-                      cup={cup ? { href: tournamentPath(club.slug, cup), games: clubMatches.filter(m => m.tournament_id === cup.id).length } : undefined}
-                      adminLink={isClubAdmin ? `/${club.slug}/availability` : undefined} />
+                      cup={cup ? { href: tournamentPath(slug, cup), games: (slug === club.slug ? clubMatches : linkedGames).filter(m => m.tournament_id === cup.id).length } : undefined}
+                      adminLink={isClubAdmin && slug === club.slug ? `/${club.slug}/availability` : undefined} />
                   );
                 })}
               </div>
