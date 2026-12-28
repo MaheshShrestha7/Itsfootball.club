@@ -7,6 +7,7 @@ import type { Match } from '@/lib/supabase/types';
 import { clubResult, hasKickoffTime } from '@/lib/fixtures';
 import { matchPath } from '@/lib/slugs';
 import { isAwaitingResult } from '@/lib/club-lists';
+import { isWinnerOnly } from '@/lib/tournament-engine';
 import { DEFAULT_CREST, crestFallbackRef, crestOnError, hasCrest } from '@/lib/crest';
 import LocalTime from '@/components/LocalTime';
 import ResultChip from '@/components/ResultChip';
@@ -51,13 +52,17 @@ export default function FixtureCard({ match, clubSlug, club, hideScore, meta, cu
     (!byNameOnly && (side === 'home' ? match.is_club_home : !match.is_club_home))
     || clubNames.has((side === 'home' ? match.home_team_name : match.away_team_name).toLowerCase());
   const isLive = match.status === 'live' || match.status === 'halftime';
-  const hasScore = (match.status === 'completed' || isLive) && !hideScore;
+  // A knockout game saved with only its winner has no score to show: its stored 0-0 isn't the result
+  const winnerOnly = isWinnerOnly(match);
+  const hasScore = (match.status === 'completed' || isLive) && !hideScore && !winnerOnly;
   const outcome = match.status === 'completed' && !hideScore ? clubResult(match).outcome : null;
-  const homeLost = hasScore && match.home_score < match.away_score;
-  const awayLost = hasScore && match.away_score < match.home_score;
+  const homeLost = hasScore ? match.home_score < match.away_score : winnerOnly && !hideScore && match.winner_side === 'away';
+  const awayLost = hasScore ? match.away_score < match.home_score : winnerOnly && !hideScore && match.winner_side === 'home';
   const boxState = isLive ? 'Live'
     : match.status === 'postponed' ? 'Postponed'
-    : match.status === 'cancelled' ? 'Cancelled'
+    // A cup game closed without a score was played, not called off (the tournament pages say the same)
+    : match.status === 'cancelled' ? (match.tournament_id ? 'No result' : 'Cancelled')
+    : winnerOnly && !hideScore ? 'Score not saved'
     : match.status === 'completed' ? 'Full time'
     : isAwaitingResult(match) ? 'Result to come'
     : '';
@@ -122,7 +127,7 @@ export default function FixtureCard({ match, clubSlug, club, hideScore, meta, cu
               <span className="fx-m-dash" aria-hidden="true">-</span>
               <span className={awayLost ? 'is-loser' : undefined}>{match.away_score}</span>
             </span>
-          ) : match.status === 'completed' && hideScore ? (
+          ) : match.status === 'completed' ? (
             <span className="fx-m-score" aria-label="Score not shown">-</span>
           ) : (
             <span className="fx-m-time">{timeKnown ? <KickoffTime m={match} /> : 'TBC'}</span>
