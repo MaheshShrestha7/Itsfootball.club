@@ -65,5 +65,5 @@ console.log('fixtures: ok');
   assert.equal(clubPlaysIn(g('t', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), true, 'slot in a cup the club plays in');
   assert.equal(clubPlaysIn(g('h', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), false, 'slot in a hosted-only cup');
   assert.equal(clubPlaysIn(g('x', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), true, 'entries not loaded');
-  assert.equal(clubPlaysIn({ tournament_id: null, home_team_name: 'A', away_team_name: 'B' }, parts, 'Yeti Football Club'), true, 'not a cup game');
+  assert.equal(clubPlaysIn({ tournament_id: undefined, home_team_name: 'A', away_team_name: 'B' }, parts, 'Yeti Football Club'), true, 'not a cup game');
 }
