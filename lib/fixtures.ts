@@ -44,19 +44,23 @@ export function teamRecord(matches: (ResultRow & Pick<Match, 'season'>)[], seaso
 /** Whether the club's own players take part: every match outside a tournament, and tournament
  *  matches unless both sides are invited (external) teams. A club hosting a cup between other
  *  clubs shouldn't list those games as its own fixtures or ask its players to RSVP for them.
- *  When the entries aren't known (not loaded yet, or "Winner of SF1"), the match counts. */
+ *  An entry under the club's own name ("Yeti FC" for Yeti Football Club) counts as the club.
+ *  When the entries aren't known (not loaded yet), the match counts; a knockout slot ("Winner of
+ *  SF1") counts only when the club has an entry of its own in that tournament. */
 export function clubPlaysIn(
   m: Pick<Match, 'tournament_id' | 'home_team_name' | 'away_team_name'>,
   participants: Pick<TournamentParticipant, 'tournament_id' | 'team_type' | 'name'>[],
   clubName: string,
 ): boolean {
   if (!m.tournament_id) return true;
-  const norm = (s?: string | null) => (s || '').trim().toLowerCase();
+  const norm = (s?: string | null) => (s || '').trim().toLowerCase().replace(/\bfootball club\b/g, 'fc').replace(/\s+/g, ' ');
   const club = norm(clubName);
-  const external = new Set(
-    participants.filter(p => p.tournament_id === m.tournament_id && p.team_type === 'external').map(p => norm(p.name)),
-  );
-  const isExternal = (name: string) => external.has(norm(name)) && norm(name) !== club;
+  const entries = participants.filter(p => p.tournament_id === m.tournament_id);
+  const isOurs = (p: (typeof entries)[number]) => p.team_type !== 'external' || norm(p.name) === club;
+  // A cup the club only hosts: none of its games, filled knockout slots or not, are the club's
+  if (entries.length > 0 && !entries.some(isOurs)) return false;
+  const external = new Set(entries.filter(p => !isOurs(p)).map(p => norm(p.name)));
+  const isExternal = (name: string) => external.has(norm(name));
   return !(isExternal(m.home_team_name) && isExternal(m.away_team_name));
 }
 
