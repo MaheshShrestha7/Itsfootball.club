@@ -4,8 +4,8 @@
 export const UPDATED = '29 December 2026';
 // US dollar bills shown in Australian dollars at this rate
 export const AUD_PER_USD = 1.55;
-// shortcut: placeholder until the real Buy Me a Coffee page is set; swap in the club's own page link
-export const DONATE_URL = 'https://buymeacoffee.com';
+// Volunteer donations toward the bills
+export const DONATE_URL = 'https://buymeacoffee.com/maheshshrestha';
 
 export type CostItem = {
   name: string;
