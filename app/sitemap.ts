@@ -44,6 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: url('/'), lastModified: staticDate, changeFrequency: 'weekly', priority: 1 },
     { url: url('/pricing'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.8 },
+    { url: url('/running-costs'), lastModified: staticDate, changeFrequency: 'monthly', priority: 0.5 },
     { url: url('/grounds'), lastModified: staticDate, changeFrequency: 'daily', priority: 0.8 },
     { url: url('/clubs'), lastModified: staticDate, changeFrequency: 'daily', priority: 0.8 },
     { url: url('/about'), lastModified: staticDate, changeFrequency: 'yearly', priority: 0.5 },

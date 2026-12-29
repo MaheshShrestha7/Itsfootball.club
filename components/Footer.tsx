@@ -345,6 +345,7 @@ export default function Footer({ club, sponsors, compact = false }: FooterProps)
                   <Link href="/my-clubs" style={{ color: 'var(--text-secondary)' }}>My Clubs</Link>
                   <Link href="/create-club" style={{ color: 'var(--text-secondary)' }}>Register New Club</Link>
                   <Link href="/pricing" style={{ color: 'var(--text-secondary)' }}>Pricing</Link>
+                  <Link href="/running-costs" style={{ color: 'var(--text-secondary)' }}>Running Costs</Link>
                   <Link href="/compare" style={{ color: 'var(--text-secondary)' }}>Compare Alternatives</Link>
                   <Link href="/best-free-football-club-website-builders-australia" style={{ color: 'var(--text-secondary)' }}>Best Club Builders Australia</Link>
                   <Link href="/best-team-management-apps-australia" style={{ color: 'var(--text-secondary)' }}>Team Apps Compared</Link>
