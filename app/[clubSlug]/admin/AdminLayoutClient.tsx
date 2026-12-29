@@ -43,7 +43,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ToggleRight,
-  Clapperboard } from 'lucide-react';
+  Clapperboard,
+  ClipboardList,
+  BookMarked,
+  NotebookPen,
+  MessageSquareText,
+  Timer,
+  PencilRuler } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { DEFAULT_CREST } from '@/lib/crest';
 import AdminSearch from '@/components/AdminSearch';
@@ -290,11 +296,25 @@ export default function AdminLayout({
       ],
     },
     {
-      // The day itself, in the order it happens: who's free, pick the team, run the game, the gate
+      // Everything a coach does for their team, before and after the game and at training. Each item keeps the
+      // access area it had, so a Coach role sees what it could open before; Coach home shows to anyone with one of them.
+      title: 'Coach area',
+      items: [
+        ...(['lineup', 'availability', 'events', 'match-center'].some(a => can(club.id, a))
+          ? [{ label: 'Coach home', href: `/${club.slug}/admin/coach`, icon: ClipboardList }] : []),
+        { area: 'availability', label: 'Player availability', href: `/${club.slug}/admin/availability`, icon: ClipboardCheck },
+        { area: 'lineup', label: 'Line-ups and tactics', href: `/${club.slug}/admin/lineup/draft`, icon: Layers },
+        { area: 'lineup', label: 'Playbook', href: `/${club.slug}/admin/lineup/playbook`, icon: BookMarked },
+        { area: 'events', label: 'Training plans', href: `/${club.slug}/admin/coach/training`, icon: PencilRuler },
+        ...(can(club.id, 'events') || can(club.id, 'match-center') ? [{ label: 'Notes home', href: `/${club.slug}/admin/notes`, icon: MessageSquareText }] : []),
+        { area: 'match-center', label: 'Match reviews', href: `/${club.slug}/admin/match-center/review`, icon: NotebookPen },
+        { area: 'lineup', label: 'Game time', href: `/${club.slug}/admin/lineup/game-time`, icon: Timer },
+      ],
+    },
+    {
+      // The day itself: run the game, the gate
       title: 'Matchday',
       items: [
-        { area: 'availability', label: 'Player availability', href: `/${club.slug}/admin/availability`, icon: ClipboardCheck },
-        { area: 'lineup', label: 'Lineup workbench', href: `/${club.slug}/admin/lineup/draft`, icon: Layers },
         { area: 'match-center', label: 'Match Centre', href: `/${club.slug}/admin/match-center`, icon: Radio, badge: liveMatch ? { value: 'Live' } : undefined },
         { area: 'scanner', label: 'Gate scanner', href: `/${club.slug}/admin/scanner`, icon: QrCode },
       ],
