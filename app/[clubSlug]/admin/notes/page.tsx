@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check } from 'lucide-react';
 import CoachNote from '@/components/CoachNote';
+import CoachRecent from '@/components/admin/CoachRecent';
 import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { formatShortDay } from '@/lib/dates';
@@ -88,7 +89,8 @@ export default function NotesHomePage({ params, searchParams }: {
     return wrap(
       <div className="admin-panel admin-empty">
         <p role="status">{failed ? 'We couldn’t open the notes. Check your connection and try again.'
-          : about || syncStatus.phase === 'loading' ? 'Loading the players…' : 'Open Notes home from a training session, or from a finished game in Match Centre.'}</p>
+          : about || (syncStatus.phase === 'loading' && (eventId || matchId)) ? 'Loading the players…' : 'Pick a training session or a finished game to write notes home about.'}</p>
+        {!about && !failed && <CoachRecent club={club} kind="notes" />}
         {failed && <button data-view-ok type="button" className="btn btn-primary btn-sm" onClick={load}>Try again</button>}
       </div>,
     );

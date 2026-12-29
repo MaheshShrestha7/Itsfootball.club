@@ -1,5 +1,6 @@
 'use client';
 
+import CoachRecent from '@/components/admin/CoachRecent';
 import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, Lock, Trophy } from 'lucide-react';
@@ -80,7 +81,8 @@ export default function MatchReviewPage({ params, searchParams }: {
       <div className="rv-page">
         <div className="admin-head"><div><h1>Match review</h1></div></div>
         <div className="admin-panel admin-empty">
-          <p>A review is written once a game has finished. Open a finished game in Match Centre and choose Match review.</p>
+          <p>A review is written once a game has finished. Pick one of the last month&apos;s games, or open a finished game in Match Centre.</p>
+          {!matchId && <CoachRecent club={club} kind="review" />}
           <Link href={centre} className="btn btn-secondary btn-sm">Open Match Centre</Link>
         </div>
       </div>

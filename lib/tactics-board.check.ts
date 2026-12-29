@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { cleanBoards, defaultBoards, hitItem, lineShape, sampleCurve, simplify, MAX_ITEMS, type Pt } from './tactics-board';
+import {
+  between, cleanBoards, cleanDrill, moveLength, placedAtTime, stepAtTime, defaultBoards, dropItems, fromPlay, hitItem, lineShape, opponentsInShape, placedAt, sampleCurve, simplify, toPlay, withPieces,
+  MAX_DRILL_ITEMS, MAX_FRAMES, MAX_ITEMS, MAX_PLAYS, type Pt,
+} from './tactics-board';
 
 // Nothing saved yet: the five starter boards, blank
 const blank = cleanBoards(null);
@@ -70,3 +73,71 @@ assert.equal(hitItem(items, [35, 35], 400, 600), 0);
 assert.equal(hitItem(items, [80, 90], 400, 600), -1);
 
 console.log('tactics-board checks passed');
+
+// ---- Steps, drills, opponent shapes and the playbook ----
+{
+  // Steps survive a save; a step can only move a piece that exists, and lines aren't pieces
+  const [b] = cleanBoards([{ id: 'corner', items: [{ t: 'run', c: '#FFFFFF', p: [[1, 1], [9, 9]] }, { t: 'ball', x: 95, y: 5 }, { t: 'mate', x: 40, y: 40, n: 9 }],
+    frames: [{ players: { s1: [50, 10] }, pieces: { 1: [60, 10], 0: [1, 1], 7: [5, 5], x: [1, 1] }, note: 'Cross it' }, { players: {}, pieces: {} }] }]);
+  assert.equal(b.frames!.length, 2);
+  assert.deepEqual(b.frames![0].pieces, { 1: [60, 10] });
+  assert.equal(b.frames![0].note, 'Cross it');
+  assert.equal(b.frames![1].note, undefined);
+  assert.equal((b.items[2] as { n?: number }).n, 9, 'a drill player keeps its number');
+  assert.equal(cleanBoards([{ id: 'x', frames: Array.from({ length: 20 }, () => ({})) }])[0].frames!.length, MAX_FRAMES);
+  assert.equal(cleanBoards([{ id: 'x' }])[0].frames, undefined, 'no steps, no key');
+
+  // Positions add up step by step; what a step doesn't list stays where the last one left it
+  const s2 = placedAt(b, { s1: [50, 50], s2: [20, 80] }, 2);
+  assert.deepEqual(s2.players, { s1: [50, 10], s2: [20, 80] });
+  assert.deepEqual(s2.pieces, { 1: [60, 10], 2: [40, 40] });
+  assert.deepEqual(placedAt(b, { s1: [50, 50] }, 0).pieces[1], [95, 5]);
+  const half = between(placedAt(b, { s1: [50, 50] }, 0), s2, 0.5);
+  assert.deepEqual(half.players.s1, [50, 30]);
+  assert.deepEqual(between(placedAt(b, {}, 0), s2, 1).pieces[1], [60, 10]);
+  const drawn = withPieces(b, s2);
+  assert.deepEqual([(drawn.items[1] as { x: number }).x, (drawn.items[1] as { y: number }).y], [60, 10]);
+  assert.equal(drawn.items[0], b.items[0], 'lines are drawn where they were');
+
+  // Erasing a drawing keeps each step on the piece it moved
+  const erased = dropItems(b, (_, i) => i === 0);
+  assert.deepEqual(erased.frames![0].pieces, { 0: [60, 10] });
+  assert.equal(erased.frames![0].note, 'Cross it');
+
+  // Opponents in a shape: turned to face our goal, numbered from the keeper, replacing the old ones
+  const withOpps = opponentsInShape({ ...b, items: [...b.items, { t: 'opp', x: 1, y: 1, n: 5 }] }, [{ x: 8, y: 50 }, { x: 26, y: 15 }]);
+  const opps = withOpps.items.filter(i => i.t === 'opp');
+  assert.deepEqual(opps, [{ t: 'opp', x: 50, y: 8, n: 1 }, { t: 'opp', x: 85, y: 26, n: 2 }]);
+  assert.equal(withOpps.items.length, 5);
+
+  // The playbook keys players by line-up place, so a play lands on the same spots in another game
+  const play = toPlay({ ...b, show: true }, ['s0', 's1'], 'p1');
+  assert.deepEqual(play.frames![0].players, { 1: [50, 10] });
+  assert.equal(play.show, false);
+  const back = fromPlay(play, ['t0', 't1'], 'b2');
+  assert.deepEqual(back.frames![0].players, { t1: [50, 10] });
+  assert.equal(back.id, 'b2');
+  assert.deepEqual(cleanBoards([], false), [], 'an empty playbook stays empty');
+  assert.equal(cleanBoards(Array.from({ length: 40 }, (_, i) => ({ id: `p${i}` })), false).length, MAX_PLAYS);
+
+  // A drill diagram: drawings only, empty is nothing
+  assert.equal(cleanDrill({ items: [] }), null);
+  assert.equal(cleanDrill('junk'), null);
+  assert.equal(cleanDrill({ items: Array.from({ length: 50 }, () => ({ t: 'cone', x: 5, y: 5 })) })!.items.length, MAX_DRILL_ITEMS);
+}
+console.log('tactics-board step checks passed');
+{
+  // A three-step move: a pause on step 1, a glide, a pause, a glide, then it rests on the last step
+  assert.equal(moveLength(1), 0);
+  assert.ok(Math.abs(moveLength(3) - 5.4) < 1e-9, String(moveLength(3)));
+  assert.equal(stepAtTime(3, 0.5), 0);
+  assert.ok(Math.abs(stepAtTime(3, 1.4) - 0.5) < 1e-9);
+  assert.equal(stepAtTime(3, 2.2), 1);
+  assert.ok(Math.abs(stepAtTime(3, 3.2) - 1.5) < 1e-9);
+  assert.equal(stepAtTime(3, 99), 2);
+  const b = cleanBoards([{ id: 'x', items: [{ t: 'ball', x: 0, y: 0 }], frames: [{ pieces: { 0: [100, 0] } }] }])[0];
+  assert.deepEqual(placedAtTime(b, {}, 0.5).pieces[0], [50, 0]);
+  assert.deepEqual(placedAtTime(b, {}, 1).pieces[0], [100, 0]);
+  assert.deepEqual(placedAtTime(b, {}, 3).pieces[0], [100, 0], 'past the last step it stays there');
+}
+console.log('tactics-board timing checks passed');

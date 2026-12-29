@@ -1,7 +1,9 @@
 // Session plans: what a coach runs at one training session, in order, with minutes
 import type { ClubEvent } from './supabase/types';
+import { cleanDrill, type BoardItem } from './tactics-board';
 
-export interface Activity { name: string; minutes: number; how: string }
+/** `board` is the drill's diagram, drawn with the tactics board's tools; most activities have none */
+export interface Activity { name: string; minutes: number; how: string; board?: { items: BoardItem[] } }
 export interface SessionPlan { bring: string; activities: Activity[] }
 
 export const EMPTY_PLAN: SessionPlan = { bring: '', activities: [] };
@@ -28,8 +30,11 @@ export function cleanPlan(raw: unknown): SessionPlan | null {
   if (!p || typeof p !== 'object') return null;
   const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const activities = (Array.isArray(p.activities) ? p.activities : [])
-    .map(a => ({ name: text(a?.name, 80), minutes: cleanMinutes(a?.minutes), how: text(a?.how, 600) }))
-    .filter(a => a.name || a.how)
+    .map(a => {
+      const board = cleanDrill(a?.board);
+      return { name: text(a?.name, 80), minutes: cleanMinutes(a?.minutes), how: text(a?.how, 600), ...(board ? { board } : {}) };
+    })
+    .filter(a => a.name || a.how || a.board)
     .slice(0, MAX_ACTIVITIES);
   const bring = text(p.bring, 300);
   return bring || activities.length ? { bring, activities } : null;

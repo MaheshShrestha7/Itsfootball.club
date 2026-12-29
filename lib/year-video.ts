@@ -11,30 +11,36 @@ const BITRATE = 5_000_000;
 const SIZE = { width: STORY_W, height: STORY_H, bitrate: BITRATE };
 
 /** False on browsers without WebCodecs H.264 (Firefox on Android, old phones) */
-export async function canSaveVideo(): Promise<boolean> {
+export async function canSaveVideo(size: { width: number; height: number; bitrate: number } = SIZE): Promise<boolean> {
   if (typeof window === 'undefined' || !('VideoEncoder' in window)) return false;
   const { canEncodeVideo } = await import('mediabunny');
-  return canEncodeVideo('avc', SIZE).catch(() => false);
+  return canEncodeVideo('avc', size).catch(() => false);
 }
 
 export async function makeStoryVideo(art: StoryArt, onProgress: (done: number) => void, signal: AbortSignal): Promise<Blob> {
-  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output } = await import('mediabunny');
   const canvas = document.createElement('canvas');
   canvas.width = STORY_W;
   canvas.height = STORY_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('no canvas');
+  return encodeCanvas(canvas, storyLength(art), t => drawStoryAt(ctx, art, t), BITRATE, onProgress, signal);
+}
+
+/** Records `seconds` of a canvas as an H.264 MP4, calling `draw(t)` before each frame. Everything stays on this device. */
+export async function encodeCanvas(canvas: HTMLCanvasElement, seconds: number, draw: (t: number) => void, bitrate: number,
+  onProgress: (done: number) => void, signal: AbortSignal): Promise<Blob> {
+  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output } = await import('mediabunny');
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-  const source = new CanvasSource(canvas, { codec: 'avc', bitrate: BITRATE, keyFrameInterval: 2 });
+  const source = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 });
   output.addVideoTrack(source, { frameRate: VIDEO_FPS });
   try {
     await output.start();
-    const frames = Math.round(storyLength(art) * VIDEO_FPS);
+    const frames = Math.round(seconds * VIDEO_FPS);
     let breath = performance.now();
     for (let n = 0; n < frames; n++) {
       signal.throwIfAborted();
-      drawStoryAt(ctx, art, n / VIDEO_FPS);
+      draw(n / VIDEO_FPS);
       await source.add(n / VIDEO_FPS, 1 / VIDEO_FPS); // waits when the encoder is behind
       if (performance.now() - breath > 60) {
         onProgress(n / frames);

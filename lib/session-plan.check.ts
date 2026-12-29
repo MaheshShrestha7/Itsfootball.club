@@ -19,3 +19,16 @@ const list = [ev('a', 10), ev('b', 15), ev('other', 16, { team_id: 'u8' }), ev('
 assert.deepEqual(earlierSessions(list[3], list).map(e => e.id), ['b', 'a']);
 assert.deepEqual(earlierSessions(ev('x', 20, { team_id: null }), list).map(e => e.id), ['all']);
 console.log('session-plan ok');
+
+// A drill diagram stays with its activity; an empty one is dropped, and a diagram alone keeps the activity
+{
+  const drawn = cleanPlan({ activities: [
+    { name: 'Rondo', minutes: 10, board: { items: [{ t: 'mate', x: 10, y: 10, n: 1 }, { t: 'bad' }] } },
+    { name: 'Game', minutes: 15, board: { items: [] } },
+    { board: { items: [{ t: 'cone', x: 50, y: 50 }] } },
+  ] })!;
+  assert.deepEqual(drawn.activities[0].board, { items: [{ t: 'mate', x: 10, y: 10, n: 1 }] });
+  assert.equal('board' in drawn.activities[1], false);
+  assert.equal(drawn.activities.length, 3);
+}
+console.log('session plan diagram checks passed');

@@ -2,12 +2,17 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE, formatShortDay } from '@/lib/dates';
 import { ACTIVITIES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, plannedText, type Activity, type SessionPlan } from '@/lib/session-plan';
 import { getSupabaseClient } from '@/lib/supabase/client';
+
+// The drawing tools only load when a plan has a diagram, or a coach opens one
+const DrillBoard = dynamic(() => import('@/components/TacticsBoard').then(m => m.DrillBoard), { ssr: false });
+const DrillView = dynamic(() => import('@/components/TacticsBoard').then(m => m.DrillView), { ssr: false });
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' });
 /** "5:30", without am or pm: the times down the side of a plan */
@@ -48,6 +53,8 @@ export default function SessionPlanPage({ params, searchParams }: {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  // The activity whose diagram is open for drawing, by its place in the plan
+  const [drawing, setDrawing] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const db = getSupabaseClient();
@@ -103,6 +110,7 @@ export default function SessionPlanPage({ params, searchParams }: {
     const next = [...activities];
     next.splice(to, 0, ...next.splice(i, 1));
     change({ ...shown, activities: next });
+    setDrawing(null);
   };
 
   const copyLast = async () => {
@@ -186,7 +194,10 @@ export default function SessionPlanPage({ params, searchParams }: {
             return (
               <li key={i} className={`glass-panel sess-run${on ? ' is-on' : now >= end ? ' is-done' : ''}`} aria-current={on ? 'step' : undefined}>
                 <span className="sess-time">{clock(start)}</span>
-                <div><b>{a.name}</b>{a.how && <p>{a.how}</p>}</div>
+                <div>
+                  <b>{a.name}</b>{a.how && <p>{a.how}</p>}
+                  {a.board && <div className="sess-drill"><DrillView items={a.board.items} primaryColor={club.primary_color} /></div>}
+                </div>
                 <span className="sess-left">{on ? <strong>{Math.ceil((end - now) / 60000)} min left</strong> : a.minutes > 0 && `${a.minutes} min`}</span>
               </li>
             );
@@ -221,11 +232,22 @@ export default function SessionPlanPage({ params, searchParams }: {
               <span className="sess-tools">
                 <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move ${a.name || `activity ${i + 1}`} up`}><ChevronUp size={20} aria-hidden="true" /></button>
                 <button type="button" disabled={i === activities.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move ${a.name || `activity ${i + 1}`} down`}><ChevronDown size={20} aria-hidden="true" /></button>
-                <button type="button" onClick={() => change({ ...shown, activities: activities.filter((_, j) => j !== i) })} aria-label={`Remove ${a.name || `activity ${i + 1}`}`}><X size={20} aria-hidden="true" /></button>
+                <button type="button" onClick={() => { change({ ...shown, activities: activities.filter((_, j) => j !== i) }); setDrawing(null); }} aria-label={`Remove ${a.name || `activity ${i + 1}`}`}><X size={20} aria-hidden="true" /></button>
               </span>
             </div>
             <input className="form-input sess-name" maxLength={80} placeholder="Activity" aria-label={`Name of activity ${i + 1}`} value={a.name} onChange={e => setActivity(i, { name: e.target.value })} />
             <textarea className="form-input" rows={2} maxLength={600} placeholder="How it works" aria-label={`How activity ${i + 1} works`} value={a.how} onChange={e => setActivity(i, { how: e.target.value })} />
+            {drawing === i ? (
+              <div className="sess-drill">
+                <DrillBoard items={a.board?.items || []} primaryColor={club.primary_color} onChange={items => setActivity(i, { board: items.length ? { items } : undefined })} />
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDrawing(null)}>Done drawing</button>
+              </div>
+            ) : (
+              <>
+                {a.board && <div className="sess-drill"><DrillView items={a.board.items} primaryColor={club.primary_color} /></div>}
+                <button type="button" className="btn btn-secondary btn-sm sess-draw" onClick={() => setDrawing(i)}>{a.board ? 'Change the diagram' : 'Add a diagram'}</button>
+              </>
+            )}
           </li>
         ))}
       </ol>
