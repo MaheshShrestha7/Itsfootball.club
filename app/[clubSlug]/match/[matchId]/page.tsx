@@ -55,6 +55,8 @@ import { useClubLinks } from '@/components/ClubLinksProvider';
 import { kickoffIso } from '@/lib/fixtures';
 import { clubTimeZone } from '@/lib/dates';
 import { subPlayers } from '@/lib/match-subs';
+import { matchFeed } from '@/lib/match-feed';
+import { ArrowLeftRight, Flag, Goal, MessageSquare, Pause, Play, RectangleVertical, Users } from 'lucide-react';
 
 // Only needed once the lineups tab opens
 const TacticalPitch = dynamic(() => import('@/components/TacticalPitch'), {
@@ -182,7 +184,7 @@ export default function MatchCenterPage({
     if (isClubSide(side)) return null;
     return findClubLink(clubLinks, match.club_id, match.opponent_name || name, match.opponent_club_id)?.slug ?? null;
   };
-  const [activeTab, setActiveTab] = useState<'timeline' | 'lineups' | 'stats'>('timeline');
+  const [activeTab, setActiveTab] = useState<'feed' | 'timeline' | 'lineups' | 'stats'>('feed');
   // Off until the visitor turns it on: browsers only let a click start audio, so "on" by default would be silent
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [liveSyncPulse, setLiveSyncPulse] = useState(false);
@@ -478,8 +480,20 @@ export default function MatchCenterPage({
   const cancelled = match.status === 'cancelled';
   // After kick-off too, Lineups only shows when there's a line-up or someone said they're in: an empty pitch says nothing
   const hasLineupTab = lineupAnnounced || lineupSides.some(s => s.players.length > 0);
-  const visibleTabs = cancelled ? [] : preMatch ? (lineupAnnounced ? ['lineups'] : []) : ['timeline', ...(hasLineupTab ? ['lineups'] : []), 'stats'];
-  const shownTab = cancelled ? null : preMatch ? (lineupAnnounced ? 'lineups' : null) : activeTab === 'lineups' && !hasLineupTab ? 'timeline' : activeTab;
+  const visibleTabs = cancelled ? [] : preMatch ? (lineupAnnounced ? ['lineups'] : []) : ['feed', 'timeline', ...(hasLineupTab ? ['lineups'] : []), 'stats'];
+  const shownTab = cancelled ? null : preMatch ? (lineupAnnounced ? 'lineups' : null) : activeTab === 'lineups' && !hasLineupTab ? 'feed' : activeTab;
+
+  // A club side's matchday list: the line-up's starters and named substitutes once one is saved,
+  // otherwise everyone who said they're in (the Lineups tab and the Match feed's squad line)
+  const sideSquad = (side: Side, available: typeof allSquadPlayers) => {
+    const coords = (side === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || [];
+    const starterIds = new Set(coords.map(c => c.member_id).filter((id): id is string => !!id));
+    const byId = new Map(allSquadPlayers.map(p => [p.id, p]));
+    const starters = [...starterIds].map(id => byId.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
+    const subs = lineupBench(match, side, allSquadPlayers, available);
+    const hasLineup = starters.length > 0;
+    return { starters, subs, hasLineup, players: hasLineup ? [...starters, ...subs] : available };
+  };
 
   // The full-time report, written as an article
   const reportCup = match.event_id ? clubEvents.find(e => e.id === match.event_id && e.club_id === match.club_id) : undefined;
@@ -518,6 +532,17 @@ export default function MatchCenterPage({
   }
   // Live, the newest event is on top; once it's over the match reads from kick-off down
   if (match.status === 'completed') timelineRows.reverse();
+
+  // The Match feed tab: the same events told as sentences, newest first (lib/match-feed.ts)
+  const feedLines = shownTab === 'feed' ? matchFeed(events, {
+    status: match.status, period: match.period, homeName: match.home_team_name, awayName: match.away_team_name,
+    venue: ground?.name || match.venue, half, scoreHidden, shootout, loggedBy: club.name,
+    finalScore: { home: match.home_score ?? 0, away: match.away_score ?? 0 },
+    squads: lineupSides.map(({ side, teamName, players }) => ({
+      teamName, names: sideSquad(side, players).players.map(p => (juniorFixture ? juniorPublicName(p.full_name) : p.full_name)),
+    })),
+  }) : [];
+  const FEED_ICON = { kickoff: Play, goal: Goal, yellow: RectangleVertical, red: RectangleVertical, sub: ArrowLeftRight, note: MessageSquare, halftime: Pause, second_half: Play, fulltime: Flag, squad: Users };
 
   // One team on the board: crest, name and a bar in the side's colour. The club's crest only stands in on the club's own side.
   const boardTeam = (side: Side) => {
@@ -856,6 +881,7 @@ export default function MatchCenterPage({
           paddingBottom: '2px',
         }}>
           {[
+            { id: 'feed', label: 'Match feed', short: 'Feed' },
             { id: 'timeline', label: 'Timeline & Commentary', short: 'Timeline' },
             { id: 'lineups', label: 'Tactical Pitch & Lineups', short: 'Lineups' },
             { id: 'stats', label: 'Match Statistics', short: 'Stats' },
@@ -877,12 +903,43 @@ export default function MatchCenterPage({
                 whiteSpace: 'nowrap',
               }}
             >
-              {/* Short labels on phone, so all three tabs fit without scrolling */}
+              {/* Short labels on phone, so all four tabs fit without scrolling */}
               <span className="label-long">{tab.label}</span>
               <span className="label-short">{tab.short}</span>
             </button>
           ))}
         </div>
+        )}
+
+        {/* MATCH FEED: plain sentences from the events and the match clock, newest first */}
+        {shownTab === 'feed' && (
+          <section className="match-feed glass-panel" aria-labelledby="match-feed-title">
+            <header>
+              <h2 id="match-feed-title">Match feed</h2>
+              <p>Newest first, written from what {club.name} logs</p>
+            </header>
+            {feedLines.length === 0 ? (
+              <p className="match-feed-empty">The feed starts at kick-off.</p>
+            ) : (
+              <ol aria-live={isLive ? 'polite' : undefined}>
+                {feedLines.map(line => {
+                  const Icon = FEED_ICON[line.kind];
+                  return (
+                    <li key={line.id} className={`match-feed-row is-${line.kind}`}>
+                      <span className="match-feed-min">{line.minute ? (/^\d/.test(line.minute) ? `${line.minute}'` : line.minute) : ''}</span>
+                      <span className="match-feed-icon" aria-hidden="true"><Icon size={18} /></span>
+                      <p className="match-feed-text">
+                        {line.lead && <strong>{line.lead}</strong>} {line.text}
+                        {line.names && <FeedNames names={line.names} />}
+                        {line.note && <small>{line.note}</small>}
+                      </p>
+                      {line.score && <span className="match-feed-score" aria-label={`Score ${line.score}`}>{line.score}</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
         )}
 
         {/* TAB 1: LIVE TIMELINE */}
@@ -1004,13 +1061,7 @@ export default function MatchCenterPage({
               // Once a line-up is published the list follows it: the starters on the pitch, then the
               // substitutes the coach named (or, with none named, the other players who said they're in).
               // With no line-up yet it's everyone who said they're in.
-              const coords = (side === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || [];
-              const starterIds = new Set(coords.map(c => c.member_id).filter((id): id is string => !!id));
-              const byId = new Map(allSquadPlayers.map(p => [p.id, p]));
-              const starters = [...starterIds].map(id => byId.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
-              const subs = lineupBench(match, side, allSquadPlayers, available);
-              const hasLineup = starters.length > 0;
-              const players = hasLineup ? [...starters, ...subs] : available;
+              const { starters, subs, hasLineup, players } = sideSquad(side, available);
               const groups = hasLineup
                 ? [{ label: 'Starting', list: starters }, { label: 'Substitutes', list: subs }].filter(g => g.list.length > 0)
                 : [{ label: '', list: available }];
@@ -1192,5 +1243,21 @@ export default function MatchCenterPage({
         })()}
       </div>
     </div>
+  );
+}
+
+/** A squad's names: the first six, then all of them on a tap */
+function FeedNames({ names }: { names: string[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all || names.length <= 8 ? names : names.slice(0, 6);
+  return (
+    <>
+      <span className="match-feed-names"> {shown.join(', ')}{shown.length < names.length ? '…' : '.'}</span>
+      {names.length > 8 && (
+        <button type="button" className="match-feed-more" aria-expanded={all} onClick={() => setAll(v => !v)}>
+          {all ? 'Show fewer' : `Show all ${names.length}`}
+        </button>
+      )}
+    </>
   );
 }
