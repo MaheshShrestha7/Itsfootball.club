@@ -483,34 +483,107 @@ function LampCount({ value, delay }: { value: number; delay: number }) {
   );
 }
 
-/** HP-6: clubs ranked on their first team's results */
+const CLUB_TABLE_SEEN = 'ifc-club-table'; // this browser's last look at the table: [{ id, pts }] in order
+
+/** Points that count up when the table comes into view; the server's number until then */
+function TablePoints({ to, from, run, delay, ms }: { to: number; from: number; run: boolean; delay: number; ms: number }) {
+  const [n, setN] = useState(to);
+  useEffect(() => {
+    if (!run || from === to) return;
+    let raf = requestAnimationFrame(() => setN(from));
+    const wait = setTimeout(() => {
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const k = Math.min(1, (t - t0) / ms);
+        setN(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, delay);
+    return () => { clearTimeout(wait); cancelAnimationFrame(raf); };
+  }, [run, from, to, delay, ms]);
+  return <b>{n}</b>;
+}
+
+/**
+ * HP-6: clubs ranked on all their teams' results (owner 2026-12-29 animations, mocked up first): on a first
+ * visit the rows rise in one after another and the points count up; on a later visit a club that moved shows
+ * ▲ or ▼, glides from its old place and its points tick over. The leader gets a green edge. Reduced motion: none of it moves.
+ */
 export function ClubTable({ rows, clubs }: { rows: ClubTableRow[]; clubs: ScoreClub[] }) {
-  const byId = new Map(clubs.map(c => [c.id, c]));
-  const listed = rows.filter(r => byId.has(r.club_id)).slice(0, 8);
+  const byId = useMemo(() => new Map(clubs.map(c => [c.id, c])), [clubs]);
+  const listed = useMemo(() => rows.filter(r => byId.has(r.club_id)).slice(0, 8), [rows, byId]);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [seen, setSeen] = useState<null | { returning: boolean; still: boolean; pos: Record<string, number>; pts: Record<string, number> }>(null);
+  const [arrows, setArrows] = useState(true);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    let prev: { id: string; pts: number }[] = [];
+    try { prev = JSON.parse(localStorage.getItem(CLUB_TABLE_SEEN) || '[]'); } catch { /* private mode or bad value: a first visit */ }
+    if (!Array.isArray(prev)) prev = [];
+    try { localStorage.setItem(CLUB_TABLE_SEEN, JSON.stringify(listed.map(r => ({ id: r.club_id, pts: r.points })))); } catch { /* not kept: next visit is a first one */ }
+    const pos = Object.fromEntries(prev.map((p, i) => [p.id, i]));
+    const pts = Object.fromEntries(prev.map(p => [p.id, p.pts]));
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let fade: ReturnType<typeof setTimeout>;
+    const io = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      io.disconnect();
+      setSeen({ returning: prev.length > 0, still, pos, pts });
+      fade = setTimeout(() => setArrows(false), 6000);
+      if (still || !prev.length) return;
+      // Glide each club that moved from the row now in its old place
+      const trs = [...el.rows];
+      trs.forEach((tr, i) => {
+        const old = pos[tr.dataset.club || ''];
+        if (old == null || old === i || !trs[old]) return;
+        tr.animate([{ transform: `translateY(${trs[old].offsetTop - tr.offsetTop}px)` }, { transform: 'none' }], { duration: 800, delay: 200, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+      });
+    }, { threshold: 0.3 });
+    io.observe(el);
+    return () => { io.disconnect(); clearTimeout(fade); };
+  }, [listed]);
   if (listed.length < 2) return null;
+  const entering = !!seen && !seen.returning && !seen.still;
   return (
     <section className="sc-panel" aria-labelledby="sc-table-h">
       <h3 id="sc-table-h">Club table<small>All teams, last 12 months</small></h3>
       <table className="sc-table sc-club-table">
         <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">GD</th><th scope="col">Pts</th><th scope="col" className="sc-form-col">Form</th></tr></thead>
-        <tbody>
+        <tbody ref={body} className={entering ? 'is-entering' : undefined}>
           {listed.map((r, i) => {
             const c = byId.get(r.club_id)!;
             const gd = r.goals_for - r.goals_against;
+            const old = seen?.returning ? seen.pos[r.club_id] : undefined;
+            const moved = seen?.returning ? (old == null ? 1 : old - i) : 0;
+            const before = seen?.returning ? seen.pts[r.club_id] : undefined;
+            const changed = before != null && before !== r.points;
+            const cls = [i === 0 && 'is-lead', changed && !seen?.still && 'is-new'].filter(Boolean).join(' ');
             return (
-              <tr key={r.club_id}>
-                <td>{i + 1}</td>
+              <tr key={r.club_id} data-club={r.club_id} className={cls || undefined} style={{ '--i': i } as React.CSSProperties}>
+                <td>
+                  <span className="sc-pos">{i + 1}
+                    {moved !== 0 && (
+                      <span className={`sc-mv ${moved > 0 ? 'is-up' : 'is-down'}${arrows ? '' : ' is-gone'}`} role="img"
+                        aria-label={old == null ? 'New in the top 8' : `${moved > 0 ? 'Up' : 'Down'} ${Math.abs(moved)} since your last visit`}>{moved > 0 ? '▲' : '▼'}</span>
+                    )}
+                  </span>
+                </td>
                 <td><Link href={`/${c.slug}`}><Crest src={c.logo_url || DEFAULT_CREST} name={c.name} size={20} /><span>{c.name}</span></Link></td>
                 <td>{r.played}</td>
                 <td>{r.won}</td>
                 <td>{r.drawn}</td>
                 <td>{r.lost}</td>
                 <td>{gd > 0 ? `+${gd}` : gd}</td>
-                <td><b>{r.points}</b></td>
+                <td>
+                  <TablePoints to={r.points} run={!!seen && !seen.still && (entering || changed)}
+                    from={entering ? 0 : before ?? r.points} delay={entering ? i * 70 + 250 : 300} ms={entering ? 700 : 900} />
+                </td>
                 <td className="sc-form-col">
                   {/* Oldest to newest, left to right, like a league table's form guide */}
                   <span className="sc-dots" aria-label={`Last ${r.form.length}: ${r.form.split('').reverse().join(' ')}`}>
-                    {r.form.split('').reverse().map((x, j) => <i key={j} className={`is-${x.toLowerCase()}`} aria-hidden="true">{x}</i>)}
+                    {r.form.split('').reverse().map((x, j) => <i key={j} className={`is-${x.toLowerCase()}`} style={{ '--j': j } as React.CSSProperties} aria-hidden="true">{x}</i>)}
                   </span>
                 </td>
               </tr>

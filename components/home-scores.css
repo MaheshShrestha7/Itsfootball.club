@@ -156,10 +156,27 @@
 /* Counters and table rows rise in as they scroll into view (browsers without view timelines show them as is) */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .sc-count, .sc-table tbody tr { animation: sc-rise linear both; animation-timeline: view(); animation-range: entry 10% entry 70%; }
+    .sc-count, .sc-table:not(.sc-club-table) tbody tr { animation: sc-rise linear both; animation-timeline: view(); animation-range: entry 10% entry 70%; }
   }
 }
 @keyframes sc-rise { from { opacity: 0; transform: translateY(14px); } }
+/* Club table (2026-12-29, from the approved mockup): leader edge, movement arrows, entrance and new-points flash */
+.sc-club-table tr.is-lead td { background: color-mix(in srgb, var(--c-green) 9%, transparent); }
+.sc-club-table tr.is-lead td:first-child { box-shadow: inset 3px 0 0 var(--c-green); }
+.sc-pos { display: inline-flex; align-items: center; gap: 3px; }
+.sc-mv { font-size: 0.62rem; line-height: 1; transition: opacity 600ms ease; }
+.sc-mv.is-up { color: var(--c-green); }
+.sc-mv.is-down { color: var(--c-red); }
+.sc-mv.is-gone { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sc-club-table tbody.is-entering tr { animation: sc-rise 500ms cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .sc-club-table tbody.is-entering tr.is-lead .sc-crest { animation: sc-pop 500ms 600ms both; }
+  .sc-club-table tbody.is-entering .sc-dots i { animation: sc-dot 300ms both; animation-delay: calc(var(--i, 0) * 70ms + 400ms + var(--j, 0) * 60ms); }
+  .sc-club-table tr.is-new td { animation: sc-flash 1.8s 200ms ease-out both; }
+}
+@keyframes sc-pop { 50% { transform: scale(1.25); } }
+@keyframes sc-dot { from { opacity: 0; transform: scale(0.4); } }
+@keyframes sc-flash { 0%, 25% { background: color-mix(in srgb, var(--c-green) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .stb .sc-btn, .sc-row, .sc-tabs button { transition: none; }
 }
