@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { answers, nextGame, nextTraining, recentGames, recentTraining } from './coach-home';
-import type { ClubEvent, ClubTeam, Match, PlayerAvailability } from './supabase/types';
+import type { ClubEvent, ClubTeam, Match, PlayerAvailability, TournamentParticipant } from './supabase/types';
 
 const now = Date.parse('2026-12-29T08:00:00Z');
 const team = (id: string, def = false) => ({ id, club_id: 'c', name: id, is_active: true, is_default: def, sort_order: 0 }) as unknown as ClubTeam;
@@ -16,10 +16,23 @@ const matches = [
   m('old', '2026-11-01', { team_id: 'u10', status: 'completed' }),
   m('other', '2027-01-01', { club_id: 'z' }),
 ];
-assert.equal(nextGame(matches, 'c', teams[0], teams, now)?.id, 'soon', 'the soonest of the team’s own games; cup games and other teams left out');
-assert.equal(nextGame(matches, 'c', teams[1], teams, now)?.id, 'u12');
-assert.equal(nextGame(matches, 'c', undefined, [], now)?.id, 'u12', 'a club with no teams: every fixture');
-assert.deepEqual(recentGames(matches, 'c', teams[0], teams, now).map(x => x.id), ['done']);
+// The club plays in cup t (its own entry "Us FC"), and only hosts cup h
+const cup = { clubName: 'Us Football Club', participants: [
+  { tournament_id: 't', team_type: 'external', name: 'Us FC' }, { tournament_id: 't', team_type: 'external', name: 'Rivals' }, { tournament_id: 't', team_type: 'external', name: 'Others' },
+  { tournament_id: 'h', team_type: 'external', name: 'Rivals' }, { tournament_id: 'h', team_type: 'external', name: 'Others' },
+] as Pick<TournamentParticipant, 'tournament_id' | 'team_type' | 'name'>[] };
+const cupGames = [
+  ...matches,
+  m('ours', '2026-12-30', { tournament_id: 't', home_team_name: 'Us FC', away_team_name: 'Rivals' }),
+  m('notours', '2026-12-29', { tournament_id: 't', home_team_name: 'Rivals', away_team_name: 'Others' }),
+  m('hosted', '2026-12-29', { tournament_id: 'h', home_team_name: 'Rivals', away_team_name: 'Others' }),
+];
+assert.equal(nextGame(matches, 'c', teams[0], teams, now, cup)?.id, 'cup', 'a cup game with its own team counts');
+assert.equal(nextGame(cupGames, 'c', teams[0], teams, now, cup)?.id, 'ours', 'the club’s own cup game; other teams’ games and a cup it only hosts left out');
+assert.equal(nextGame(cupGames, 'c', teams[1], teams, now, cup)?.id, 'u12', 'a cup game with no team is the main team’s');
+assert.equal(nextGame(matches.filter(x => x.id !== 'cup'), 'c', teams[0], teams, now, cup)?.id, 'soon');
+assert.equal(nextGame(matches, 'c', undefined, [], now, cup)?.id, 'cup', 'a club with no teams: every game it plays');
+assert.deepEqual(recentGames(matches, 'c', teams[0], teams, now, cup).map(x => x.id), ['done']);
 
 const e = (id: string, start: string, extra: Partial<ClubEvent> = {}) => ({ id, club_id: 'c', category: 'training', title: id, start_time: start, ...extra }) as ClubEvent;
 const events = [e('tue', '2026-12-27T07:00:00Z'), e('thu', '2026-12-31T07:00:00Z', { team_id: 'u10' }), e('u12', '2026-12-30T07:00:00Z', { team_id: 'u12' }), e('social', '2026-12-30T07:00:00Z', { category: 'social' })];

@@ -25,7 +25,7 @@ interface Todo { key: string; text: string; href: string; act: string }
  */
 export default function CoachHomePage({ params }: { params: Promise<{ clubSlug: string }> }) {
   const { clubSlug } = use(params);
-  const { clubs, selectClubBySlug, matches, events, members, availabilities, clubTeams, clubTeamMembers, syncStatus } = useClub();
+  const { clubs, selectClubBySlug, matches, events, members, availabilities, clubTeams, clubTeamMembers, tournamentParticipants, syncStatus } = useClub();
   const { can, user } = useAuth();
   const club = selectClubBySlug(clubSlug) || clubs[0];
   const base = `/${club.slug}/admin`;
@@ -51,9 +51,11 @@ export default function CoachHomePage({ params }: { params: Promise<{ clubSlug: 
   const team = teams.find(t => t.id === teamPick) || teams[0];
   const pickTeam = (id: string) => { setTeamPick(id); try { localStorage.setItem(TEAM_KEY, id); } catch { /* storage off */ } };
 
-  const game = now ? nextGame(matches, club.id, team, allTeams, now) : undefined;
+  // Cup games count only where the club itself plays, never the other teams' games in a cup it hosts
+  const cup = useMemo(() => ({ participants: tournamentParticipants, clubName: club.name }), [tournamentParticipants, club.name]);
+  const game = now ? nextGame(matches, club.id, team, allTeams, now, cup) : undefined;
   const training = now ? nextTraining(events, club.id, team, now) : undefined;
-  const pastGames = useMemo(() => (now ? recentGames(matches, club.id, team, allTeams, now) : []), [matches, club.id, team, allTeams, now]);
+  const pastGames = useMemo(() => (now ? recentGames(matches, club.id, team, allTeams, now, cup) : []), [matches, club.id, team, allTeams, now, cup]);
   const pastTraining = useMemo(() => (now ? recentTraining(events, club.id, team, now) : []), [events, club.id, team, now]);
   const squadIds = useMemo(() => {
     if (!game) return [];
