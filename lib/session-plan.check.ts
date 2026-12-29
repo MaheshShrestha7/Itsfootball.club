@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ACTIVITIES, activityTimes, cleanPlan, earlierSessions, plannedText } from './session-plan';
+import { ACTIVITIES, activityTimes, cleanPlan, earlierSessions, phaseMinutes, plannedText, pointsOf } from './session-plan';
 import type { ClubEvent } from './supabase/types';
 
 const plan = { bring: 'balls', activities: ACTIVITIES.slice(0, 3) };
@@ -32,3 +32,20 @@ console.log('session-plan ok');
   assert.equal(drawn.activities.length, 3);
 }
 console.log('session plan diagram checks passed');
+
+// A session's focus and each activity's part, area, coaching points and kit
+{
+  const p = cleanPlan({ focus: '  Wide play ', bring: '', activities: [
+    { name: 'Rondo', minutes: 12, phase: 'warm', area: '10 by 10 m', points: '- Open body\n\n• Two touches ', kit: '4 cones' },
+    { name: 'Game', minutes: 25, phase: 'game' },
+    { name: 'Odd', minutes: 5, phase: 'nope' },
+  ] })!;
+  assert.equal(p.focus, 'Wide play');
+  assert.deepEqual(p.activities[0], { name: 'Rondo', minutes: 12, how: '', phase: 'warm', area: '10 by 10 m', points: '- Open body\n\n• Two touches', kit: '4 cones' });
+  assert.deepEqual(pointsOf(p.activities[0]), ['Open body', 'Two touches']);
+  assert.equal(p.activities[2].phase, undefined, 'an unknown part is dropped');
+  assert.deepEqual(phaseMinutes(p).map(x => [x.key, x.minutes]), [['warm', 12], ['game', 25], ['other', 5]]);
+  assert.deepEqual(cleanPlan({ focus: 'Only a focus', activities: [] }), { bring: '', activities: [], focus: 'Only a focus' });
+  assert.ok(ACTIVITIES.every(a => a.phase), 'every starter activity says which part it is');
+}
+console.log('session plan shape checks passed');

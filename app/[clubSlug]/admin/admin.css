@@ -1888,6 +1888,26 @@ a.admin-tab { text-decoration: none; }
 .sess-left strong { color: var(--text-primary); }
 .sess-run.is-on { outline: 2px solid var(--club-primary); outline-offset: -1px; }
 .sess-run.is-done b, .sess-run.is-done .sess-time, .sess-run.is-done p { color: var(--text-muted); }
+/* The session split into its parts, and each activity's part, area, coaching points and kit */
+.sess-phases { display: flex; height: 34px; margin: 0 0 .9rem; border-radius: 10px; overflow: hidden; }
+.sess-phases span { min-width: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap; color: #0a110d; font-size: .78rem; font-weight: 700; }
+.sess-phases .is-free { background: var(--border-subtle); color: var(--text-muted); }
+.sess-tag { justify-self: start; display: inline-block; margin: .35rem 0 0; padding: .15rem .55rem; border-radius: 6px; background: var(--border-subtle); color: #0a110d; font-size: .78rem; font-weight: 700; }
+.sess-points { margin: .4rem 0 0; padding-inline-start: 1.15rem; font-size: .95rem; line-height: 1.45; }
+.sess-kit { display: block; margin-top: .35rem; color: var(--text-muted); font-size: .85rem; }
+.sess-run .sess-drill { margin-top: .5rem; }
+.sess-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
+.sess-pair .form-input { min-height: 44px; font-size: 16px; }
+.sess-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sess-chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: 0 .75rem; border: 1px solid var(--border-medium, var(--border-subtle)); border-radius: 8px; background: none; color: var(--text-primary); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+.sess-chip i { width: 10px; height: 10px; border-radius: 50%; }
+.sess-chip[aria-pressed='true'] { border-color: var(--club-primary); background: color-mix(in oklab, var(--club-primary) 16%, transparent); }
+.sess-chip:focus-visible { outline: 2px solid var(--club-primary); outline-offset: 2px; }
+/* What's on now, big enough to read from across the grass */
+.sess-now { display: grid; gap: .15rem; margin: 0 0 .9rem; padding: 1rem 1.15rem; border-radius: 16px; background: var(--club-primary); color: var(--club-primary-contrast, #fff); }
+.sess-now small { font-size: .85rem; font-weight: 600; opacity: .9; }
+.sess-now b { font-family: var(--font-outfit); font-size: 1.7rem; line-height: 1.1; overflow-wrap: anywhere; }
+.sess-clock { font-family: var(--font-outfit); font-size: 3.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* A drill's diagram on the plan, and the button that opens it for drawing */
 .sess-drill { display: grid; gap: .5rem; margin-top: .6rem; max-width: 520px; }

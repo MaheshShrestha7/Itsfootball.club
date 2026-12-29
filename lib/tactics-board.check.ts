@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  between, cleanBoards, cleanDrill, moveLength, placedAtTime, stepAtTime, defaultBoards, dropItems, fromPlay, hitItem, lineShape, opponentsInShape, placedAt, sampleCurve, simplify, toPlay, withPieces,
+  arrowPoints, between, cleanBoards, stepArrows, cleanDrill, moveLength, placedAtTime, stepAtTime, defaultBoards, dropItems, fromPlay, hitItem, lineShape, opponentsInShape, placedAt, sampleCurve, simplify, toPlay, withPieces,
   MAX_DRILL_ITEMS, MAX_FRAMES, MAX_ITEMS, MAX_PLAYS, type Pt,
 } from './tactics-board';
 
@@ -141,3 +141,35 @@ console.log('tactics-board step checks passed');
   assert.deepEqual(placedAtTime(b, {}, 3).pieces[0], [100, 0], 'past the last step it stays there');
 }
 console.log('tactics-board timing checks passed');
+
+// Arrows a step draws by itself: a run, a pass, a dribble, and a play's shape kept
+{
+  const b = cleanBoards([{ id: 'm', name: 'Move', show: false, note: '', players: {}, shape: { format: '7v7', key: '2-3-1' },
+    items: [{ t: 'ball', x: 50, y: 50 }, { t: 'opp', x: 20, y: 20, n: 1 }],
+    frames: [
+      { players: { a: [10, 40] }, pieces: { 0: [10, 40] } },
+      { players: { c: [60, 20] }, pieces: { 0: [70, 20], 1: [25, 20] } },
+    ] }], false)[0];
+  assert.deepEqual(b.shape, { format: '7v7', key: '2-3-1' });
+  const base: Record<string, Pt> = { a: [50, 50], c: [60, 60] };
+  assert.deepEqual(stepArrows(b, base, 0), [], 'step 1 has nothing before it');
+  assert.deepEqual(stepArrows(b, base, 1).map(x => x.kind), ['dribble'], 'a moves with the ball: a dribble, no pass');
+  const two = stepArrows(b, base, 2);
+  assert.deepEqual(two.map(x => x.kind), ['run', 'run', 'pass'], 'c runs, the opponent steps across, the ball is passed');
+  assert.equal(two[1].opp, true);
+  assert.deepEqual(two[2].from, [10, 40]);
+  const pts = arrowPoints(two[0]);
+  assert.deepEqual(pts[0], [60, 60]);
+  assert.deepEqual(pts[pts.length - 1], [60, 20]);
+  assert.deepEqual(stepArrows(b, base, 3), [], 'no step past the last');
+  assert.equal(cleanBoards([{ id: 'x', name: 'X', items: [], shape: { format: 7, key: 'a' } }], false)[0].shape, undefined);
+}
+console.log('tactics-board arrow checks passed');
+{
+  const [b] = cleanBoards([{ id: 'c', name: 'C', items: [], cast: { 0: 'm-1', 3: 'm 2', x: 'm-3', 10: 'm-4' } }], false);
+  assert.deepEqual(b.cast, { 0: 'm-1', 10: 'm-4' }, 'a play keeps who stands on each spot, by spot number');
+}
+console.log('tactics-board cast checks passed');
+assert.deepEqual(cleanBoards([{ id: 'o', name: 'O', items: [], off: [3, 1, 3, -1, 40, 'x'] }], false)[0].off, [1, 3], 'spots taken off a play');
+assert.equal(cleanBoards([{ id: 'o', name: 'O', items: [], off: [] }], false)[0].off, undefined);
+console.log('tactics-board off checks passed');

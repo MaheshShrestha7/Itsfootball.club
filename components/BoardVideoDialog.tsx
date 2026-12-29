@@ -3,11 +3,16 @@
 import { useEffect, useState } from 'react';
 import PopupPanel from '@/components/PopupPanel';
 import { saveFile, shareFile } from '@/components/year/YearVideoDialog';
-import { canSaveBoardVideo, makeBoardVideo, type BoardVideoArt } from '@/lib/tactics-video';
+import { VIDEO_SIZES, canSaveBoardVideo, makeBoardVideo, type BoardVideoArt, type VideoCamera, type VideoShape } from '@/lib/tactics-video';
 import '@/components/year/year.css';
 
 /** "Save as video" on the tactics board: makes the move into an MP4 on this device, then shares or saves it. Nothing is uploaded. */
-export default function BoardVideoDialog({ art, onClose }: { art: Omit<BoardVideoArt, 'font'>; onClose: () => void }) {
+const SHAPES: [VideoShape, string][] = [['wide', 'Landscape'], ['feed', 'Feed 4:5'], ['story', 'Story 9:16']];
+const CAMERAS: [VideoCamera, string][] = [['tv', 'TV camera'], ['top', 'From above']];
+
+export default function BoardVideoDialog({ art, onClose }: { art: Omit<BoardVideoArt, 'font' | 'heading' | 'shape' | 'camera'>; onClose: () => void }) {
+  const [shape, setShape] = useState<VideoShape>('wide');
+  const [camera, setCamera] = useState<VideoCamera>('tv');
   const [done, setDone] = useState(0);
   const [video, setVideo] = useState<{ file: File; url: string } | null>(null);
   const [problem, setProblem] = useState<'browser' | 'failed' | null>(null);
@@ -16,12 +21,16 @@ export default function BoardVideoDialog({ art, onClose }: { art: Omit<BoardVide
   useEffect(() => {
     const stop = new AbortController();
     let url = '';
+    setVideo(null);
+    setDone(0);
     void (async () => {
       try {
-        if (!(await canSaveBoardVideo())) { if (!stop.signal.aborted) setProblem('browser'); return; }
+        if (!(await canSaveBoardVideo(shape))) { if (!stop.signal.aborted) setProblem('browser'); return; }
         await document.fonts?.ready;
-        const font = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
-        const blob = await makeBoardVideo({ ...art, font }, p => { if (!stop.signal.aborted) setDone(p); }, stop.signal);
+        const css = getComputedStyle(document.body);
+        const font = css.fontFamily || 'system-ui, sans-serif';
+        const heading = css.getPropertyValue('--font-heading').trim() || font;
+        const blob = await makeBoardVideo({ ...art, font, heading, shape, camera }, p => { if (!stop.signal.aborted) setDone(p); }, stop.signal);
         if (stop.signal.aborted) return;
         url = URL.createObjectURL(blob);
         const name = `${art.board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'move'}.mp4`;
@@ -33,16 +42,23 @@ export default function BoardVideoDialog({ art, onClose }: { art: Omit<BoardVide
       }
     })();
     return () => { stop.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [art, tries]);
+  }, [art, tries, shape, camera]);
+  const [w, h] = VIDEO_SIZES[shape];
 
   return (
     <div className="yv-back">
       <PopupPanel onClose={onClose} label="Save as video" className="yv-panel">
-        <div className="yv-screen" style={{ aspectRatio: '4 / 5' }}>
+        <div className="yv-screen" style={{ aspectRatio: `${w} / ${h}` }}>
           {video && <video src={video.url} playsInline muted loop autoPlay controls aria-label={`${art.board.name} as a video`} />}
         </div>
         <div className="yv-side">
           <h2>{art.board.name} as a video</h2>
+          <div className="tb-chips" role="group" aria-label="Shape of the video">
+            {SHAPES.map(([k, label]) => <button key={k} type="button" data-view-ok className="tb-chip" aria-pressed={shape === k} onClick={() => setShape(k)}>{label}</button>)}
+          </div>
+          <div className="tb-chips bv-cam" role="group" aria-label="Camera">
+            {CAMERAS.map(([k, label]) => <button key={k} type="button" data-view-ok className="tb-chip" aria-pressed={camera === k} onClick={() => setCamera(k)}>{label}</button>)}
+          </div>
           {problem === 'browser' ? (
             <p role="alert">This browser can&apos;t make videos. Open the board in Chrome or Safari on a recent phone or computer and try again.</p>
           ) : problem === 'failed' ? (
