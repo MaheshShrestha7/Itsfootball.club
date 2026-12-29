@@ -5798,9 +5798,9 @@ button.pb-spot[aria-pressed='true'] { border-color: var(--tb-accent); background
 .match-feed-text strong { font-weight: 700; }
 .match-feed-text small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.8rem; }
 .match-feed-names { color: var(--text-secondary); }
-.match-feed-more { background: none; border: 0; padding: 0 0.15rem; min-height: 32px; color: var(--c-green); font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.match-feed-more { background: none; border: 0; padding: 0 0.15rem; min-height: 32px; color: var(--club-ink); font-weight: 700; font-size: 0.9rem; cursor: pointer; }
 .match-feed-more:focus-visible { outline: 2px solid var(--club-primary); outline-offset: 2px; }
-.match-feed-score { align-self: center; padding: 0.15rem 0.65rem; border-radius: var(--radius-full); background: rgba(var(--club-primary-rgb), 0.16); color: var(--c-green); font-family: var(--font-heading); font-weight: 800; font-variant-numeric: tabular-nums; }
+.match-feed-score { align-self: center; padding: 0.15rem 0.65rem; border-radius: var(--radius-full); background: rgba(var(--club-primary-rgb), 0.16); color: var(--club-ink); font-family: var(--font-heading); font-weight: 800; font-variant-numeric: tabular-nums; }
 .match-feed-row.is-goal { background: linear-gradient(90deg, rgba(var(--club-primary-rgb), 0.12), transparent 70%); box-shadow: inset 4px 0 0 var(--club-primary); }
 .match-feed-row.is-goal .match-feed-icon { background: var(--club-primary); color: var(--club-primary-contrast, #fff); }
 .match-feed-row.is-yellow .match-feed-icon { background: rgba(245, 158, 11, 0.18); color: var(--c-amber); }
