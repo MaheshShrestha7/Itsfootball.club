@@ -7,7 +7,10 @@ import { ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE, formatShortDay } from '@/lib/dates';
-import { ACTIVITIES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, plannedText, type Activity, type SessionPlan } from '@/lib/session-plan';
+import {
+  ACTIVITIES, PHASES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, phaseMinutes, plannedText, pointsOf,
+  type Activity, type SessionPlan,
+} from '@/lib/session-plan';
 import { getSupabaseClient } from '@/lib/supabase/client';
 
 // The drawing tools only load when a plan has a diagram, or a coach opens one
@@ -17,6 +20,34 @@ const DrillView = dynamic(() => import('@/components/TacticsBoard').then(m => m.
 const time = (ms: number) => new Date(ms).toLocaleTimeString(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' });
 /** "5:30", without am or pm: the times down the side of a plan */
 const clock = (ms: number) => time(ms).replace(/\s?[ap]\.?m\.?/i, '');
+const phaseOf = (a: Activity) => PHASES.find(p => p.key === a.phase);
+
+/** The session as a bar split into its parts, each as long as its minutes, with what's left free at the end */
+function PhaseBar({ plan, length }: { plan: SessionPlan; length: number }) {
+  const parts = phaseMinutes(plan);
+  const used = parts.reduce((n, p) => n + p.minutes, 0);
+  const total = Math.max(used, length);
+  if (!used) return null;
+  return (
+    <div className="sess-phases" role="img" aria-label={parts.map(p => `${p.label} ${p.minutes} minutes`).join(', ') + (total > used ? `, ${total - used} minutes free` : '')}>
+      {parts.map(p => <span key={p.key} style={{ flexGrow: p.minutes, background: p.colour }}>{p.minutes / total > 0.14 ? p.label : ''}</span>)}
+      {total > used && <span className="is-free" style={{ flexGrow: total - used }}>{(total - used) / total > 0.12 ? `${total - used} free` : ''}</span>}
+    </div>
+  );
+}
+
+/** An activity's part, area, coaching points and kit, as the coach reads them pitch-side */
+function ActivityFacts({ a }: { a: Activity }) {
+  const ph = phaseOf(a), points = pointsOf(a);
+  return (
+    <>
+      {(ph || a.area) && <span className="sess-tag" style={ph ? { background: ph.colour } : undefined}>{[ph?.label, a.area].filter(Boolean).join(', ')}</span>}
+      {a.how && <p>{a.how}</p>}
+      {points.length > 0 && <ul className="sess-points">{points.map((x, k) => <li key={k}>{x}</li>)}</ul>}
+      {a.kit && <small className="sess-kit">Kit: {a.kit}</small>}
+    </>
+  );
+}
 
 // Changes not saved yet wait on this phone, so a lost signal or a closed page doesn't lose them
 const draftKey = (eventId: string) => `session-plan:${eventId}`;
@@ -176,17 +207,33 @@ export default function SessionPlanPage({ params, searchParams }: {
     </>
   );
 
+  const length = event.end_time ? Math.round((Date.parse(event.end_time) - Date.parse(event.start_time)) / 60000) : 0;
   if (mode === 'view') {
+    const onAt = activities.findIndex((_, i) => now >= times[i].start && now < times[i].end);
+    const onNow = onAt >= 0 ? activities[onAt] : null;
+    const left = onAt >= 0 ? Math.max(0, times[onAt].end - now) : 0;
     return (
       <div className="roll-page">
         {heading}
+        {onNow && (
+          <section className="sess-now" aria-label="On now">
+            <small>On now, {onAt + 1} of {activities.length}{phaseOf(onNow) ? `, ${phaseOf(onNow)!.label}` : ''}</small>
+            <b>{onNow.name || `Activity ${onAt + 1}`}</b>
+            <span className="sess-clock">{Math.ceil(left / 60000)} min</span>
+            <small>left of {onNow.minutes} min{activities[onAt + 1] ? `. Next: ${activities[onAt + 1].name || 'the next activity'}` : '. Last one'}</small>
+          </section>
+        )}
         <div className="glass-panel sess-bar">
-          <div>{shown.bring ? <><small>Bring</small><b>{shown.bring}</b></> : <b>{plan ? plannedText(shown, event) : 'No plan yet'}</b>}</div>
+          <div>
+            {shown.focus && <><small>Focus</small><b>{shown.focus}</b></>}
+            {shown.bring ? <><small>Bring</small><b>{shown.bring}</b></> : !shown.focus && <b>{plan ? plannedText(shown, event) : 'No plan yet'}</b>}
+          </div>
           <div className="row">
             {canEdit && <button type="button" className="btn btn-secondary" onClick={() => setMode('edit')}>Change plan</button>}
             {canEdit && !event.ticket_price_cents && <Link href={`/${club.slug}/admin/events/roll?event=${event.id}`} className="btn btn-primary">Take the roll</Link>}
           </div>
         </div>
+        <PhaseBar plan={shown} length={length} />
         <ol className="sess-list">
           {activities.map((a, i) => {
             const { start, end } = times[i];
@@ -195,8 +242,9 @@ export default function SessionPlanPage({ params, searchParams }: {
               <li key={i} className={`glass-panel sess-run${on ? ' is-on' : now >= end ? ' is-done' : ''}`} aria-current={on ? 'step' : undefined}>
                 <span className="sess-time">{clock(start)}</span>
                 <div>
-                  <b>{a.name}</b>{a.how && <p>{a.how}</p>}
+                  <b>{a.name}</b>
                   {a.board && <div className="sess-drill"><DrillView items={a.board.items} primaryColor={club.primary_color} /></div>}
+                  <ActivityFacts a={a} />
                 </div>
                 <span className="sess-left">{on ? <strong>{Math.ceil((end - now) / 60000)} min left</strong> : a.minutes > 0 && `${a.minutes} min`}</span>
               </li>
@@ -221,6 +269,11 @@ export default function SessionPlanPage({ params, searchParams }: {
         <label className="form-label" htmlFor="sess-bring">What to bring</label>
         <input id="sess-bring" className="form-input" maxLength={300} placeholder="Balls, cones, bibs" value={shown.bring} onChange={e => change({ ...shown, bring: e.target.value })} />
       </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor="sess-focus">What this session works on</label>
+        <input id="sess-focus" className="form-input" maxLength={80} placeholder="e.g. Attacking down the wings" value={shown.focus || ''} onChange={e => change({ ...shown, focus: e.target.value })} />
+      </div>
+      <PhaseBar plan={shown} length={length} />
       <ol className="sess-list">
         {activities.map((a, i) => (
           <li key={i} className="glass-panel sess-edit">
@@ -236,7 +289,19 @@ export default function SessionPlanPage({ params, searchParams }: {
               </span>
             </div>
             <input className="form-input sess-name" maxLength={80} placeholder="Activity" aria-label={`Name of activity ${i + 1}`} value={a.name} onChange={e => setActivity(i, { name: e.target.value })} />
+            <div className="sess-chips" role="group" aria-label={`Part of the session for activity ${i + 1}`}>
+              {PHASES.map(p => (
+                <button key={p.key} type="button" className="sess-chip" aria-pressed={a.phase === p.key} onClick={() => setActivity(i, { phase: a.phase === p.key ? undefined : p.key })}>
+                  <i style={{ background: p.colour }} aria-hidden="true" />{p.label}
+                </button>
+              ))}
+            </div>
             <textarea className="form-input" rows={2} maxLength={600} placeholder="How it works" aria-label={`How activity ${i + 1} works`} value={a.how} onChange={e => setActivity(i, { how: e.target.value })} />
+            <textarea className="form-input" rows={2} maxLength={400} placeholder="Coaching points, one a line" aria-label={`Coaching points for activity ${i + 1}`} value={a.points || ''} onChange={e => setActivity(i, { points: e.target.value })} />
+            <div className="sess-pair">
+              <input className="form-input" maxLength={40} placeholder="Area, e.g. 20 by 20 m" aria-label={`Area for activity ${i + 1}`} value={a.area || ''} onChange={e => setActivity(i, { area: e.target.value })} />
+              <input className="form-input" maxLength={120} placeholder="Kit, e.g. 6 cones, 4 bibs" aria-label={`Kit for activity ${i + 1}`} value={a.kit || ''} onChange={e => setActivity(i, { kit: e.target.value })} />
+            </div>
             {drawing === i ? (
               <div className="sess-drill">
                 <DrillBoard items={a.board?.items || []} primaryColor={club.primary_color} onChange={items => setActivity(i, { board: items.length ? { items } : undefined })} />

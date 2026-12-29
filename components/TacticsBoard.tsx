@@ -8,11 +8,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, BookMarked, Check, Download, Eraser, Eye, Film, Move, Pause, Pencil, Play, Plus, Redo2, Trash2, Type, Undo2, X } from 'lucide-react';
 import type { MatchFormat, PitchPosition } from '@/lib/supabase/types';
-import { FORMAT_PRESETS, PitchMarkings, formatPitchName } from './TacticalPitch';
+import { FORMAT_PRESETS, formatPitchName } from './TacticalPitch';
 import {
-  BOARD_COLORS, MAX_BOARDS, MAX_DRILL_ITEMS, MAX_FRAMES, MAX_ITEMS, MAX_NOTE, MAX_PLAYS, MAX_STEP_NOTE,
-  dropItems, fromPlay, hitItem, lineShape, moveLength, opponentsInShape, placedAtTime, simplify, stepAtTime, toPlay, withPieces,
-  type BoardItem, type Frame, type LineKind, type Pt, type TacticsBoard as Board,
+  ARROW_COLOR, BOARD_COLORS, MAX_BOARDS, MAX_DRILL_ITEMS, MAX_FRAMES, MAX_ITEMS, MAX_NOTE, MAX_PLAYS, MAX_STEP_NOTE,
+  arrowPoints, dropItems, fromPlay, hitItem, lineShape, moveLength, opponentsInShape, placedAt, placedAtTime, simplify, stepArrows, stepAtTime, toPlay, withPieces,
+  type BoardItem, type Frame, type LineKind, type Pt, type StepArrow, type TacticsBoard as Board,
 } from '@/lib/tactics-board';
 import type { TacticsSaveState } from '@/lib/use-match-tactics';
 
@@ -108,9 +108,10 @@ function ItemShape({ item, i, w, h, mc = '#2563EB' }: { item: BoardItem; i: numb
   const mate = item.t === 'mate';
   return (
     <g data-i={i} transform={at}>
-      <circle r={14} cy={2.5} fill="#000" opacity={0.35} />
-      <circle r={13.5} fill={mate ? mc : '#1E293B'} stroke={mate ? '#FFFFFF' : '#E2E8F0'} strokeOpacity={mate ? 0.92 : 1} strokeWidth={2} />
-      <text y={4.6} textAnchor="middle" fill="#fff" fontFamily="var(--font-heading), sans-serif" fontWeight={800} fontSize={13}>{item.n}</text>
+      <ellipse cy={13} rx={13} ry={4.5} fill="#000" opacity={0.3} />
+      <circle r={14} fill={mate ? mc : '#F4F6F8'} stroke={mate ? '#FFFFFF' : '#14202A'} strokeWidth={2.4} />
+      <path d="M-11.5-5.5A12 12 0 0 1 11.5-5.5" fill="none" stroke="#fff" strokeOpacity={mate ? 0.28 : 0.7} strokeWidth={3} strokeLinecap="round" />
+      <text y={5} textAnchor="middle" fill={mate ? '#fff' : '#14202A'} fontFamily="var(--font-heading), sans-serif" fontWeight={800} fontSize={14}>{item.n}</text>
     </g>
   );
 }
@@ -124,6 +125,67 @@ function Items({ items, pieces, w, h, mc }: { items: BoardItem[]; pieces: boolea
       {items.map((it, i) => (isPiece(it) === pieces && it.t !== 'zone' ? <ItemShape key={i} item={it} i={i} w={w} h={h} mc={mc} /> : null))}
     </>
   );
+}
+
+const TURF = { fill: 'none', stroke: '#fff', strokeOpacity: 0.86, strokeWidth: 1.6, vectorEffect: 'non-scaling-stroke' } as const;
+/** A real pitch, 68 by 105 metres, with mown stripes; `plain` is a training grid with a coned-off area */
+export function Turf({ plain }: { plain?: boolean }) {
+  return (
+    <svg className="tb-turf" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">
+      {Array.from({ length: 14 }, (_, i) => <rect key={i} y={i * 7.5} width={68} height={7.6} fill={i % 2 ? '#2f7d3f' : '#2a7239'} />)}
+      {plain ? (
+        <rect x={3} y={4} width={62} height={97} {...TURF} strokeOpacity={0.7} strokeDasharray="8 7" />
+      ) : (
+        <g {...TURF}>
+          <rect x={0.7} y={0.7} width={66.6} height={103.6} />
+          <path d="M0 52.5H68" />
+          <ellipse cx={34} cy={52.5} rx={9.15} ry={9.15} />
+          {[0, 1].map(end => (
+            <g key={end} transform={end ? 'translate(0 105) scale(1 -1)' : undefined}>
+              <path d="M13.85 0.7V16.5H54.15V0.7M24.85 0.7V5.5H43.15V0.7M26.69 16.5A9.15 9.15 0 0 0 41.31 16.5M0.7 2A1.3 1.3 0 0 0 2 0.7M66 0.7A1.3 1.3 0 0 0 67.3 2" />
+              <path d="M29.6 0.7V-1.3H38.4V0.7" strokeOpacity={1} />
+            </g>
+          ))}
+        </g>
+      )}
+      {!plain && [11, 52.5, 94].map(y => <ellipse key={y} cx={34} cy={y} rx={0.45} ry={0.45} fill="#fff" fillOpacity={0.9} />)}
+    </svg>
+  );
+}
+
+function StepArrows({ arrows, fade, w, h }: { arrows: StepArrow[]; fade: number; w: number; h: number }) {
+  return (
+    <g opacity={fade}>
+      {arrows.map((a, i) => {
+        const { d, head } = lineShape(a.kind, arrowPoints(a).map((q): Pt => [q[0] * w / 100, q[1] * h / 100]));
+        const c = a.opp ? ARROW_COLOR.opp : ARROW_COLOR[a.kind];
+        const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', strokeDasharray: a.kind === 'pass' ? '9 7' : undefined } as const;
+        return (
+          <g key={i}>
+            <path d={d} {...line} stroke="#04110a" strokeOpacity={0.45} strokeWidth={6.5} />
+            <path d={d} {...line} stroke={c} strokeWidth={3.2} />
+            {head && <polygon points={head} fill={c} stroke={c} strokeWidth={1.5} strokeLinejoin="round" />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** What a step shows beside the players: the arrows into it, and faint discs where the movers came from.
+ *  While the move plays, the arrows of the step coming up show, fading as the players run them. */
+function stepLook(board: Board, positions: PitchPosition[], step: number, at: number | null): { arrows: StepArrow[]; fade: number; ghosts: Disc[] } {
+  if (!board.frames?.length) return { arrows: [], fade: 1, ghosts: [] };
+  const discs = discsFor(positions, board);
+  const base = Object.fromEntries(discs.map(d => [d.id, d.at]));
+  if (at !== null) {
+    const k = Math.floor(at), f = at - k;
+    return { arrows: stepArrows(board, base, k + 1), fade: f > 0 ? 1 - 0.75 * f : 1, ghosts: [] };
+  }
+  if (step < 1) return { arrows: [], fade: 1, ghosts: [] };
+  const was = placedAt(board, base, step - 1).players, now = placedAt(board, base, step).players;
+  const ghosts = discs.filter(d => was[d.id] && now[d.id] && Math.hypot(was[d.id][0] - now[d.id][0], was[d.id][1] - now[d.id][1]) >= 3).map(d => ({ ...d, at: was[d.id] }));
+  return { arrows: stepArrows(board, base, step), fade: 1, ghosts };
 }
 
 function usePitchSize(ref: React.RefObject<HTMLDivElement | null>): [number, number] {
@@ -141,7 +203,7 @@ function usePitchSize(ref: React.RefObject<HTMLDivElement | null>): [number, num
 }
 
 /** The pitch with a board on it. `children` sit above everything (the editor's drawing surface and hint). */
-function BoardPitch({ pitchRef, board, discs, names, draft, primaryColor, plain, children, ...handlers }: {
+function BoardPitch({ pitchRef, board, discs, names, draft, primaryColor, plain, look, children, ...handlers }: {
   pitchRef: React.RefObject<HTMLDivElement | null>;
   board: Board;
   discs: Disc[];
@@ -150,24 +212,32 @@ function BoardPitch({ pitchRef, board, discs, names, draft, primaryColor, plain,
   primaryColor: string;
   /** A training grid: plain grass, no pitch lines (drill diagrams) */
   plain?: boolean;
+  /** The step's own arrows and where its movers came from */
+  look?: { arrows: StepArrow[]; fade: number; ghosts: Disc[] };
   children?: React.ReactNode;
 } & Pick<React.HTMLAttributes<HTMLDivElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'>) {
   const [w, h] = usePitchSize(pitchRef);
   return (
     <div ref={pitchRef} className={plain ? 'tactical-pitch tb-pitch tb-plain' : 'tactical-pitch tactical-pitch-vertical tb-pitch'} {...handlers}>
       <div className="tactical-pitch-surface">
-        {!plain && <PitchMarkings />}
+        <Turf plain={plain} />
         {!plain && <div className="tb-attack">Attack ↑</div>}
       </div>
       {w > 0 && (
         <svg className="tb-svg" aria-hidden="true">
           <Items items={board.items} pieces={false} w={w} h={h} mc={primaryColor} />
+          {look && <StepArrows arrows={look.arrows} fade={look.fade} w={w} h={h} />}
           {draft && <ItemShape item={draft} i={-1} w={w} h={h} mc={primaryColor} />}
         </svg>
       )}
+      {look?.ghosts.map(d => (
+        <div key={`g-${d.id}`} className="pitch-player-node tb-node tb-ghost" style={{ left: `${d.at[0]}%`, top: `${d.at[1]}%` }} aria-hidden="true">
+          <div className="tb-disc" style={{ background: primaryColor }}>{d.n > 0 ? d.n : ''}</div>
+        </div>
+      ))}
       {discs.map(d => (
         <div key={d.id} data-pid={d.id} className="pitch-player-node tb-node" style={{ left: `${d.at[0]}%`, top: `${d.at[1]}%` }} title={d.name}>
-          <div className={d.gk ? 'tb-disc is-gk' : 'tb-disc'} style={d.gk ? undefined : { background: `linear-gradient(135deg, ${primaryColor} 0%, rgba(0,0,0,0.28) 100%), ${primaryColor}` }}>
+          <div className={d.gk ? 'tb-disc is-gk' : 'tb-disc'} style={d.gk ? undefined : { background: primaryColor }}>
             {d.n > 0 ? d.n : ''}
             {d.cap && <span className="tb-cap">C</span>}
           </div>
@@ -337,7 +407,7 @@ export function TacticsBoardView({ boards, positions, primaryColor }: { boards: 
           <Type size={15} aria-hidden="true" /> Names
         </button>
       </BoardTabs>
-      <BoardPitch pitchRef={pitchRef} board={view} discs={discs} names={names} primaryColor={primaryColor} />
+      <BoardPitch pitchRef={pitchRef} board={view} discs={discs} names={names} primaryColor={primaryColor} look={stepLook(board, positions, step, player.at)} />
       {steps > 1 && <StepBar steps={steps} step={step} playing={player.at !== null} onPick={setStep} onPlay={player.play} onStop={player.stop} />}
       {note && player.at === null && <p className="tb-step-note">{note}</p>}
       <p className="tb-player-note"><small>From the coach · {board.name}</small>{board.note || 'No note for this board.'}</p>
@@ -349,7 +419,7 @@ export function TacticsBoardView({ boards, positions, primaryColor }: { boards: 
 // ---- The downloaded image: the same drawing on a pitch drawn in SVG ----
 
 const IMG = { w: 450, pad: 15, top: 62 };
-const PW = IMG.w - IMG.pad * 2, PH = Math.round(PW * 13 / 9);
+const PW = IMG.w - IMG.pad * 2, PH = Math.round(PW * 105 / 68);
 function wrapNote(note: string): string[] {
   const lines: string[] = [];
   for (const word of note.replace(/\s+/g, ' ').trim().split(' ')) {
@@ -374,26 +444,25 @@ function BoardImage({ board, discs, names, title, primaryColor }: { board: Board
       <g transform={`translate(${IMG.pad} ${IMG.top})`}>
         <clipPath id="tb-clip"><rect width={PW} height={PH} rx={12} /></clipPath>
         <g clipPath="url(#tb-clip)">
-          <rect width={PW} height={PH} fill="#0f2e1c" />
-          {[1, 3, 5, 7, 9].map(i => <rect key={i} y={PH * i / 10} width={PW} height={PH / 10} fill="#133823" />)}
-          <path d={`M0 ${PH / 2}H${PW}`} {...line} />
-          <circle cx={PW / 2} cy={PH / 2} r={PW * 0.13} {...line} />
-          <circle cx={PW / 2} cy={PH / 2} r={4} fill="#fff" fillOpacity={0.6} />
-          {[0, 1].map(end => (
-            <g key={end} transform={end ? `translate(0 ${PH}) scale(1 -1)` : undefined}>
-              <rect x={PW * 0.18} y={-2} width={PW * 0.64} height={PH * 0.16 + 2} {...line} />
-              <rect x={PW * 0.32} y={-2} width={PW * 0.36} height={PH * 0.06 + 2} {...line} />
-              <circle cx={PW / 2} cy={PH * 0.11} r={3} fill="#fff" fillOpacity={0.6} />
-              <path d={`M${PW * 0.41} ${PH * 0.16}A${PW * 0.09} ${PW * 0.09} 0 0 0 ${PW * 0.59} ${PH * 0.16}`} {...line} />
+          <svg width={PW} height={PH} viewBox="0 0 68 105" preserveAspectRatio="none">
+            {Array.from({ length: 14 }, (_, i) => <rect key={i} y={i * 7.5} width={68} height={7.6} fill={i % 2 ? '#2f7d3f' : '#2a7239'} />)}
+            <g {...line} strokeOpacity={0.86} strokeWidth={0.3}>
+              <path d="M0 52.5H68" />
+              <circle cx={34} cy={52.5} r={9.15} />
+              {[0, 1].map(end => (
+                <path key={end} transform={end ? 'translate(0 105) scale(1 -1)' : undefined}
+                  d="M13.85 0V16.5H54.15V0M24.85 0V5.5H43.15V0M26.69 16.5A9.15 9.15 0 0 0 41.31 16.5" />
+              ))}
             </g>
-          ))}
+            {[11, 52.5, 94].map(y => <circle key={y} cx={34} cy={y} r={0.45} fill="#fff" />)}
+          </svg>
         </g>
-        <rect width={PW} height={PH} rx={12} fill="none" stroke="#fff" strokeOpacity={0.35} strokeWidth={3} />
+        <rect width={PW} height={PH} rx={12} fill="none" stroke="#fff" strokeOpacity={0.86} strokeWidth={2.5} />
         <Items items={board.items} pieces={false} w={PW} h={PH} mc={primaryColor} />
         {discs.map(d => (
           <g key={d.id} transform={`translate(${d.at[0] * PW / 100} ${d.at[1] * PH / 100})`}>
             <circle r={16} cy={2} fill="#000" opacity={0.35} />
-            <circle r={15} fill={d.gk ? '#F59E0B' : primaryColor} stroke="#fff" strokeOpacity={0.92} strokeWidth={2} />
+            <circle r={15} fill={d.gk ? '#F59E0B' : primaryColor} stroke="#fff" strokeWidth={2.5} />
             <text y={5} textAnchor="middle" fill={d.gk ? '#1a1205' : '#fff'} fontFamily={font} fontWeight={800} fontSize={14}>{d.n > 0 ? d.n : ''}</text>
             {names && (
               <text y={29} textAnchor="middle" fill="#fff" stroke="#080c12" strokeWidth={3} paintOrder="stroke" fontFamily={font} fontWeight={700} fontSize={10}>{d.name}</text>
@@ -472,7 +541,7 @@ function withStep(board: Board, k: number, fn: (f: Frame) => Frame): Board {
  * On a later step (step > 0) only players and pieces move, and the step keeps where they went.
  * A drag shows as it happens and becomes one change (one Undo) when the finger lifts.
  */
-function useBoardDraw({ board, positions, step, tool, color, pitchRef, maxItems, onCommit, onFull }: {
+function useBoardDraw({ board, positions, step, tool, color, pitchRef, maxItems, onCommit, onFull, onErasePlayer }: {
   board: Board;
   positions: PitchPosition[];
   step: number;
@@ -482,6 +551,8 @@ function useBoardDraw({ board, positions, step, tool, color, pitchRef, maxItems,
   maxItems: number;
   onCommit: (b: Board) => void;
   onFull: () => void;
+  /** Erase may take a player off too, where the board allows it (a play on the Playbook page) */
+  onErasePlayer?: (id: string) => void;
 }) {
   const [live, setLive] = useState<Board | null>(null);
   const [draft, setDraft] = useState<BoardItem | null>(null);
@@ -503,7 +574,9 @@ function useBoardDraw({ board, positions, step, tool, color, pitchRef, maxItems,
     if (tool === 'erase') {
       const r = pitchRef.current!.getBoundingClientRect();
       const i = hitItem(board.items, at, r.width, r.height);
-      if (i >= 0) onCommit(dropItems(board, (_, k) => k === i));
+      if (i >= 0) return onCommit(dropItems(board, (_, k) => k === i));
+      const hit = onErasePlayer && discs.find(d => Math.hypot((d.at[0] - at[0]) * r.width / 100, (d.at[1] - at[1]) * r.height / 100) < 20);
+      if (hit) onErasePlayer!(hit.id);
       return;
     }
     if (tool === 'ball' || tool === 'cone') return addItem({ t: tool, x: at[0], y: at[1] });
@@ -650,6 +723,14 @@ interface TacticsBoardProps {
   format: MatchFormat;
   /** Hidden until the database has the playbook table */
   playbook?: Playbook | null;
+  /** One board on its own, as a play on the Playbook page: no tabs, no saving here, nothing shown to players */
+  single?: boolean;
+  /** Sits at the top of the side panel, e.g. the play's formation and players */
+  side?: React.ReactNode;
+  /** Erase takes a player off the pitch too (a play on the Playbook page) */
+  onRemovePlayer?: (id: string) => void;
+  /** For the video's crest and end card */
+  clubName?: string;
 }
 
 const TOOL_GROUPS: { tool: Tool; label: string }[][] = [
@@ -658,7 +739,7 @@ const TOOL_GROUPS: { tool: Tool; label: string }[][] = [
   [{ tool: 'ball', label: 'Ball' }, { tool: 'cone', label: 'Cone' }, { tool: 'opp', label: 'Opponent' }],
 ];
 
-export default function TacticsBoard({ boards, onChange, positions, primaryColor, title, saveState, onRetrySave, onNotify, format, playbook }: TacticsBoardProps) {
+export default function TacticsBoard({ boards, onChange, positions, primaryColor, title, saveState, onRetrySave, onNotify, format, playbook, single, side, onRemovePlayer, clubName }: TacticsBoardProps) {
   const [pick, setPick] = useState('');
   const [toolPick, setTool] = useState<Tool>('run');
   const [color, setColor] = useState(BOARD_COLORS[0]);
@@ -700,6 +781,7 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
   const ed = useBoardDraw({
     board, positions, step, tool, color, pitchRef, maxItems: MAX_ITEMS, onCommit: commitBoard,
     onFull: () => onNotify?.(`A board holds ${MAX_ITEMS} drawings. Erase one to add another.`, 'info'),
+    onErasePlayer: onRemovePlayer,
   });
   const shown = playing ? boardAt(board, positions, player.at!) : ed;
 
@@ -790,18 +872,19 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
   const drawing = tool !== 'move' && !playing;
   const hint = step > 0
     ? (frame && (Object.keys(frame.players).length || Object.keys(frame.pieces).length) ? '' : `Step ${step + 1}: drag players and the ball to where they go`)
+    : tool === 'erase' && onRemovePlayer ? 'Tap a drawing or a player to remove it'
     : !board.items.length ? HINT[tool] : '';
   return (
     <div className="tb-root lineup-workbench-layout">
       <div className="lineup-workbench-pitch">
         <div className="admin-panel tb-panel">
           <div className="tb-top">
-            <span className={saveState === 'error' ? 'admin-pill is-danger' : 'admin-pill'} role="status">
+            {!single && <span className={saveState === 'error' ? 'admin-pill is-danger' : 'admin-pill'} role="status">
               {saveState === 'error' ? <><AlertTriangle size={12} aria-hidden="true" /> Not saved</>
                 : saveState === 'saving' ? 'Saving…'
                 : saveState === 'saved' ? <><Check size={12} aria-hidden="true" /> Saved</>
                 : 'Saves as you draw'}
-            </span>
+            </span>}
             {saveState === 'error' && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetrySave}>Try again</button>}
             <div className="tb-history">
               <button type="button" className="admin-icon-btn" onClick={() => undoRedo('undo')} disabled={!history.undo.length} aria-label="Undo"><Undo2 size={18} aria-hidden="true" /></button>
@@ -810,7 +893,7 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
             </div>
           </div>
 
-          <BoardTabs boards={boards} activeId={board.id} onPick={pickBoard}
+          {!single && <BoardTabs boards={boards} activeId={board.id} onPick={pickBoard}
             onRename={name => commit(changeBoard(b => ({ ...b, name })))}
             onDelete={() => { commit(boards.filter(b => b.id !== board.id)); pickBoard(''); onNotify?.(`${board.name} deleted. Undo brings it back.`, 'info'); }}>
             {adding === null ? (
@@ -825,13 +908,14 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
                 <button type="button" className="admin-icon-btn" onClick={() => setAdding(null)} aria-label="Cancel"><X size={16} aria-hidden="true" /></button>
               </form>
             )}
-          </BoardTabs>
+          </BoardTabs>}
 
           <ToolBar groups={TOOL_GROUPS} tool={tool} setTool={setTool} color={color} setColor={setColor} locked={step > 0 || playing}>
             <button type="button" className="tb-tool" aria-pressed={names} onClick={() => setNames(v => !v)}><Type size={22} aria-hidden="true" />Names</button>
           </ToolBar>
 
-          <BoardPitch pitchRef={pitchRef} board={shown.view} discs={shown.discs} names={names} draft={ed.draft} primaryColor={primaryColor} {...(playing ? {} : ed.move)}>
+          <BoardPitch pitchRef={pitchRef} board={shown.view} discs={shown.discs} names={names} draft={ed.draft} primaryColor={primaryColor}
+            look={stepLook(board, positions, step, player.at)} {...(playing ? {} : ed.move)}>
             {drawing && <div className={tool === 'erase' ? 'tb-capture is-erase' : 'tb-capture'} {...ed.draw} />}
             {hint && !ed.draft && !playing && <div className="tb-hint">{hint}</div>}
           </BoardPitch>
@@ -845,6 +929,7 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
       </div>
 
       <div className="lineup-workbench-bench admin-panel tb-side">
+        {side}
         <div>
           <h2>{board.name}</h2>
           <p className="tb-meta">
@@ -878,13 +963,13 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
 
         {LINE_KEY}
         <div>
-          <div className="tb-row">
+          {!single && <div className="tb-row">
             <span><b>Show to players</b><small>With the line-up in the club app, once you publish. Only signed-in club members can open it.</small></span>
             <button type="button" className="tb-switch" role="switch" aria-checked={board.show} aria-label={`Show the ${board.name} board to players`}
               onClick={() => commit(changeBoard(b => ({ ...b, show: !b.show })))} />
-          </div>
+          </div>}
           <div className="tb-row">
-            <span><b>Players move on this board</b><small>Each board keeps its own positions. The line-up is not changed.</small></span>
+            <span><b>Players move on this board</b><small>{single ? 'Drag them off the formation for step 1. Reset puts them back.' : 'Each board keeps its own positions. The line-up is not changed.'}</small></span>
             {Object.keys(board.players).length > 0 && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => commit(changeBoard(b => ({ ...b, players: {} })))}>Reset</button>
             )}
@@ -917,10 +1002,10 @@ export default function TacticsBoard({ boards, onChange, positions, primaryColor
         )}
 
         <div className="tb-actions">
-          <button type="button" className="btn btn-secondary row" onClick={() => setPreview(true)}><Eye size={16} aria-hidden="true" /> Preview as player</button>
+          {!single && <button type="button" className="btn btn-secondary row" onClick={() => setPreview(true)}><Eye size={16} aria-hidden="true" /> Preview as player</button>}
           <button type="button" className="btn btn-secondary row" onClick={download} disabled={busy}><Download size={16} aria-hidden="true" /> {busy ? 'Making image…' : 'Download image'}</button>
           {steps > 1 && (
-            <button type="button" className="btn btn-secondary row" onClick={() => setVideo({ board, discs: discsFor(positions, board), names, title, primaryColor })}>
+            <button type="button" className="btn btn-secondary row" onClick={() => setVideo({ board, discs: discsFor(positions, board), names, title, clubName: clubName || title, primaryColor })}>
               <Film size={16} aria-hidden="true" /> Save as video
             </button>
           )}

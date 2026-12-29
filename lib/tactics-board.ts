@@ -24,6 +24,12 @@ export interface TacticsBoard {
   /** Steps 2, 3, ... of a move: where players and pieces stand after each one. A step only lists what it moves;
    *  everything else stays where the step before left it. Pieces are keyed by their index in `items`. */
   frames?: Frame[];
+  /** A play made on the Playbook page, away from any game: the format and formation its players stand in */
+  shape?: { format: string; key: string };
+  /** On such a play, the squad member the coach put on each spot, by the spot's number in the formation */
+  cast?: Record<string, string>;
+  /** On such a play, the spots the coach took off the pitch, by number */
+  off?: number[];
 }
 
 export interface Frame { players: Record<string, Pt>; pieces: Record<string, Pt>; note?: string }
@@ -102,9 +108,25 @@ export function cleanBoards(raw: unknown, starters = true): TacticsBoard[] {
       players: cleanPlayers(b.players),
       items,
       ...(frames.length ? { frames } : {}),
+      ...(shapeOf(b.shape) ? { shape: shapeOf(b.shape)! } : {}),
+      ...(castOf(b.cast) ? { cast: castOf(b.cast)! } : {}),
+      ...(Array.isArray(b.off) && b.off.some(n => Number.isInteger(n) && n >= 0 && n < 30)
+        ? { off: [...new Set((b.off as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 30))].sort((x, y) => x - y) } : {}),
     };
   }).filter((b): b is TacticsBoard => !!b);
   return list.length || !starters ? list.slice(0, starters ? MAX_BOARDS : MAX_PLAYS) : defaultBoards();
+}
+
+function shapeOf(raw: unknown): { format: string; key: string } | null {
+  const s = raw as { format?: unknown; key?: unknown } | null;
+  return s && typeof s.format === 'string' && typeof s.key === 'string' && s.format.length <= 10 && s.key.length <= 20
+    ? { format: s.format, key: s.key } : null;
+}
+
+function castOf(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = Object.fromEntries(Object.entries(raw as object).filter(([k, v]) => /^\d{1,2}$/.test(k) && typeof v === 'string' && /^[\w-]{1,40}$/.test(v)).slice(0, 30));
+  return Object.keys(out).length ? out : null;
 }
 
 const onPitch = (p: Pt): Pt => [Math.min(98, Math.max(2, p[0])), Math.min(98, Math.max(2, p[1]))];
@@ -350,3 +372,44 @@ export function placedAtTime(board: TacticsBoard, base: Record<string, Pt>, at: 
   const from = placedAt(board, base, k);
   return f > 0 && k < (board.frames?.length || 0) ? between(from, placedAt(board, base, k + 1), f) : from;
 }
+
+// ---- Arrows a step draws by itself ----
+
+export interface StepArrow { kind: 'run' | 'pass' | 'dribble'; from: Pt; to: Pt; bend: number; opp?: boolean }
+const gap = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/**
+ * What happens in step `step` (1 and up), worked out from where things stood before it: a player who moved
+ * made a run, the ball that moved was passed, and a player who moved with the ball at his feet dribbled.
+ */
+export function stepArrows(board: TacticsBoard, base: Record<string, Pt>, step: number): StepArrow[] {
+  if (step < 1 || step > (board.frames?.length || 0)) return [];
+  const a = placedAt(board, base, step - 1), b = placedAt(board, base, step);
+  const bi = board.items.findIndex(it => it.t === 'ball');
+  const ball = bi >= 0 && a.pieces[bi] && b.pieces[bi] ? [a.pieces[bi], b.pieces[bi]] : null;
+  const out: StepArrow[] = [];
+  let dribbled = false;
+  const moved = (from: Pt | undefined, to: Pt | undefined, opp?: boolean) => {
+    if (!from || !to || gap(from, to) < 3) return;
+    const drib = !!ball && !dribbled && !opp && gap(from, ball[0]) < 7 && gap(to, ball[1]) < 7 && gap(ball[0], ball[1]) >= 3;
+    if (drib) dribbled = true;
+    out.push({ kind: drib ? 'dribble' : 'run', from, to, bend: out.length % 2 ? -1 : 1, ...(opp ? { opp: true } : {}) });
+  };
+  for (const id of Object.keys(b.players)) moved(a.players[id], b.players[id]);
+  board.items.forEach((it, i) => { if (it.t === 'opp' || it.t === 'mate') moved(a.pieces[i], b.pieces[i], it.t === 'opp'); });
+  if (ball && !dribbled && gap(ball[0], ball[1]) >= 3) out.push({ kind: 'pass', from: ball[0], to: ball[1], bend: 0 });
+  return out;
+}
+
+/** An arrow's line as points for lineShape: a gentle curve for a run, straight for a pass */
+export function arrowPoints(a: StepArrow, steps = 12): Pt[] {
+  const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1];
+  const c: Pt = [(a.from[0] + a.to[0]) / 2 - dy * 0.16 * a.bend, (a.from[1] + a.to[1]) / 2 + dx * 0.16 * a.bend];
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const k = i / steps;
+    return [(1 - k) ** 2 * a.from[0] + 2 * (1 - k) * k * c[0] + k * k * a.to[0], (1 - k) ** 2 * a.from[1] + 2 * (1 - k) * k * c[1] + k * k * a.to[1]];
+  });
+}
+
+/** The colour of each kind of arrow, the same on the screen and in the video */
+export const ARROW_COLOR = { run: '#FFD23F', pass: '#FFFFFF', dribble: '#7CF0FF', opp: '#CBD5E1' } as const;

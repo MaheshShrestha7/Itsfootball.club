@@ -429,6 +429,7 @@ export default function DraftLineupPage() {
             onChange={tactics.setBoards}
             positions={lineupCoords}
             primaryColor={club.primary_color}
+            clubName={club.name}
             title={activeGroup ? `${activeGroup.participant.name} · ${tournamentName(activeGroup.tournamentId)}` : `${activeMatch.home_team_name} vs ${activeMatch.away_team_name}`}
             saveState={tactics.saveState}
             onRetrySave={tactics.retry}

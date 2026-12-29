@@ -57,3 +57,4 @@
   .yc > .yc-go { display: none; }
 }
 @media (min-width: 641px) { .yc-tx .yc-go { display: none; } }
+.bv-cam { margin: 8px 0 14px; }
