@@ -26,18 +26,6 @@ export const EMPTY_PLAN: SessionPlan = { bring: '', activities: [] };
 export const MAX_ACTIVITIES = 20;
 const MAX_MINUTES = 180;
 
-/** Simple games a new coach can start from; the words and minutes can be changed once added */
-export const ACTIVITIES: (Activity & { skill: string })[] = [
-  { name: 'Sharks and minnows', skill: 'Dribbling', minutes: 10, phase: 'warm', area: '20 by 20 m', how: 'Everyone dribbles across the grid. Two sharks try to knock the balls out.', points: 'Keep the ball close\nHead up to see the sharks' },
-  { name: 'Red light, green light', skill: 'Dribbling', minutes: 10, phase: 'warm', area: '20 by 20 m', how: 'Dribble on green, foot on the ball on red.', points: 'Small touches\nStop the ball with the sole' },
-  { name: 'Passing in pairs', skill: 'Passing', minutes: 15, phase: 'skill', area: '10 m apart', how: 'Two touches, then pass. Move back a step after five good ones.', points: 'Pass with the inside of the foot\nFirst touch out of your feet' },
-  { name: 'Keep the ball, 4 v 1', skill: 'Passing', minutes: 10, phase: 'skill', area: '10 by 10 m', how: 'Four pass around one. Swap the middle player every minute.', points: 'Open your body to the next pass\nMove to make an angle' },
-  { name: '1 v 1 to small goals', skill: 'Attacking and defending', minutes: 15, phase: 'skill', area: '15 by 10 m', how: 'Go past your partner and score. Swap partners every two minutes.', points: 'Attack at speed\nChange direction to go past' },
-  { name: 'Shoot and follow', skill: 'Shooting', minutes: 10, phase: 'skill', area: 'Penalty box', how: 'Shoot, get your ball, join the back of the other line.', points: 'Head over the ball\nHit the corners' },
-  { name: '4 v 4 game', skill: 'Games', minutes: 15, phase: 'game', area: '30 by 20 m', how: 'Two small pitches so nobody sits out. No keepers.', points: 'Spread out\nTalk to each other' },
-  { name: 'Pack up and chat', skill: 'Finish', minutes: 5, phase: 'cool', how: 'Everyone picks up five cones. Say one thing that went well.' },
-];
-
 export const cleanMinutes = (n: unknown) => Math.min(MAX_MINUTES, Math.max(0, Math.round(Number(n)) || 0));
 
 /** A stored or typed plan, tidied; null when there's nothing in it. Activities with no words are dropped. */

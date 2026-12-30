@@ -8,10 +8,11 @@ import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE, formatShortDay } from '@/lib/dates';
 import {
-  ACTIVITIES, PHASES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, phaseMinutes, plannedText, pointsOf,
+  PHASES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, phaseMinutes, plannedText, pointsOf,
   type Activity, type SessionPlan,
 } from '@/lib/session-plan';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { AGES, DRILLS, SESSIONS, TOPICS, asActivity, fitsAge, sessionActivities, sessionMinutes, type AgeKey } from '@/lib/drill-library';
 
 // The drawing tools only load when a plan has a diagram, or a coach opens one
 const DrillBoard = dynamic(() => import('@/components/TacticsBoard').then(m => m.DrillBoard), { ssr: false });
@@ -79,7 +80,11 @@ export default function SessionPlanPage({ params, searchParams }: {
   const id = event?.id;
 
   const [plan, setPlan] = useState<SessionPlan | null>(null);
-  const [mode, setMode] = useState<'loading' | 'failed' | 'view' | 'edit' | 'pick'>('loading');
+  const [mode, setMode] = useState<'loading' | 'failed' | 'view' | 'edit' | 'pick' | 'ready'>('loading');
+  // The pick screen's filters: part of the session, topic and age band; '' shows all
+  const [pickPhase, setPickPhase] = useState('');
+  const [pickTopic, setPickTopic] = useState('');
+  const [pickAge, setPickAge] = useState<AgeKey | ''>('');
   const [unsaved, setUnsaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -171,28 +176,69 @@ export default function SessionPlanPage({ params, searchParams }: {
     if (next) { setMode('view'); window.scrollTo(0, 0); }
   };
 
-  if (mode === 'pick') {
+  if (mode === 'pick' || mode === 'ready') {
     const done = () => { setMode('edit'); window.scrollTo(0, 0); };
+    const chips = (label: string, value: string, set: (v: string) => void, options: { key: string; label: string }[]) => (
+      <div className="sess-chips sess-page-chips" role="group" aria-label={label}>
+        {options.map(o => <button key={o.key} type="button" className="sess-chip" aria-pressed={value === o.key} onClick={() => set(value === o.key ? '' : o.key)}>{o.label}</button>)}
+      </div>
+    );
+    const ageChips = chips('Age', pickAge, v => setPickAge(v as AgeKey | ''), AGES.map(a => ({ key: a.key, label: a.label })));
+    const foot = (
+      <div className="roll-foot sess-done">
+        <button data-view-ok type="button" className="btn btn-primary" onClick={done}>Done</button>
+        <span role="status">{plannedText(shown, event)}</span>
+      </div>
+    );
+    if (mode === 'ready') {
+      const list = SESSIONS.filter(x => fitsAge(x, pickAge));
+      return (
+        <div className="roll-page">
+          <button data-view-ok type="button" className="rv-crumb sess-back" onClick={done}><ArrowLeft size={14} aria-hidden="true" /> {event.title}</button>
+          <h1>Ready-made sessions</h1>
+          <p className="roll-when">Whole sessions built the way Football Australia’s curriculum sets them out. Using one {activities.length ? 'replaces the activities in this plan' : 'fills the plan'}; you can change anything after.</p>
+          {ageChips}
+          <ul className="sess-list">
+            {list.map(x => (
+              <li key={x.id} className="glass-panel sess-pick">
+                <div>
+                  <b>{x.name}</b>
+                  <small>{AGES.filter(a => fitsAge(x, a.key)).map(a => a.label).join(', ')}, {sessionMinutes(x)} min</small>
+                  <p>{x.focus}. {sessionActivities(x).map(a => a.name).join(', ')}.</p>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { change({ bring: shown.bring.trim() || x.bring, focus: x.focus, activities: sessionActivities(x) }); done(); }} aria-label={`Use ${x.name}`}>Use</button>
+              </li>
+            ))}
+          </ul>
+          {foot}
+        </div>
+      );
+    }
+    const list = DRILLS.filter(d => (!pickPhase || d.phase === pickPhase) && (!pickTopic || d.topic === pickTopic) && fitsAge(d, pickAge));
     return (
       <div className="roll-page">
         <button data-view-ok type="button" className="rv-crumb sess-back" onClick={done}><ArrowLeft size={14} aria-hidden="true" /> {event.title}</button>
         <h1>Pick an activity</h1>
-        <p className="roll-when">Simple games that work with kids. You can change the words and minutes after you add one.</p>
+        <p className="roll-when">Drills with their diagrams drawn. You can change the words, minutes and drawing after you add one.</p>
+        {chips('Part of the session', pickPhase, setPickPhase, PHASES)}
+        {chips('Topic', pickTopic, setPickTopic, TOPICS.map(t => ({ key: t, label: t })))}
+        {ageChips}
         <ul className="sess-list">
-          {ACTIVITIES.map(({ skill, ...a }) => {
-            const inPlan = activities.some(x => x.name === a.name);
+          {list.map(d => {
+            const inPlan = activities.some(x => x.name === d.name);
             return (
-              <li key={a.name} className="glass-panel sess-pick">
-                <div><b>{a.name}</b><small>{skill}, {a.minutes} min</small><p>{a.how}</p></div>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={full} onClick={() => add(a)} aria-label={`Add ${a.name}${inPlan ? ' again' : ''}`}>{inPlan ? 'Add again' : 'Add'}</button>
+              <li key={d.id} className="glass-panel sess-pick">
+                <div>
+                  <b>{d.name}</b><small>{d.topic}, {d.minutes} min{d.area ? `, ${d.area}` : ''}</small><p>{d.how}</p>
+                  {d.board && <div className="sess-drill"><DrillView items={d.board.items} primaryColor={club.primary_color} /></div>}
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={full} onClick={() => add(asActivity(d))} aria-label={`Add ${d.name}${inPlan ? ' again' : ''}`}>{inPlan ? 'Add again' : 'Add'}</button>
               </li>
             );
           })}
+          {!list.length && <li className="glass-panel sess-pick"><p>No drills match. Take a filter off.</p></li>}
         </ul>
-        <div className="roll-foot sess-done">
-          <button data-view-ok type="button" className="btn btn-primary" onClick={done}>Done</button>
-          <span role="status">{plannedText(shown, event)}</span>
-        </div>
+        {foot}
       </div>
     );
   }
@@ -261,9 +307,12 @@ export default function SessionPlanPage({ params, searchParams }: {
       <div className="glass-panel sess-bar">
         <div>
           <b aria-live="polite">{plannedText(shown, event)}</b>
-          {!activities.length && <small>{earlier.length ? 'Start with your last plan, or add your own.' : 'Add your first activity below.'}</small>}
+          {!activities.length && <small>{earlier.length ? 'Start with your last plan, a ready-made session, or add your own.' : 'Start with a ready-made session, or add your first activity below.'}</small>}
         </div>
-        {!activities.length && earlier.length > 0 && <button type="button" className="btn btn-secondary" disabled={busy} onClick={copyLast}>Copy last session</button>}
+        <div className="row">
+          {!activities.length && earlier.length > 0 && <button type="button" className="btn btn-secondary" disabled={busy} onClick={copyLast}>Copy last session</button>}
+          <button type="button" className="btn btn-secondary" onClick={() => { setMode('ready'); window.scrollTo(0, 0); }}>Ready-made sessions</button>
+        </div>
       </div>
       <div className="form-group">
         <label className="form-label" htmlFor="sess-bring">What to bring</label>

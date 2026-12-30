@@ -1880,6 +1880,9 @@ a.admin-tab { text-decoration: none; }
 .sess-pick small { color: var(--text-muted); font-size: .83rem; }
 .sess-pick p { margin: .25rem 0 0; font-size: .92rem; }
 .sess-pick .btn { flex: none; }
+.sess-pick > div { flex: 1; min-width: 0; }
+.sess-pick .sess-drill { max-width: 300px; }
+.sess-page-chips { margin: 0 0 .6rem; }
 .sess-back { padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-xs); cursor: pointer; min-height: 40px; }
 .sess-run { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .8rem; padding: 1rem 1.1rem; }
 .sess-run b { color: var(--text-primary); font-size: 1.1rem; overflow-wrap: anywhere; }

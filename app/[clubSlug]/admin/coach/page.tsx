@@ -158,6 +158,7 @@ export default function CoachHomePage({ params }: { params: Promise<{ clubSlug: 
                     {canLineup && <Link href={`${base}/lineup/draft?match=${game.id}`} className="btn btn-primary">Line-up</Link>}
                     {canLineup && <Link href={`${base}/lineup/draft?match=${game.id}&mode=board`} className="btn btn-secondary">Tactics board</Link>}
                     {canLineup && <Link href={`${base}/lineup/plan?match=${game.id}`} className="btn btn-secondary">Sub plan</Link>}
+                    {(canLineup || canEvents) && <Link href={`${base}/coach/warm-up?match=${game.id}`} className="btn btn-secondary">Warm-up</Link>}
                     {canAvail && !canLineup && <Link href={`${base}/availability`} className="btn btn-secondary">Availability</Link>}
                   </div>
                 </>
