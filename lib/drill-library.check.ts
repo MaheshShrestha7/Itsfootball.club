@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { AGES, DRILLS, SESSIONS, TOPICS, asActivity, fitsAge, sessionActivities, sessionMinutes } from './drill-library';
+import { AGES, DRILLS, SESSIONS, TOPICS, WARMUP_LENGTHS, WARMUP_PLAYERS, WARMUP_SETUPS, asActivity, fitsAge, sessionActivities, sessionMinutes } from './drill-library';
 import { cleanPlan, MAX_ACTIVITIES } from './session-plan';
 import { MAX_DRILL_ITEMS } from './tactics-board';
 
@@ -30,4 +30,8 @@ assert.deepEqual([mins['fun-young'], mins['keep-ball'], mins['final-third'], min
 
 assert.ok(fitsAge({ ages: [5, 10] }, 'mid') && !fitsAge({ ages: [14, 99] }, 'mid') && fitsAge({ ages: [14, 99] }, ''));
 assert.equal(AGES.length, 3);
+const pre = SESSIONS.find(s => s.id === 'pre-match')!;
+for (const [len, mins] of Object.entries(WARMUP_LENGTHS)) assert.ok(mins.length === pre.items.length && mins.reduce((a, b) => a + b, 0) === Number(len), `the ${len} minute warm-up adds up`);
+assert.deepEqual(WARMUP_LENGTHS['25'], pre.items.map(i => i[1]), 'the 25 minute warm-up is the session as written');
+for (const set of Object.values(WARMUP_SETUPS)) assert.ok(WARMUP_PLAYERS.every(p => set[p]), 'every player count has a set-up');
 console.log('drill library checks passed');

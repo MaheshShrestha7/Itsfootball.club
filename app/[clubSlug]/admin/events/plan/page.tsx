@@ -3,12 +3,12 @@
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClub } from '@/lib/club-context';
 import { DATE_LOCALE, formatShortDay } from '@/lib/dates';
 import {
-  PHASES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, phaseMinutes, plannedText, pointsOf,
+  PHASES, activityTimes, cleanMinutes, cleanPlan, earlierSessions, EMPTY_PLAN, MAX_ACTIVITIES, phaseMinutes, plannedText, pointsOf, untick,
   type Activity, type SessionPlan,
 } from '@/lib/session-plan';
 import { getSupabaseClient } from '@/lib/supabase/client';
@@ -157,8 +157,20 @@ export default function SessionPlanPage({ params, searchParams }: {
     setBusy(false);
     if (error) return setNote('We couldn’t get the last plan. Check your connection and try again.');
     const last = earlier.map(e => cleanPlan(data.find(d => d.event_id === e.id)?.plan)).find(p => p?.activities.length);
-    if (last) change({ ...last, bring: shown.bring.trim() || last.bring });
+    if (last) change({ ...untick(last), bring: shown.bring.trim() || last.bring });
     else setNote('No plan was saved for the sessions before this one.');
+  };
+
+  // Ticking a drill off while the session runs saves straight away, so the club keeps a record of what was done
+  const tick = async (i: number) => {
+    const db = getSupabaseClient();
+    if (!db || !plan) return;
+    const before = plan;
+    const next = { ...plan, activities: plan.activities.map((a, j) => (j === i ? { ...a, done: !a.done } : a)) };
+    setPlan(next);
+    const { error } = await db.from('session_plans').upsert({ event_id: event.id, club_id: club.id, plan: cleanPlan(next) || EMPTY_PLAN, updated_at: new Date().toISOString() });
+    if (error) { setPlan(before); setNote('The tick wasn’t saved. Check your connection and try again.'); }
+    else setNote('');
   };
 
   const save = async () => {
@@ -273,6 +285,7 @@ export default function SessionPlanPage({ params, searchParams }: {
           <div>
             {shown.focus && <><small>Focus</small><b>{shown.focus}</b></>}
             {shown.bring ? <><small>Bring</small><b>{shown.bring}</b></> : !shown.focus && <b>{plan ? plannedText(shown, event) : 'No plan yet'}</b>}
+            {activities.length > 0 && <small role="status">{activities.filter(a => a.done).length} of {activities.length} done{note ? `. ${note}` : ''}</small>}
           </div>
           <div className="row">
             {canEdit && <button type="button" className="btn btn-secondary" onClick={() => setMode('edit')}>Change plan</button>}
@@ -285,12 +298,17 @@ export default function SessionPlanPage({ params, searchParams }: {
             const { start, end } = times[i];
             const on = now >= start && now < end;
             return (
-              <li key={i} className={`glass-panel sess-run${on ? ' is-on' : now >= end ? ' is-done' : ''}`} aria-current={on ? 'step' : undefined}>
+              <li key={i} className={`glass-panel sess-run${on ? ' is-on' : now >= end ? ' is-done' : ''}${a.done ? ' is-ticked' : ''}`} aria-current={on ? 'step' : undefined}>
                 <span className="sess-time">{clock(start)}</span>
                 <div>
                   <b>{a.name}</b>
                   {a.board && <div className="sess-drill"><DrillView items={a.board.items} primaryColor={club.primary_color} /></div>}
                   <ActivityFacts a={a} />
+                  {canEdit && (
+                    <button type="button" className="sess-tick" aria-pressed={!!a.done} onClick={() => void tick(i)} aria-label={`${a.done ? 'Done' : 'Mark done'}: ${a.name || `activity ${i + 1}`}`}>
+                      <Check size={16} aria-hidden="true" />{a.done ? 'Done' : 'Mark done'}
+                    </button>
+                  )}
                 </div>
                 <span className="sess-left">{on ? <strong>{Math.ceil((end - now) / 60000)} min left</strong> : a.minutes > 0 && `${a.minutes} min`}</span>
               </li>

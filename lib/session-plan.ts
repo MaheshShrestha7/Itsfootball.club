@@ -18,6 +18,8 @@ export const PHASES: { key: Phase; label: string; colour: string }[] = [
 export interface Activity {
   name: string; minutes: number; how: string; board?: { items: BoardItem[] };
   phase?: Phase; area?: string; points?: string; kit?: string;
+  /** Ticked off by the coach once it has been run */
+  done?: boolean;
 }
 /** `focus` is what the session works on, e.g. "Attacking down the wings" */
 export interface SessionPlan { bring: string; activities: Activity[]; focus?: string }
@@ -41,6 +43,7 @@ export function cleanPlan(raw: unknown): SessionPlan | null {
       return {
         name: text(a?.name, 80), minutes: cleanMinutes(a?.minutes), how: text(a?.how, 600), ...(board ? { board } : {}),
         ...(phase ? { phase } : {}),
+        ...(a?.done === true ? { done: true } : {}),
         ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)),
       } as Activity;
     })
@@ -61,6 +64,9 @@ export function phaseMinutes(p: SessionPlan): { key: Phase | 'other'; label: str
   for (const a of p.activities) (out.find(x => x.key === a.phase) || other).minutes += cleanMinutes(a.minutes);
   return [...out, other].filter(x => x.minutes > 0);
 }
+
+/** The plan with every tick taken off, for a new session copied from an old one */
+export const untick = (p: SessionPlan): SessionPlan => ({ ...p, activities: p.activities.map(({ done: _done, ...a }) => a) });
 
 export const plannedMinutes = (p: SessionPlan) => p.activities.reduce((n, a) => n + cleanMinutes(a.minutes), 0);
 

@@ -333,12 +333,12 @@ export const SESSIONS: ReadySession[] = [
   {
     id: 'pre-match', name: 'Pre-match warm-up', focus: 'Ready to play at full speed from kick-off', ages: [9, 99], bring: 'Balls, cones, bibs',
     items: [
-      ['fifa-11', 6, { name: 'Raise: jog and FIFA 11+ part 1', how: 'Easy jog, then the running drills of FIFA 11+ part 1. Under 14s do Fundamentals+ instead. Keepers warm up with a coach or parent the whole time.' }],
-      ['mobility', 4, { name: 'Mobilise: dynamic mobility lanes' }],
-      ['one-two', 4, { name: 'Activate: passing and 1-2s' }],
-      ['rondo-5v2', 4, { name: 'Positioning game: 5 v 2 rondo', how: 'Five outside, two inside. 4 v 1 for younger teams.' }],
-      ['reaction', 3, { name: 'Potentiate: reaction sprints', how: 'Colour reaction sprints, then 2 sprints at full speed.' }],
-      ['shoot-follow', 4, { name: 'Finishing with the keepers' }],
+      ['fifa-11', 6, { name: 'Raise and protect', how: 'Easy jog, then FIFA 11+ part 1 in 20 m lanes: straight, hip out, hip in, circle a partner, shoulder contact, quick forward and back. Under 14s do Fundamentals+.' }],
+      ['mobility', 3, { name: 'Mobilise', how: 'Leg swings, walking lunge with a twist, world’s greatest stretch, A-skips, carioca. Build from half speed to 80%.' }],
+      ['rondo-5v2', 5, { name: 'Rondo', how: 'Two touches. Defenders change every set. A pass between the two defenders scores a point.' }],
+      ['possession-4v4-3', 6, { name: 'Possession to the end players', how: 'Keep it and play end to end through the neutral players for a point. Short games with a rest between.' }],
+      ['reaction', 2, { name: 'Reaction sprints', how: 'Pairs face each other. The coach calls a colour and both race to that cone. Walk back. The last one is at match speed.' }],
+      ['set-shoot', 3, { name: 'Finishing with the keepers', how: 'Pass, lay-off, strike first time. One line at a time, so the keeper can set. Everyone scores at least twice.' }],
     ],
   },
   {
@@ -347,8 +347,18 @@ export const SESSIONS: ReadySession[] = [
   },
 ];
 
-/** Minutes a pre-match warm-up ends before kick-off: time for a drink, the toilet and the team talk */
-export const WARMUP_GAP = 10;
+/** Minutes a pre-match warm-up ends before kick-off: water, shirts on and one message from the coach */
+export const WARMUP_GAP = 5;
+
+/** The pre-match warm-up's six blocks in 15, 25 or 35 minutes, each block a little longer as time allows */
+export const WARMUP_LENGTHS: Record<string, number[]> = { '15': [4, 2, 3, 3, 1, 2], '25': [6, 3, 5, 6, 2, 3], '35': [8, 4, 6, 9, 3, 5] };
+/** How many turned up: the groups and grid sizes for the rondo, possession and finishing blocks, by block number */
+export const WARMUP_PLAYERS = ['8', '12', '16', '20'] as const;
+export const WARMUP_SETUPS: Record<number, Record<string, string>> = {
+  2: { '8': '2 groups of 3 v 1, 12 by 12 m', '12': '2 groups of 4 v 2, 15 by 15 m', '16': '2 groups of 6 v 2, 15 by 20 m', '20': '4 groups of 4 v 1, 12 by 12 m' },
+  3: { '8': '3 v 3 and 2 end players, 25 by 20 m', '12': '5 v 5 and 2 end players, 30 by 25 m', '16': '6 v 6 and 4 neutrals, 35 by 25 m', '20': '2 games of 4 v 4 and 2, 30 by 25 m' },
+  5: { '8': '2 lines, 1 goal', '12': '2 lines, 1 goal', '16': '4 lines, 2 goals', '20': '4 lines, 2 goals' },
+};
 
 /** A ready-made session as a plan's activities, with the session's own minutes and words */
 export const sessionActivities = (s: ReadySession): Activity[] =>
