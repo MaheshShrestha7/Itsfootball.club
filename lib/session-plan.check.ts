@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { ACTIVITIES, activityTimes, cleanPlan, earlierSessions, phaseMinutes, plannedText, pointsOf } from './session-plan';
+import { activityTimes, cleanPlan, untick, earlierSessions, phaseMinutes, plannedText, pointsOf } from './session-plan';
 import type { ClubEvent } from './supabase/types';
 
-const plan = { bring: 'balls', activities: ACTIVITIES.slice(0, 3) };
+const plan = { bring: 'balls', activities: [{ name: 'Tag', minutes: 10, how: '' }, { name: 'Gates', minutes: 10, how: '' }, { name: 'Pairs', minutes: 15, how: '' }] };
 const start = '2026-12-22T06:30:00.000Z', end_time = '2026-12-22T07:30:00.000Z';
 assert.deepEqual(activityTimes(plan, start).map(t => (t.start - Date.parse(start)) / 60000), [0, 10, 20]);
 assert.equal(plannedText(plan, { start_time: start, end_time }), '35 of 60 minutes planned');
@@ -46,6 +46,11 @@ console.log('session plan diagram checks passed');
   assert.equal(p.activities[2].phase, undefined, 'an unknown part is dropped');
   assert.deepEqual(phaseMinutes(p).map(x => [x.key, x.minutes]), [['warm', 12], ['game', 25], ['other', 5]]);
   assert.deepEqual(cleanPlan({ focus: 'Only a focus', activities: [] }), { bring: '', activities: [], focus: 'Only a focus' });
-  assert.ok(ACTIVITIES.every(a => a.phase), 'every starter activity says which part it is');
+}
+{
+  const t = cleanPlan({ bring: '', activities: [{ name: 'Rondo', minutes: 10, how: '', done: true }, { name: 'Game', minutes: 20, how: '', done: 'yes' }] })!;
+  assert.equal(t.activities[0].done, true, 'a tick is kept');
+  assert.equal('done' in t.activities[1], false, 'only a real tick counts');
+  assert.equal(untick(t).activities.some(a => 'done' in a), false, 'a copied plan starts with no ticks');
 }
 console.log('session plan shape checks passed');

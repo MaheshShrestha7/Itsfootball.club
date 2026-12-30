@@ -1880,6 +1880,9 @@ a.admin-tab { text-decoration: none; }
 .sess-pick small { color: var(--text-muted); font-size: .83rem; }
 .sess-pick p { margin: .25rem 0 0; font-size: .92rem; }
 .sess-pick .btn { flex: none; }
+.sess-pick > div { flex: 1; min-width: 0; }
+.sess-pick .sess-drill { max-width: 300px; }
+.sess-page-chips { margin: 0 0 .6rem; }
 .sess-back { padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-xs); cursor: pointer; min-height: 40px; }
 .sess-run { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .8rem; padding: 1rem 1.1rem; }
 .sess-run b { color: var(--text-primary); font-size: 1.1rem; overflow-wrap: anywhere; }
@@ -1903,6 +1906,50 @@ a.admin-tab { text-decoration: none; }
 .sess-chip i { width: 10px; height: 10px; border-radius: 50%; }
 .sess-chip[aria-pressed='true'] { border-color: var(--club-primary); background: color-mix(in oklab, var(--club-primary) 16%, transparent); }
 .sess-chip:focus-visible { outline: 2px solid var(--club-primary); outline-offset: 2px; }
+/* A drill ticked off once it has been run */
+.sess-tick { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; margin-top: .6rem; padding: 0 .9rem; border: 1px solid var(--border-medium, var(--border-subtle)); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.sess-tick[aria-pressed='true'] { border-color: var(--club-primary); background: var(--club-primary); color: var(--club-primary-contrast, #fff); }
+.sess-tick:focus-visible { outline: 2px solid var(--club-primary); outline-offset: 2px; }
+.sess-run.is-ticked b { text-decoration: line-through; text-decoration-thickness: 2px; }
+/* Pre-match warm-up: the start time big, a coloured bar of the six blocks, then each block with its diagram */
+.wu-start { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 0 0 .9rem; padding: 1rem 1.15rem; border-radius: 16px; background: var(--club-primary); color: var(--club-primary-contrast, #fff); }
+.wu-start div { display: grid; gap: .1rem; }
+.wu-start div + div { text-align: end; }
+.wu-start small { font-size: .85rem; font-weight: 600; }
+.wu-start b { font-family: var(--font-outfit); font-size: 1.6rem; line-height: 1.05; }
+.wu-start div:first-child b { font-size: 2.3rem; }
+.wu-pick { display: grid; gap: .8rem; margin: 0 0 .9rem; padding: 1rem 1.1rem; }
+.wu-pick small { display: block; margin: 0 0 .35rem; color: var(--text-muted); font-size: .85rem; font-weight: 600; }
+.wu-bar { display: flex; gap: 2px; height: 40px; border-radius: 10px; overflow: hidden; }
+.wu-bar span { min-width: 0; display: grid; place-items: center; color: #0a110d; font-family: var(--font-outfit); font-size: .9rem; font-weight: 800; }
+.wu-ends { display: flex; justify-content: space-between; margin: .4rem 0 .9rem; color: var(--text-muted); font-size: .85rem; }
+.wu-ends b { color: var(--text-primary); }
+.wu-list { display: grid; gap: .8rem; margin: 0 0 .9rem; padding: 0; list-style: none; }
+.wu-block { display: grid; gap: .6rem; padding: 1rem 1.1rem; }
+.wu-block.is-on { outline: 2px solid var(--club-primary); outline-offset: -1px; }
+.wu-block p { margin: 0; font-size: .98rem; line-height: 1.5; }
+.wu-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+.wu-head b { display: block; color: var(--text-primary); font-family: var(--font-outfit); font-size: 1.15rem; line-height: 1.2; }
+.wu-head small { color: var(--text-muted); font-size: .85rem; }
+.wu-num { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #0a110d; font-family: var(--font-outfit); font-weight: 800; }
+.wu-min { font-family: var(--font-outfit); font-size: 1.3rem; font-weight: 800; }
+.wu-setup { color: var(--text-primary); font-weight: 600; }
+.wu-block .sess-drill { max-width: 420px; margin: 0; }
+.wu-tips { padding: 1rem 1.1rem; margin: 0 0 .9rem; }
+.wu-tips h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.wu-tips ul { margin: 0; padding-inline-start: 1.15rem; display: grid; gap: .35rem; line-height: 1.45; }
+/* Save as PDF prints the warm-up alone, two blocks a row, on white */
+@media print {
+  body * { visibility: hidden; }
+  .wu-page, .wu-page * { visibility: visible; }
+  .wu-page { position: absolute; inset: 0 auto auto 0; width: 100%; color: #0b1220; }
+  .wu-noprint { display: none !important; }
+  .wu-page .glass-panel { background: #fff; border-color: #cbd5e1; }
+  .wu-page b, .wu-page .wu-head b, .wu-page .wu-ends b, .wu-page .wu-setup { color: #0b1220; }
+  .wu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wu-block { break-inside: avoid; }
+  .wu-start, .wu-bar span, .wu-num { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 /* What's on now, big enough to read from across the grass */
 .sess-now { display: grid; gap: .15rem; margin: 0 0 .9rem; padding: 1rem 1.15rem; border-radius: 16px; background: var(--club-primary); color: var(--club-primary-contrast, #fff); }
 .sess-now small { font-size: .85rem; font-weight: 600; opacity: .9; }
