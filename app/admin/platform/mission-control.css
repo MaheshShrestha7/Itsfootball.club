@@ -1163,3 +1163,59 @@ textarea.mc-input { resize: vertical; }
   .mc-block-people li > span:nth-child(2) { flex-basis: calc(100% - 62px); }
   .mc-block-people em { margin-left: 58px; font-size: 12.5px; }
 }
+
+/* Manage: find, edit and delete any club, cup or game, and Red flags (components/admin/platform/ManageTab.tsx) */
+.mc-manage { display: grid; gap: 10px; max-width: 860px; }
+.mc-mg-search { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; border-radius: 16px; background: var(--mc-card-solid); border: 1px solid var(--mc-glass-edge); color: var(--mc-ink-3); }
+.mc-mg-search:focus-within { outline: 2px solid var(--mc-green); }
+.mc-mg-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 16px; color: var(--mc-ink); height: 100%; }
+.mc-mg-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.mc-mg-chips button { flex: none; border: 1px solid var(--mc-line); background: var(--mc-bar); color: var(--mc-ink-2); border-radius: 999px; min-height: 38px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mc-mg-chips button[aria-pressed='true'] { background: var(--mc-pill); color: var(--mc-pill-ink); border-color: transparent; }
+.mc-mg-chips .sep { flex: none; width: 1px; background: var(--mc-line); margin: 6px 2px; }
+.mc-mg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mc-mg-row { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 10px; border-radius: 16px; background: var(--mc-card); border: 1px solid var(--mc-glass-edge); }
+.mc-mg-row .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 44px; }
+.mc-mg-row b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-mg-row small { display: block; font-size: 12px; color: var(--mc-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-mg-row .mc-flag { margin-left: 4px; vertical-align: 1px; }
+.mc-mg-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; color: #fff; background: #0F7A52; }
+.mc-mg-ic.cup { background: #7C3AED; }
+.mc-manage .ib, .mc-mg-sheet .ib { width: 44px; height: 44px; flex: none; border: 0; border-radius: 12px; background: none; color: var(--mc-ink-2); display: grid; place-items: center; cursor: pointer; }
+.mc-manage .ib:hover, .mc-mg-sheet .ib:hover { background: var(--mc-bar); }
+.mc-manage .ib.del { color: var(--mc-red); }
+.mc-mg-sheet > .glass-panel { padding: 18px 20px 20px; border-radius: 22px; }
+.mc-mg-sh-h { display: flex; align-items: center; gap: 8px; }
+.mc-mg-sh-h h3 { flex: 1; min-width: 0; font-size: 19px; margin: 0; }
+.mc-mg-f { display: block; margin-top: 12px; font-size: 12.5px; font-weight: 600; color: var(--mc-ink-2); }
+.mc-mg-f input { display: block; width: 100%; margin-top: 5px; height: 46px; border-radius: 12px; border: 1px solid var(--mc-line); background: var(--mc-frame); color: var(--mc-ink); padding: 0 12px; font: inherit; font-size: 16px; }
+.mc-mg-sheet .mc-seg { margin-top: 6px; }
+.mc-mg-sheet .mc-seg button { min-height: 36px; font-size: 12.5px; }
+.mc-mg-score { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+.mc-mg-score span { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 14px; }
+.mc-mg-score input { width: 66px; height: 56px; text-align: center; font: inherit; font-size: 24px; font-weight: 700; border-radius: 14px; border: 1px solid var(--mc-line); background: var(--mc-frame); color: var(--mc-ink); }
+.mc-mg-linked { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
+.mc-mg-linked span { background: var(--mc-bar); border-radius: 10px; padding: 5px 10px; font-size: 12.5px; color: var(--mc-ink-2); }
+.mc-mg-linked b { color: var(--mc-ink); }
+.mc-mg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.mc-mg-acts .mc-pill-btn { min-height: 40px; }
+.mc-mg-toast { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); max-width: 480px; margin: 0 auto; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px 16px; border-radius: 16px; background: var(--mc-pill); color: var(--mc-pill-ink); font-size: 14px; box-shadow: var(--mc-shadow); overflow: hidden; }
+.mc-mg-toast span { flex: 1; min-width: 0; }
+.mc-mg-toast button { border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; min-height: 40px; padding: 0 12px; cursor: pointer; }
+.mc-mg-toast .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--mc-green); transform-origin: left; animation: mc-mg-undo 8s linear forwards; }
+@keyframes mc-mg-undo { to { transform: scaleX(0); } }
+@media (min-width: 900px) { .mc-mg-toast { bottom: 24px; } }
+.mc-mg-flag h3 { font-size: 16px; margin: 6px 0 4px; }
+.mc-mg-signs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.mc-mg-signs li { display: grid; gap: 1px; padding-left: 14px; position: relative; font-size: 13.5px; }
+.mc-mg-signs li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mc-amber); }
+.mc-mg-signs span { color: var(--mc-ink-2); }
+.mc-mg-signs small { color: var(--mc-ink-3); font-size: 12px; }
+.mc-mg-cmp { margin-top: 10px; border: 1px solid var(--mc-line); border-radius: 14px; overflow: hidden; }
+.mc-mg-cmp label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--mc-line); cursor: pointer; min-height: 50px; }
+.mc-mg-cmp label:last-child { border-bottom: 0; }
+.mc-mg-cmp input { width: 20px; height: 20px; flex: none; accent-color: var(--mc-green); }
+.mc-mg-cmp b { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-mg-cmp small { display: block; font-size: 12px; color: var(--mc-ink-3); }
+.mc-mg-cmp em { margin-left: auto; flex: none; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--mc-green-ink); }
+@media (prefers-reduced-motion: reduce) { .mc-mg-toast .bar { animation: none; } }
