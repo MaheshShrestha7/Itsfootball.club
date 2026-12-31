@@ -29,6 +29,7 @@ import LogTab from '@/components/admin/platform/LogTab';
 import EmailLogTab from '@/components/admin/platform/EmailLogTab';
 import ChatAiTab from '@/components/admin/platform/ChatAiTab';
 import SupportTab from '@/components/admin/platform/SupportTab';
+import ManageTab from '@/components/admin/platform/ManageTab';
 import CommandPalette from '@/components/admin/platform/CommandPalette';
 import EmailComposer, { type EmailDraft } from '@/components/admin/platform/EmailComposer';
 import { PlatformRole, platformApi } from '@/components/admin/platform/api';
@@ -46,6 +47,7 @@ import {
   Lock,
   LogOut,
   MoreHorizontal,
+  Wrench,
 } from 'lucide-react';
 import { confirmAction, notify } from '@/components/ConfirmDialog';
 import NewClubForm from '@/components/admin/platform/NewClubForm';
@@ -425,13 +427,15 @@ export default function PlatformOwnerDashboard() {
     // Only the clubs that need a look: the total read like that many jobs
     { id: 'clubs', label: 'Clubs', icon: Building, count: clubsNeedingAttention || undefined, warn: clubsNeedingAttention > 0 },
     { id: 'users', label: 'People', icon: Users },
+    { id: 'manage', label: 'Manage', icon: Wrench },
     { id: 'home', label: 'Site', icon: Globe },
     { id: 'overview', label: 'Numbers', icon: BarChart3 },
     { id: 'health', label: 'System', icon: Server },
   ];
-  const NAV_HOME: Partial<Record<TabType, TabType>> = { matchday: 'home', grounds: 'home', broadcasts: 'home', ai: 'health', log: 'health', emails: 'health' };
+  const NAV_HOME: Partial<Record<TabType, TabType>> = { flags: 'manage', matchday: 'home', grounds: 'home', broadcasts: 'home', ai: 'health', log: 'health', emails: 'health' };
   const navActive = NAV_HOME[activeTab] || activeTab;
   const SUBTABS: Partial<Record<TabType, { id: TabType; label: string }[]>> = {
+    manage: [{ id: 'manage', label: 'Find and edit' }, { id: 'flags', label: 'Red flags' }],
     home: [{ id: 'home', label: 'Home page' }, { id: 'matchday', label: 'Matchday' }, { id: 'grounds', label: 'Grounds' }, { id: 'broadcasts', label: 'Broadcasts' }],
     health: [{ id: 'health', label: 'Health' }, { id: 'ai', label: 'AI and chat' }, { id: 'log', label: 'Action log' }, { id: 'emails', label: 'Email log' }],
   };
@@ -605,6 +609,10 @@ export default function PlatformOwnerDashboard() {
             onOpenCount={setSupportOpen}
             onSelectRequest={(id: string | null) => window.history.replaceState(null, '', `${window.location.pathname}${missionUrl(window.location.search, { request: id })}`)}
           />
+        )}
+
+        {(activeTab === 'manage' || activeTab === 'flags') && (
+          <ManageTab view={activeTab} clubs={clubs} onSelectClub={openClub} onClubsChanged={() => fetchClubs('')} />
         )}
 
         {activeTab === 'log' && <LogTab clubs={clubs} admins={adminsList} />}
