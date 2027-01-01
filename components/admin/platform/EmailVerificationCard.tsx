@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { MailCheck, ChevronDown, ChevronUp, Send, AtSign, Trash2 } from 'lucide-react';
+import { Avatar } from '@/components/admin/platform/McArt';
+import './email-verification.css';
 import { platformApi, useCanChange } from '@/components/admin/platform/api';
 import { askText, confirmAction, notify } from '@/components/ConfirmDialog';
 import { formatDate } from '@/lib/dates';
@@ -37,52 +39,67 @@ export default function EmailVerificationCard({ onPick, showToast, onChanged }: 
     if (await confirmAction({ title: `Delete ${email}?`, message: 'The account is deleted for good and they would have to sign up again.', confirmLabel: 'Delete account', danger: true })) act(userId, 'delete');
   };
 
-  if (error) return <div className="mc-card" style={{ marginBottom: 14 }}><p className="mc-muted">Email verification: {error}</p></div>;
-  if (!data) return null;
+  const n = (v: number) => v.toLocaleString('en-AU');
+  const header = (flag?: React.ReactNode) => (
+    <div className="mc-card-h">
+      <span className="mc-ev-title">
+        <span className="mc-sq" style={{ background: 'var(--mc-mint)', color: 'var(--mc-green-ink)' }}><MailCheck size={14} aria-hidden="true" /></span>
+        <h3>Email verification</h3>
+      </span>
+      {flag}
+    </div>
+  );
+
+  if (error) return <section className="mc-card mc-ev">{header()}<p className="mc-muted" role="alert">Couldn&apos;t load accounts: {error}</p></section>;
+  if (!data) return <section className="mc-card mc-ev" aria-busy="true">{header()}<p className="mc-muted">Checking accounts…</p></section>;
   const label = settingLabel(data);
+  const pct = data.total ? Math.round((data.confirmed / data.total) * 100) : 0;
 
   return (
-    <section className="mc-card" style={{ marginBottom: 14 }}>
-      <div className="mc-card-h">
-        <h3><MailCheck size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} aria-hidden="true" />Email verification</h3>
-        <span className={`mc-flag ${label.on === true ? 'ok' : label.on === false ? 'bad' : ''}`}>{label.text}</span>
+    <section className="mc-card mc-ev">
+      {header(<span className={`mc-flag ${label.on === true ? 'ok' : label.on === false ? 'bad' : ''}`}>{label.text}</span>)}
+
+      <div className="mc-big num">{n(data.confirmed)}<small>of {n(data.total)} accounts confirmed</small></div>
+      <div className="mc-meter" role="img" aria-label={`${pct}% of accounts confirmed`}><i style={{ width: `${pct}%` }} /></div>
+
+      <div className="mc-ov-nums mc-ev-nums">
+        <div><b className="num">{n(data.confirmed)}</b><small>confirmed</small></div>
+        <div><b className="num">{n(data.waiting.length)}</b><small>waiting to confirm</small></div>
+        <div><b className="num">{data.recent.signups ? `${n(data.recent.confirmed)} of ${n(data.recent.signups)}` : 'None'}</b><small>email sign-ups confirmed, last 30 days</small></div>
       </div>
-      <p style={{ margin: '-6px 0 12px', fontSize: 13, color: 'var(--mc-ink-2)' }}>
-        {data.confirmed.toLocaleString('en-AU')} of {data.total.toLocaleString('en-AU')} accounts have confirmed their email.
-        {data.recent.signups > 0 && ` Last 30 days: ${data.recent.confirmed} of ${data.recent.signups} email sign-ups confirmed.`}
-      </p>
+
       {data.waiting.length === 0 ? (
-        <div className="mc-empty">Everyone has confirmed their email.</div>
+        <p className="mc-muted mc-ev-empty">Everyone has confirmed their email.</p>
       ) : (
         <>
-          <button type="button" className="mc-pill-btn ghost" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-            {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            {open ? 'Hide' : 'Show'} {data.waiting.length} waiting to confirm
+          <button type="button" className="mc-pill-btn ghost mc-ev-toggle" aria-expanded={open} aria-controls="mc-ev-list" onClick={() => setOpen(o => !o)}>
+            {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            {open ? 'Hide' : 'Show'} the {n(data.waiting.length)} waiting
           </button>
           {open && (
-            <div className="mc-table-wrap" style={{ marginTop: 10 }}>
-              <table className="mc-table">
-                <thead><tr><th>Email</th><th>Signed up</th><th className="hide-phone">Signed in</th></tr></thead>
-                <tbody>
-                  {data.waiting.map(w => (
-                    <tr key={w.id}>
-                      <td><button type="button" className="mc-calm-link" onClick={() => onPick(w.email)} title="Open this person">{w.email}</button>
-                        {/* Under the email, so the row fits a phone */}
-                        {canChange && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => act(w.id, 'confirm_email')} title="Email a reminder to confirm"><Send size={13} aria-hidden="true" /> Remind</button>
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => changeEmail(w.id, w.email)} title="Change their email"><AtSign size={13} aria-hidden="true" /> Change</button>
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => remove(w.id, w.email)} title="Delete the account" style={{ color: 'var(--mc-red)' }}><Trash2 size={13} aria-hidden="true" /> Delete</button>
-                          </div>
-                        )}
-                      </td>
-                      <td>{formatDate(w.created_at)}</td>
-                      <td className="hide-phone">{w.signed_in ? 'Yes' : 'Never'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul id="mc-ev-list" className="mc-ev-list">
+              {data.waiting.map(w => {
+                const doing = (a: string) => busy === `${w.id}:${a}`;
+                return (
+                  <li key={w.id} className="mc-ev-row">
+                    <button type="button" className="mc-ev-who" onClick={() => onPick(w.email)} title="Open this person">
+                      <Avatar name={w.email} />
+                      <span>
+                        <b>{w.email}</b>
+                        <small>Signed up {formatDate(w.created_at)}, {w.signed_in ? 'has signed in' : 'never signed in'}</small>
+                      </span>
+                    </button>
+                    {canChange && (
+                      <div className="mc-ev-acts">
+                        <button type="button" className="mc-pill-btn ok" disabled={!!busy} onClick={() => act(w.id, 'confirm_email')}><Send size={13} aria-hidden="true" />{doing('confirm_email') ? 'Sending…' : 'Remind'}</button>
+                        <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => changeEmail(w.id, w.email)}><AtSign size={13} aria-hidden="true" />{doing('change_email') ? 'Changing…' : 'Change email'}</button>
+                        <button type="button" className="mc-pill-btn danger" disabled={!!busy} onClick={() => remove(w.id, w.email)}><Trash2 size={13} aria-hidden="true" />{doing('delete') ? 'Deleting…' : 'Delete'}</button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </>
       )}
