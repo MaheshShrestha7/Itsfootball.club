@@ -111,7 +111,7 @@ export default function UsersTab({ initialQuery = '', showToast }: { initialQuer
         </div>
       </div>
 
-      <EmailVerificationCard onPick={email => { setSearchQuery(email); setSelectedId(null); }} />
+      <EmailVerificationCard onPick={email => { setSearchQuery(email); setSelectedId(null); }} showToast={showToast} onChanged={() => fetchUsers(query)} />
 
       <div className={`mc-users mc-users-sheet${open ? ' is-open' : ''}`}>
         <div className="mc-card">
