@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/dates';
 import { Avatar, Crest, LogoArt } from '@/components/admin/platform/McArt';
 import { initials } from '@/lib/mission-control';
 import AccountActions from '@/components/admin/platform/AccountActions';
+import EmailVerificationCard from '@/components/admin/platform/EmailVerificationCard';
 import { useEscapeToClose } from '@/lib/use-escape-to-close';
 import {
   Search,
@@ -109,6 +110,8 @@ export default function UsersTab({ initialQuery = '', showToast }: { initialQuer
           </button>
         </div>
       </div>
+
+      <EmailVerificationCard onPick={email => { setSearchQuery(email); setSelectedId(null); }} />
 
       <div className={`mc-users mc-users-sheet${open ? ' is-open' : ''}`}>
         <div className="mc-card">
