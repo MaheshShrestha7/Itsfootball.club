@@ -62,20 +62,22 @@ export default function EmailVerificationCard({ onPick, showToast, onChanged }: 
           {open && (
             <div className="mc-table-wrap" style={{ marginTop: 10 }}>
               <table className="mc-table">
-                <thead><tr><th>Email</th><th>Signed up</th><th className="hide-phone">Signed in</th>{canChange && <th className="r">Actions</th>}</tr></thead>
+                <thead><tr><th>Email</th><th>Signed up</th><th className="hide-phone">Signed in</th></tr></thead>
                 <tbody>
                   {data.waiting.map(w => (
                     <tr key={w.id}>
-                      <td><button type="button" className="mc-calm-link" onClick={() => onPick(w.email)} title="Open this person">{w.email}</button></td>
+                      <td><button type="button" className="mc-calm-link" onClick={() => onPick(w.email)} title="Open this person">{w.email}</button>
+                        {/* Under the email, so the row fits a phone */}
+                        {canChange && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => act(w.id, 'confirm_email')} title="Email a reminder to confirm"><Send size={13} aria-hidden="true" /> Remind</button>
+                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => changeEmail(w.id, w.email)} title="Change their email"><AtSign size={13} aria-hidden="true" /> Change</button>
+                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => remove(w.id, w.email)} title="Delete the account" style={{ color: 'var(--mc-red)' }}><Trash2 size={13} aria-hidden="true" /> Delete</button>
+                          </div>
+                        )}
+                      </td>
                       <td>{formatDate(w.created_at)}</td>
                       <td className="hide-phone">{w.signed_in ? 'Yes' : 'Never'}</td>
-                      {canChange && (
-                        <td className="r" style={{ whiteSpace: 'nowrap' }}>
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => act(w.id, 'confirm_email')} title="Email a reminder to confirm"><Send size={13} aria-hidden="true" /> Remind</button>{' '}
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => changeEmail(w.id, w.email)} title="Change their email"><AtSign size={13} aria-hidden="true" /> Change</button>{' '}
-                          <button type="button" className="mc-pill-btn ghost" disabled={!!busy} onClick={() => remove(w.id, w.email)} title="Delete the account" style={{ color: 'var(--mc-red)' }}><Trash2 size={13} aria-hidden="true" /> Delete</button>
-                        </td>
-                      )}
                     </tr>
                   ))}
                 </tbody>
