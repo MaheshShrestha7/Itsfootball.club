@@ -11,11 +11,11 @@ import { deleteAccount } from '@/lib/account-delete';
 // Mission Control -> People: fix someone's account (components/admin/platform/AccountActions.tsx).
 //   GET  ?id=<user id>                           sign-in status: confirmed, blocked, two-step, clubs owned
 //   POST { userId, action, email? }              Operators and Super admins
-//     action: signin_link | password_reset | reset_2fa | sign_out | change_email | block | unblock | delete
+//     action: signin_link | confirm_email | password_reset | reset_2fa | sign_out | change_email | block | unblock | delete
 // Uses the service role (Supabase admin API), so each action is written to admin_audit_log here.
 // Platform admins' own accounts can't be blocked, deleted, moved or stripped of two-step from here.
 
-const ACTIONS = new Set(['signin_link', 'password_reset', 'reset_2fa', 'sign_out', 'change_email', 'block', 'unblock', 'delete']);
+const ACTIONS = new Set(['signin_link', 'confirm_email', 'password_reset', 'reset_2fa', 'sign_out', 'change_email', 'block', 'unblock', 'delete']);
 const GUARDED = new Set(['reset_2fa', 'change_email', 'block', 'delete']);
 const BAN_FOREVER = '876000h'; // 100 years
 
@@ -78,17 +78,21 @@ export async function POST(req: NextRequest) {
 
   switch (action) {
     case 'signin_link':
+    case 'confirm_email':
     case 'password_reset': {
       if (!email) return json({ error: 'This account has no email.' }, 400);
+      if (action === 'confirm_email' && user.email_confirmed_at) return json({ error: 'They have already confirmed their email.' }, 400);
       const type = action === 'signin_link' ? 'magiclink' : 'recovery';
       const redirectTo = `${SITE_URL}${type === 'recovery' ? '/auth/reset' : '/my-clubs'}`;
       const { data, error } = await db.auth.admin.generateLink({ type, email, options: { redirectTo } });
       if (error || !data.properties) return json({ error: error?.message || 'Could not make the link.' }, 500);
       const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
       const link = `${supabaseUrl}/auth/v1/verify?token=${encodeURIComponent(data.properties.hashed_token)}&type=${type}&redirect_to=${encodeURIComponent(redirectTo)}`;
-      const sent = await sendEmail({ to: email, ...authEmail(type, link, data.properties.email_otp), log: { kind: type === 'recovery' ? 'password_reset' : 'sign_in' } });
+      // A used magic link also confirms the email, so the reminder is the "Confirm your email" mail with that link
+      const template = action === 'confirm_email' ? 'signup' : type;
+      const sent = await sendEmail({ to: email, ...authEmail(template, link, data.properties.email_otp), log: { kind: type === 'recovery' ? 'password_reset' : action === 'confirm_email' ? 'confirm_email' : 'sign_in' } });
       if (!sent.ok) return json({ error: 'The email could not be sent. Please try again.' }, 502);
-      await audit(`${type === 'recovery' ? 'Sent a password reset' : 'Sent a sign-in link'} to ${email}`);
+      await audit(`${type === 'recovery' ? 'Sent a password reset' : action === 'confirm_email' ? 'Sent a confirm-email reminder' : 'Sent a sign-in link'} to ${email}`);
       return json({ ok: true, message: `Sent to ${email}` });
     }
 
