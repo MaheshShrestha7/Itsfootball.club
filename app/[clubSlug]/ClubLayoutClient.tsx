@@ -183,7 +183,8 @@ export default function ClubLayoutClient({
       </div>
       {/* Admin pages get a slim footer: the public sponsors block and site links only made them longer */}
       {!bare && <Footer club={club} sponsors={ownSponsorBlock ? undefined : clubSponsors} compact={isAdmin} />}
-      {!bare && <ClubTabBar club={club} />}
+      {/* Admin pages draw their own tab bar (AdminLayoutClient); the spacer still keeps the footer clear of it */}
+      {!bare && (isAdmin ? <div className="club-tabbar-spacer" aria-hidden="true" /> : <ClubTabBar club={club} />)}
       {!bare && <InstallBanner clubId={club.id} name={club.short_name || club.name} crest={club.logo_url || DEFAULT_CREST} />}
     </div>
   );

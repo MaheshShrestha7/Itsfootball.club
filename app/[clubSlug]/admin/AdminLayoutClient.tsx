@@ -8,7 +8,6 @@ import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import AdminGuard from '@/components/AdminGuard';
 import {
-  LayoutDashboard,
   Palette,
   Radio,
   Calendar,
@@ -49,7 +48,9 @@ import {
   NotebookPen,
   MessageSquareText,
   Timer,
-  PencilRuler } from 'lucide-react';
+  PencilRuler,
+  Home,
+  MoreHorizontal } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { DEFAULT_CREST } from '@/lib/crest';
 import AdminSearch from '@/components/AdminSearch';
@@ -274,7 +275,7 @@ export default function AdminLayout({
       // Always-visible entry points (this section has no heading)
       title: 'Overview',
       items: [
-        { label: 'Dashboard', href: `/${club.slug}/admin`, icon: LayoutDashboard },
+        { label: 'Today', href: `/${club.slug}/admin`, icon: Home },
         // The welcome pack: this person's setup steps, with how many are done until they all are
         ...(pack.groups.length > 0 ? [{
           label: 'Start here',
@@ -312,17 +313,12 @@ export default function AdminLayout({
       ],
     },
     {
-      // The day itself: run the game, the gate
-      title: 'Matchday',
+      // The day itself (run the game, the gate), then what's on and when
+      title: 'Matchday and fixtures',
       items: [
         { area: 'match-center', label: 'Match Centre', href: `/${club.slug}/admin/match-center`, icon: Radio, badge: liveMatch ? { value: 'Live' } : undefined },
         { area: 'scanner', label: 'Gate scanner', href: `/${club.slug}/admin/scanner`, icon: QrCode },
-      ],
-    },
-    {
-      // What's on and when
-      title: 'Fixtures and events',
-      items: [
+        // What's on and when
         // Everything dated, by month or week; shown to anyone who sees fixtures, tournaments or events
         ...(canSeeCalendar ? [{ label: 'Calendar', href: `/${club.slug}/admin/calendar`, icon: CalendarRange }] : []),
         { area: 'matches', label: 'Fixtures and results', href: `/${club.slug}/admin/matches`, icon: CalendarDays },
@@ -333,7 +329,7 @@ export default function AdminLayout({
     },
     {
       // The squad, the club's teams, its members and the committee
-      title: 'Players and teams',
+      title: 'People and teams',
       items: [
         // Everyone at the club (the squad), with applications and passes on their own tabs (Members area)
         ...(can(club.id, 'squad') || can(club.id, 'members') ? [{
@@ -398,20 +394,15 @@ export default function AdminLayout({
       ],
     },
     {
-      // What the club publishes: stories, photos and the homepage banners that feature them
-      title: 'Club content',
+      // What the club publishes (stories, photos, the homepage banners), and reaching fans
+      title: 'Website and fans',
       items: [
         { area: 'content', label: 'News', href: `/${club.slug}/admin/content`, icon: FileText },
         { area: 'content', label: 'Social media', href: `/${club.slug}/admin/social`, icon: Megaphone },
         { area: 'gallery', label: 'Photo gallery', href: `/${club.slug}/admin/gallery`, icon: Images },
         { area: 'content', label: 'Year in review', href: `/${club.slug}/admin/year-review`, icon: Clapperboard },
         { area: 'hero-slider', label: 'Homepage slider', href: `/${club.slug}/admin/hero-slider`, icon: Sparkles },
-      ],
-    },
-    {
-      // Reaching members and fans, and seeing who's listening
-      title: 'Fans and engagement',
-      items: [
+        // Reaching members and fans, and seeing who's listening
         { area: 'emails', label: 'Email notifications', href: `/${club.slug}/admin/emails`, icon: BellRing },
         { area: 'gamification', label: 'ClubScore', href: `/${club.slug}/admin/gamification`, icon: Flame },
         { area: 'analytics', label: 'Website analytics', href: `/${club.slug}/admin/analytics`, icon: BarChart3 },
@@ -481,6 +472,21 @@ export default function AdminLayout({
     return () => observer.disconnect();
   }, [viewOnly]);
 
+  // Wide tables read as rows on phones (admin.css): each cell is labelled with its column's heading, kept up to
+  // date as pages draw their tables. A heading only for screen readers (Actions), or a cell across columns (No orders yet), gives no label.
+  useEffect(() => {
+    const label = () => document.querySelectorAll<HTMLTableCellElement>('.admin-main .admin-table td:not([data-label])').forEach(td => {
+      let col = 0;
+      for (let c = td.previousElementSibling as HTMLTableCellElement | null; c; c = c.previousElementSibling as HTMLTableCellElement | null) col += c.colSpan;
+      const th = td.closest('table')?.tHead?.rows[0]?.cells[col];
+      td.dataset.label = th && td.colSpan === 1 && !th.querySelector('.sr-only') ? (th.textContent || '').trim() : '';
+    });
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   const allNavItems = navSections.flatMap(s => s.items);
 
   // The URL hash picks a tab or section on some pages (Club teams: #junior-settings), and a menu item may
@@ -539,6 +545,22 @@ export default function AdminLayout({
   useEffect(() => {
     if (activeSectionTitle) setClosedSections(prev => prev.includes(activeSectionTitle) ? prev.filter(t => t !== activeSectionTitle) : prev);
   }, [activeSectionTitle]);
+
+  // The phone tab bar: Today, then up to three of the groups this person's roles reach (a coach gets
+  // Matchday and Coach, a treasurer Money), and More for the whole menu. A tab opens its group's first page.
+  const sectionOf = (title: string) => navSections.find(s => s.title === title);
+  const tabDefs: { title: string; label: string; icon: NavItem['icon']; count?: number; live?: boolean; href?: string }[] = [
+    { title: 'Matchday and fixtures', label: 'Matchday', icon: Radio, live: !!liveMatch },
+    { title: 'Coach area', label: 'Coach', icon: ClipboardList },
+    { title: 'People and teams', label: 'People', icon: Users, count: can(club.id, 'members') ? pendingMembersCount : 0,
+      href: sectionOf('People and teams')?.items.find(i => i.label === 'People')?.href },
+    { title: 'Money', label: 'Money', icon: Wallet,
+      count: receiptsToReview + claimsToReview + ordersToHandOut + (can(club.id, 'sponsors') ? sponsorSignups : 0) },
+  ];
+  const groupTabs = tabDefs.filter(t => sectionOf(t.title)).slice(0, 3);
+  const onDashboard = pathname === dashboardHref;
+  const tabCoversPage = groupTabs.some(t => t.title === activeSectionTitle);
+  const moreCount = menuAttentionCount - groupTabs.reduce((n, t) => n + (t.count || 0), 0);
 
   // Icon rail tooltips: the sidebar scrolls, so the tip is drawn outside it, beside the link
   const tipProps = (rail: boolean, text: string) => rail ? {
@@ -742,7 +764,6 @@ export default function AdminLayout({
   );
 
   // The phone bar names the page: the club on the dashboard, the page (and its section above) elsewhere
-  const onDashboard = pathname === dashboardHref;
   const topbarTitle = onDashboard || !currentNavItem ? club.name : currentChild ? currentChild.label : currentNavItem.label;
 
   return (
@@ -799,6 +820,33 @@ export default function AdminLayout({
             {renderSidebarContent({ onItemClick: () => setMobileDrawerOpen(false), inDrawer: true })}
           </div>
         </div>
+
+        {/* Phones and the installed app: the admin's own tab bar takes the place of the club site's (ClubTabBar) */}
+        <nav className="club-tabbar admin-tabbar" aria-label="Admin" inert={mobileDrawerOpen}>
+          <Link href={dashboardHref} aria-current={onDashboard && !mobileDrawerOpen ? 'page' : undefined}>
+            <Home size={20} aria-hidden="true" />
+            <span>Today</span>
+          </Link>
+          {groupTabs.map(t => {
+            const Icon = t.icon;
+            const active = !onDashboard && activeSectionTitle === t.title;
+            return (
+              <Link key={t.title} href={t.href || sectionOf(t.title)!.items[0].href}
+                aria-current={active && !mobileDrawerOpen ? 'page' : undefined}>
+                <Icon size={20} aria-hidden={true} />
+                <span>{t.label}</span>
+                {!!t.count && <span className="admin-count"><span className="sr-only">, </span>{t.count}<span className="sr-only"> need you</span></span>}
+                {!t.count && t.live && <span className="admin-count">Live</span>}
+              </Link>
+            );
+          })}
+          <button type="button" onClick={e => openDrawer('close', e.currentTarget)} aria-expanded={mobileDrawerOpen}
+            aria-current={mobileDrawerOpen || (!onDashboard && !tabCoversPage) ? 'page' : undefined}>
+            <MoreHorizontal size={20} aria-hidden="true" />
+            <span>More</span>
+            {moreCount > 0 && <span className="admin-count"><span className="sr-only">, </span>{moreCount}<span className="sr-only"> need you</span></span>}
+          </button>
+        </nav>
 
         <main className="admin-main" inert={mobileDrawerOpen}>
           <div className="admin-page">

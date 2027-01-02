@@ -14,7 +14,7 @@ import { defaultFixture, kickoffIso } from '@/lib/fixtures';
 import { matchPath } from '@/lib/slugs';
 import LocalTime from '@/components/LocalTime';
 import { countsTowardClubRecord, isPlayerMember } from '@/lib/supabase/types';
-import { Calendar, QrCode } from 'lucide-react';
+import { Calendar, QrCode, Radio, FileText, Wallet } from 'lucide-react';
 import { getLiveMinuteLabel } from '@/lib/match-clock';
 import LiveMinute from '@/components/LiveMinute';
 import { defaultSeasonLabel } from '@/lib/season';
@@ -43,6 +43,14 @@ export default function AdminDashboardPage({
   const canAnalytics = can(club.id, 'analytics');
   const canMatchCentre = can(club.id, 'match-center');
   const canEvents = can(club.id, 'events');
+  // Today's quick actions: the first four this person's roles can do, the gate first on a phone (admin.css)
+  const quickActions = [
+    canMatchCentre && { label: 'Enter a result', href: `/${club.slug}/admin/match-center`, icon: Radio },
+    canScan && { label: 'Scan passes', href: `/${club.slug}/admin/scanner`, icon: QrCode, scan: true },
+    canEditFixtures && { label: 'Schedule matches', href: `/${club.slug}/admin/matches`, icon: Calendar },
+    can(club.id, 'content', 'edit') && { label: 'Post club news', href: `/${club.slug}/admin/content`, icon: FileText },
+    can(club.id, 'finance', 'edit') && { label: 'Record a payment', href: `/${club.slug}/admin/finance?tab=income`, icon: Wallet },
+  ].filter((a): a is { label: string; href: string; icon: typeof Radio; scan?: boolean } => !!a).slice(0, 4);
 
   // A card's detail screen (?view=money); the bare URL is the dashboard itself
   const [view, setView] = useUrlTab(OVERVIEW_VIEWS, 'view');
@@ -84,25 +92,22 @@ export default function AdminDashboardPage({
         <>
           <div className="admin-dash-head">
             <div>
-              <h1>{club.name} dashboard</h1>
-              <p>Everything for running your club: matches, members, and your public website.</p>
+              <h1>Today</h1>
+              <p>What needs you at {club.name}, the next game, and the jobs you do most.</p>
             </div>
 
-            {(canEditFixtures || canScan) && (
-              <div className="admin-dash-actions">
-                {canEditFixtures && (
-                  <Link href={`/${club.slug}/admin/matches`} className="btn btn-secondary">
-                    <Calendar size={16} aria-hidden="true" />
-                    <span>Schedule matches</span>
-                  </Link>
-                )}
-                {canScan && (
-                  <Link href={`/${club.slug}/admin/scanner`} className="btn btn-secondary admin-dash-scan">
-                    <QrCode size={16} aria-hidden="true" />
-                    <span>Scan passes</span>
-                  </Link>
-                )}
-              </div>
+            {quickActions.length > 0 && (
+              <nav className="admin-dash-actions" aria-label="Quick actions">
+                {quickActions.map(a => {
+                  const Icon = a.icon;
+                  return (
+                    <Link key={a.href} href={a.href} className={a.scan ? 'btn btn-secondary admin-dash-scan' : 'btn btn-secondary'}>
+                      <Icon size={16} aria-hidden="true" />
+                      <span>{a.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
             )}
           </div>
 

@@ -100,7 +100,7 @@ export default function ShopAdminPage({ params }: { params: Promise<{ clubSlug: 
           </label>
         </div>
         <div className="admin-table-container">
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="admin-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>{['Date', 'Buyer', 'Items', 'Amount', 'Status', ''].map(h => <th key={h} scope="col" style={{ ...cell, color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 500 }}>{h}</th>)}</tr>
             </thead>
