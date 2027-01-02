@@ -98,7 +98,8 @@ export default function ChoosingJuniorClubWebsitePage() {
                 We make itsfootball.club, so check our answers the same way you&apos;d check anyone else&apos;s. The website, live
                 scores, lineups and member passes cost the club nothing, and there are no ads. The only charge is {FEE_PHRASE} on card
                 payments, which the person paying covers. Junior players are shown on public pages as first name and initial (for example
-                &ldquo;Sam T.&rdquo;). Supporters use it in the browser, with no app to install. Clubs can add other admins and use their own
+                &ldquo;Sam T.&rdquo;). Supporters use it in the browser, with no app to install, and players and parents can add the{' '}
+                <Link href="/football-club-app" style={linkStyle}>football club app</Link> to their phone&apos;s home screen. Clubs can add other admins and use their own
                 domain, and when the committee changes we move the club to its new owner.
               </p>
               <p>
