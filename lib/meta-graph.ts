@@ -83,7 +83,11 @@ export function loginUrl(cfg: MetaConfig, state: string): string {
   return `https://www.facebook.com/v25.0/dialog/oauth?${p}`;
 }
 
-export class MetaError extends Error {}
+export class MetaError extends Error {
+  constructor(message: string, readonly code?: number) { super(message); }
+  /** Facebook cancelled the key (password changed, app removed, Page admin left): the Page must be connected again */
+  get tokenDead() { return this.code === 190; }
+}
 
 async function graph<T = Record<string, unknown>>(cfg: MetaConfig, path: string, opts: { token?: string; post?: boolean; params?: Record<string, string> } = {}): Promise<T> {
   const p = new URLSearchParams(opts.params);
@@ -95,8 +99,8 @@ async function graph<T = Record<string, unknown>>(cfg: MetaConfig, path: string,
   // Facebook can be slow to fetch a picture; never leave the admin waiting for ever
   const res = await fetch(opts.post ? `${GRAPH}${path}` : `${GRAPH}${path}?${p}`, { ...(opts.post ? { method: 'POST', body: p } : {}), signal: AbortSignal.timeout(30000) })
     .catch(e => { throw new MetaError((e as Error).name === 'TimeoutError' ? 'Facebook took too long to answer.' : "Couldn't reach Facebook."); });
-  const data = await res.json().catch(() => ({})) as { error?: { message?: string } };
-  if (!res.ok || data.error) throw new MetaError(data.error?.message || `Facebook didn't answer (${res.status}).`);
+  const data = await res.json().catch(() => ({})) as { error?: { message?: string; code?: number } };
+  if (!res.ok || data.error) throw new MetaError(data.error?.message || `Facebook didn't answer (${res.status}).`, data.error?.code);
   return data as T;
 }
 

@@ -89,7 +89,10 @@ export default function SocialAccounts({ clubId, account, reload, canConnect, na
                 <p>{page ? `${page.name}${page.by ? ` · connected by ${page.by}` : ''}${page.at ? `, ${new Date(page.at).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' })}` : ''}` : 'Not connected'}</p>
               </div>
             </div>
-            {page && <span className="admin-pill is-ok">Connected</span>}
+            {page && (page.reconnect
+              ? <span className="admin-pill is-warn">Reconnect needed</span>
+              : <span className="admin-pill is-ok">Connected</span>)}
+            {page?.reconnect && <p className="social-acc-sub" role="status">Facebook cancelled this connection, so nothing posts for now. {canConnect ? 'Press Reconnect and tick the club’s Page.' : 'Ask your club Owner or a Club Admin to reconnect it.'}</p>}
             <ul>
               <li>Posts go on the Page as the club, with the graphic and caption.</li>
               <li>You choose which posts go by themselves under When to post. The rest wait for you here.</li>
@@ -106,8 +109,8 @@ export default function SocialAccounts({ clubId, account, reload, canConnect, na
             )}
             {canConnect ? (
               <div className="social-acc-foot">
-                <button type="button" className={`btn btn-sm ${page ? 'btn-secondary' : 'btn-primary'}`} disabled={busy} onClick={() => void connect()}>
-                  {page ? 'Change Page' : 'Connect with Facebook'}
+                <button type="button" className={`btn btn-sm ${page && !page.reconnect ? 'btn-secondary' : 'btn-primary'}`} disabled={busy} onClick={() => void connect()}>
+                  {page?.reconnect ? 'Reconnect' : page ? 'Change Page' : 'Connect with Facebook'}
                 </button>
                 {page && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>}
               </div>
@@ -121,7 +124,7 @@ export default function SocialAccounts({ clubId, account, reload, canConnect, na
                 <p>{page?.instagram ? `@${page.instagram}` : page ? 'No Instagram linked to this Page' : 'Comes with the Facebook Page'}</p>
               </div>
             </div>
-            {page?.instagram && <span className="admin-pill is-ok">Connected</span>}
+            {page?.instagram && !page.reconnect && <span className="admin-pill is-ok">Connected</span>}
             <ul>
               <li>Feed posts, and Stories for Story-size graphics.</li>
               <li>Instagram needs a business or creator account linked to the club&apos;s Facebook Page. Link it in the Instagram app, then press Change Page.</li>

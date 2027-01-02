@@ -73,16 +73,25 @@ export async function claimAndPublishSocial(opts: {
   const url = opts.imageUrl || (opts.imageBytes ? await storeSocialJpeg(db, clubId, key, opts.imageBytes) : null);
   const results: { facebook?: string; instagram?: string; errors?: string[] } = {};
   const errors: string[] = [];
+  let dead = false;
   if (!url) {
     errors.push('The picture could not be stored.');
   } else {
-    const why = (where: string, e: unknown) => errors.push(`${where}: ${e instanceof MetaError ? e.message : 'no answer'}`);
+    const why = (where: string, e: unknown) => {
+      if (e instanceof MetaError && e.tokenDead) dead = true;
+      errors.push(`${where}: ${e instanceof MetaError ? e.message : 'no answer'}`);
+    };
     await Promise.all([
       postPagePhoto(cfg, account.page_id, token, url, caption).then(id => { results.facebook = id; }, e => why('Facebook', e)),
       account.ig_user_id
         ? postInstagram(cfg, account.ig_user_id, token, url, caption, story).then(id => { results.instagram = id; }, e => why('Instagram', e))
         : null,
     ]);
+  }
+  if (dead) {
+    // Forget the cancelled key (only if nobody reconnected meanwhile), so Accounts asks for Reconnect
+    await db.from('social_accounts').update({ page_token_enc: null }).eq('club_id', clubId).eq('page_token_enc', account.page_token_enc);
+    errors.push('Facebook has cancelled the club’s connection. Reconnect the Page in Social media, Accounts.');
   }
   if (errors.length) {
     results.errors = errors.map(e => e.slice(0, 300));

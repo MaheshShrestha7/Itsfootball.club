@@ -22,7 +22,8 @@ export interface SocialAccount {
   connected?: boolean;
   /** The table isn't there yet (migration 20261188) */
   missing?: boolean;
-  page?: { name: string; instagram: string | null; by: string | null; at: string } | null;
+  /** reconnect: Facebook cancelled the key, so nothing posts until an admin connects the Page again */
+  page?: { name: string; instagram: string | null; by: string | null; at: string; reconnect?: boolean } | null;
   /** The club's saved rules, for the admin/scorer's screen that makes posts that go out by themselves */
   settings?: SocialSettings;
 }
