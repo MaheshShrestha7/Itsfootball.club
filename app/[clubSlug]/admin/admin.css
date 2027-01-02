@@ -260,6 +260,18 @@
   .admin-shell .rte-toolbar { top: calc(max(var(--space-2xs), env(safe-area-inset-top)) + var(--control) + var(--space-2xs) + 1px); }
 }
 body.admin-drawer-open { overflow: clip; }
+/* The admin tab bar wears the club bar's look (globals.css .club-tabbar) and shows where it does; More is a button,
+   and a count sits on its tab's icon. The bar's More does the Menu button's job there. */
+.admin-tabbar a, .admin-tabbar button { position: relative; }
+.admin-tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); cursor: pointer; transition: transform 100ms ease-out, color 100ms ease-out; }
+.admin-tabbar button svg { box-sizing: content-box; padding: 3px 14px; border-radius: 999px; }
+.admin-tabbar button[aria-current='page'] { color: var(--club-ink); }
+.admin-tabbar button[aria-current='page'] svg { background: rgba(var(--club-primary-rgb), 0.16); }
+.admin-tabbar button:focus-visible { outline-offset: -3px; }
+.admin-tabbar button:active { transform: scale(0.94); }
+.admin-tabbar .admin-count { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; padding: 0 5px; font-size: 0.65rem; line-height: 18px; }
+@media (max-width: 768px), (display-mode: standalone) { .admin-topbar-menu { display: none; } }
+@media (prefers-reduced-motion: reduce) { .admin-tabbar button { transition: none; } .admin-tabbar button:active { transform: none; } }
 
 /* ---------- Page ---------- */
 .admin-main { min-width: 0; }
