@@ -116,7 +116,9 @@ export default function HowToStartClubPage() {
                 Once the association accepts you, you&apos;ll want a website where new players can find you, your sponsors get seen and you can post trial dates.
               </p>
               <p>
-                At <Link href="/create-club" style={linkStyle}>itsfootball.club/create-club</Link> you can set up a free club website in about 5 minutes, with your colours, logo, fixtures and a match centre that works on phones.
+                At <Link href="/create-club" style={linkStyle}>itsfootball.club/create-club</Link> you can set up a free club website in about 5 minutes, with your colours, logo, fixtures and a match centre that works on phones. Players and parents can then add the{' '}
+                <Link href="/football-club-app" style={linkStyle}>football club app</Link>{' '}
+                to their phones, with nothing to download from a store.
               </p>
               <GuideJoin title="Run the first season from one place">
                 Players join from your site and pay their fees by card, coaches pick teams from who&apos;s available, and supporters follow

@@ -97,6 +97,11 @@ export default function LiveScoresWithoutAppPage() {
                 one-handed use. Supporters follow the club&apos;s match page in their browser, and when the game ends the result, scorers
                 and player stats go into the club&apos;s fixtures automatically. It&apos;s free for clubs.
               </p>
+              <p>
+                Members who want the score one tap away can add the{' '}
+                <Link href="/football-club-app" style={linkStyle}>football club app</Link>{' '}
+                to their home screen. It opens from the browser, so there&apos;s nothing to download from an app store.
+              </p>
             </div>
           ),
         },
