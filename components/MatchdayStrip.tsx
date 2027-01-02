@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { CalendarPlus, MapPin, ChevronRight, Radio } from 'lucide-react';
 import type { Club, Match } from '@/lib/supabase/types';
 import { matchPath } from '@/lib/slugs';
+import { gameSlug } from '@/lib/tournament-links';
 import { hasKickoffTime, kickoff } from '@/lib/fixtures';
 import { downloadMatchIcs, directionsUrl } from '@/lib/match-ics';
 import LocalTime from '@/components/LocalTime';
@@ -73,11 +74,11 @@ export default function MatchdayStrip({ club, next, live, hideScore }: {
               <KickoffCountdown kickoff={kickoff(first)} size="sm" />
             )}
             <div className="matchday-actions">
-              <Link href={matchPath(club.slug, first)} className="btn btn-primary btn-sm">
+              <Link href={matchPath(gameSlug(first, club.slug), first)} className="btn btn-primary btn-sm">
                 {live ? <><Radio size={14} aria-hidden="true" /> Follow live</> : <>Match preview <ChevronRight size={14} aria-hidden="true" /></>}
               </Link>
               {!live && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadMatchIcs(club.name, club.slug, first)}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadMatchIcs(club.name, gameSlug(first, club.slug), first)}>
                   <CalendarPlus size={14} aria-hidden="true" /> Add to calendar
                 </button>
               )}

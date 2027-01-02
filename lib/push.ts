@@ -101,17 +101,23 @@ const MAX_PUSHES = 900;
 
 /** Sends `message` to everyone following the club; drops subscriptions the push service says are gone. Returns how many were delivered. */
 export async function pushToClub(db: SupabaseClient, clubId: string, message: PushMessage): Promise<number> {
+  const { data } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').eq('club_id', clubId).limit(MAX_PUSHES);
+  return pushTo(db, (data || []).map(sub => ({ sub, message })));
+}
+
+type Subscription = { endpoint: string; p256dh: string; auth: string };
+
+/** Sends each message to its one subscription (a parent's own phones: coach notes); drops ones that are gone. Returns how many were delivered. */
+export async function pushTo(db: SupabaseClient, sends: { sub: Subscription; message: PushMessage }[]): Promise<number> {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateD = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateD) return 0;
   const subject = process.env.VAPID_SUBJECT || 'https://itsfootball.club';
 
-  const { data } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').eq('club_id', clubId).limit(MAX_PUSHES);
-  const body = JSON.stringify(message);
   const gone: string[] = [];
   let delivered = 0;
 
-  await Promise.all((data || []).map(async sub => {
+  await Promise.all(sends.slice(0, MAX_PUSHES).map(async ({ sub, message }) => {
     try {
       const res = await fetch(sub.endpoint, {
         method: 'POST',
@@ -122,7 +128,7 @@ export async function pushToClub(db: SupabaseClient, clubId: string, message: Pu
           TTL: '86400',
           Urgency: 'normal',
         },
-        body: await encryptPayload(body, fromB64url(sub.p256dh), fromB64url(sub.auth)),
+        body: await encryptPayload(JSON.stringify(message), fromB64url(sub.p256dh), fromB64url(sub.auth)),
       });
       if (res.ok) delivered++;
       else if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
@@ -134,4 +140,15 @@ export async function pushToClub(db: SupabaseClient, clubId: string, message: Pu
 
   if (gone.length) await db.from('push_subscriptions').delete().in('endpoint', gone);
   return delivered;
+}
+
+/** A coach's note, as the parent's lock screen shows it: who wrote it and which child, never the note itself */
+export function noteAlert(n: { member_id: string; club_slug: string; club_name: string; child: string; author_name: string }): PushMessage {
+  const clean = (s: string, max: number) => s.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+  return {
+    title: clean(n.club_name, 60) || 'itsfootball.club',
+    body: `New note from ${clean(n.author_name, 60) || 'the coach'}${clean(n.child, 30) ? ` about ${clean(n.child, 30)}` : ''}`,
+    url: `/${n.club_slug}/app`,
+    tag: `note-${n.member_id}`, // a second note about the same child replaces the first on the lock screen
+  };
 }

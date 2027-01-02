@@ -25,7 +25,12 @@ import { useShopOpen } from '@/lib/use-shop-open';
 import { useClubSections } from '@/lib/use-club-sections';
 import { useMyChildren } from '@/lib/use-my-children';
 import MyTickets from '@/components/MyTickets';
+import CoachNote from '@/components/CoachNote';
+import { useFamilyNotes } from '@/lib/use-player-notes';
+import TrainingToday, { trainingToday } from '@/components/TrainingToday';
+import { useFamilyTeams } from '@/lib/use-training';
 import PushToggle from '@/components/PushToggle';
+import { IphoneSteps, isIos } from '@/components/InstallGuide';
 import { featureClosingPath } from '@/lib/club-features';
 import { featureOn } from '@/lib/club-features';
 
@@ -113,6 +118,14 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
   // A parent with no membership of their own: the name they gave on their child's form, not the email
   const greetName = (user && user.full_name === user.email.split('@')[0] && children.find(c => c.guardian_name?.trim())?.guardian_name) || user?.full_name || '';
 
+  // Coaches' notes about their children: new ones, and any from the last week
+  const familyNotes = useFamilyNotes(club.id, kids.map(k => k.id));
+  const unseen = familyNotes.notes.filter(n => !n.read_at);
+  const homeNotes = [...unseen, ...familyNotes.notes.filter(n => n.read_at && Date.now() - Date.parse(n.created_at) < 7 * 86400000)].slice(0, Math.max(3, unseen.length));
+  const { markRead } = familyNotes;
+  const newNotes = unseen.length > 0;
+  useEffect(() => { if (newNotes) markRead(); }, [newNotes, markRead]);
+
   // Who they are here, as chips
   const chips = [
     ...(getUserRoleForClub(club.id) === 'owner' ? ['Owner'] : superUser ? ['Club Admin'] : getClubAccess(club.id)?.roleNames || []),
@@ -142,6 +155,18 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
   const myStats = player && me ? playerStats.find(st => st.member_id === me.id && st.season === seasonName) : undefined;
   const myPageOpen = !!player && !!me && !me.is_junior
     && !juniorMemberIds(members.filter(m => m.club_id === club.id), clubTeams, clubTeamMembers, { includeU18: club.junior_includes_u18 !== false }).has(me.id);
+
+  // An event for one team is only for its players and their parents. familyTeams is undefined while loading,
+  // null when we can't say (signed out, or before its migration), when everyone is asked as before.
+  const familyTeams = useFamilyTeams(club.id);
+  const eventFor = (memberId: string, eventId: string) => {
+    const teamId = events.find(e => e.id === eventId)?.team_id;
+    return !teamId || !familyTeams || familyTeams.some(t => t.member_id === memberId && t.team_id === teamId);
+  };
+  const forFamily = (e: (typeof events)[number]) => !e.team_id || familyTeams === null || !!familyTeams?.some(t => t.team_id === e.team_id);
+  // A coach's own teams' training today, or every session for someone who isn't on a team
+  const rollToday = familyTeams && can(club.id, 'events', 'edit')
+    ? trainingToday(events, club.id).filter(e => !familyTeams.length || forFamily(e)) : [];
 
   // Live now, then what's coming up
   const now = Date.now();
@@ -177,7 +202,7 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
     });
     const es = events
       // A supporter isn't asked about training (players and parents of players are)
-      .filter(e => e.club_id === club.id && new Date(e.start_time).getTime() >= now && !(supporterOnly && e.category === 'training') && !cupEventIds.includes(e.id))
+      .filter(e => e.club_id === club.id && new Date(e.start_time).getTime() >= now && !(supporterOnly && e.category === 'training') && !cupEventIds.includes(e.id) && forFamily(e))
       .map(e => ({ kind: 'event' as const, id: e.id, title: e.title, at: e.start_time, where: e.location, match: undefined, gameIds: [e.id], href: `${base}/events/${e.id}`, price: e.ticket_price_cents ?? 0 }));
     return [...ms, ...cups, ...outsideCups, ...es].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 4);
   })();
@@ -260,9 +285,9 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
       loadKidAnswers();
     }
   };
-  // Which children are asked about an item: their own team's matches, and every free event
+  // Which children are asked about an item: their own team's matches and events, and every free event for the whole club
   const kidsFor = (item: { kind: 'match' | 'event'; id: string; gameIds: string[]; price: number }) =>
-    item.kind === 'match' ? kids.filter(k => kidGameIds(k.id, item).length > 0) : item.price === 0 ? kids : [];
+    item.kind === 'match' ? kids.filter(k => kidGameIds(k.id, item).length > 0) : item.price === 0 ? kids.filter(k => eventFor(k.id, item.id)) : [];
 
   const answer = async (item: { kind: 'match' | 'event'; id: string; gameIds: string[] }, value: Answer) => {
     const db = getSupabaseClient();
@@ -311,8 +336,10 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
   // Install: Android/desktop Chrome offer a prompt; iPhone needs Share -> Add to Home Screen
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [standalone, setStandalone] = useState(true);
+  const [iphone, setIphone] = useState(false);
   useEffect(() => {
     setStandalone(window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
+    setIphone(isIos());
     const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvent(e as BeforeInstallPromptEvent); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
@@ -351,7 +378,7 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
       ];
 
   const canAnswer = (item: { kind: 'match' | 'event'; id: string; gameIds: string[]; price: number }) =>
-    item.kind === 'match' ? player && myGameIds(item).length > 0 : approved && item.price === 0;
+    item.kind === 'match' ? player && myGameIds(item).length > 0 : approved && item.price === 0 && eventFor(me!.id, item.id);
   // An answer shows as given once every game it covers has it
   const allAnswered = (got: Record<string, Answer>, keys: string[], value: Answer) => keys.length > 0 && keys.every(k => got[k] === value);
 
@@ -419,6 +446,18 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
           </strong>
           <span className="text-meta">Follow the match</span>
         </Link>
+      )}
+
+      <TrainingToday club={club} sessions={rollToday} />
+
+      {homeNotes.length > 0 && (
+        <section style={{ marginBottom: '1.5rem' }}>
+          <h2 className="app-heading">From the coach</h2>
+          <ul className="coach-notes">
+            {homeNotes.map(n => <CoachNote key={n.id} note={n} heading={kids.find(k => k.id === n.member_id)?.full_name.split(' ')[0]} isNew={!n.read_at} />)}
+          </ul>
+          {familyNotes.notes.length > homeNotes.length && <Link href={`${base}/member`} className="app-me-link">All notes <ChevronRight size={14} aria-hidden="true" /></Link>}
+        </section>
       )}
 
       {/* Coming up, with an answer for members */}
@@ -536,12 +575,19 @@ export default function ClubAppHome({ params }: { params: Promise<{ clubSlug: st
           <span style={{ flex: 1, minWidth: 200, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
             {installEvent
               ? `Install the ${club.short_name || club.name} app for one-tap access.`
-              : 'Add this page to your home screen for one-tap access: on iPhone tap Share, then Add to Home Screen.'}
+              : iphone
+                ? `Put the ${club.short_name || club.name} app on your Home Screen in three taps:`
+                : 'Add this page to your home screen for one-tap access: open your browser menu and choose Install app or Add to Home screen.'}
           </span>
           {installEvent && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => installEvent.prompt().then(() => setInstallEvent(null))}>
               Install
             </button>
+          )}
+          {!installEvent && iphone && (
+            <div style={{ flexBasis: '100%' }}>
+              <IphoneSteps name={club.short_name || club.name} />
+            </div>
           )}
         </div>
       )}

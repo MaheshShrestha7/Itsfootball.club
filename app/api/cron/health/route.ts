@@ -4,13 +4,14 @@ import { collectHealth } from '@/lib/platform-health';
 import { logEvent } from '@/lib/platform-events';
 import { sendEmail } from '@/lib/email/send';
 import { SITE_URL } from '@/lib/slugs';
+import { tidyFreeTournaments } from '@/lib/free-tournaments-server';
 import { isCloudflareConfigured, removeHostname } from '@/lib/cloudflare';
 
 // Hourly health check, triggered by the Cloudflare cron in worker.ts (or by hand: POST with
 // "Authorization: Bearer $CRON_SECRET", or "Run now" in Mission Control -> System health).
 // Emails the platform Super admins and Operators when a light turns red, at most once every
 // 12 hours per light. Also clears platform_events rows older than 60 days, and deletes clubs closed
-// more than 30 days ago (purge_closed_clubs), releasing their custom domains.
+// more than 30 days ago (purge_closed_clubs), releasing their custom domains, and free tournaments left alone for 15 days.
 // A slow database only emails once the previous run saw it slow too (two hours in a row), since a
 // single slow hour is usually a cold start; a database that errors or doesn't answer emails at once.
 
@@ -82,7 +83,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const body = { red: red.map(s => s.key), held: held.map(s => s.key), alerted: fresh.map(s => s.key), emailed, deletedClubs: gone.map(c => ({ id: c.id, name: c.name })), ...(purgeError ? { purgeError: purgeError.message } : {}) };
+  // Free tournaments nobody has touched or played for 15 days: a warning email, then gone
+  const freeTournaments = await tidyFreeTournaments(db);
+
+  const body = { freeTournaments, red: red.map(s => s.key), held: held.map(s => s.key), alerted: fresh.map(s => s.key), emailed, deletedClubs: gone.map(c => ({ id: c.id, name: c.name })), ...(purgeError ? { purgeError: purgeError.message } : {}) };
   await logEvent('cron', 'health', true, body);
   return NextResponse.json(body);
 }

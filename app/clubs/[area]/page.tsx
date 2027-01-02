@@ -15,6 +15,7 @@ import { COUNCILS, councilPath, councilPlace } from '@/lib/councils';
 import { groundPath, pitchSummary } from '@/lib/grounds';
 import { areaAnswer, areaPath, isIndexableArea } from '@/lib/local-clubs';
 import { listAreaClubs, type AreaClubRow } from '@/lib/supabase/local-lookup';
+import { crestOf, hasCrest } from '@/lib/crest';
 
 type Params = { params: Promise<{ area: string }> };
 
@@ -53,8 +54,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 function Crest({ club }: { club: AreaClubRow }) {
-  if (club.logo_url) return <img src={club.logo_url} alt="" width={52} height={52} className="council-crest area-crest" />;
-  return <span className="council-crest area-crest" aria-hidden="true">{(club.short_name || club.name).slice(0, 2).toUpperCase()}</span>;
+  return <img src={crestOf(club)} alt="" width={52} height={52} className="council-crest area-crest" />;
 }
 
 export default async function AreaClubsPage({ params }: Params) {
@@ -91,7 +91,7 @@ export default async function AreaClubsPage({ params }: Params) {
                   sport: 'Soccer',
                   address: { '@type': 'PostalAddress', addressLocality: c.suburb, addressRegion: council.state, addressCountry: 'AU' },
                   location: { '@type': 'Place', name: c.ground, url: `${SITE_URL}${c.groundPath}` },
-                  ...(c.logo_url ? { logo: c.logo_url } : {}),
+                  ...(hasCrest(c.logo_url) ? { logo: c.logo_url } : {}),
                   ...(c.banner_url ? { image: c.banner_url } : {}),
                   ...(c.price ? { priceRange: `From ${c.price}` } : {}),
                 },

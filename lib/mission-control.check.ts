@@ -192,6 +192,8 @@ assert.deepEqual(readMissionUrl('?tab=support&request=abc-1'), { tab: 'support',
 assert.deepEqual(readMissionUrl('?tab=clubs&club=c1&request=x'), { tab: 'clubs', club: 'c1', request: null });
 assert.equal(readMissionUrl('?tab=cockpit').tab, 'overview');
 assert.equal(readMissionUrl('?tab=nope').tab, 'today');
+assert.equal(readMissionUrl('?tab=home').tab, 'home');
+assert.equal(readMissionUrl('?tab=matchday').tab, 'matchday');
 assert.equal(readMissionUrl('?club=<script>').club, null);
 assert.equal(missionUrl('', { tab: 'clubs' }), '?tab=clubs');
 assert.equal(missionUrl('?tab=clubs', { club: 'c1' }), '?tab=clubs&club=c1');

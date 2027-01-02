@@ -43,6 +43,9 @@ export function getRelativeLuminance(r: number, g: number, b: number): number {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 
+/** How strongly a club colour glows on the member pass: a light colour is held back so white text reads */
+export const passTintAlpha = (c: { r: number; g: number; b: number }) => (getRelativeLuminance(c.r, c.g, c.b) > 0.35 ? 0.4 : 0.9);
+
 // Calculate contrast ratio between two luminance values
 export function getContrastRatio(lum1: number, lum2: number): number {
   const lighter = Math.max(lum1, lum2);

@@ -107,8 +107,8 @@ export function softTint(hex: string | null | undefined, alpha = 0.22): string {
 }
 
 /** The pages of Mission Control, in menu order. */
-export type MissionTab = 'today' | 'support' | 'overview' | 'clubs' | 'users' | 'matchday' | 'grounds' | 'health' | 'ai' | 'broadcasts' | 'log' | 'emails';
-export const MISSION_TABS: MissionTab[] = ['today', 'support', 'clubs', 'users', 'overview', 'matchday', 'grounds', 'health', 'ai', 'broadcasts', 'log', 'emails'];
+export type MissionTab = 'today' | 'support' | 'manage' | 'flags' | 'home' | 'overview' | 'clubs' | 'users' | 'matchday' | 'grounds' | 'health' | 'ai' | 'broadcasts' | 'log' | 'emails';
+export const MISSION_TABS: MissionTab[] = ['today', 'support', 'manage', 'flags', 'clubs', 'users', 'home', 'overview', 'matchday', 'grounds', 'health', 'ai', 'broadcasts', 'log', 'emails'];
 
 /** Where Mission Control is, from the web address: ?tab=support&request=<id>, ?tab=clubs&club=<id>.
  *  Unknown or missing values fall back to Today with nothing open. ?tab=cockpit (an old link) opens the Overview. */
@@ -680,7 +680,7 @@ export function topClubs(rows: { club_id: string; [k: string]: unknown }[], date
 export interface SinceData {
   since: string;
   clubs: { count: number; items: { id: string; name: string; created_at: string }[] };
-  tournaments: { count: number; items: { id: string; name: string; club_id: string; start_date: string | null; created_at: string }[] };
+  tournaments: { count: number; items: { id: string; name: string; club_id: string; start_date: string | null; created_at: string; free?: boolean }[] };
   fixtures: { count: number; items: SinceClubCount[] };
   results: { count: number; items: { id: string; club_id: string; home_team_name: string; away_team_name: string; home_score: number | null; away_score: number | null; match_date: string }[] };
   members: { count: number; items: SinceClubCount[] };

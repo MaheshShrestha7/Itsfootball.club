@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { isListedClub } from '@/lib/public-tournaments';
-import type { Match } from '@/lib/supabase/types';
+import type { Match, Tournament } from '@/lib/supabase/types';
 
 export type LinkStatus = 'pending' | 'accepted' | 'declined';
 
@@ -123,7 +123,7 @@ export function useTournamentLinks(tournamentId: string | undefined) {
 export interface LinkInvite {
   participant_id: string;
   tournament: { id: string; name: string; slug: string; start_date: string | null; venue: string | null; parent_id?: string | null; age_group?: string | null } | null;
-  host: { name: string; slug: string; logo_url: string | null } | null;
+  host: { name: string; short_name: string | null; slug: string; logo_url: string | null; primary_color: string | null; secondary_color: string | null } | null;
   team: { name: string } | null;
   club_team: { name: string } | null;
 }
@@ -135,7 +135,7 @@ export function useLinkInvites(clubId: string) {
     const db = getSupabaseClient();
     if (!db) return;
     const { data, error } = await db.from('tournament_club_links')
-      .select('participant_id, tournament:tournaments(id, name, slug, start_date, venue, parent_id, age_group), host:clubs!host_club_id(name, slug, logo_url), team:tournament_participants(name), club_team:club_teams(name)')
+      .select('participant_id, tournament:tournaments(id, name, slug, start_date, venue, parent_id, age_group), host:clubs!host_club_id(name, short_name, slug, logo_url, primary_color, secondary_color), team:tournament_participants(name), club_team:club_teams(name)')
       .eq('linked_club_id', clubId).eq('status', 'pending');
     if (!error) setInvites((data || []) as unknown as LinkInvite[]);
   }, [clubId]);
@@ -159,7 +159,10 @@ export function groupInvites(invites: LinkInvite[]): LinkInvite[][] {
     (a.tournament?.age_group || '').localeCompare(b.tournament?.age_group || '', undefined, { numeric: true })));
 }
 
-export type LinkedGame = Match & { hostSlug: string };
+export type LinkedGame = Match & { hostSlug: string; hostCup?: Pick<Tournament, 'id' | 'slug' | 'previous_slugs'> };
+
+/** The club whose site a game's page opens on: the host, for our games in another club's cup */
+export const gameSlug = (m: Match, clubSlug: string): string => (m as Partial<LinkedGame>).hostSlug || clubSlug;
 
 /** Turns one of the host's tournament games into this club's fixture, or null when the team isn't in it */
 export function asLinkedGame(m: Match, teamName: string, teamId: string | null, hostSlug: string): LinkedGame | null {
@@ -170,7 +173,7 @@ export function asLinkedGame(m: Match, teamName: string, teamId: string | null, 
   return { ...m, is_club_home: home, opponent_name: (home ? m.away_team_name : m.home_team_name) || m.opponent_name, team_id: teamId ?? undefined, hostSlug } as LinkedGame;
 }
 
-/** Games in other clubs' tournaments this club accepted and the host chose to show here (public Fixtures) */
+/** Games in other clubs' tournaments this club accepted and the host chose to show here (club home, public Fixtures) */
 export function useLinkedGames(clubId: string) {
   const [games, setGames] = useState<LinkedGame[]>([]);
   useEffect(() => {
@@ -179,17 +182,18 @@ export function useLinkedGames(clubId: string) {
     let stale = false;
     (async () => {
       const { data: links, error } = await db.from('tournament_club_links')
-        .select('tournament_id, linked_team_id, host:clubs!host_club_id(slug), team:tournament_participants(name)')
+        .select('tournament_id, linked_team_id, host:clubs!host_club_id(slug), team:tournament_participants(name), cup:tournaments(id, slug, previous_slugs)')
         .eq('linked_club_id', clubId).eq('status', 'accepted').eq('show_on_linked_site', true);
       if (error || !links?.length) return;
       const { data: ms } = await db.from('matches').select('*').in('tournament_id', [...new Set(links.map(l => l.tournament_id))]);
       if (stale) return;
       setGames(links.flatMap(l => {
-        const link = l as unknown as { tournament_id: string; linked_team_id: string | null; host: { slug: string } | null; team: { name: string } | null };
+        const link = l as unknown as { tournament_id: string; linked_team_id: string | null; host: { slug: string } | null; team: { name: string } | null; cup: LinkedGame['hostCup'] | null };
         if (!link.team || !link.host) return [];
         return ((ms || []) as Match[]).filter(m => m.tournament_id === link.tournament_id)
           .map(m => asLinkedGame(m, link.team!.name, link.linked_team_id, link.host!.slug))
-          .filter((g): g is LinkedGame => !!g);
+          .filter((g): g is LinkedGame => !!g)
+          .map(g => ({ ...g, hostCup: link.cup ?? undefined }));
       }));
     })().catch(() => {});
     return () => { stale = true; };

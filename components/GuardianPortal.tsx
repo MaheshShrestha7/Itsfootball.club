@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Users, UserPlus, QrCode, CreditCard, MessageSquare, Send, CheckCircle2, Clock, AlertCircle, HeartPulse, Save, Gift } from 'lucide-react';
+import { Users, UserPlus, QrCode, CreditCard, MessageSquare, Send, CheckCircle2, Clock, AlertCircle, HeartPulse, Save, Gift, MessageSquareHeart, TrendingUp } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
 import PaymentStep from '@/components/PaymentStep';
 import VirtualPassCard from '@/components/VirtualPassCard';
@@ -15,7 +15,10 @@ import { defaultSeasonLabel } from '@/lib/season';
 import { useMemberHealth } from '@/lib/use-member-health';
 import { useClubPerks } from '@/lib/use-club-perks';
 import { featureOn } from '@/lib/club-features';
+import CoachNote from '@/components/CoachNote';
+import { useFamilyNotes } from '@/lib/use-player-notes';
 import MemberPerks from '@/components/MemberPerks';
+import ChildSeason from '@/components/ChildSeason';
 
 // A parent or guardian's view of the children they look after at this club (my_children RPC,
 // matched on their confirmed sign-in email = club_members.guardian_email): each child's application
@@ -37,7 +40,7 @@ interface GuardianPortalProps {
   feesOwed?: Map<string, number>;
 }
 
-type Section = 'pass' | 'renew' | 'messages' | 'details';
+type Section = 'pass' | 'season' | 'renew' | 'notes' | 'messages' | 'details';
 
 const daysUntil = (date: string) => Math.ceil((new Date(date).getTime() - Date.now()) / 86400000);
 const longDate = (date: string) => new Date(date).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -76,6 +79,8 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
     setDetailState(x => ({ ...x, [child.id]: error ? 'Not saved. Please try again.' : 'saved' }));
   };
   const [open, setOpen] = useState<Record<string, Section | undefined>>({});
+  // What each child's coaches sent home
+  const { notes, markRead } = useFamilyNotes(club.id, childMembers.map(c => c.id));
   const [renewPlan, setRenewPlan] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, { subject: string; content: string }>>({});
   const [sentFor, setSentFor] = useState<string | null>(null);
@@ -99,6 +104,7 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
   const toggle = (id: string, section: Section) => {
     // Opening the messages reads them, so the "new" count clears
     if (section === 'messages' && open[id] !== 'messages') void markClubMessagesRead(club.id, id);
+    if (section === 'notes' && open[id] !== 'notes') markRead();
     setOpen(o => ({ ...o, [id]: o[id] === section ? undefined : section }));
   };
 
@@ -164,6 +170,7 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
           const feeText = [due, owed ? `${owed} ${owed === 1 ? 'fee' : 'fees'} to pay` : null].filter(Boolean).join(', ');
           const d = detailsOf(child);
           const dState = detailState[child.id];
+          const childNotes = notes.filter(n => n.member_id === child.id);
           return (
             <article key={child.id} className="glass-panel" data-guardian-child={child.id} style={{ padding: '1.25rem 1.5rem', borderLeft: `4px solid ${status.color}` }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
@@ -212,9 +219,19 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
                     <QrCode size={15} /> Pass
                   </button>
                 )}
+                {approved && (
+                  <button type="button" className={`btn btn-sm row-inline row-tight ${section === 'season' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'season'} onClick={() => toggle(child.id, 'season')}>
+                    <TrendingUp size={15} aria-hidden="true" /> Season so far
+                  </button>
+                )}
                 {canRenew && (
                   <button type="button" className={`btn btn-sm ${section === 'renew' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'renew'} onClick={() => toggle(child.id, 'renew')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                     <CreditCard size={15} /> Renew
+                  </button>
+                )}
+                {childNotes.length > 0 && (
+                  <button type="button" className={`btn btn-sm row-inline row-tight ${section === 'notes' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'notes'} onClick={() => toggle(child.id, 'notes')}>
+                    <MessageSquareHeart size={15} aria-hidden="true" /> Notes from the coach ({childNotes.length})
                   </button>
                 )}
                 <button type="button" className={`btn btn-sm ${section === 'messages' ? 'btn-primary' : 'btn-secondary'}`} aria-expanded={section === 'messages'} onClick={() => toggle(child.id, 'messages')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -230,6 +247,8 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
                   <VirtualPassCard club={club} member={child} teams={childTeams} nextMatch={nextMatch} />
                 </div>
               )}
+
+              {section === 'season' && approved && <ChildSeason club={club} child={child} noteDates={childNotes.map(n => n.created_at)} />}
 
               {section === 'renew' && canRenew && plan && child.membership_expires_at && (
                 <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -274,6 +293,10 @@ export default function GuardianPortal({ club, childMembers, guardianEmail, plan
                     {dState && dState !== 'saved' && dState !== 'saving' && <span role="alert" style={{ color: 'var(--c-red)', fontSize: '0.85rem' }}>{dState}</span>}
                   </div>
                 </form>
+              )}
+
+              {section === 'notes' && (
+                <ul className="coach-notes" style={{ marginTop: '1rem' }}>{childNotes.map(n => <CoachNote key={n.id} note={n} isNew={!n.read_at} />)}</ul>
               )}
 
               {section === 'messages' && (

@@ -43,6 +43,7 @@ import {
   AlertTriangle,
   Share2,
   PenLine,
+  MessageSquareHeart,
   Sun,
   WifiOff,
   Loader2,
@@ -67,7 +68,8 @@ import { confirmAction } from '@/components/ConfirmDialog';
 import { useKnockoutStartReady } from '@/lib/use-event-fixtures-ready';
 import '@/components/tournament/hosted.css';
 import { DEFAULT_CREST } from '@/lib/crest';
-import { GOAL_EVENT_TYPES, goalScoringSide, juniorPublicName, publicScoreHidden, squadForMatch } from '@/lib/teams';
+import { GOAL_EVENT_TYPES, goalScoringSide, juniorPublicName, publicScoreHidden, squadForMatch, teamOfMatch } from '@/lib/teams';
+import SafetyCardLink from '@/components/admin/SafetyCardLink';
 import { useTournamentEntries } from '@/lib/use-tournament-entries';
 import LocalTime from '@/components/LocalTime';
 import { defaultFixture, kickoff, kickoffIso, matchKind, type MatchKind } from '@/lib/fixtures';
@@ -75,8 +77,13 @@ import { clubTimeZone } from '@/lib/dates';
 import { matchPath } from '@/lib/slugs';
 import PopupPanel from '@/components/PopupPanel';
 import { ChatScoringPanel } from '@/components/admin/ChatScoring';
+import SubPlanCard from '@/components/admin/SubPlanCard';
+import { useSubPlan } from '@/lib/use-sub-plan';
+import { subDetail } from '@/lib/match-subs';
+import type { SubSwap } from '@/lib/sub-plan';
 import MatchEventSheet, { type SheetMode, type SheetResult } from '@/components/admin/MatchEventSheet';
 import { useMatchReviewsReady } from '@/lib/use-match-reviews';
+import { usePlayerNotesReady } from '@/lib/use-event-fixtures-ready';
 
 // What the confirmation line says, in words rather than codes
 const EVENT_LABEL: Partial<Record<MatchEventType, string>> = {
@@ -155,6 +162,7 @@ export default function AdminMatchCenterControllerPage({
   const { user, can } = useAuth();
   // The coach's match review (migration 20261173): its buttons stay hidden until the table exists
   const reviewsReady = useMatchReviewsReady();
+  const notesReady = usePlayerNotesReady();
   const koStartReady = useKnockoutStartReady();
 
   const club = selectClubBySlug(resolvedParams.clubSlug) || clubs[0];
@@ -253,11 +261,14 @@ export default function AdminMatchCenterControllerPage({
 
   // Post-match verification only offers players explicitly marked "available" for this fixture.
   // If attendance was never tracked for it, fall back to the full squad.
+  // The game's sub plan (migration 20261215): nothing about it shows until the table exists
+  const subPlan = useSubPlan(club.id, match?.id);
   const matchAvailabilities = match ? getMatchAvailabilities(match.id) : [];
   const attendingIds = new Set(matchAvailabilities.filter(a => a.status === 'available').map(a => a.member_id));
   // Anyone in the saved line-up or named in the match log played too, even if they never said "available"
   // (else a goal by them shows as "not linked to a player" when the stats are saved)
   for (const pos of [...(match?.home_lineup_coords || []), ...(match?.away_lineup_coords || [])]) if (pos.member_id) attendingIds.add(pos.member_id);
+  for (const id of subPlan.plan?.starters || []) attendingIds.add(id);
   const loggedNames = new Set(events.flatMap(e => [e.player_name, e.assist_player_name]).filter(Boolean).map(n => String(n).toLowerCase()));
   // Saved stats count everyone the club put in its line-up or on its bench: a member there whose club role
   // isn't "Player", or who isn't on this fixture's team list, would otherwise get no appearance
@@ -350,11 +361,11 @@ export default function AdminMatchCenterControllerPage({
       return !v;
     });
   };
-  const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'info' | 'error'; undoId?: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'info' | 'error'; undoIds?: string[] } | null>(null);
   // Each new message gets its own few seconds (longer while Undo is on offer)
   useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), feedback.undoId ? 7000 : 3500);
+    const t = setTimeout(() => setFeedback(null), feedback.undoIds?.length ? 7000 : 3500);
     return () => clearTimeout(t);
   }, [feedback]);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState<boolean>(false);
@@ -375,8 +386,8 @@ export default function AdminMatchCenterControllerPage({
   const [pitchFormat, setPitchFormat] = useState<{ matchId: string; format: MatchFormat } | null>(null);
 
   // A toast along the bottom (in view wherever the page is scrolled); a logged event can be undone from it
-  const showFeedback = (text: string, type: 'success' | 'info' | 'error' = 'success', undoId?: string) => {
-    setFeedback({ text, type, undoId });
+  const showFeedback = (text: string, type: 'success' | 'info' | 'error' = 'success', undoIds?: string[]) => {
+    setFeedback({ text, type, undoIds });
   };
   const startKnockout = (t: { id: string }) => {
     updateTournament(t.id, { knockout_started_at: new Date().toISOString() });
@@ -616,7 +627,7 @@ export default function AdminMatchCenterControllerPage({
     setLastLoggedId(saved?.id ?? null);
     const what = (EVENT_LABEL[r.eventType] || r.eventType).replace(/^./, c => c.toUpperCase());
     const who = r.eventType === 'commentary' || r.eventType === 'whistle' ? '' : `, ${r.playerName}`;
-    showFeedback(toast ? `${toast} ${minuteText}'. Score is now ${goalsAfter(r)}` : `${what}${who} ${minuteText}'`, 'success', saved?.id);
+    showFeedback(toast ? `${toast} ${minuteText}'. Score is now ${goalsAfter(r)}` : `${what}${who} ${minuteText}'`, 'success', saved && [saved.id]);
   };
 
   // The score once a just-logged goal is counted (the match in hand is from before the save)
@@ -637,9 +648,9 @@ export default function AdminMatchCenterControllerPage({
   };
 
   // Undo from the toast: the same as deleting it from the match log (a goal comes off the score too)
-  const handleUndo = (eventId: string) => {
-    deleteMatchEvent(eventId);
-    if (eventId === lastLoggedId) setLastLoggedId(null);
+  const handleUndo = (eventIds: string[]) => {
+    eventIds.forEach(deleteMatchEvent);
+    if (lastLoggedId && eventIds.includes(lastLoggedId)) setLastLoggedId(null);
     setFeedback({ text: 'Undone. It is off the match log and the score.', type: 'info' });
   };
 
@@ -654,7 +665,7 @@ export default function AdminMatchCenterControllerPage({
     updateMatch(match.id, {
       [`${lineupSide}_formation`]: formationName,
       [`${lineupSide}_lineup_coords`]: positions,
-      // The format picked on the pitch (11v11 / 9v9 / 7v7), else the one already published
+      // The format picked on the pitch (11v11 down to 4v4), else the one already published
       match_format: pitchFormat?.matchId === match.id ? pitchFormat.format : match.match_format,
     });
     // Lineup Draft opens on its own saved copy: keep that in step, so publishing from there later
@@ -741,6 +752,43 @@ export default function AdminMatchCenterControllerPage({
   const ourSides = (['home', 'away'] as const).filter(s => (s === 'home' ? homePlayers : awayPlayers) !== null);
   const shortName = (side: 'home' | 'away') => (side === 'home' ? match.home_team_name : match.away_team_name);
 
+  // The sub plan covers a game with one of the club's teams in it. A full published line-up is who kicked
+  // off; without one it's the plan's own starters, so minutes and the sub popup still know who is on.
+  const planSide = ourSides.length === 1 ? ourSides[0] : null;
+  const startersOf = (side: 'home' | 'away'): string[] => {
+    const ids = ((side === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || []).map(p => p.member_id).filter((id): id is string => !!id);
+    return side === planSide && subPlan.plan && ids.length < subPlan.plan.onField ? subPlan.plan.starters : ids;
+  };
+  const planHref = `/${club.slug}/admin/lineup/plan?match=${match.id}`;
+  const canPlan = subPlan.ready && !!planSide && can(club.id, 'lineup', 'view');
+  // Every swap of a planned change goes in the match log as its own substitution
+  const logSubs = (swaps: SubSwap[]) => {
+    if (!planSide) return;
+    const nameOf = (id: string | null) => squadPlayers.find(p => p.id === id)?.full_name || 'Player';
+    const split = splitMinute(match, match.period, getLiveMinute(match));
+    const saved = swaps.map(s => addMatchEvent({
+      match_id: match.id, club_id: club.id, minute: split.minute, ...(split.added ? { added_minute: split.added } : {}),
+      event_type: 'sub', team_side: planSide, player_name: nameOf(s.on),
+      ...(s.off ? { detail_text: subDetail(nameOf(s.on), nameOf(s.off)) } : {}),
+    }).id);
+    setLastLoggedId(saved[saved.length - 1] ?? null);
+    showFeedback(`${swaps.length === 1 ? 'Substitution' : `${swaps.length} substitutions`} ${eventMinuteLabel({ minute: split.minute, added_minute: split.added })}'`, 'success', saved);
+  };
+  const subPlanEl = subPlan.plan && planSide && isLiveGame(match) && !inShootout && (
+    <SubPlanCard
+      key={`${match.id}-${touchlineOn}`}
+      folded={touchlineOn}
+      match={match}
+      plan={subPlan.plan}
+      squad={(planSide === 'home' ? homePlayers : awayPlayers) || []}
+      starters={startersOf(planSide)}
+      events={events.filter(e => e.team_side === planSide)}
+      unsent={subPlan.unsent}
+      onSave={plan => void subPlan.save(plan)}
+      onSubs={logSubs}
+    />
+  );
+
   return (
     <div>
       {/* Feedback toast, along the bottom so it's in view wherever the page is scrolled */}
@@ -750,8 +798,8 @@ export default function AdminMatchCenterControllerPage({
           <div className={feedback.type === 'error' ? 'mc-toast is-error' : 'mc-toast'}>
             {feedback.type === 'error' ? <AlertCircle size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
             <span>{feedback.text}</span>
-            {feedback.undoId && (
-              <button type="button" className="mc-toast-undo" onClick={() => handleUndo(feedback.undoId!)}>Undo</button>
+            {!!feedback.undoIds?.length && (
+              <button type="button" className="mc-toast-undo" onClick={() => handleUndo(feedback.undoIds!)}>Undo</button>
             )}
           </div>
         )}
@@ -809,6 +857,8 @@ export default function AdminMatchCenterControllerPage({
             )}
           </section>
 
+          {subPlanEl}
+
           <div className="mc-tl-thumb">
             {match.status === 'live' && (
               <div className="mc-tl-goals">
@@ -835,7 +885,7 @@ export default function AdminMatchCenterControllerPage({
                 <button type="button" className="btn btn-secondary" onClick={() => setTouchMore(true)}>
                   <RectangleVertical size={16} aria-hidden="true" /> Card or sub
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={!canUndoLast} onClick={() => lastLoggedId && handleUndo(lastLoggedId)}>
+                <button type="button" className="btn btn-secondary" disabled={!canUndoLast} onClick={() => lastLoggedId && handleUndo([lastLoggedId])}>
                   <Undo2 size={16} aria-hidden="true" /> Undo last
                 </button>
               </div>
@@ -903,6 +953,8 @@ export default function AdminMatchCenterControllerPage({
             <span>{match.is_audited ? 'Stats saved, fix them' : 'Save player stats'}</span>
           </button>
 
+          <SafetyCardLink clubSlug={club.slug} teamId={teamOfMatch(match, clubTeams)?.id} className="btn btn-secondary btn-sm touch-target mc-action-extra" />
+
           <button
             type="button"
             className="btn btn-secondary btn-sm touch-target mc-actions-more-toggle"
@@ -920,6 +972,13 @@ export default function AdminMatchCenterControllerPage({
             <Layers size={14} aria-hidden="true" />
             <span>Lineup workbench</span>
           </Link>
+
+          {canPlan && match.status === 'upcoming' && (
+            <Link href={planHref} className="btn btn-secondary btn-sm touch-target mc-action-extra">
+              <ArrowLeftRight size={14} aria-hidden="true" />
+              <span>Sub plan</span>
+            </Link>
+          )}
 
           <Link
             href={matchPath(club.slug, match)}
@@ -953,6 +1012,7 @@ export default function AdminMatchCenterControllerPage({
             <div className="mc-ready-actions">
               <Link href={`/${club.slug}/admin/availability`} className="btn btn-secondary btn-sm touch-target">Availability</Link>
               <Link href={`/${club.slug}/admin/lineup/draft?match=${match.id}`} className="btn btn-secondary btn-sm touch-target">{starters > 0 ? 'Change the line-up' : 'Pick the line-up'}</Link>
+              {canPlan && <Link href={planHref} className="btn btn-secondary btn-sm touch-target">{subPlan.plan ? 'Change the sub plan' : 'Plan the subs'}</Link>}
             </div>
           </section>
         );
@@ -976,6 +1036,11 @@ export default function AdminMatchCenterControllerPage({
             {reviewsReady && (
               <Link href={`/${club.slug}/admin/match-center/review?match=${match.id}`} className="btn btn-secondary btn-sm touch-target">
                 <PenLine size={14} aria-hidden="true" /> Match review
+              </Link>
+            )}
+            {notesReady && (
+              <Link href={`/${club.slug}/admin/notes?match=${match.id}`} className="btn btn-secondary btn-sm touch-target">
+                <MessageSquareHeart size={14} aria-hidden="true" /> Notes home
               </Link>
             )}
           </div>
@@ -1043,6 +1108,8 @@ export default function AdminMatchCenterControllerPage({
           </label>
         </div>
       )}
+
+      {subPlanEl}
 
       {/* Which kind of game: club games, tournaments or in-house (only when the club has more than one kind) */}
       <MatchKindSwitch games={filteredMatches} active={kind} onPick={k => pickGame(kindGames(k))} />
@@ -1440,7 +1507,7 @@ export default function AdminMatchCenterControllerPage({
           <section className="glass-panel mc-form" aria-labelledby="mc-tactics-title">
             <h3 id="mc-tactics-title">Lineup and formation</h3>
             <p className="admin-table-foot" style={{ marginTop: 'calc(var(--space-sm) * -1)' }}>
-              Pick a preset (4-3-3, 4-2-3-1, 4-4-2, 3-5-2, 3-2-4-1) or drag players into your own shape, then Save Shape to show it on the live match page.
+              Pick a format and a shape, or drag players into your own shape, then Save Shape to show it on the live match page.
             </p>
           </section>
 
@@ -1531,6 +1598,7 @@ export default function AdminMatchCenterControllerPage({
           <PopupPanel onClose={() => setTouchMore(false)} label="What happened?" className="mc-sheet" onClick={e => e.stopPropagation()}>
             <div className="mc-sheet-grab" aria-hidden="true" />
             <div className="mc-sheet-head"><h2>What happened?</h2></div>
+            <SafetyCardLink clubSlug={club.slug} teamId={teamOfMatch(match, clubTeams)?.id} className="btn btn-secondary touch-target row" />
             {(ourSides.length ? ourSides : (['home'] as const)).map(side => (
               <div key={side}>
                 {ourSides.length > 1 && <h3 className="mc-tl-more-title">{shortName(side)}</h3>}
@@ -1590,8 +1658,8 @@ export default function AdminMatchCenterControllerPage({
           names={{ home: match.home_team_name, away: match.away_team_name }}
           squads={{ home: pickHome, away: pickAway }}
           lineupIds={{
-            home: (match.home_lineup_coords || []).map(p => p.member_id).filter((id): id is string => !!id),
-            away: (match.away_lineup_coords || []).map(p => p.member_id).filter((id): id is string => !!id),
+            home: startersOf('home'),
+            away: startersOf('away'),
           }}
           events={events}
           score={{ home: match.home_score ?? 0, away: match.away_score ?? 0 }}
@@ -1676,6 +1744,7 @@ export default function AdminMatchCenterControllerPage({
           squadPlayers={attendingSquadPlayers}
           isOpen
           onClose={() => setIsAuditModalOpen(false)}
+          starters={planSide ? startersOf(planSide) : undefined}
           onAuditCompleted={() => {
             showFeedback('Player stats saved to the season.');
           }}

@@ -10,7 +10,9 @@ import { MatchFormat, PitchPosition, isPlayerMember } from '@/lib/supabase/types
 import { FORMAT_PRESETS, buildLineupForPreset, defaultPresetFor, normalizeLineup } from '@/components/TacticalPitch';
 import LineupWorkbench from '@/components/LineupWorkbench';
 import TacticsBoard from '@/components/TacticsBoard';
+import { useSubPlan } from '@/lib/use-sub-plan';
 import { useMatchTactics } from '@/lib/use-match-tactics';
+import { usePlaybook } from '@/lib/use-playbook';
 import { clubLineupSide, clubSidePlayers } from '@/lib/tournament-engine';
 import { matchKind, prepFixtures, teamSideIn, tournamentTeamGroups, type MatchKind } from '@/lib/fixtures';
 import MatchKindSwitch from '@/components/admin/MatchKindSwitch';
@@ -25,6 +27,8 @@ import {
   Users,
   ClipboardList,
   Pencil,
+  ArrowLeftRight,
+  Timer,
 } from 'lucide-react';
 import { squadForMatch } from '@/lib/teams';
 import { confirmAction } from '@/components/ConfirmDialog';
@@ -68,7 +72,8 @@ export default function DraftLineupPage() {
   }, [club, matches]);
 
   // ?match=<id> (from the dashboard's "Needs you" card) opens on that fixture
-  const requestedMatchId = useSearchParams().get('match') || '';
+  const query = useSearchParams();
+  const requestedMatchId = query.get('match') || '';
   const [pickedMatchId, setSelectedMatchId] = useState<string>('');
   const selectedMatchId = pickedMatchId || requestedMatchId;
   // The games a line-up gets picked for: still to play, and only ones the club's own players are in
@@ -187,8 +192,11 @@ export default function DraftLineupPage() {
   }, [setIsDirty]);
 
   // The tactics board draws over the line-up on the board. A tournament team's boards hang off its first game.
-  const [mode, setMode] = useState<'lineup' | 'board'>('lineup');
+  // ?mode=board (from the Coach area) opens straight on the tactics board
+  const [mode, setMode] = useState<'lineup' | 'board'>(() => (query.get('mode') === 'board' ? 'board' : 'lineup'));
+  const subPlan = useSubPlan(club?.id, activeMatch?.id);
   const tactics = useMatchTactics(club?.id, (groupGames[0] || activeMatch)?.id);
+  const playbook = usePlaybook(club?.id);
 
   const [showPublishModal, setShowPublishModal] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -317,6 +325,21 @@ export default function DraftLineupPage() {
               <Users size={16} aria-hidden="true" />
               <span>Player availability</span>
             </Link>
+            {/* Hidden until the database has the sub plans table (migration 20261215) */}
+            {subPlan.ready && (
+              <>
+                {activeMatch.status === 'upcoming' && kind !== 'inhouse' && (
+                  <Link href={`/${club.slug}/admin/lineup/plan?match=${activeMatch.id}`} className="btn btn-secondary row">
+                    <ArrowLeftRight size={16} aria-hidden="true" />
+                    <span>Sub plan</span>
+                  </Link>
+                )}
+                <Link href={`/${club.slug}/admin/lineup/game-time${activeMatch.team_id ? `?team=${activeMatch.team_id}` : ''}`} className="btn btn-secondary row">
+                  <Timer size={16} aria-hidden="true" />
+                  <span>Game time</span>
+                </Link>
+              </>
+            )}
             <button type="button" onClick={() => setShowPublishModal(true)} className="btn btn-primary row">
               <Send size={16} aria-hidden="true" />
               <span>{groupGames.length > 1 ? `Publish to all ${groupGames.length} games` : 'Publish to Match Centre'}</span>
@@ -406,10 +429,13 @@ export default function DraftLineupPage() {
             onChange={tactics.setBoards}
             positions={lineupCoords}
             primaryColor={club.primary_color}
+            clubName={club.name}
             title={activeGroup ? `${activeGroup.participant.name} · ${tournamentName(activeGroup.tournamentId)}` : `${activeMatch.home_team_name} vs ${activeMatch.away_team_name}`}
             saveState={tactics.saveState}
             onRetrySave={tactics.retry}
             onNotify={showFeedback}
+            format={matchFormat}
+            playbook={playbook.ready ? playbook : null}
           />
         ) : (
         <LineupWorkbench

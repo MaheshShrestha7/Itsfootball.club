@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cupGames, kickoff, kickoffIso, latestResult, teamForm, teamRecord } from './fixtures';
+import { clubPlaysIn, cupGames, kickoff, kickoffIso, latestResult, teamForm, teamRecord } from './fixtures';
 
 const game = (date: string, us: number, them: number, extra: Record<string, unknown> = {}) => ({
   status: 'completed', match_date: date, is_club_home: true, home_score: us, away_score: them,
@@ -48,4 +48,22 @@ console.log('fixtures: ok');
   // A real timestamp stays as saved
   assert.equal(kickoffIso({ match_date: '2026-11-27T22:30:00.000Z', match_time: '09:30' }), '2026-11-27T22:30:00.000Z');
   assert.ok(kickoff({ match_date: '2026-11-28', match_time: '08:00' }) < kickoff({ match_date: '2026-11-28', match_time: '12:35' }));
+}
+
+// clubPlaysIn: a cup entry under the club's own name is the club; a hosted-only cup is never the club's
+{
+  const parts = [
+    { tournament_id: 't', team_type: 'external' as const, name: 'Yeti FC' },
+    { tournament_id: 't', team_type: 'external' as const, name: 'Everest FC' },
+    { tournament_id: 't', team_type: 'external' as const, name: 'Lhotse United' },
+    { tournament_id: 'h', team_type: 'external' as const, name: 'Everest FC' },
+    { tournament_id: 'h', team_type: 'external' as const, name: 'Lhotse United' },
+  ];
+  const g = (t: string, h: string, a: string) => ({ tournament_id: t, home_team_name: h, away_team_name: a });
+  assert.equal(clubPlaysIn(g('t', 'Yeti FC', 'Everest FC'), parts, 'Yeti Football Club'), true, 'own entry by short name');
+  assert.equal(clubPlaysIn(g('t', 'Everest FC', 'Lhotse United'), parts, 'Yeti Football Club'), false, 'two guests');
+  assert.equal(clubPlaysIn(g('t', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), true, 'slot in a cup the club plays in');
+  assert.equal(clubPlaysIn(g('h', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), false, 'slot in a hosted-only cup');
+  assert.equal(clubPlaysIn(g('x', '1st Group A', '2nd Group B'), parts, 'Yeti Football Club'), true, 'entries not loaded');
+  assert.equal(clubPlaysIn({ tournament_id: undefined, home_team_name: 'A', away_team_name: 'B' }, parts, 'Yeti Football Club'), true, 'not a cup game');
 }

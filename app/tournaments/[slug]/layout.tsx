@@ -1,11 +1,10 @@
 import React from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { clubExists } from '@/lib/supabase/server-data';
-import { findClubBySlug } from '@/lib/supabase/club-lookup';
-import { isEventClub } from '@/lib/public-tournaments';
 
 // A public tournament page lives in a tournament-only club (lib/public-tournaments.ts). Unknown slugs
-// get a real 404; a normal club's slug goes to that club's own tournaments.
+// get a real 404. The page and Manage send a real club's slug on to that club (lib/supabase/started-club.ts); the
+// embed doesn't, since a club page can't be framed by other sites.
 export default async function PublicTournamentLayout({
   children,
   params,
@@ -16,7 +15,5 @@ export default async function PublicTournamentLayout({
   const { slug } = await params;
   // Fails open on a database error, like club pages do (see clubExists)
   if (!(await clubExists(slug))) notFound();
-  const club = await findClubBySlug(slug);
-  if (club && !isEventClub(club)) redirect(`/${club.slug}/tournaments`);
   return children;
 }

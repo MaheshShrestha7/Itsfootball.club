@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { canSendRenewal, sendRenewalEmail } from '@/components/admin/renewalEmail';
-import { ageGroupCutoff, ageGroupFit, suggestJuniorTeam } from '@/lib/teams';
+import { ageGroupBirthYear, ageGroupCutoff, ageGroupFit, suggestJuniorTeam } from '@/lib/teams';
 import { DATE_LOCALE } from '@/lib/dates';
 import { formatMoney, parseMoneyToCents, policyAllowsWaiver, MEMBERSHIP_PAYMENT_POLICIES } from '@/lib/finance';
 import { useMemberHealth } from '@/lib/use-member-health';
@@ -611,7 +611,7 @@ export default function MembersWorkspace({
                                 <>
                                   <span>Team: <strong>{team.name}</strong> <span style={{ color: 'var(--text-muted)' }}>(joins it when approved)</span></span>
                                   {fit === 'too_old' && (
-                                    <span style={{ color: 'var(--c-amber)' }}>Too old for {team.age_group} on the season&apos;s cut-off date: check the team before approving.</span>
+                                    <span style={{ color: 'var(--c-amber)' }}>Too old for {team.age_group}, which takes players born in {ageGroupBirthYear(team.age_group, ageGroupCutoff(getActiveSeason(member.club_id)?.start_date))} or later: check the team before approving.</span>
                                   )}
                                   {team.is_junior && !member.date_of_birth && (
                                     <span style={{ color: 'var(--c-amber)' }}>No date of birth given for a junior team.</span>

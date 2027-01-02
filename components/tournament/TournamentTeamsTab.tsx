@@ -1,42 +1,20 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import React, { useState } from 'react';
 import { Search, Trophy } from 'lucide-react';
 import type { Match, MatchEvent, Tournament, TournamentParticipant, TournamentStanding } from '@/lib/supabase/types';
 import { GROUP_LETTERS } from '@/lib/tournament-engine';
 import { teamSummary } from '@/lib/hosted-tournaments';
+import { crestOf } from '@/lib/crest';
 
 // How far a team got, best first: the sections once the cup is over
 const FINISH_ORDER = ['Winners', 'Runners-up', 'Third place', 'Fourth place', 'Semi-finals', 'Quarter-finals', 'Round of 16', 'Round of 32', 'Group stage'];
 const FINISH_TITLE: Record<string, string> = { Winners: 'Champions' };
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
-const monogram = (t: TournamentParticipant) => (t.short_name?.trim() || t.name.split(/\s+/).map(w => w[0]).join('')).slice(0, 3).toUpperCase();
-// Dark or light letters, whichever reads on the kit colour
-const inkOn = (hex?: string | null) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (!m) return 'var(--tt-ink-light)';
-  const n = parseInt(m[1], 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? 'var(--tt-ink-dark)' : 'var(--tt-ink-light)';
-};
-
 /** The team's crest, or without one a shield in its own kit colours with its short name */
 export function TeamCrest({ team, size }: { team: TournamentParticipant; size: number }) {
-  const clip = useId();
-  if (team.logo_url) return <img className="tt-crest" src={team.logo_url} alt="" width={size} height={size} loading="lazy" decoding="async" />;
-  const shield = 'M50 4 10 18v30c0 25 17 42 40 48 23-6 40-23 40-48V18L50 4Z';
-  return (
-    <svg className="tt-crest" viewBox="0 0 100 100" width={size} height={size} aria-hidden="true"
-      style={{ '--k1': team.color || 'var(--club-primary)', '--k2': team.secondary_color || team.color || 'var(--club-secondary)' } as React.CSSProperties}>
-      <clipPath id={clip}><path d={shield} /></clipPath>
-      <g clipPath={`url(#${clip})`}>
-        <rect width="100" height="100" fill="var(--k1)" />
-        <rect x="0" y="62" width="100" height="12" fill="var(--k2)" />
-      </g>
-      <path d={shield} fill="none" stroke="var(--border-medium)" strokeWidth="2.5" />
-      <text x="50" y="49" textAnchor="middle" dominantBaseline="middle" fill={inkOn(team.color)} fontFamily="var(--font-heading)" fontWeight="800" fontSize="25">{monogram(team)}</text>
-    </svg>
-  );
+  return <img className="tt-crest" src={crestOf(team)} alt="" width={size} height={size} loading="lazy" decoding="async" />;
 }
 
 /** The public Teams tab, laid out like a European clubs page: a grid of crests and names. Under each

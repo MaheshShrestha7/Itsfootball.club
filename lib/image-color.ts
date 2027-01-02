@@ -1,5 +1,7 @@
 'use client';
 
+import { crestPalette } from './crest-palette';
+
 // Samples a crest/logo image on an offscreen canvas and returns a CSS color built from its
 // average ink color, adjusted to stay readable as text on a dark background. Returns null if the
 // image can't be read (missing, still loading, or blocked by CORS on a third-party host).
@@ -38,6 +40,30 @@ export async function extractCrestTextColor(imageUrl: string | undefined): Promi
       }
     };
     img.onerror = () => resolve(null);
+    img.src = corsCopy(imageUrl);
+  });
+}
+
+/** The crest's main colours for the colour picker, or [] when the image can't be read (see above) */
+export function readCrestColours(imageUrl: string): Promise<string[]> {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve([]);
+        ctx.imageSmoothingEnabled = false; // real pixels, not blends of two colours
+        ctx.drawImage(img, 0, 0, size, size);
+        resolve(crestPalette(ctx.getImageData(0, 0, size, size).data));
+      } catch {
+        resolve([]);
+      }
+    };
+    img.onerror = () => resolve([]);
     img.src = corsCopy(imageUrl);
   });
 }

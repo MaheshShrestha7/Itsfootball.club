@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PlatformClubItem } from '@/lib/supabase/types';
 import { toCsv } from '@/lib/finance';
 import { timeAgo } from '@/lib/mission-control';
+import FreeTournamentsCard from '@/components/admin/platform/FreeTournamentsCard';
 import { Crest } from '@/components/admin/platform/McArt';
 import { Search, Download, ExternalLink, Shield, Plus } from 'lucide-react';
 
@@ -246,6 +247,8 @@ export default function ClubsTab({
           </div>
         )}
       </section>
+
+      <FreeTournamentsCard />
     </div>
   );
 }

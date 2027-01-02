@@ -3,6 +3,10 @@
 // Run: npx esbuild lib/supabase/sync.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
 import { ENTITIES, SupabaseSync, keepEditsMadeDuringLoad, oneCallSources } from './sync';
+import { TABLE_COLUMNS } from './columns';
+
+// The matchday notice and rules box are sent, or posting one never reaches the database
+for (const c of ['notice_message', 'notice_kind', 'notice_updated_at', 'rules_info']) assert.ok(TABLE_COLUMNS.tournaments.includes(c), `tournaments.${c} is never sent`);
 
 type Op = { table: string; kind?: string; filters: unknown[][]; rows?: unknown; options?: unknown; patch?: Record<string, unknown> };
 

@@ -100,13 +100,6 @@ export function parseTeamList(text: string): { name: string; email: string | nul
   return out;
 }
 
-/** A short code from a club name: "Bayside United FC" -> "BUF", "Rovers" -> "ROV" */
-export function shortCode(name: string): string {
-  const words = name.trim().split(/\s+/).filter(w => /[a-z0-9]/i.test(w));
-  const code = words.length > 1 ? words.map(w => w[0]).join('') : (words[0] || '');
-  return code.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() || 'TBC';
-}
-
 const rgb = (c: string | null | undefined): [number, number, number] | null => {
   const m = /^#([0-9a-f]{6})$/i.exec((c || '').trim());
   if (!m) return null;

@@ -2,12 +2,13 @@
 // the season counters, the club table and the pinned cup's table. Server-side reads only, through the
 // public REST API, so every number is real data. Each returns null/[] when Supabase can't be asked
 // (or a migration hasn't run), and the home page then hides that section.
-import { CLUB_GAMES, PUBLIC_RESULTS_FILTER, RESULT_COLUMNS, publicRows, slugsReady } from './supabase/club-lookup';
+import { CLUB_GAMES, PUBLIC_RESULTS_FILTER, RESULT_COLUMNS, listActiveClubs, publicRows, slugsReady, withGameCrests } from './supabase/club-lookup';
 import { tournamentHref, type PulseClubRow } from './home-pulse';
-import { isHiddenClub } from './public-tournaments';
+import { isHiddenClub, isListedClub } from './public-tournaments';
 import { teamOfMatch } from './teams';
 import { cardPointsByTeam, computeStandings, tournamentMatchLabel } from './tournament-engine';
 import type { ClubTeam, Match, MatchEvent, MatchType, Tournament, TournamentParticipant, TournamentStanding } from './supabase/types';
+import { crestOf, withCrest } from '@/lib/crest';
 
 // ---------- Club table (HP-6) ----------
 
@@ -19,6 +20,7 @@ export interface ClubTableGame {
   is_club_home: boolean | null;
   home_score: number | null;
   away_score: number | null;
+  match_date?: string;
 }
 
 export interface ClubTableRow { club_id: string; played: number; won: number; drawn: number; lost: number; goals_for: number; goals_against: number; points: number; form: string }
@@ -49,16 +51,75 @@ export function clubTable(games: ClubTableGame[], teams: ClubTeam[]): ClubTableR
     b.points - a.points || (b.goals_for - b.goals_against) - (a.goals_for - a.goals_against) || b.goals_for - a.goals_for || b.won - a.won);
 }
 
-/** Finished club games over the last 12 months, ranked by clubTable */
+export interface ClubCupGame {
+  club_id: string;
+  tournament_id: string;
+  match_date: string;
+  home_team_name: string;
+  away_team_name: string;
+  home_score: number | null;
+  away_score: number | null;
+}
+export type CupEntry = Pick<TournamentParticipant, 'tournament_id' | 'name' | 'team_type' | 'internal_team_id'>;
+
+// "Fewa FC (35+)" and "Hornsby Everest Boys - A" are teams of Fewa FC and Hornsby Everest Boys
+const baseName = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+-\s+\S{1,3}$/, '');
+
+/**
+ * Cup games on the site as club games (owner 2026-12-29: count cup games). A side counts for the host club
+ * when it is one of the host's own entries, and for another club on the site when the entry carries that
+ * club's name. A host's own teams playing each other count for nobody, and a game the club also logged
+ * itself (same day and score) is left to that record.
+ */
+export function cupClubGames(cupGames: ClubCupGame[], entries: CupEntry[], clubs: { id: string; name: string }[], clubGames: ClubTableGame[] = []): ClubTableGame[] {
+  const byKey = new Map<string, string>();
+  for (const c of clubs) if (nameKey(c.name)) byKey.set(nameKey(c.name), c.id);
+  const out: ClubTableGame[] = [];
+  for (const g of cupGames) {
+    if (g.home_score == null || g.away_score == null) continue;
+    const side = (name: string) => {
+      const entry = entries.find(e => e.tournament_id === g.tournament_id && e.name === name);
+      if (entry?.team_type === 'internal') return { club: g.club_id, team: entry.internal_team_id || null };
+      const club = byKey.get(nameKey(baseName(name)));
+      return club ? { club, team: null } : null;
+    };
+    const home = side(g.home_team_name), away = side(g.away_team_name);
+    if (home && away && home.club === away.club) continue;
+    for (const [s, isHome] of [[home, true], [away, false]] as const) {
+      if (!s) continue;
+      const gf = isHome ? g.home_score : g.away_score, ga = isHome ? g.away_score : g.home_score;
+      const day = g.match_date.slice(0, 10);
+      const logged = clubGames.some(c => c.club_id === s.club && c.match_date?.slice(0, 10) === day &&
+        (c.is_club_home !== false ? c.home_score === gf && c.away_score === ga : c.away_score === gf && c.home_score === ga));
+      if (logged) continue;
+      out.push({ club_id: s.club, team_id: s.team, match_type: 'tournament', tournament_id: g.tournament_id, is_club_home: isHome, home_score: g.home_score, away_score: g.away_score, match_date: g.match_date });
+    }
+  }
+  return out;
+}
+
+/** Finished club and cup games over the last 12 months, ranked by clubTable */
 export async function listClubTable(): Promise<ClubTableRow[]> {
   const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
-  // shortcut: one page of 1,000 games; past that, page it (fetchPaged) or move the sum into a view
-  const games = await publicRows<ClubTableGame>(
-    `matches?select=club_id,team_id,match_type,tournament_id,is_club_home,home_score,away_score&status=eq.completed&${CLUB_GAMES}&match_date=gte.${since}&order=match_date.desc&limit=1000`, 600);
-  if (!games?.length) return [];
-  const ids = [...new Set(games.map(g => g.club_id))].filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  // shortcut: one page of 1,000 games each; past that, page it (fetchPaged) or move the sum into a view
+  const [games, cupGames, clubs] = await Promise.all([
+    publicRows<ClubTableGame>(
+      `matches?select=club_id,team_id,match_type,tournament_id,is_club_home,home_score,away_score,match_date&status=eq.completed&${CLUB_GAMES}&match_date=gte.${since}&order=match_date.desc&limit=1000`, 600),
+    publicRows<ClubCupGame>(
+      `matches?select=club_id,tournament_id,match_date,home_team_name,away_team_name,home_score,away_score&status=eq.completed&tournament_id=not.is.null&match_date=gte.${since}&order=match_date.desc&limit=1000`, 600),
+    listActiveClubs(),
+  ]);
+  // A test or private club's cups are sample data: only cups of listed clubs count
+  const listed = new Set(clubs.filter(isListedClub).map(c => c.id));
+  const realCups = (cupGames || []).filter(g => listed.has(g.club_id));
+  const cupIds = [...new Set(realCups.map(g => g.tournament_id))].filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  const entries = cupIds.length ? (await publicRows<CupEntry>(`tournament_participants?select=tournament_id,name,team_type,internal_team_id&tournament_id=in.(${cupIds.join(',')})`, 600)) || [] : [];
+  const all = [...(games || []), ...cupClubGames(realCups, entries, clubs, games || [])]
+    .sort((a, b) => (b.match_date || '').localeCompare(a.match_date || ''));
+  if (!all.length) return [];
+  const ids = [...new Set(all.map(g => g.club_id))].filter(id => /^[0-9a-f-]{36}$/i.test(id));
   const teams = (await publicRows<ClubTeam>(`club_teams?select=id,club_id,name,short_name,is_default,hide_public_scores&club_id=in.(${ids.join(',')})&is_active=eq.true`, 600)) || [];
-  return clubTable(games, teams);
+  return clubTable(all, teams);
 }
 
 // ---------- One row per real game ----------
@@ -148,7 +209,7 @@ export async function findGameOfWeek(): Promise<HomeGameOfWeek | null> {
   const teams = (await publicRows<ClubTeam>(`club_teams?select=id,club_id,name,short_name,is_default,hide_public_scores&club_id=eq.${game.club_id}&is_active=eq.true`, 300)) || [];
   const team = teamOfMatch({ club_id: game.club_id, team_id: game.team_id, match_type: game.match_type ?? undefined, tournament_id: game.tournament_id ?? undefined }, teams);
   if (team?.hide_public_scores) return null;
-  return { ...game, events: events || [] };
+  return { ...(await withGameCrests([game]))[0], events: events || [] };
 }
 
 // ---------- Cup spotlight (HP-7): the tournament pinned to the home slider ----------
@@ -172,7 +233,7 @@ export async function findHomeCup(): Promise<HomeCup | null> {
   const cols = `id,${cupCols}club_id,name,status,points_win,points_draw,points_loss,tie_breakers,teams_advancing_per_group`;
   const pinned = (await publicRows<CupRow>(`tournaments?select=${cols}&pin_to_home_slider=eq.true&status=eq.ongoing&order=created_at.desc&limit=1`, 120))?.[0];
   if (!pinned) return null;
-  const club = (await publicRows<PulseClubRow>(`clubs?select=id,name,short_name,slug,logo_url,config&id=eq.${pinned.club_id}&is_active=eq.true&limit=1`, 300))?.[0];
+  const club = (await publicRows<PulseClubRow>(`clubs?select=id,name,short_name,slug,logo_url,primary_color,secondary_color,config&id=eq.${pinned.club_id}&is_active=eq.true&limit=1`, 300))?.[0];
   if (!club || isHiddenClub(club)) return null;
   // An age-group cup keeps its teams on its age groups (parent_id); show the first one that has a draw
   const children = (await publicRows<CupRow>(`tournaments?select=${cols}&parent_id=eq.${pinned.id}&order=created_at`, 120)) || [];
@@ -188,7 +249,7 @@ export async function findHomeCup(): Promise<HomeCup | null> {
     // The group with a game on now, else the first
     const liveGroup = games.find(m => m.status === 'live' || m.status === 'halftime')?.tournament_group?.replace(/^Group\s+/i, '');
     const group = groups.length ? (liveGroup && groups.includes(liveGroup) ? liveGroup : groups[0]) : null;
-    const standings = computeStandings(games, parts, {
+    const standings = computeStandings(games, parts.map(withCrest), {
       group: group || undefined,
       pointsWin: t.points_win ?? 3, pointsDraw: t.points_draw ?? 1, pointsLoss: t.points_loss ?? 0,
       tieBreakers: t.tie_breakers, cardPoints: cardPointsByTeam(games, events), lotSeed: t.id,
@@ -197,7 +258,7 @@ export async function findHomeCup(): Promise<HomeCup | null> {
     return {
       name: t.name,
       href: tournamentHref(club, pinned),
-      club: { name: club.short_name || club.name, logo_url: club.logo_url || null },
+      club: { name: club.short_name || club.name, logo_url: crestOf(club) },
       group,
       standings: standings.slice(0, 6),
       advancing: group ? (t.teams_advancing_per_group ?? 2) : 0,

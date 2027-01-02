@@ -112,6 +112,8 @@ export interface ClubConfig {
   organiser?: string;
   /** Public tournament pages: e.g. '6-a-side' */
   team_size?: string;
+  /** The free tournament this club was started from: its old /tournaments/{slug} links go to that cup */
+  from_cup?: { id: string; slug: string };
   /** Public tournament pages: shown in a "Thanks to our sponsors" row */
   sponsors?: { name: string; url?: string }[];
   /** The club's time zone (lib/dates.ts CLUB_TIME_ZONES), picked in Admin -> Branding. Unset: Sydney */
@@ -375,6 +377,8 @@ export interface ClubEvent {
   cup_format?: CupFormat | null;
   /** Ground guide link (migration 20261207) */
   ground_id?: string | null;
+  /** The team it's for; null = the whole club */
+  team_id?: string | null;
   created_at?: string;
 }
 
@@ -676,7 +680,7 @@ export interface GamificationActivityLog {
 // ==============================================================================
 // 7. MATCHDAY & COACHING TOOLS (SquadGod parity)
 // ==============================================================================
-export type MatchFormat = '11v11' | '9v9' | '7v7';
+export type MatchFormat = '11v11' | '9v9' | '7v7' | '5v5' | '4v4';
 export type AvailabilityStatus = 'available' | 'unavailable' | 'maybe' | 'pending';
 
 export interface PlayerAvailability {
@@ -794,7 +798,7 @@ export interface MemberApplicationInput {
 // ==============================================================================
 export type ClubTeamType = 'senior' | 'reserve' | 'academy' | 'youth' | 'women' | 'veterans' | 'other';
 export type ClubTeamGender = 'mixed' | 'boys' | 'girls' | 'men' | 'women';
-export type ClubTeamFormat = '5v5' | '7v7' | '9v9' | '11v11';
+export type ClubTeamFormat = '4v4' | '5v5' | '7v7' | '9v9' | '11v11';
 export type ClubTeamRole = 'player' | 'coach' | 'assistant' | 'manager' | 'physio' | 'other';
 
 export interface ClubTeam {
@@ -1575,3 +1579,20 @@ export interface PlatformAnnouncement {
   club_ids?: string[] | null;
 }
 
+
+/** One free tournament, from free_tournaments() (migration 20261225) */
+export interface FreeTournamentRow {
+  club_id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  created_at: string;
+  owner_email: string | null;
+  teams: number;
+  games: number;
+  played: number;
+  last_active_at: string;
+  last_match_day: string | null;
+  comes_down_at: string;
+  warned_at: string | null;
+}

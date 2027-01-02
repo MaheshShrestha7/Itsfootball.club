@@ -6,11 +6,11 @@ import { Club, HeroSliderPinnedItem, TieBreaker, Tournament, TournamentFormat, T
 import { Trophy, X, Save, AlertTriangle, Pencil, Plus, Send } from 'lucide-react';
 import ImageUploadZone from '@/components/ImageUploadZone';
 import CoverPresetPicker from '@/components/CoverPresetPicker';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, crestOf, hasCrest, shortCode } from '@/lib/crest';
 import { COVER_PRESETS } from '@/lib/cover-presets';
 import { defaultSeasonLabel } from '@/lib/season';
 import { FORMAT_NAMES, STAGE_TITLES, buildTiesheet, knockoutTiming, effectiveGroupRules, knockoutStageFor, parseTournamentDate, tieBreakerOrder, toDateTimeLocal } from '@/lib/tournament-engine';
-import { ageGroupFamily, ageGroupLabel, packKickoffs, shortCode } from '@/lib/hosted-tournaments';
+import { ageGroupFamily, ageGroupLabel, packKickoffs } from '@/lib/hosted-tournaments';
 import { useHostedTournamentsReady, useTieBreakersReady, useTournamentGroundReady, useTournamentLengthReady, useTournamentPrizesReady } from '@/lib/use-event-fixtures-ready';
 import MatchGroundPicker from '@/components/grounds/MatchGroundPicker';
 import { venueText } from '@/lib/grounds';
@@ -921,11 +921,11 @@ export default function TournamentFormModal({
                   return (
                     <li key={`${ext.name}-${idx}`}>
                       <span className="ht-crest" style={{ width: 36, height: 36, '--ht-c1': ext.color || undefined, '--ht-c2': ext.secondary_color || ext.color || undefined } as React.CSSProperties}>
-                        <img loading="lazy" decoding="async" src={ext.logo_url || DEFAULT_CREST} alt="" width={28} height={28} />
+                        <img loading="lazy" decoding="async" src={crestOf(ext)} alt="" width={28} height={28} />
                       </span>
                       <button type="button" className="ht-setup-name" onClick={() => setEditingGuest(idx)}>
                         <span className="ht-name">{ext.name}</span>
-                        <span className="ht-sub">{staff || (ext.logo_url && ext.logo_url !== DEFAULT_CREST ? ext.short_name : 'Add crest, colours and staff')}</span>
+                        <span className="ht-sub">{staff || (hasCrest(ext.logo_url) ? ext.short_name : 'Add crest, colours and staff')}</span>
                       </button>
                       <button type="button" className="ht-icon-btn" aria-label={`Edit ${ext.name}`} onClick={() => setEditingGuest(idx)}><Pencil size={15} aria-hidden="true" /></button>
                       <button type="button" className="ht-icon-btn is-danger" aria-label={`Remove ${ext.name}`} onClick={() => { setExternalTeams(prev => prev.filter((_, i) => i !== idx)); setContacts(prev => { const next = { ...prev }; delete next[ext.name.toLowerCase()]; return next; }); setPicks(prev => { const next = { ...prev }; delete next[ext.name.toLowerCase()]; return next; }); }}><X size={15} aria-hidden="true" /></button>

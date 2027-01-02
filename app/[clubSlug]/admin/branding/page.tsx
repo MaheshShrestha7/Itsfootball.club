@@ -6,15 +6,15 @@ import { useRouter } from 'next/navigation';
 import { useClub, validateClubSlug, isClubSlugAvailable } from '@/lib/club-context';
 import CustomDomainPanel from './CustomDomainPanel';
 import HomeGroundPanel from './HomeGroundPanel';
+import ClubColoursPanel from './ClubColoursPanel';
 import ImageUploadZone from '@/components/ImageUploadZone';
-import KitDesignerPreview from '@/components/KitDesignerPreview';
 import RichTextEditor from '@/components/RichTextEditor';
 import { isArticleEmpty } from '@/lib/article-text';
 import { CLUB_TIME_ZONES, clubTimeZone } from '@/lib/dates';
 import { SOCIAL_PLATFORMS, normaliseSocial, socialLabel, type SocialKey } from '@/lib/club-socials';
 import { confirmAction } from '@/components/ConfirmDialog';
 import type { Club } from '@/lib/supabase/types';
-import { FOOTBALL_COLOR_PALETTES, evaluateColorContrast, clubInkVars } from '@/lib/theme-utils';
+import { clubInkVars } from '@/lib/theme-utils';
 import {
   AlertTriangle,
   Palette,
@@ -76,12 +76,6 @@ const sameValue = (key: keyof BrandingForm, a: unknown, b: unknown) => key.endsW
   ? String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase()
   : String(a ?? '') === String(b ?? '');
 
-const COLOUR_FIELDS = [
-  { name: 'primary_color', label: 'Primary colour' },
-  { name: 'secondary_color', label: 'Secondary colour' },
-  { name: 'accent_color', label: 'Accent colour' },
-] as const;
-
 const panelPad = { padding: 'clamp(var(--space-md), 4vw, var(--space-xl))' };
 const headingStyle: React.CSSProperties = { fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' };
 const hintStyle: React.CSSProperties = { fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' };
@@ -132,9 +126,6 @@ export default function AdminBrandingPage({
       }
     }
   }, [formData.primary_color, formData.secondary_color, formData.accent_color]);
-
-  // Whether white or dark text reads on the primary colour (buttons, tags, the scoreboard)
-  const contrastInfo = useMemo(() => evaluateColorContrast(formData.primary_color), [formData.primary_color]);
 
   // Real-time Slug Validation
   const slugValidation = useMemo(() => {
@@ -507,61 +498,13 @@ export default function AdminBrandingPage({
           <h2 id="branding-colours" style={{ ...headingStyle, marginBottom: '0.5rem' }}>
             <Palette size={20} aria-hidden="true" /> Club colours
           </h2>
-          <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-            Used across your public site, match scoreboard, member passes and buttons.
-          </p>
-
-          <div role="group" aria-labelledby="branding-ready-colours" style={{ marginBottom: 'var(--space-lg)' }}>
-            <span id="branding-ready-colours" className="form-label">Ready-made colours</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2xs)' }}>
-              {FOOTBALL_COLOR_PALETTES.map(p => (
-                <button
-                  key={p.name}
-                  type="button"
-                  className="admin-chip"
-                  aria-pressed={[p.primary, p.secondary, p.accent].join().toLowerCase() === [formData.primary_color, formData.secondary_color, formData.accent_color].join().toLowerCase()}
-                  onClick={() => edit({ primary_color: p.primary, secondary_color: p.secondary, accent_color: p.accent })}
-                >
-                  <span aria-hidden="true" style={{ display: 'inline-flex', gap: 'var(--space-3xs)' }}>
-                    {[p.primary, p.secondary, p.accent].map(c => (
-                      <span key={c} style={{ width: 12, height: 12, borderRadius: '50%', background: c, boxShadow: 'inset 0 0 0 1px var(--color-rule-strong)' }} />
-                    ))}
-                  </span>
-                  <span>{p.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '1.5rem' }}>
-            {COLOUR_FIELDS.map(f => (
-              <div key={f.name} className="form-group">
-                <label htmlFor={`branding-${f.name}`} className="form-label">{f.label}</label>
-                <div className="row">
-                  <input aria-label={`${f.label} picker`} type="color" name={f.name} value={formData[f.name]} onChange={handleChange}
-                    style={{ width: '44px', height: '42px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: 'transparent' }} />
-                  <input id={`branding-${f.name}`} type="text" name={f.name} className="form-input" value={formData[f.name]} onChange={handleChange} />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Only when it's a problem: a mid-tone where neither white nor dark text reads well */}
-          {!contrastInfo.isWcagAA && (
-            <p className="admin-notice" role="status" style={{ marginTop: 'var(--space-md)', marginBottom: 0 }}>
-              <AlertTriangle size={16} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--color-warn)' }} />
-              <span>Small text is hard to read on this primary colour: neither white nor dark text stands out enough. A darker or lighter shade works better for buttons.</span>
-            </p>
-          )}
-
-          <div style={{ marginTop: 'var(--space-lg)' }}>
-            <KitDesignerPreview
-              shortName={formData.short_name}
-              primaryColor={formData.primary_color}
-              secondaryColor={formData.secondary_color}
-              accentColor={formData.accent_color}
-            />
-          </div>
+          <ClubColoursPanel
+            colours={formData}
+            onChange={edit}
+            name={formData.short_name || formData.name}
+            crestUrl={formData.logo_url}
+            bannerUrl={formData.slide_matchday || formData.banner_url}
+          />
         </section>
 
         {/* Club story (the About page) */}

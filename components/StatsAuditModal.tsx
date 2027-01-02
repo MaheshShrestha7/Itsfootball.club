@@ -33,6 +33,8 @@ interface StatsAuditModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAuditCompleted?: () => void;
+  /** Who kicked off, when a sub plan knows better than the line-up on the pitch */
+  starters?: string[];
   /** The match review page for this game: offered as the next step once the stats are saved */
   reviewHref?: string;
 }
@@ -44,6 +46,7 @@ export default function StatsAuditModal({
   isOpen,
   onClose,
   onAuditCompleted,
+  starters: givenStarters,
   reviewHref,
 }: StatsAuditModalProps) {
   const { auditAndBakeMatchStats, clubScoreRules } = useClub();
@@ -80,11 +83,14 @@ export default function StatsAuditModal({
 
   const [auditedEvents, setAuditedEvents] = useState<MatchAuditItem[]>(initialAuditEvents);
 
+  const starterIds = useMemo(
+    () => givenStarters ?? ((clubSide === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || []).map(c => c.member_id).filter((id): id is string => !!id),
+    [givenStarters, clubSide, match.home_lineup_coords, match.away_lineup_coords]);
+
   // Who played: the club's lineup on the pitch for this match, subs who came on, plus anyone who
   // scored, assisted or was booked. Nobody is ticked when there's no lineup, so nothing is credited by guesswork.
   const playedIds = useMemo(() => {
-    const coords = (clubSide === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || [];
-    const ids = new Set(coords.map(c => c.member_id).filter((id): id is string => !!id && squadPlayers.some(p => p.id === id)));
+    const ids = new Set(starterIds.filter(id => squadPlayers.some(p => p.id === id)));
     initialAuditEvents.forEach(e => { if (e.player_id) ids.add(e.player_id); if (e.assist_player_id) ids.add(e.assist_player_id); });
     // Subs who came on
     events.filter(e => e.event_type === 'sub' && e.team_side === clubSide).forEach(e => {
@@ -92,7 +98,7 @@ export default function StatsAuditModal({
       if (sub) ids.add(sub.id);
     });
     return [...ids];
-  }, [match.home_lineup_coords, match.away_lineup_coords, clubSide, squadPlayers, initialAuditEvents, events]);
+  }, [starterIds, clubSide, squadPlayers, initialAuditEvents, events]);
 
   // Clean sheet eligible: GK and defenders, once the match is over and the opponent didn't score
   const isCleanSheetGame = isFinished && opponentScore === 0;
@@ -128,14 +134,13 @@ export default function StatsAuditModal({
   const minutesByMember = useMemo(() => {
     const full = fullMinutes(match);
     const byName = (name: string) => squadPlayers.find(p => p.full_name.toLowerCase() === name.trim().toLowerCase())?.id;
-    const coords = (clubSide === 'home' ? match.home_lineup_coords : match.away_lineup_coords) || [];
     // Starters play the whole match unless taken off or sent off; a sub plays from the minute they came on
-    const starters = coords.map(c => squadPlayers.find(p => p.id === c.member_id)?.full_name).filter((n): n is string => !!n);
+    const starters = starterIds.map(id => squadPlayers.find(p => p.id === id)?.full_name).filter((n): n is string => !!n);
     const byNameKey = minutesOnPitch(starters, events.filter(e => e.team_side === clubSide), full);
     const minutes: Record<string, number> = {};
     Object.entries(byNameKey).forEach(([name, played]) => { const id = byName(name); if (id) minutes[id] = played; });
     return minutes;
-  }, [match, clubSide, events, squadPlayers]);
+  }, [match, clubSide, events, squadPlayers, starterIds]);
 
   if (!isOpen) return null;
 

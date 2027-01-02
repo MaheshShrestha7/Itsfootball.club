@@ -16,6 +16,8 @@ import { SITE_TIME_ZONE, zonedTimeToIso } from '../dates';
 import { isPrivateClub, type SummaryMatch } from '../public-tournaments';
 import { squadPlayerIds, teamOfMatch } from '../teams';
 import type { ClubMember, ClubTeam, ClubTeamMember, MatchType } from './types';
+import { cachedPublicJson } from '../edge-cache';
+import { hasCrest, withCrest, withMatchCrests, SLOT_NAME, type CrestOwner } from '@/lib/crest';
 
 // Lightweight server-side lookups for <title>/OG metadata (findClubBySlug and friends) and the sitemap.
 // Mirrors the slug/previous_slugs matching logic in lib/club-context.tsx's selectClubBySlug.
@@ -35,7 +37,7 @@ export interface ClubMetadataRow {
   stadium_address: string | null;
   founded_year: number | null;
   /** config.kind 'event': a tournament-only club; config.hidden: a hidden test club; config.private: hidden from public view (lib/public-tournaments.ts) */
-  config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown } | null;
+  config: { kind?: string; hidden?: boolean; private?: boolean; organiser?: string; team_size?: string; time_zone?: string; socials?: unknown; from_cup?: { id: string; slug: string } } | null;
 }
 
 export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
@@ -46,19 +48,13 @@ export async function fetchActiveClubs(): Promise<ClubMetadataRow[] | null> {
 
   if (!url || !key) return null;
 
-  try {
-    const res = await fetch(
-      `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
-      {
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
-        next: { revalidate: 30 },
-      }
-    );
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
+  // Shared for 5 minutes across page views (lib/edge-cache.ts): this ran on every page's metadata
+  const rows = await cachedPublicJson<ClubMetadataRow[]>(
+    `${url}/rest/v1/clubs?select=id,name,short_name,motto,logo_url,banner_url,primary_color,slug,previous_slugs,stadium_name,stadium_address,founded_year,config&is_active=eq.true`,
+    { apikey: key, Authorization: `Bearer ${key}` },
+    300
+  );
+  return Array.isArray(rows) ? rows : null;
 }
 
 export async function findClubBySlug(slug: string): Promise<ClubMetadataRow | null> {
@@ -113,14 +109,9 @@ export async function publicRows<T>(path: string, revalidate = 30): Promise<T[] 
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  try {
-    const res = await fetch(`${url}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, next: { revalidate } });
-    if (!res.ok) return null;
-    const rows: unknown = await res.json();
-    return Array.isArray(rows) ? (rows as T[]) : null;
-  } catch {
-    return null;
-  }
+  // Shared across page views for `revalidate` seconds (lib/edge-cache.ts)
+  const rows = await cachedPublicJson<unknown>(`${url}/rest/v1/${path}`, { apikey: key, Authorization: `Bearer ${key}` }, revalidate);
+  return Array.isArray(rows) ? (rows as T[]) : null;
 }
 
 /**
@@ -522,9 +513,26 @@ export async function listLatestResults(limit = 40): Promise<HomeResultRow[]> {
   return withTeams([...(live || []), ...latest]);
 }
 
+type CrestRow = Parameters<typeof withMatchCrests>[0] & { club_id: string };
+
+/** Rows with a side that has no uploaded crest get its short-name shield; nothing extra is read when every side has one */
+export async function withGameCrests<R extends CrestRow>(rows: R[]): Promise<R[]> {
+  const bare = rows.filter(r => !hasCrest(r.home_team_logo) || !hasCrest(r.away_team_logo));
+  if (!bare.length) return rows;
+  const ids = (list: (string | null | undefined)[]) => [...new Set(list)].filter(id => id && /^[0-9a-f-]{36}$/i.test(id)).join(',');
+  const cupIds = ids(bare.map(r => r.tournament_id));
+  const clubIds = ids(bare.filter(r => !r.tournament_id).map(r => r.club_id));
+  const [teams, clubs] = await Promise.all([
+    cupIds ? publicRows<CrestOwner & { tournament_id: string }>(`tournament_participants?select=tournament_id,name,short_name,logo_url,color,secondary_color&tournament_id=in.(${cupIds})`, 300) : null,
+    clubIds ? publicRows<CrestOwner & { id: string }>(`clubs?select=id,name,short_name,logo_url,primary_color,secondary_color&id=in.(${clubIds})`, 300) : null,
+  ]);
+  return rows.map(r => withMatchCrests(r, (teams || []).filter(t => t.tournament_id === r.tournament_id), clubs?.find(c => c.id === r.club_id)));
+}
+
 /** Each result row with its club team's name and whether that team hides its scores */
-async function withTeams<R extends Omit<HomeResultRow, 'team_name' | 'scores_hidden'>>(rows: R[]): Promise<(R & Pick<HomeResultRow, 'team_name' | 'scores_hidden'>)[]> {
-  if (!rows.length) return [];
+async function withTeams<R extends Omit<HomeResultRow, 'team_name' | 'scores_hidden'>>(plain: R[]): Promise<(R & Pick<HomeResultRow, 'team_name' | 'scores_hidden'>)[]> {
+  if (!plain.length) return [];
+  const rows = await withGameCrests(plain);
   const clubIds = [...new Set(rows.map(r => r.club_id))].filter(id => /^[0-9a-f-]{36}$/i.test(id));
   const teams = (await publicRows<ClubTeam>(`club_teams?select=id,club_id,name,short_name,is_default,hide_public_scores&club_id=in.(${clubIds.join(',')})&is_active=eq.true`, 300)) || [];
   return rows.map(r => {
@@ -545,21 +553,19 @@ export async function listResultsBetween(from: string, to: string, revalidate = 
 }
 
 /** Cups by id, for naming the finals in a weekend round-up */
-export async function listTournamentsById(ids: string[]): Promise<{ id: string; club_id: string; name: string; slug?: string | null }[]> {
+export async function listTournamentsById(ids: string[]): Promise<{ id: string; club_id: string; name: string; slug?: string | null; previous_slugs?: string[] | null }[]> {
   const clean = ids.filter(id => /^[0-9a-f-]{36}$/i.test(id));
   if (!clean.length) return [];
-  const cupSlug = (await slugsReady('tournaments')) ? 'slug,' : '';
-  return (await publicRows<{ id: string; club_id: string; name: string; slug?: string | null }>(`tournaments?select=id,${cupSlug}club_id,name&id=in.(${clean.join(',')})`, 600)) || [];
+  // previous_slugs too, or tournamentPath links the id (see listUpcoming)
+  const cupSlug = (await slugsReady('tournaments')) ? 'slug,previous_slugs,' : '';
+  return (await publicRows<{ id: string; club_id: string; name: string; slug?: string | null; previous_slugs?: string[] | null }>(`tournaments?select=id,${cupSlug}club_id,name&id=in.(${clean.join(',')})`, 600)) || [];
 }
 
 /** A club's next fixture or public event, for the platform home page's "Coming up" list */
 export type HomeUpcomingRow =
   | { kind: 'match'; id: string; club_id: string; slug?: string | null; at: string; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null; tournament_id?: string | null; competition?: string | null }
   | { kind: 'event'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null }
-  | { kind: 'cup'; id: string; club_id: string; slug?: string | null; at: string; title: string; location: string | null; image?: string | null };
-
-// Knockout slots not filled yet ("TBD", "1st Group A", "Winner M#3")
-const SLOT_NAME = /^(tbd|tbc|winner|loser|runner|\d+(st|nd|rd|th)\b)/i;
+  | { kind: 'cup'; id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; at: string; title: string; location: string | null; image?: string | null };
 
 /** Tournament games keep the day as midnight UTC plus a local "14:30" match_time; the site's clock is Sydney */
 function tournamentKickoff(m: { match_date: string; match_time?: string | null }): string | null {
@@ -573,14 +579,16 @@ function tournamentKickoff(m: { match_date: string; match_time?: string | null }
 export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   const now = `${new Date().toISOString().slice(0, 13)}:00:00Z`;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE }).format(new Date());
-  const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]).then(r => r.map(ok => (ok ? 'slug,' : '')));
+  // A cup's link uses its slug only when previous_slugs comes too (tournamentPath): without it the card linked
+  // to the id, and the id-to-slug redirect during an in-app tap left the page blank until a reload
+  const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]).then(([e, c]) => [e ? 'slug,' : '', c ? 'slug,previous_slugs,' : '']);
   type GameRow = { id: string; club_id: string; slug?: string | null; match_date: string; match_time?: string | null; tournament_id?: string | null; home_team_name: string; away_team_name: string; home_team_logo?: string | null; away_team_logo?: string | null; venue: string | null };
   type EventRow = { id: string; club_id: string; slug?: string | null; title: string; start_time: string; location: string | null; flyer_url?: string | null };
-  type CupRow = { id: string; club_id: string; slug?: string | null; name: string; start_date: string; end_date?: string | null; venue?: string | null; banner_url?: string | null; event_id?: string | null };
+  type CupRow = { id: string; club_id: string; slug?: string | null; previous_slugs?: string[] | null; name: string; start_date: string; end_date?: string | null; venue?: string | null; banner_url?: string | null; event_id?: string | null };
   const eventsQuery = (cols: string) => publicRows<EventRow>(`events?select=id,${eventSlug}club_id,title,start_time,location${cols}&is_public=eq.true&start_time=gte.${now}&order=start_time&limit=${limit}`, 120);
   const [games, cupGames, events, cups] = await Promise.all([
     publicRows<GameRow>(
-      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,home_team_logo,away_team_logo,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
+      `matches?select=id,club_id,slug,match_date,home_team_name,away_team_name,home_team_logo,away_team_logo,is_club_home,venue&status=eq.upcoming&match_date=gte.${now}&${CLUB_GAMES}&order=match_date&limit=${limit}`, 120),
     publicRows<GameRow>(
       `matches?select=id,club_id,slug,match_date,match_time,tournament_id,home_team_name,away_team_name,home_team_logo,away_team_logo,venue&status=eq.upcoming&tournament_id=not.is.null&match_date=gte.${today}&order=match_date,match_time&limit=${limit}`, 120),
     // Flyers need migration 20261115; without the column the plain list still loads
@@ -606,9 +614,9 @@ export async function listUpcoming(limit = 20): Promise<HomeUpcomingRow[]> {
   // cups a day early. Only old date-only values need the Sydney midnight.
   const cupStartIso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? zonedTimeToIso(v, '00:00') || v : v);
   return [
-    ...[...(games || []), ...cup].map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue || (g.tournament_id ? cupOf.get(g.tournament_id)?.venue : null) || null, tournament_id: g.tournament_id ?? null, competition: cupName(g.tournament_id) })),
+    ...(await withGameCrests([...(games || []), ...cup])).map(g => ({ kind: 'match' as const, id: g.id, club_id: g.club_id, slug: g.slug, at: g.match_date, home_team_name: g.home_team_name, away_team_name: g.away_team_name, home_team_logo: g.home_team_logo ?? null, away_team_logo: g.away_team_logo ?? null, venue: g.venue || (g.tournament_id ? cupOf.get(g.tournament_id)?.venue : null) || null, tournament_id: g.tournament_id ?? null, competition: cupName(g.tournament_id) })),
     ...(events || []).filter(e => !cupEvent.has(e.id)).map(e => ({ kind: 'event' as const, id: e.id, club_id: e.club_id, slug: e.slug, at: e.start_time, title: e.title, location: e.location, image: e.flyer_url || null })),
-    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, at: cupStartIso(c.start_date), title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
+    ...(cups || []).map(c => ({ kind: 'cup' as const, id: c.id, club_id: c.club_id, slug: c.slug, previous_slugs: c.previous_slugs, at: cupStartIso(c.start_date), title: c.name, location: c.venue || null, image: c.banner_url || (c.event_id ? flyerOf.get(c.event_id) : null) || null })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -621,7 +629,7 @@ export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
   const [eventSlug, cupSlug] = await Promise.all([slugsReady('events'), slugsReady('tournaments')]);
   const cupCols = cupSlug ? 'slug,previous_slugs,' : '';
   const [clubs, tournamentsWithPin, finals, events, news] = await Promise.all([
-    publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
+    publicRows<PulseClubRow>('clubs?select=id,name,short_name,slug,logo_url,primary_color,secondary_color,created_at,config&is_active=eq.true&order=created_at.desc.nullslast&limit=200', 120),
     publicRows<PulseTournamentRow>(`tournaments?select=id,${cupCols}club_id,name,status,start_date,created_at,updated_at,pin_to_home_slider&order=pin_to_home_slider.desc,created_at.desc.nullslast&limit=24`, 120),
     publicRows<PulseFinalMatchRow>(
       'matches?select=id,club_id,tournament_id,home_team_name,away_team_name,home_score,away_score,home_penalty_score,away_penalty_score,winner_side,match_date,updated_at&tournament_stage=eq.final&status=eq.completed&tournament_id=not.is.null&order=match_date.desc&limit=10',
@@ -632,7 +640,7 @@ export async function listHomePulse(limit = 14): Promise<HomePulseItem[]> {
   ]);
   const tournaments = tournamentsWithPin ?? (await publicRows<PulseTournamentRow>(`tournaments?select=id,${cupCols}club_id,name,status,start_date,created_at,updated_at&order=created_at.desc.nullslast&limit=24`, 120)) ?? [];
   return buildHomePulse({
-    clubs: clubs || [],
+    clubs: (clubs || []).map(withCrest),
     tournaments,
     finals: finals || [],
     events: events || [],

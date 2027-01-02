@@ -24,8 +24,8 @@ export interface AccessArea {
 // Same order and grouping as the admin menu
 export const ACCESS_AREAS: AccessArea[] = [
   { key: 'inquiries', label: 'Inbox', group: 'Overview' },
-  { key: 'availability', label: 'Player Availability', group: 'Matchday' },
-  { key: 'lineup', label: 'Lineup Workbench', group: 'Matchday' },
+  { key: 'availability', label: 'Player Availability', group: 'Coach area' },
+  { key: 'lineup', label: 'Line-ups, Tactics & Playbook', group: 'Coach area' },
   { key: 'match-center', label: 'Match Centre', group: 'Matchday' },
   { key: 'scanner', label: 'Gate Scanner', group: 'Matchday' },
   { key: 'matches', label: 'Fixtures & Results', group: 'Fixtures & Events' },
@@ -64,8 +64,10 @@ export function areaFromPath(pathname: string): string | null {
   return pathname.match(/\/admin\/([^/?#]+)/)?.[1] ?? null;
 }
 
-/** Admin pages with no area of their own: "Start here" (the welcome pack) shows each person their own steps */
-export const OPEN_ADMIN_PAGES = ['start'] as const;
+/** Admin pages with no area of their own: "Start here" (the welcome pack) shows each person their own steps, Coach home shows each
+ *  part only to those whose roles cover it, and the
+ *  safety card opens by team (the database only gives it to that team's staff and club admins) */
+export const OPEN_ADMIN_PAGES = ['start', 'safety', 'notes', 'coach'] as const;
 
 /** People page tabs (?tab=) that show applications and passes; the rest of the page is the squad */
 export const PEOPLE_MEMBER_TABS = ['applications', 'passes', 'rejected'] as const;
@@ -78,8 +80,8 @@ export function areaFromLocation(pathname: string, tab: string | null): string |
   const area = areaFromPath(pathname);
   // Pages for everyone with admin access, like the dashboard (each shows only what their roles allow)
   if (area && (OPEN_ADMIN_PAGES as readonly string[]).includes(area)) return null;
-  // Social media posts belong to whoever runs the News
-  if (area === 'social') return 'content';
+  // Social media posts and the Year in review belong to whoever runs the News
+  if (area === 'social' || area === 'year-review') return 'content';
   // In-house sides are only used in cups, so whoever runs Tournaments manages them (the database agrees)
   if (area === 'sides') return 'tournaments';
   if (area !== 'people') return area;

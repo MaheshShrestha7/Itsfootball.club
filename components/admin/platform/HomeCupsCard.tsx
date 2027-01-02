@@ -1,6 +1,6 @@
 'use client';
 
-// Mission Control -> Matchday -> "Cups on the home page": the Featured switch for each cup
+// Mission Control -> Site -> Home page -> "Cups on the home page": the Featured switch for each cup
 // (tournaments.pin_to_home_slider). A featured cup goes first in the itsfootball.club home page's top
 // scroll, and while it's being played its table shows on the home page (lib/home-scores.ts findHomeCup).
 import React, { useEffect, useState } from 'react';

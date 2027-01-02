@@ -36,6 +36,8 @@ interface OverviewTabProps {
   onRefreshClubs: () => void;
 }
 
+// Numbers' tab row: the same screens the Overview cards open
+const NUMBER_TABS = [['home', 'At a glance'], ['money', 'Money'], ['growth', 'Growth'], ['traffic', 'Visitors'], ['usage', 'Usage'], ['problems', 'Problems']] as const;
 const LIGHT_COLOR: Record<Light, string> = { red: 'var(--mc-red)', amber: 'var(--mc-amber)', green: 'var(--mc-green)', grey: 'var(--mc-ink-3)' };
 const MIX_COLORS = ['var(--mc-green)', 'var(--mc-indigo)', 'var(--mc-amber)', 'var(--mc-pink-ink)', 'var(--mc-sky-ink)', 'var(--mc-ink-3)'];
 const n = (v: number | null | undefined) => (Number(v) || 0).toLocaleString('en-AU');
@@ -82,9 +84,9 @@ export default function OverviewTab({ clubs, metrics, periodDays, periodOptions,
 
   const header = (title: string, sub: string, withPeriod = true) => (
     <>
-      {screen.kind !== 'home' && (
+      {(screen.kind === 'members' || screen.kind === 'clubs') && (
         <button type="button" className="mc-back" onClick={() => go(screen.kind === 'members' ? screen.from : { kind: 'home' })}>
-          <ChevronLeft size={14} />{screen.kind === 'members' && screen.from.kind !== 'home' ? 'Back' : 'Overview'}
+          <ChevronLeft size={14} />{screen.kind === 'members' && screen.from.kind !== 'home' ? 'Back' : 'Numbers'}
         </button>
       )}
       <div className="mc-page-h">
@@ -105,6 +107,13 @@ export default function OverviewTab({ clubs, metrics, periodDays, periodOptions,
           </div>
         )}
       </div>
+      {screen.kind !== 'members' && screen.kind !== 'clubs' && (
+        <div className="mc-seg mc-subtabs" role="group" aria-label="Show">
+          {NUMBER_TABS.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={screen.kind === k} onClick={() => go({ kind: k })}>{label}</button>
+          ))}
+        </div>
+      )}
       {error && <div className="mc-ov-warn" role="alert">{error}</div>}
     </>
   );
@@ -122,7 +131,7 @@ export default function OverviewTab({ clubs, metrics, periodDays, periodOptions,
   if (!data) {
     return (
       <div>
-        {header('Overview', 'The whole platform at a glance. Tap a card to dig in.')}
+        {header('Numbers', 'The whole platform at a glance. Tap a block to dig in.')}
         {!error && <div className="mc-card mc-empty">Loading the numbers…</div>}
       </div>
     );
@@ -153,7 +162,7 @@ export default function OverviewTab({ clubs, metrics, periodDays, periodOptions,
   if (screen.kind === 'home') {
     return (
       <div>
-        {header('Overview', 'The whole platform at a glance. Tap a card to dig in.')}
+        {header('Numbers', 'The whole platform at a glance. Tap a block to dig in.')}
         <div className="mc-ov">
           <button type="button" className="mc-card mc-ov-card wide" onClick={() => go({ kind: 'money' })}>
             <div className="mc-card-h">

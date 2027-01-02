@@ -1,7 +1,7 @@
 // Self-check for web push encryption (RFC 8291 section 5 example), VAPID signing and subscription checks.
 // Run: npx esbuild lib/push.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { b64url, encryptPayload, fromB64url, parseSubscription, vapidAuthorization } from './push';
+import { b64url, encryptPayload, fromB64url, noteAlert, parseSubscription, vapidAuthorization } from './push';
 
 // RFC 8291 section 5: fixed sender key and salt, so the whole message is known in advance
 const RECEIVER_PUBLIC = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
@@ -47,6 +47,11 @@ const EXPECTED =
   assert.equal(parseSubscription({ endpoint: 'https://fcm.googleapis.com/x', keys: { ...keys, auth: 'AAAA' } }), null, 'short auth');
   assert.equal(parseSubscription({ endpoint: 'https://fcm.googleapis.com/x', keys: { ...keys, p256dh: AUTH } }), null, 'short key');
   assert.equal(parseSubscription(null), null);
+
+  // Coach notes: the lock screen shows the coach and the child's first name, never the note; it opens the club app
+  assert.deepEqual(noteAlert({ member_id: 'm1', club_slug: 'harbourside-juniors', club_name: 'Harbourside', child: 'Aarav', author_name: 'Ben Walker' }),
+    { title: 'Harbourside', body: 'New note from Ben Walker about Aarav', url: '/harbourside-juniors/app', tag: 'note-m1' });
+  assert.equal(noteAlert({ member_id: 'm2', club_slug: 'x', club_name: '', child: '', author_name: '<b>\n' }).body, 'New note from b');
 
   console.log('push: RFC 8291 encryption, VAPID and subscription checks OK');
 })().catch(err => { console.error(err); process.exit(1); });

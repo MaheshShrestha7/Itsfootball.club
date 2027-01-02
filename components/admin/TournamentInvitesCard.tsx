@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, ExternalLink, Trophy } from 'lucide-react';
-import { DEFAULT_CREST } from '@/lib/crest';
+import { DEFAULT_CREST, crestOf } from '@/lib/crest';
 import { groupInvites, useLinkInvites, type LinkInvite } from '@/lib/tournament-links';
 import type { Club } from '@/lib/supabase/types';
 
@@ -51,7 +51,7 @@ export default function TournamentInvitesCard({ club }: { club: Club }) {
             <article key={i.participant_id} className="fo-item">
               <span className="admin-pill is-warn"><Trophy size={12} aria-hidden="true" /> Tournament invitation</span>
               <p className="fo-lead" style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-                <img src={i.host?.logo_url || DEFAULT_CREST} alt="" width={36} height={36} style={{ flex: 'none', borderRadius: 8 }} />
+                <img src={i.host ? crestOf(i.host) : DEFAULT_CREST} alt="" width={36} height={36} style={{ flex: 'none', borderRadius: 8 }} />
                 {group.length > 1 ? (
                   <span><b>{i.host?.name || 'A club'}</b> added {teams ? `your ${teams}` : 'your club'} to <b>{i.tournament?.name || 'their tournament'}</b>
                   {!teams && ages.length ? <>, in the {names(ages)}</> : null}.</span>

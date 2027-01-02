@@ -4,7 +4,7 @@
 // The clock, stoppage time ("12+2'") and minutes played all read from here.
 
 /** Usual half length by format, in minutes */
-export const DEFAULT_HALF_MINUTES: Record<string, number> = { '5v5': 20, '7v7': 25, '9v9': 30, '11v11': 45 };
+export const DEFAULT_HALF_MINUTES: Record<string, number> = { '4v4': 20, '5v5': 20, '7v7': 25, '9v9': 30, '11v11': 45 };
 
 export const MIN_HALF_MINUTES = 1;
 export const MAX_HALF_MINUTES = 60;
@@ -71,9 +71,13 @@ export function eventMinuteLabel(e: { minute: number; added_minute?: number | nu
   return e.added_minute ? `${e.minute}+${e.added_minute}` : String(e.minute);
 }
 
-/** Orders events by minute, stoppage after the minute it belongs to */
-export function compareEventMinute(a: { minute: number; added_minute?: number | null }, b: { minute: number; added_minute?: number | null }): number {
-  return a.minute - b.minute || (a.added_minute || 0) - (b.added_minute || 0);
+type EventTime = { minute: number; added_minute?: number | null; created_at?: string };
+
+/** Orders events by minute, stoppage after the minute it belongs to, then as they were logged (a player
+ *  can go off and come back on within the same minute) */
+export function compareEventMinute(a: EventTime, b: EventTime): number {
+  return a.minute - b.minute || (a.added_minute || 0) - (b.added_minute || 0)
+    || (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0);
 }
 
 /** "2 × 12 min" */

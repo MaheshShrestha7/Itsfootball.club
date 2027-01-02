@@ -1,0 +1,31 @@
+/* Hallmark · checked: 2027-01-01 · genre: modern-minimal (inferred) · component: card · scope: app
+ * floor: see sweep · states: default, hover, focus-visible, active, disabled, loading, error, empty
+ * built: the project · redesign: polish · tokens: Mission Control's own (.mc) · v2.0.0 */
+
+/* People -> Email verification card. Reuses .mc-card, .mc-big, .mc-meter, .mc-ov-nums, .mc-pill-btn and
+   .mc-flag; only the waiting rows are new. Scoped under .mc like the rest of Mission Control. */
+.mc .mc-ev { margin-bottom: 14px; }
+.mc .mc-ev-title { display: inline-flex; align-items: center; gap: 8px; }
+.mc .mc-ev .mc-meter { margin: 12px 0 14px; }
+.mc .mc-ev-nums b { white-space: normal; }
+.mc .mc-ev-empty { margin-top: 12px; }
+.mc .mc-ev-toggle { margin-top: 14px; }
+.mc .mc-ev-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.mc .mc-ev-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--mc-line); }
+.mc .mc-ev-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 240px; padding: 6px; margin: -6px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 0.12s ease; }
+.mc .mc-ev-who:hover { background: var(--mc-frame); }
+.mc .mc-ev-who:active { transform: translateY(1px); }
+.mc .mc-ev-who:focus-visible { outline: 2px solid var(--mc-green); outline-offset: 2px; transition: none; }
+.mc .mc-ev-who .mc-av { width: 34px; height: 34px; font-size: 12px; }
+.mc .mc-ev-who span { min-width: 0; }
+.mc .mc-ev-who b { display: block; font-size: 13.5px; font-weight: 600; color: var(--mc-ink); overflow-wrap: anywhere; }
+.mc .mc-ev-who small { display: block; font-size: 11.5px; color: var(--mc-ink-3); }
+.mc .mc-ev-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.mc .mc-ev-acts .mc-pill-btn { transition: opacity 0.12s ease, transform 0.12s ease; }
+.mc .mc-ev-acts .mc-pill-btn:not(:disabled):hover { opacity: 0.85; }
+.mc .mc-ev-acts .mc-pill-btn:not(:disabled):active { transform: translateY(1px); }
+.mc .mc-ev-acts .mc-pill-btn:focus-visible { outline: 2px solid var(--mc-green); outline-offset: 2px; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mc .mc-ev-who, .mc .mc-ev-acts .mc-pill-btn { transition: none; }
+  .mc .mc-ev-who:active, .mc .mc-ev-acts .mc-pill-btn:not(:disabled):active { transform: none; }
+}

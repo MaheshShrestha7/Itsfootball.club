@@ -180,7 +180,10 @@ const sections: LegalSection[] = [
     id: 'children',
     heading: 'Children and junior players',
     body: (
-      <p>Many clubs have junior players. A club that records a child&rsquo;s details, photo or statistics is responsible for having the consent of the child&rsquo;s parent or guardian. Children under 13 shouldn&rsquo;t create their own account; a parent, guardian or the club should manage their details. If you believe a child&rsquo;s information is on the platform without that consent, contact the club or email us and we&rsquo;ll act on it.</p>
+      <>
+        <p>Many clubs have junior players. A club that records a child&rsquo;s details, photo or statistics is responsible for having the consent of the child&rsquo;s parent or guardian. Children under 13 shouldn&rsquo;t create their own account; a parent, guardian or the club should manage their details. If you believe a child&rsquo;s information is on the platform without that consent, contact the club or email us and we&rsquo;ll act on it.</p>
+        <p>A coach can send a junior player&rsquo;s parent or guardian a short note after training or a game. Only that parent or guardian, the player&rsquo;s coaches and the club&rsquo;s Owner and Club Admins can read it. If a coach takes a note back, the parent no longer sees it, but the club&rsquo;s record keeps it.</p>
+      </>
     ),
   },
   {

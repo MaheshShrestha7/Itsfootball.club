@@ -1,7 +1,7 @@
 // Self-check for the public tournament summary (the answer-first sentence and "at a glance" facts).
 // Run: npx esbuild lib/public-tournaments.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { tournamentProgress, tournamentSummary, type SummaryMatch } from './public-tournaments';
+import { clubFromCup, comesDownLabel, cupClubStartedFrom, isEventClub, tournamentProgress, tournamentSummary, type SummaryMatch } from './public-tournaments';
 
 const m = (home: string, away: string, extra: Partial<SummaryMatch> = {}): SummaryMatch =>
   ({ home_team_name: home, away_team_name: away, status: 'upcoming', ...extra });
@@ -38,5 +38,16 @@ assert.equal(
 );
 assert.equal(tournamentProgress([m('A', 'B', { status: 'full_time', home_score: 0, away_score: 2, tournament_stage: 'final' })]).finalScore, '2-0');
 assert.equal(tournamentSummary({ name: 'Gala', format: 'league', teamCount: 0, teamSize: '11-a-side', progress: tournamentProgress([]) }), 'Gala is an 11-a-side soccer league.');
+
+// Starting a club from a free tournament: no longer an event club, and the old link still finds the cup
+const started = clubFromCup({ slug: 'summer-cup', config: { kind: 'event', organiser: 'Rovers', sponsors: [{ name: 'Cafe' }], time_zone: 'Australia/Perth' } }, 'cup-1',
+  { name: 'Riverside Rovers', slug: 'riverside-rovers', primary: '#111111', secondary: '#222222', accent: '#333333' });
+assert.equal(isEventClub(started), false);
+assert.deepEqual(started.config, { time_zone: 'Australia/Perth', from_cup: { id: 'cup-1', slug: 'summer-cup' } });
+assert.equal(started.short_name, 'RR'.padEnd(3, 'I'));
+assert.equal(cupClubStartedFrom(started, 'Summer-Cup'), 'cup-1');
+assert.equal(cupClubStartedFrom(started, 'riverside-rovers'), null);
+assert.equal(cupClubStartedFrom({ config: null }, 'x'), null);
+assert.equal(comesDownLabel('2027-02-06T22:00:00Z'), 'Sunday 7 February');
 
 console.log('public-tournaments checks passed');

@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import type { ClubTeam, ClubTeamMember, Match } from './supabase/types';
 import {
-  AGE_GROUPS, ageGroupAge, clubTeamsOf, defaultTeamOf, hasMultipleTeams, isTeamFixture, suggestedFormat,
+  AGE_GROUPS, ageGroupAge, clubTeamsOf, defaultTeamOf, hasMultipleTeams, isTeamFixture, suggestedFormat, suggestedHalfMinutes,
   squadForMatch, teamMemberIds, teamOfMatch, teamSlug, teamsOfMember, uniqueTeamSlug,
-  ageGroupCutoff, ageGroupFit, ageOnDate, isJuniorAgeGroup, isJuniorFixture, isJuniorMember, juniorMemberIds,
+  ageGroupBirthYear, ageGroupCutoff, ageGroupFit, ageOnDate, isJuniorAgeGroup, isJuniorFixture, isJuniorMember, juniorMemberIds,
   juniorPublicName, publicMember, safeguardingCheckStatus, goalScoringSide, suggestJuniorTeam, matchTypeForCompetition,
   nextFixtureOf, playerIdsByName, publicPlayerIds, clubSideName, withTeamSide,
 } from './teams';
@@ -21,9 +21,12 @@ assert.equal(AGE_GROUPS[AGE_GROUPS.length - 1], 'U23');
 assert.equal(ageGroupAge('U10'), 10);
 assert.equal(ageGroupAge(undefined), null);
 assert.equal(ageGroupAge('Open'), null);
-assert.equal(suggestedFormat('U7'), '5v5');
+assert.equal(suggestedFormat('U5'), '4v4');
+assert.equal(suggestedFormat('U7'), '4v4');
 assert.equal(suggestedFormat('U9'), '7v7');
+assert.equal(suggestedFormat('U10'), '9v9');
 assert.equal(suggestedFormat('U12'), '9v9');
+assert.deepEqual(['U7', 'U9', 'U10', 'U12', 'U16', 'U17', 'U18', ''].map(suggestedHalfMinutes), [20, 20, 25, 30, 35, 40, null, null]);
 assert.equal(suggestedFormat('U16'), '11v11');
 assert.equal(suggestedFormat(undefined), '11v11');
 
@@ -123,16 +126,18 @@ assert.equal(publicMember({ ...kid, photo_consent: true }, new Set(['k1'])).phot
 assert.equal(publicMember(kid, new Set()), kid);
 assert.equal(publicMember({ ...kid, full_name: 'Sam T.', is_junior: true }, new Set(['k1'])).photo_url, 'p.jpg'); // view row kept as sent
 
-// Age groups on the season's cut-off date
+// Age groups go by birth year: U10 in a 2026 season is born 2016 or later, whenever the season starts
 const cutoff = ageGroupCutoff('2026-07-01');
-assert.equal(cutoff.toISOString().slice(0, 10), '2026-07-01');
-assert.equal(ageGroupCutoff(null, new Date('2026-10-12T00:00:00Z')).toISOString().slice(0, 10), '2026-09-01');
-assert.equal(ageGroupCutoff(null, new Date('2027-03-01T00:00:00Z')).toISOString().slice(0, 10), '2026-09-01');
-assert.equal(ageOnDate('2016-07-01', cutoff), 10);
-assert.equal(ageOnDate('2016-07-02', cutoff), 9);
+assert.equal(cutoff.toISOString().slice(0, 10), '2025-12-31');
+assert.deepEqual(ageGroupCutoff('2026-03-01'), cutoff);
+assert.deepEqual(ageGroupCutoff(null, new Date('2026-10-12T00:00:00Z')), cutoff);
+assert.equal(ageGroupBirthYear('U10', cutoff), 2016);
+assert.equal(ageGroupBirthYear('', cutoff), null);
+assert.equal(ageOnDate('2015-12-31', cutoff), 10);
 assert.equal(ageOnDate('bad', cutoff), null);
-assert.equal(ageGroupFit('2016-07-02', 'U10', cutoff), 'ok');
-assert.equal(ageGroupFit('2016-07-01', 'U10', cutoff), 'too_old');
+assert.equal(ageGroupFit('2016-01-01', 'U10', cutoff), 'ok');
+assert.equal(ageGroupFit('2016-02-10', 'U10', ageGroupCutoff('2026-03-01')), 'ok'); // already 10 when the season starts
+assert.equal(ageGroupFit('2015-12-31', 'U10', cutoff), 'too_old');
 assert.equal(ageGroupFit('2019-01-01', 'U10', cutoff), 'ok'); // playing up
 assert.equal(ageGroupFit(undefined, 'U10', cutoff), null);
 assert.equal(ageGroupFit('2016-01-01', null, cutoff), null);

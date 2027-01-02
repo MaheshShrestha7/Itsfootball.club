@@ -10,12 +10,12 @@ import {
   Plus, Pencil, Trash2, Link2, Copy, Check, Mail, Users, CreditCard, ClipboardCheck, Send, AlertTriangle, Info, X, RefreshCw, Shirt, Search, Unlink, Loader2, Layers, Lock,
 } from 'lucide-react';
 import { useClub } from '@/lib/club-context';
-import { DEFAULT_CREST, crestOnError } from '@/lib/crest';
+import { DEFAULT_CREST, crestOnError, crestOf, hasCrest, shortCode } from '@/lib/crest';
 import { confirmAction } from '@/components/ConfirmDialog';
 import ImageUploadZone from '@/components/ImageUploadZone';
 import PopupPanel from '@/components/PopupPanel';
 import { GROUP_LETTERS, effectiveGroupRules } from '@/lib/tournament-engine';
-import { clubKey, ENTRY_POSITIONS, kitClashes, money, parseEntry, parsePlayers, parseTeamList, shortCode, kickoffLabel, ageGroupFamily, ageGroupLabel, alsoInAgeGroups, nameForAgeGroup, teamForAgeGroup, type EntryPlayer } from '@/lib/hosted-tournaments';
+import { clubKey, ENTRY_POSITIONS, kitClashes, money, parseEntry, parsePlayers, parseTeamList, kickoffLabel, ageGroupFamily, ageGroupLabel, alsoInAgeGroups, nameForAgeGroup, teamForAgeGroup, type EntryPlayer } from '@/lib/hosted-tournaments';
 import { addEntry, useTournamentEntries } from '@/lib/use-tournament-entries';
 import { clubById, findClubs, removeLink, saveLink, useTournamentLinks, type FoundClub, type LinkPick, type TournamentLink } from '@/lib/tournament-links';
 import { ourSide } from '@/lib/friendlies';
@@ -608,7 +608,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
   const hereLabel = tournament ? ageGroupLabel(tournament) : '';
   const [name, setName] = useState(team?.name ?? '');
   const [code, setCode] = useState(team?.short_name ?? '');
-  const [logo, setLogo] = useState(team?.logo_url && team.logo_url !== DEFAULT_CREST ? team.logo_url : '');
+  const [logo, setLogo] = useState(hasCrest(team?.logo_url) ? team.logo_url : '');
   const [c1, setC1] = useState(hexOr(team?.color, '#2563EB'));
   const [c2, setC2] = useState(hexOr(team?.secondary_color, '#FFFFFF'));
   const [manager, setManager] = useState(team?.manager_name ?? '');
@@ -637,7 +637,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
     setFound(c); setTeamId(tId);
     // An existing team keeps its name, so its fixtures don't change
     if (!team) { setName(n); setCode(shortCode(n)); }
-    setLogo(t?.logo_url || c.logo_url || '');
+    setLogo([t?.logo_url, c.logo_url].find(hasCrest) || '');
     setC1(hexOr(c.primary_color, hexOr(t?.color, '#2563EB'))); setC2(hexOr(c.secondary_color, '#FFFFFF'));
     setError(null);
   };
@@ -699,7 +699,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
         {team && finding && !found && <button type="button" className="ht-link-btn" onClick={() => setMode('type')}>Back to editing without a link</button>}
         {finding && found && (
           <div className="ht-linked">
-            <Crest team={{ logo_url: logo || DEFAULT_CREST, color: c1, secondary_color: c2 }} size={46} />
+            <Crest team={{ logo_url: crestOf({ name: found.name, short_name: code, logo_url: logo, color: c1, secondary_color: c2 }), color: c1, secondary_color: c2 }} size={46} />
             <div className="min-w-0">
               <div className="ht-name">{found.name}</div>
               <div className="ht-sub">{changeLook ? 'Using your own crest and colours for this tournament' : 'Crest and colours copied from their club profile'}</div>
@@ -709,7 +709,7 @@ export function TeamEditor({ club, tournament, team, entry, isEvent, taken, canL
               <button type="button" className="ht-link-btn" onClick={() => {
                 setFound(null); setChangeLook(false);
                 if (!team) { setName(''); setCode(''); setLogo(''); return; }
-                setLogo(team.logo_url && team.logo_url !== DEFAULT_CREST ? team.logo_url : ''); setC1(hexOr(team.color, '#2563EB')); setC2(hexOr(team.secondary_color, '#FFFFFF'));
+                setLogo(hasCrest(team.logo_url) ? team.logo_url : ''); setC1(hexOr(team.color, '#2563EB')); setC2(hexOr(team.secondary_color, '#FFFFFF'));
               }}>Pick another club</button>
             </div>
           </div>
@@ -893,7 +893,7 @@ function ClubSearch({ hostClubId, taken, onPick }: { hostClubId: string; taken: 
             const inAlready = taken.includes(c.name.toLowerCase());
             return (
               <li key={c.id}>
-                <Crest team={{ logo_url: c.logo_url || DEFAULT_CREST, color: c.primary_color ?? undefined, secondary_color: c.secondary_color }} size={38} />
+                <Crest team={{ logo_url: crestOf(c), color: c.primary_color ?? undefined, secondary_color: c.secondary_color }} size={38} />
                 <div className="min-w-0">
                   <div className="ht-name">{c.name}</div>
                   <div className="ht-sub">{c.teams.length > 1 ? `${c.teams.length} teams` : 'itsfootball.club/' + c.slug}</div>

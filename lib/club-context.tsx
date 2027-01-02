@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './auth-context';
 import {
@@ -68,7 +68,7 @@ type DrawOptions = TiesheetOptions & { noDraw?: boolean; prebuilt?: ReturnType<t
 import { getAccessToken, getSupabaseClient, isSupabaseConfigured } from './supabase/client';
 import { newId, stableId, secureToken, isUuid } from './ids';
 import { defaultSeasonLabel } from './season';
-import { DEFAULT_CREST } from './crest';
+import { DEFAULT_CREST, withCrest, withMatchCrests, type CrestOwner } from './crest';
 import { keepEditsMadeDuringLoad, SupabaseSync, SyncState, EntityKey, cleanPhotoUrl, dropSharedPhotos } from './supabase/sync';
 import { cacheSafeMembers, cacheSafeSponsors } from './cache-safe';
 import { checkClubSlug, clubSlugFromPath, normalizeDomain } from './slugs';
@@ -136,7 +136,8 @@ interface ClubContextType {
   /** Saves now; true once everything is in the database (false on an error, or while changes wait for a sign-in) */
   saveNow: () => Promise<boolean>;
   /** Saves now and waits (up to 15s) until the server has a club just created here, before navigating to its pages */
-  waitForClubSaved: (clubId: string) => Promise<boolean>;
+  /** `startedAs`: wait until a free tournament has become a club at this slug (KeepCupPanel) */
+  waitForClubSaved: (clubId: string, opts?: { startedAs?: string }) => Promise<boolean>;
 
   // Selection
   selectClubBySlug: (slug: string) => Club | null;
@@ -269,6 +270,8 @@ interface ClubContextType {
   rejectMemberApplication: (memberId: string, reason: string, adminName?: string) => Promise<{ success: boolean; member?: ClubMember; message: string; emailed?: boolean }>;
   /** Re-reads one member from the database (after a server-side change such as a payment approving them) */
   refreshMemberRow: (memberId: string) => Promise<void>;
+  /** Pull one event's check-ins again after the roll changed them in the database */
+  refreshEventScans: (eventId: string) => Promise<void>;
   /** Cash or bank payment taken by hand for an application (Finance edit). Under an auto-approve policy it also approves. */
   recordMembershipSignupPayment: (
     memberId: string,
@@ -582,6 +585,9 @@ export function ClubProvider({
   const scopeSlug = hostSlug || clubSlugFromPath(pathname);
   const scopeClubIdsKey = Object.keys(user?.club_roles || {}).sort().join(',');
   const [loadedClubIds, setLoadedClubIds] = useState<string[]>([]);
+  // The scope of the load running or done; a page reached in-app has a new scope a render before its load starts
+  const [loadScope, setLoadScope] = useState(`${scopeSlug}|${scopeClubIdsKey}`);
+  const scopeKey = `${scopeSlug}|${scopeClubIdsKey}`;
 
   // Deletions the user made, waiting for the next flush (nothing is deleted just for being absent)
   const pendingDeletesRef = useRef<Partial<Record<EntityKey, Set<string>>>>({});
@@ -609,6 +615,7 @@ export function ClubProvider({
     loadBaselineRef.current ??= syncStateRef.current;
     setSyncReady(false);
     setSyncStatus({ phase: 'loading' });
+    setLoadScope(`${scopeSlug}|${scopeClubIdsKey}`);
 
     saved
       .then(() => engine.load({ slug: scopeSlug, clubIds: scopeClubIdsKey ? scopeClubIdsKey.split(',') : [] }))
@@ -783,6 +790,8 @@ export function ClubProvider({
       }
       const row = payload.new;
       if (!row?.id) return;
+      // Undone moments after it was added: the late echo of the add must not bring it back
+      if (pendingDeletesRef.current[key]?.has(row.id)) return;
       setter(prev => {
         const existing = prev.find(r => r.id === row.id);
         const merged = engine.applyRemote(key, existing as any, row) as T;
@@ -922,14 +931,16 @@ export function ClubProvider({
 
   // A new club is saved in the background a moment after it's created; its pages (server-checked)
   // 404 until the server has it. Used by the create-club wizard and the free Tournament Maker.
-  const waitForClubSaved = useCallback(async (clubId: string) => {
+  const waitForClubSaved = useCallback(async (clubId: string, opts?: { startedAs?: string }) => {
     const client = getSupabaseClient();
     if (!client) return false;
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 400));
       await saveNow();
-      const { data } = await client.from('clubs').select('id').eq('id', clubId).maybeSingle();
+      let row = client.from('clubs').select('id').eq('id', clubId);
+      if (opts?.startedAs) row = row.eq('slug', opts.startedAs).is('config->>kind', null);
+      const { data } = await row.maybeSingle();
       if (data) return true;
     }
     return false;
@@ -1158,7 +1169,7 @@ export function ClubProvider({
     const found = clubs.find(c => c.slug.toLowerCase() === clean)
       || clubs.find(c => c.previous_slugs?.some(prev => prev.toLowerCase() === clean))
       || null;
-    return found;
+    return found && withCrest(found);
   }, [clubs]);
 
   // 1. Create Club with validation & sanitization
@@ -2986,6 +2997,18 @@ export function ClubProvider({
     if (data) applyServerRow('members', setMembers, data);
   }, [applyServerRow]);
 
+  const refreshEventScans = useCallback(async (eventId: string) => {
+    const { data } = await (getSupabaseClient()?.from('gate_scans').select('*').eq('event_id', eventId) ?? Promise.resolve({ data: null }));
+    if (!data) return;
+    const kept = new Set(data.map(r => r.id));
+    setGateScans(prev => prev.filter(s => {
+      if (s.event_id !== eventId || kept.has(s.id)) return true;
+      syncRef.current?.removeRemote('gateScans', s.id);
+      return false;
+    }));
+    data.forEach(row => applyServerRow('gateScans', setGateScans, row));
+  }, [applyServerRow]);
+
   const recordMembershipSignupPayment = useCallback(async (
     memberId: string,
     payment: { amountCents: number; method: 'cash' | 'bank_transfer' | 'other'; note?: string }
@@ -3673,7 +3696,7 @@ export function ClubProvider({
     const tourney = tournaments.find(t => t.id === tournamentId);
     const tourneyMatches = matches.filter(m => m.tournament_id === tournamentId);
     const participants = tournamentParticipants.filter(p => p.tournament_id === tournamentId);
-    return computeStandings(tourneyMatches, participants, {
+    return computeStandings(tourneyMatches, participants.map(withCrest), {
       group,
       pointsWin: tourney?.points_win ?? 3,
       pointsDraw: tourney?.points_draw ?? 1,
@@ -3685,25 +3708,40 @@ export function ClubProvider({
     });
   }, [tournaments, matches, tournamentParticipants, matchEvents]);
 
+  // What the screens get: a team without an uploaded crest shows its short name. The state itself (which
+  // syncs to the database) keeps what was saved, so a new name, colour or crest shows straight away.
+  const shownClubs = useMemo(() => clubs.map(withCrest), [clubs]);
+  const shownInternalTeams = useMemo(() => internalTeams.map(withCrest), [internalTeams]);
+  const shownParticipants = useMemo(() => tournamentParticipants.map(withCrest), [tournamentParticipants]);
+  const shownMatches = useMemo(() => {
+    const clubOf = new Map(clubs.map(c => [c.id, c]));
+    const teamsOf = new Map<string, CrestOwner[]>();
+    const add = (key: string, t: CrestOwner) => { const list = teamsOf.get(key); if (list) list.push(t); else teamsOf.set(key, [t]); };
+    tournamentParticipants.forEach(p => add(p.tournament_id, p));
+    internalTeams.forEach(t => add(t.club_id, t));
+    return matches.map(m => withMatchCrests(m, teamsOf.get(m.tournament_id || (m.match_type === 'internal' ? m.club_id : '')) || [], clubOf.get(m.club_id)));
+  }, [matches, clubs, tournamentParticipants, internalTeams]);
+
   const getTournamentMatches = useCallback((tournamentId: string) => {
-    return matches.filter(m => m.tournament_id === tournamentId);
-  }, [matches]);
+    return shownMatches.filter(m => m.tournament_id === tournamentId);
+  }, [shownMatches]);
 
   return (
     <ClubContext.Provider
       value={{
-        clubs,
+        clubs: shownClubs,
         isHydrated,
-        syncStatus,
+        // Not loaded for this page's club yet: say so, so a page shows its loading state, not "not found"
+        syncStatus: isSupabaseConfigured && scopeKey !== loadScope ? { phase: 'loading' } : syncStatus,
         retrySync,
         liveFeed,
         reloadFromServer,
         saveNow,
         waitForClubSaved,
-        activeClub,
+        activeClub: activeClub && withCrest(activeClub),
         members,
         playerStats,
-        matches,
+        matches: shownMatches,
         matchEvents,
         events,
         sponsors,
@@ -3788,6 +3826,7 @@ export function ClubProvider({
         rejectMemberApplication,
         recordMembershipSignupPayment,
         refreshMemberRow,
+        refreshEventScans,
         sendMemberMessage,
         replyToMemberMessage,
         markMemberMessageRead,
@@ -3803,9 +3842,9 @@ export function ClubProvider({
         deleteClubTeam,
         setClubTeamRoster,
         // Tournaments & Internal Teams
-        internalTeams,
+        internalTeams: shownInternalTeams,
         tournaments,
-        tournamentParticipants,
+        tournamentParticipants: shownParticipants,
         createInternalTeam,
         updateInternalTeam,
         deleteInternalTeam,

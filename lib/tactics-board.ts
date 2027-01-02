@@ -4,7 +4,8 @@
 
 export type Pt = [number, number];
 export type LineKind = 'run' | 'pass' | 'dribble' | 'pen';
-export type PieceKind = 'ball' | 'cone' | 'opp';
+/** `mate` is one of our own players on a drill diagram, where there is no line-up to draw from */
+export type PieceKind = 'ball' | 'cone' | 'opp' | 'mate';
 
 export type BoardItem =
   | { t: LineKind; c: string; p: Pt[] }
@@ -20,15 +21,33 @@ export interface TacticsBoard {
   /** Where a player stands on this board, by line-up slot id; the rest stand where the line-up has them */
   players: Record<string, Pt>;
   items: BoardItem[];
+  /** Steps 2, 3, ... of a move: where players and pieces stand after each one. A step only lists what it moves;
+   *  everything else stays where the step before left it. Pieces are keyed by their index in `items`. */
+  frames?: Frame[];
+  /** A play made on the Playbook page, away from any game: the format and formation its players stand in */
+  shape?: { format: string; key: string };
+  /** On such a play, the squad member the coach put on each spot, by the spot's number in the formation */
+  cast?: Record<string, string>;
+  /** On such a play, the spots the coach took off the pitch, by number */
+  off?: number[];
 }
+
+export interface Frame { players: Record<string, Pt>; pieces: Record<string, Pt>; note?: string }
+export const MAX_STEP_NOTE = 120;
 
 export const BOARD_COLORS = ['#FFFFFF', '#FACC15', '#38BDF8', '#FB7185'];
 export const MAX_BOARDS = 10;
 export const MAX_ITEMS = 60;
 export const MAX_NOTE = 280;
+/** Steps after the first, so a move plays in up to 8 steps */
+export const MAX_FRAMES = 7;
+/** A club keeps this many boards in its playbook */
+export const MAX_PLAYS = 30;
+/** Drawings on one training drill diagram: a session plan holds up to 20 of them */
+export const MAX_DRILL_ITEMS = 30;
 const MAX_POINTS = 60;
 const LINES = ['run', 'pass', 'dribble', 'pen'];
-const PIECES = ['ball', 'cone', 'opp'];
+const PIECES = ['ball', 'cone', 'opp', 'mate'];
 
 const STARTERS: [string, string][] = [
   ['open', 'Open play'], ['corner', 'Our corner'], ['their-corner', 'Their corner'], ['free-kick', 'Free kick'], ['goal-kick', 'Goal kick'],
@@ -61,7 +80,7 @@ function cleanItem(raw: unknown): BoardItem | null {
   }
   if (!PIECES.includes(i.t as string)) return null;
   const n = num(i.n, 1, 99);
-  return i.t === 'opp' ? { t: 'opp', x, y, n: n === null ? 1 : Math.round(n) } : { t: i.t as PieceKind, x, y };
+  return i.t === 'opp' || i.t === 'mate' ? { t: i.t, x, y, n: n === null ? 1 : Math.round(n) } : { t: i.t as PieceKind, x, y };
 }
 
 /**
@@ -69,29 +88,168 @@ function cleanItem(raw: unknown): BoardItem | null {
  * a fixture with nothing saved starts with the five starter boards (a coach can rename or delete any
  * of them afterwards), and anything malformed is dropped rather than drawn. Colours come from the palette only, so nothing typed into the data reaches the page as markup.
  */
-export function cleanBoards(raw: unknown): TacticsBoard[] {
+export function cleanBoards(raw: unknown, starters = true): TacticsBoard[] {
   const seen = new Set<string>();
   const list = (Array.isArray(raw) ? raw : []).map((r): TacticsBoard | null => {
     const b = r as Record<string, unknown>;
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !/^[\w-]{1,40}$/.test(b.id) || seen.has(b.id)) return null;
     seen.add(b.id);
-    const players: Record<string, Pt> = {};
-    if (b.players && typeof b.players === 'object') {
-      for (const [id, v] of Object.entries(b.players as object).slice(0, 30)) {
-        const p = pt(v);
-        if (p && id.length <= 40) players[id] = [Math.min(98, Math.max(2, p[0])), Math.min(98, Math.max(2, p[1]))];
-      }
-    }
+    const items = (Array.isArray(b.items) ? b.items : []).map(cleanItem).filter((i): i is BoardItem => !!i).slice(0, MAX_ITEMS);
+    const frames = (Array.isArray(b.frames) ? b.frames : []).slice(0, MAX_FRAMES).map((f): Frame => ({
+      players: cleanPlayers((f as Frame)?.players),
+      pieces: cleanPieces((f as Frame)?.pieces, items),
+      ...(typeof (f as Frame)?.note === 'string' && (f as Frame).note!.trim() ? { note: (f as Frame).note!.slice(0, MAX_STEP_NOTE) } : {}),
+    }));
     return {
       id: b.id,
       name: (typeof b.name === 'string' ? b.name.trim().slice(0, 30) : '') || 'Board',
       show: b.show === true,
       note: typeof b.note === 'string' ? b.note.slice(0, MAX_NOTE) : '',
-      players,
-      items: (Array.isArray(b.items) ? b.items : []).map(cleanItem).filter((i): i is BoardItem => !!i).slice(0, MAX_ITEMS),
+      players: cleanPlayers(b.players),
+      items,
+      ...(frames.length ? { frames } : {}),
+      ...(shapeOf(b.shape) ? { shape: shapeOf(b.shape)! } : {}),
+      ...(castOf(b.cast) ? { cast: castOf(b.cast)! } : {}),
+      ...(Array.isArray(b.off) && b.off.some(n => Number.isInteger(n) && n >= 0 && n < 30)
+        ? { off: [...new Set((b.off as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 30))].sort((x, y) => x - y) } : {}),
     };
   }).filter((b): b is TacticsBoard => !!b);
-  return list.length ? list.slice(0, MAX_BOARDS) : defaultBoards();
+  return list.length || !starters ? list.slice(0, starters ? MAX_BOARDS : MAX_PLAYS) : defaultBoards();
+}
+
+function shapeOf(raw: unknown): { format: string; key: string } | null {
+  const s = raw as { format?: unknown; key?: unknown } | null;
+  return s && typeof s.format === 'string' && typeof s.key === 'string' && s.format.length <= 10 && s.key.length <= 20
+    ? { format: s.format, key: s.key } : null;
+}
+
+function castOf(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = Object.fromEntries(Object.entries(raw as object).filter(([k, v]) => /^\d{1,2}$/.test(k) && typeof v === 'string' && /^[\w-]{1,40}$/.test(v)).slice(0, 30));
+  return Object.keys(out).length ? out : null;
+}
+
+const onPitch = (p: Pt): Pt => [Math.min(98, Math.max(2, p[0])), Math.min(98, Math.max(2, p[1]))];
+function cleanPlayers(raw: unknown): Record<string, Pt> {
+  const players: Record<string, Pt> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, v] of Object.entries(raw as object).slice(0, 30)) {
+      const p = pt(v);
+      if (p && id.length <= 40) players[id] = onPitch(p);
+    }
+  }
+  return players;
+}
+/** A step's piece positions: only keys that point at a ball, cone or player disc in `items` */
+function cleanPieces(raw: unknown, items: BoardItem[]): Record<string, Pt> {
+  const out: Record<string, Pt> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw as object).slice(0, MAX_ITEMS)) {
+      const it = /^\d{1,2}$/.test(k) ? items[Number(k)] : undefined;
+      const p = pt(v);
+      if (it && !('p' in it) && it.t !== 'zone' && p) out[k] = p;
+    }
+  }
+  return out;
+}
+
+/** A drill diagram on a session plan: drawings only, no line-up behind them. Null when there's nothing on it. */
+export function cleanDrill(raw: unknown): { items: BoardItem[] } | null {
+  const items = (Array.isArray((raw as { items?: unknown })?.items) ? (raw as { items: unknown[] }).items : [])
+    .map(cleanItem).filter((i): i is BoardItem => !!i).slice(0, MAX_DRILL_ITEMS);
+  return items.length ? { items } : null;
+}
+
+// ---- Editing helpers that keep a board's steps in line with its drawings ----
+
+/** The board without the drawings `drop` picks; later pieces move down an index, so their steps follow them */
+export function dropItems(board: TacticsBoard, drop: (it: BoardItem, i: number) => boolean): TacticsBoard {
+  const map = new Map<number, number>();
+  const items = board.items.filter((it, i) => {
+    if (drop(it, i)) return false;
+    map.set(i, map.size);
+    return true;
+  });
+  if (!board.frames) return { ...board, items };
+  const frames = board.frames.map(f => ({
+    ...f,
+    pieces: Object.fromEntries(Object.entries(f.pieces).flatMap(([k, v]): [string, Pt][] => (map.has(Number(k)) ? [[String(map.get(Number(k))), v]] : []))),
+  }));
+  return { ...board, items, frames };
+}
+
+/**
+ * The opponents set out in a shape: the formation's slots turned to face our goal (they attack down the
+ * board, we attack up), numbered from the keeper. Opponents already on the board make way.
+ */
+export function opponentsInShape(board: TacticsBoard, coords: { x: number; y: number }[]): TacticsBoard {
+  const kept = dropItems(board, it => it.t === 'opp');
+  const room = Math.max(0, MAX_ITEMS - kept.items.length);
+  const opps: BoardItem[] = coords.slice(0, room).map((c, i) => ({ t: 'opp', x: 100 - c.y, y: c.x, n: i + 1 }));
+  return { ...kept, items: [...kept.items, ...opps] };
+}
+
+// ---- Steps: a move played out one step at a time ----
+
+export interface Placed { players: Record<string, Pt>; pieces: Record<string, Pt> }
+
+/** Where everyone stands at `step` (0 is the board as drawn). `base` is each player's spot on the board. */
+export function placedAt(board: TacticsBoard, base: Record<string, Pt>, step: number): Placed {
+  const pieces: Record<string, Pt> = {};
+  board.items.forEach((it, i) => { if (!('p' in it) && it.t !== 'zone') pieces[i] = [it.x, it.y]; });
+  const out = { players: { ...base }, pieces };
+  for (const f of (board.frames || []).slice(0, step)) {
+    Object.assign(out.players, f.players);
+    Object.assign(out.pieces, f.pieces);
+  }
+  return out;
+}
+
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+/** Part way (t from 0 to 1) from one step's positions to the next, eased so a run starts and stops gently */
+export function between(a: Placed, b: Placed, t: number): Placed {
+  const k = ease(Math.min(1, Math.max(0, t)));
+  const mix = (from: Record<string, Pt>, to: Record<string, Pt>) =>
+    Object.fromEntries(Object.entries(to).map(([id, q]) => {
+      const p = from[id] || q;
+      return [id, [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as Pt];
+    }));
+  return { players: mix(a.players, b.players), pieces: mix(a.pieces, b.pieces) };
+}
+
+/** The board with its pieces standing where `at` has them, for drawing one step or a frame of the playback */
+export function withPieces(board: TacticsBoard, at: Placed): TacticsBoard {
+  return {
+    ...board,
+    players: at.players,
+    items: board.items.map((it, i) => (at.pieces[i] && !('p' in it) && it.t !== 'zone' ? { ...it, x: at.pieces[i][0], y: at.pieces[i][1] } : it)),
+  };
+}
+
+// ---- The club playbook: boards kept for any game ----
+// A board's player spots are keyed by the game's line-up slot ids, which change from game to game. In the
+// playbook they are keyed by the slot's place in the line-up ("0" is the first slot, usually the keeper),
+// so a corner routine saved from one 4-3-3 lands on the same spots in the next.
+
+const remap = (players: Record<string, Pt>, to: (id: string) => string | undefined) =>
+  Object.fromEntries(Object.entries(players).flatMap(([id, p]): [string, Pt][] => { const k = to(id); return k === undefined ? [] : [[k, p]]; }));
+
+export function toPlay(board: TacticsBoard, slotIds: string[], id: string): TacticsBoard {
+  const at = (sid: string) => { const i = slotIds.indexOf(sid); return i < 0 ? undefined : String(i); };
+  return {
+    ...board, id, show: false,
+    players: remap(board.players, at),
+    ...(board.frames ? { frames: board.frames.map(f => ({ ...f, players: remap(f.players, at) })) } : {}),
+  };
+}
+
+export function fromPlay(play: TacticsBoard, slotIds: string[], id: string): TacticsBoard {
+  const at = (k: string) => slotIds[Number(k)];
+  return {
+    ...play, id, show: false,
+    players: remap(play.players, at),
+    ...(play.frames ? { frames: play.frames.map(f => ({ ...f, players: remap(f.players, at) })) } : {}),
+  };
 }
 
 // ---- Geometry ----
@@ -184,3 +342,74 @@ export function hitItem(items: BoardItem[], at: Pt, w: number, h: number): numbe
   });
   return best;
 }
+
+// ---- Playing a move: the same timing on the screen and in the saved video ----
+
+const FIRST_HOLD = 0.8, STEP_MOVE = 1.2, STEP_HOLD = 0.6, LAST_HOLD = 1.6;
+
+/** Seconds a move with `steps` steps takes to play, pauses included */
+export const moveLength = (steps: number) =>
+  steps < 2 ? 0 : FIRST_HOLD + (steps - 1) * STEP_MOVE + (steps - 2) * STEP_HOLD + LAST_HOLD;
+
+/** Where the move is `t` seconds in, as a step number: 1.5 is half way from step 2 to step 3 (counting from 0) */
+export function stepAtTime(steps: number, t: number): number {
+  if (steps < 2 || t < FIRST_HOLD) return 0;
+  let left = t - FIRST_HOLD;
+  for (let k = 0; k < steps - 1; k++) {
+    if (left < STEP_MOVE) return k + left / STEP_MOVE;
+    left -= STEP_MOVE;
+    if (k < steps - 2) {
+      if (left < STEP_HOLD) return k + 1;
+      left -= STEP_HOLD;
+    }
+  }
+  return steps - 1;
+}
+
+/** Where everyone stands at a step that may fall between two (`at` 1.5 is half way from the 2nd step to the 3rd) */
+export function placedAtTime(board: TacticsBoard, base: Record<string, Pt>, at: number): Placed {
+  const k = Math.max(0, Math.floor(at)), f = at - k;
+  const from = placedAt(board, base, k);
+  return f > 0 && k < (board.frames?.length || 0) ? between(from, placedAt(board, base, k + 1), f) : from;
+}
+
+// ---- Arrows a step draws by itself ----
+
+export interface StepArrow { kind: 'run' | 'pass' | 'dribble'; from: Pt; to: Pt; bend: number; opp?: boolean }
+const gap = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/**
+ * What happens in step `step` (1 and up), worked out from where things stood before it: a player who moved
+ * made a run, the ball that moved was passed, and a player who moved with the ball at his feet dribbled.
+ */
+export function stepArrows(board: TacticsBoard, base: Record<string, Pt>, step: number): StepArrow[] {
+  if (step < 1 || step > (board.frames?.length || 0)) return [];
+  const a = placedAt(board, base, step - 1), b = placedAt(board, base, step);
+  const bi = board.items.findIndex(it => it.t === 'ball');
+  const ball = bi >= 0 && a.pieces[bi] && b.pieces[bi] ? [a.pieces[bi], b.pieces[bi]] : null;
+  const out: StepArrow[] = [];
+  let dribbled = false;
+  const moved = (from: Pt | undefined, to: Pt | undefined, opp?: boolean) => {
+    if (!from || !to || gap(from, to) < 3) return;
+    const drib = !!ball && !dribbled && !opp && gap(from, ball[0]) < 7 && gap(to, ball[1]) < 7 && gap(ball[0], ball[1]) >= 3;
+    if (drib) dribbled = true;
+    out.push({ kind: drib ? 'dribble' : 'run', from, to, bend: out.length % 2 ? -1 : 1, ...(opp ? { opp: true } : {}) });
+  };
+  for (const id of Object.keys(b.players)) moved(a.players[id], b.players[id]);
+  board.items.forEach((it, i) => { if (it.t === 'opp' || it.t === 'mate') moved(a.pieces[i], b.pieces[i], it.t === 'opp'); });
+  if (ball && !dribbled && gap(ball[0], ball[1]) >= 3) out.push({ kind: 'pass', from: ball[0], to: ball[1], bend: 0 });
+  return out;
+}
+
+/** An arrow's line as points for lineShape: a gentle curve for a run, straight for a pass */
+export function arrowPoints(a: StepArrow, steps = 12): Pt[] {
+  const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1];
+  const c: Pt = [(a.from[0] + a.to[0]) / 2 - dy * 0.16 * a.bend, (a.from[1] + a.to[1]) / 2 + dx * 0.16 * a.bend];
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const k = i / steps;
+    return [(1 - k) ** 2 * a.from[0] + 2 * (1 - k) * k * c[0] + k * k * a.to[0], (1 - k) ** 2 * a.from[1] + 2 * (1 - k) * k * c[1] + k * k * a.to[1]];
+  });
+}
+
+/** The colour of each kind of arrow, the same on the screen and in the video */
+export const ARROW_COLOR = { run: '#FFD23F', pass: '#FFFFFF', dribble: '#7CF0FF', opp: '#CBD5E1' } as const;

@@ -2,6 +2,7 @@
 // the small rail logo, and round crests/avatars with an initials fallback.
 import React from 'react';
 import { initials } from '@/lib/mission-control';
+import { hasCrest } from '@/lib/crest';
 
 /** The goal frame and green ball from the logo, drawn big for a banner background. */
 export function LogoArt({ id }: { id: string }) {
@@ -35,7 +36,7 @@ export function Crest({ logoUrl, label, color, size }: { logoUrl?: string | null
   const style: React.CSSProperties = { background: color || '#10B981', ...(size ? { width: size, height: size } : {}) };
   return (
     <span className="mc-crest" style={style}>
-      {logoUrl ? <img src={logoUrl} alt="" width={size || 40} height={size || 40} /> : label.slice(0, 2).toUpperCase()}
+      {hasCrest(logoUrl) ? <img src={logoUrl} alt="" width={size || 40} height={size || 40} /> : label.slice(0, 2).toUpperCase()}
     </span>
   );
 }

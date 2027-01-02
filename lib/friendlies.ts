@@ -12,8 +12,8 @@ import { DEFAULT_HALF_MINUTES, MAX_HALF_MINUTES, MIN_HALF_MINUTES } from './matc
 
 export const FRIENDLY_TYPE = 'Friendly Match' as const;
 export const MAX_FRIENDLY_DATES = 3;
-export const FRIENDLY_FORMATS: ClubTeamFormat[] = ['5v5', '7v7', '9v9', '11v11'];
-export const FORMAT_LABEL: Record<ClubTeamFormat, string> = { '5v5': '5-a-side', '7v7': '7-a-side', '9v9': '9-a-side', '11v11': '11-a-side' };
+export const FRIENDLY_FORMATS: ClubTeamFormat[] = ['4v4', '5v5', '7v7', '9v9', '11v11'];
+export const FORMAT_LABEL: Record<ClubTeamFormat, string> = { '4v4': '4-a-side', '5v5': '5-a-side', '7v7': '7-a-side', '9v9': '9-a-side', '11v11': '11-a-side' };
 
 /** Who hosts, from our side: 'us' = at our ground, 'them' = at theirs */
 export type FriendlyHost = 'us' | 'them' | 'either';

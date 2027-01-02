@@ -53,14 +53,11 @@ assert.ok(!items.some(i => i.id === 'tournament-t1'));
 assert.equal(items[0].href, '/himalayan-fc/tournaments/autumn-cup');
 assert.equal(items.find(i => i.kind === 'event')?.href, '/himalayan-fc/events/presentation-night');
 
-// Event-only club's tournament links to /tournaments/{slug} and keeps its logo
-const dashain = items.find(i => i.id === 'tournament-t2');
-assert.ok(dashain);
-assert.equal(dashain.href, '/tournaments/dashain-cup');
-assert.equal(dashain.clubLogo, '/dc.png');
+// A free tournament (event-only club) never shows in the strip
+assert.ok(!items.some(i => i.id === 'tournament-t2'));
 
 // New club, event, and news are all included in newest-first order with source club logo
-assert.deepEqual(items.map(i => i.kind), ['winner', 'club', 'tournament', 'event', 'news']);
+assert.deepEqual(items.map(i => i.kind), ['winner', 'club', 'event', 'news']);
 
 // A weekly repeat (13 rows, no series id) shows once, linking the next session
 const weekly = (n: number) => ({

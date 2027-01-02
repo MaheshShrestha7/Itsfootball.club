@@ -9,7 +9,7 @@ import { groupByMonth, isPastFixture, seasonOfMatch, seasonOptions } from '@/lib
 import { useUrlParam } from '@/lib/use-url-tab';
 import { SITE_URL } from '@/lib/slugs';
 import FixtureCard, { groundOf } from '@/components/FixtureCard';
-import { useLinkedGames, type LinkedGame } from '@/lib/tournament-links';
+import { gameSlug, useLinkedGames } from '@/lib/tournament-links';
 import ClubSubPage, { EmptyState, ListSkeleton, MonthGroup, UpcomingPastTabs } from '@/components/ClubSubPage';
 
 const PAGE = 40;
@@ -70,7 +70,7 @@ export default function ClubFixturesPage({ params }: { params: Promise<{ clubSlu
   };
   // The same game cards as the club home page's Fixtures & results
   const row = (m: (typeof matches)[number]) => (
-    <FixtureCard key={m.id} match={m} clubSlug={(m as Partial<LinkedGame>).hostSlug || club.slug} club={club}
+    <FixtureCard key={m.id} match={m} clubSlug={gameSlug(m, club.slug)} club={club}
       hideScore={publicScoreHidden(m, clubTeams)} meta={[m.competition, groundOf(m), label(m)].filter(Boolean).join(', ')} />
   );
   const list = view === 'upcoming' ? upcoming : past.slice(0, shown);
