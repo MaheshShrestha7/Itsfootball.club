@@ -43,7 +43,8 @@ const CSP_DIRECTIVES = [
   "script-src 'self' 'nonce-__NONCE__' 'strict-dynamic' https://challenges.cloudflare.com https://www.googletagmanager.com" + (IS_DEV ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline'",
   // *.r2.dev: public R2 bucket URLs (club crests, photos), allowed even if R2_PUBLIC_DOMAIN is missing at build time
-  "img-src 'self' data: blob: https://images.unsplash.com https://api.dicebear.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://*.cloudflare.com https://*.google-analytics.com https://*.googletagmanager.com" +
+  // *.googleusercontent.com: profile photos of people who signed in with Google (user_metadata.avatar_url)
+  "img-src 'self' data: blob: https://images.unsplash.com https://api.dicebear.com https://*.googleusercontent.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://*.cloudflare.com https://*.google-analytics.com https://*.googletagmanager.com" +
     (SUPABASE_HOST ? ` https://${SUPABASE_HOST}` : '') +
     (R2_PUBLIC_ORIGIN ? ` ${R2_PUBLIC_ORIGIN}` : ''),
   // News article videos (.mp4) served from the club's own storage
