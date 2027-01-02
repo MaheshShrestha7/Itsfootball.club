@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { loginUrl, pagesFromCode, postInstagram, postPagePhoto, readSignedRequest, readState, seal, signState, unseal } from './meta-graph';
+import { MetaError, loginUrl, pagesFromCode, postInstagram, postPagePhoto, readSignedRequest, readState, seal, signState, unseal } from './meta-graph';
 
 (async () => {
   const secret = 'test-secret';
@@ -50,7 +50,8 @@ import { loginUrl, pagesFromCode, postInstagram, postPagePhoto, readSignedReques
     if (path === '/ig1/media') return json({ id: 'box' });
     if (path === '/box') { const r = json({ status_code: status }); status = 'FINISHED'; return r; }
     if (path === '/ig1/media_publish') return json({ id: 'media-1' });
-    if (path === '/bad/photos') return json({ error: { message: 'Permissions error' } }, false);
+    if (path === '/bad/photos') return json({ error: { message: 'Permissions error', code: 200 } }, false);
+    if (path === '/gone/photos') return json({ error: { message: 'Session has been invalidated', code: 190 } }, false);
     return json({ error: { message: 'unknown ' + path } }, false);
   }) as typeof fetch;
   const cfg = { appId: '1', secret };
@@ -65,6 +66,7 @@ import { loginUrl, pagesFromCode, postInstagram, postPagePhoto, readSignedReques
   assert.equal(await postInstagram(cfg, 'ig1', 'pt1', 'https://img/x.jpg', 'cap', true), 'media-1');
   assert.match(calls[0].body || '', /media_type=STORIES/);
   assert.ok(!/caption/.test(calls[0].body || ''), 'Stories have no caption');
-  await assert.rejects(postPagePhoto(cfg, 'bad', 't', 'u', 'c'), /Permissions error/);
+  await assert.rejects(postPagePhoto(cfg, 'bad', 't', 'u', 'c'), (e: unknown) => e instanceof MetaError && /Permissions error/.test(e.message) && !e.tokenDead);
+  await assert.rejects(postPagePhoto(cfg, 'gone', 't', 'u', 'c'), (e: unknown) => e instanceof MetaError && e.tokenDead, 'a cancelled key asks for Reconnect');
   console.log('meta-graph checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

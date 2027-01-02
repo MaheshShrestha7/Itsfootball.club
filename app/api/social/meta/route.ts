@@ -22,14 +22,14 @@ export async function GET(req: NextRequest) {
   const db = getServiceClient();
   if (!metaConfig() || !db) return NextResponse.json({ configured: false });
   const [{ data, error }, { data: settings }] = await Promise.all([
-    db.from('social_accounts').select('page_id, page_name, ig_username, connected_by_name, connected_at').eq('club_id', clubId).maybeSingle(),
+    db.from('social_accounts').select('page_id, page_name, ig_username, connected_by_name, connected_at, page_token_enc').eq('club_id', clubId).maybeSingle(),
     db.from('social_settings').select('rules, hashtags').eq('club_id', clubId).maybeSingle(),
   ]);
   if (error) return NextResponse.json({ configured: false, missing: true });
   return NextResponse.json({
     configured: true,
     connected: !!data?.page_id,
-    page: data?.page_id ? { name: data.page_name, instagram: data.ig_username, by: data.connected_by_name, at: data.connected_at } : null,
+    page: data?.page_id ? { name: data.page_name, instagram: data.ig_username, by: data.connected_by_name, at: data.connected_at, reconnect: !data.page_token_enc } : null,
     settings: readSocialSettings(settings),
   });
 }
