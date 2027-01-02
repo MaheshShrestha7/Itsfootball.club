@@ -349,6 +349,19 @@ body.admin-drawer-open { overflow: clip; }
 
 /* Tables: sentence-case heads, ruled rows, numbers right-aligned */
 .admin-table-wrap { overflow-x: auto; }
+/* Phones: a table of five or more columns reads as one block per row, each value under its column's name (the
+   labels come from AdminLayoutClient). Number grids (budget, minutes) keep scrolling, as they compare down a column. */
+@media (max-width: 40rem) {
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) tr { display: block; padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-xs); padding: var(--space-3xs) 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) td::before { content: attr(data-label); color: var(--color-muted); font-size: var(--text-xs); }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) td:is([data-label=''], :not([data-label])) { display: block; }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) td:is([data-label=''], :not([data-label]))::before { content: none; }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) td:empty { display: none; }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) .is-actions > * + * { margin-left: 0; }
+  .admin-table:has(thead th:nth-child(5)):not(.budget-table, .rv-mins) .is-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs); padding-top: var(--space-xs); }
+}
 .admin-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .admin-table th { padding: var(--space-sm) var(--space-md); text-align: left; font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); white-space: nowrap; border-bottom: 1px solid var(--color-rule); }
 .admin-table td { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-rule); color: var(--color-ink-2); vertical-align: top; }
@@ -535,7 +548,8 @@ button.admin-dash-link { border: 0; background: none; padding-inline: 0; font-fa
 @media (max-width: 60rem) {
   .admin-dash-head { gap: var(--space-sm); }
   .admin-dash-head p { display: none; }
-  .admin-dash-actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .admin-dash-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-dash-actions > :only-child { grid-column: 1 / -1; }
   .admin-shell .admin-dash-scan { order: -1; background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 }
 

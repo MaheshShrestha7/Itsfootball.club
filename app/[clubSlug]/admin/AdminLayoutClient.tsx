@@ -8,7 +8,6 @@ import { useClub } from '@/lib/club-context';
 import { useAuth } from '@/lib/auth-context';
 import AdminGuard from '@/components/AdminGuard';
 import {
-  LayoutDashboard,
   Palette,
   Radio,
   Calendar,
@@ -276,7 +275,7 @@ export default function AdminLayout({
       // Always-visible entry points (this section has no heading)
       title: 'Overview',
       items: [
-        { label: 'Dashboard', href: `/${club.slug}/admin`, icon: LayoutDashboard },
+        { label: 'Today', href: `/${club.slug}/admin`, icon: Home },
         // The welcome pack: this person's setup steps, with how many are done until they all are
         ...(pack.groups.length > 0 ? [{
           label: 'Start here',
@@ -472,6 +471,21 @@ export default function AdminLayout({
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
     return () => observer.disconnect();
   }, [viewOnly]);
+
+  // Wide tables read as rows on phones (admin.css): each cell is labelled with its column's heading, kept up to
+  // date as pages draw their tables. A heading only for screen readers (Actions), or a cell across columns (No orders yet), gives no label.
+  useEffect(() => {
+    const label = () => document.querySelectorAll<HTMLTableCellElement>('.admin-main .admin-table td:not([data-label])').forEach(td => {
+      let col = 0;
+      for (let c = td.previousElementSibling as HTMLTableCellElement | null; c; c = c.previousElementSibling as HTMLTableCellElement | null) col += c.colSpan;
+      const th = td.closest('table')?.tHead?.rows[0]?.cells[col];
+      td.dataset.label = th && td.colSpan === 1 && !th.querySelector('.sr-only') ? (th.textContent || '').trim() : '';
+    });
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   const allNavItems = navSections.flatMap(s => s.items);
 
