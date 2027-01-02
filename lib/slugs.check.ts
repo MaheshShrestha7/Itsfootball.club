@@ -1,7 +1,7 @@
 // Self-check for club custom domain parsing and platform-host detection.
 // Run: npx esbuild lib/slugs.check.ts --bundle --platform=node --log-level=warning | node
 import assert from 'node:assert/strict';
-import { authReturnTarget, authReturnUrl, clubSlugFromPath, isPlatformHost, eventPath, findByParam, tournamentPath, matchPath, normalizeDomain, oldAddressRedirect, safeNextPath } from './slugs';
+import { authReturnTarget, authReturnUrl, oauthReturnUrl, clubSlugFromPath, isPlatformHost, eventPath, findByParam, tournamentPath, matchPath, normalizeDomain, oldAddressRedirect, safeNextPath } from './slugs';
 
 // Club pages, platform pages, and public tournament pages (which load their tournament-only club)
 assert.equal(clubSlugFromPath('/ancc/match/123'), 'ancc');
@@ -38,6 +38,14 @@ assert.equal(authReturnTarget(viaUs)?.href, 'https://www.ancc.com/ancc/member');
 assert.equal(authReturnTarget('https://itsfootball.club/ancc/member'), null);
 assert.equal(authReturnTarget('https://evil.com/auth/confirm?to=https://www.ancc.com/'), null);
 assert.equal(authReturnTarget('https://itsfootball.club/auth/confirm?to=not-a-url'), null);
+
+// Google/Facebook return: platform pages come straight back; club domains come back to SITE_URL/{slug}/...
+assert.equal(oauthReturnUrl('https://itsfootball.club', '/ancc/member?join=1', 'ancc'), 'https://itsfootball.club/ancc/member?join=1');
+assert.equal(oauthReturnUrl('http://localhost:3000', '/my-clubs'), 'http://localhost:3000/my-clubs');
+assert.equal(oauthReturnUrl('https://www.ancc.com', '/ancc/member', 'ancc'), 'https://itsfootball.club/ancc/member');
+assert.equal(oauthReturnUrl('https://www.ancc.com', '/admin/fixtures?x=1', 'ancc'), 'https://itsfootball.club/ancc/admin/fixtures?x=1');
+assert.equal(oauthReturnUrl('https://www.ancc.com', '/', 'ancc'), 'https://itsfootball.club/ancc');
+assert.equal(oauthReturnUrl('https://www.ancc.com', '/anccx/news', 'ancc'), 'https://itsfootball.club/ancc/anccx/news');
 
 assert.equal(safeNextPath('/ancc/member?x=1'), '/ancc/member?x=1');
 assert.equal(safeNextPath('//evil.com'), '/');

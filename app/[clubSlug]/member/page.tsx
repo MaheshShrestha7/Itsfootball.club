@@ -60,8 +60,10 @@ import {
   ChevronRight,
   ArrowRight,
   BadgeCheck,
+  PencilLine,
 } from 'lucide-react';
 import { AuthAlert, AuthTabs, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
+import SocialSignIn, { SOCIAL_PROVIDERS } from '@/components/auth/SocialSignIn';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { DATE_LOCALE } from '@/lib/dates';
 import { featureOn } from '@/lib/club-features';
@@ -204,6 +206,8 @@ export default function MemberPortalPage({
   const [sentTo, setSentTo] = useState<{ kind: 'link' | 'reset'; email: string } | null>(null);
   // The application form's step (1 about you, 2 membership, 3 confirm) and which way it last moved
   const [joinStep, setJoinStep] = useState(1);
+  // Step 1 first offers Google / Facebook / by hand; the form shows once they pick by hand (or are signed in)
+  const [fillByHand, setFillByHand] = useState(!SOCIAL_PROVIDERS.length);
   const [joinDir, setJoinDir] = useState<'back' | undefined>(undefined);
   const goJoinStep = (n: number) => { setJoinDir(n < joinStep ? 'back' : undefined); setJoinStep(n); joinShake.current?.closest('.auth-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const signInShake = useShake<HTMLFormElement>(loginError);
@@ -428,9 +432,15 @@ export default function MemberPortalPage({
       .then(({ data }) => data?.currency && setCurrency(data.currency));
   }, [club.id]);
 
-  // Signed in but not a member: apply with the address they signed in with
+  // Signed in but not a member: apply with the address they signed in with, and the name Google/Facebook gave us
   useEffect(() => {
-    if (signedInEmail) setSignupForm(f => (f.email ? f : { ...f, email: signedInEmail }));
+    if (!signedInEmail) return;
+    setSignupForm(f => (f.email ? f : { ...f, email: signedInEmail }));
+    getSupabaseClient()?.auth.getSession().then(({ data }) => {
+      const meta = data.session?.user.user_metadata || {};
+      const name = String(meta.full_name || meta.name || '').trim();
+      if (name) setSignupForm(f => (f.fullName ? f : { ...f, fullName: name }));
+    });
   }, [signedInEmail]);
 
   // Keep activeMember in sync with live members state (e.g. after approval)
@@ -963,6 +973,7 @@ export default function MemberPortalPage({
               </InboxSent>
             ) : (
               <>
+                {!signedInEmail && <SocialSignIn returnPath={`/${club.slug}/member`} onError={setLoginError} />}
                 <AuthTabs quiet idPrefix="signin" label="How to sign in" value={signInMethod}
                   onChange={m => { setSignInMethod(m); setLoginError(null); setLoginNotice(null); }}
                   options={[['link', 'Email me a link'], ['password', 'Password']] as const} />
@@ -1106,7 +1117,21 @@ export default function MemberPortalPage({
                     </ol>
 
                     <div key={joinStep} className="auth-panel" data-dir={joinDir}>
-                    {joinStep === 1 && (<>
+                    {joinStep === 1 && !signedInEmail && !addingChild && !reapplying && !fillByHand ? (<>
+                      <p className="auth-field-hint" style={{ textAlign: 'center', margin: '0 0 0.9rem' }}>How would you like to fill in your details?</p>
+                      <SocialSignIn returnPath={`/${club.slug}/member?join=1`} divider="" onError={setLoginError} />
+                      <button type="button" className="btn btn-secondary auth-social-btn" style={{ marginTop: '-0.5rem' }} onClick={() => setFillByHand(true)}>
+                        <PencilLine size={17} aria-hidden="true" /><span>Fill it in yourself</span>
+                      </button>
+                      {loginError && <div style={{ marginTop: '0.9rem' }}><AuthAlert kind="error">{loginError}</AuthAlert></div>}
+                    </>) : joinStep === 1 && (<>
+                    {fillByHand && !signedInEmail && SOCIAL_PROVIDERS.length > 0 && (
+                      <div className="auth-field-hint" style={{ marginBottom: '0.9rem' }}>
+                        <button type="button" className="auth-link" onClick={() => setFillByHand(false)}>
+                          Use {SOCIAL_PROVIDERS.map(p => (p === 'google' ? 'Google' : 'Facebook')).join(' or ')} instead
+                        </button>
+                      </div>
+                    )}
                     <div className="form-row-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                       <div>
                         <label htmlFor="member-full-name" className="form-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
@@ -1402,7 +1427,7 @@ export default function MemberPortalPage({
 
                     {signupError && <AuthAlert kind="error">{signupError}</AuthAlert>}
 
-                    <div className="auth-step-nav">
+                    <div className="auth-step-nav" style={joinStep === 1 && !signedInEmail && !addingChild && !reapplying && !fillByHand ? { display: 'none' } : undefined}>
                       {joinStep > 1 && (
                         <button type="button" className="btn btn-secondary" onClick={() => goJoinStep(joinStep - 1)}>
                           <ArrowLeft size={16} /><span>Back</span>

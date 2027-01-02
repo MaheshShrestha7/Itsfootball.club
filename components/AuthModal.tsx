@@ -8,6 +8,7 @@ import { BrandWordmark } from '@/components/BrandLogo';
 import Captcha, { captchaError, type CaptchaHandle } from '@/components/Captcha';
 import { useDialog } from '@/lib/use-escape-to-close';
 import { X } from 'lucide-react';
+import SocialSignIn from '@/components/auth/SocialSignIn';
 import { AuthAlert, AuthTabs, EmailField, InboxSent, PasswordField, SubmitButton, useShake } from '@/components/auth/AuthBits';
 
 interface AuthModalProps {
@@ -216,6 +217,8 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', redi
             onChange={m => { setMode(m); setErrorMsg(null); }}
             options={[['login', 'Sign in'], ['signup', 'Create account']] as const} />
         )}
+
+        {mode !== 'reset' && <SocialSignIn returnPath={redirectTo || undefined} onError={setErrorMsg} />}
 
         <form id="authmodal-panel" ref={shake} key={mode} className="auth-panel" onSubmit={handleSubmit}>
           {mode === 'signup' && (
